@@ -22,10 +22,12 @@ What SWF does not do, or does not do yet. Each item says why and what a host can
 
 ## Not yet done
 
-- **The reference application in a public clone.** It is built from the wsb UI kit, which comes
-  from the git submodule `wsb`, whose repository is not public. A clone without it checks, tests
-  and builds every package and the examples, and leaves the reference application out, saying so;
-  building or serving the application says it needs the kit and how to fetch it.
+- **The reference application in a checkout of SWF on its own.** The reference application, the
+  navigation controls and the navigation host are built from the wsb UI kit, taken from the folder
+  beside SWF's checkout, where a checkout of wsb holds it; wsb's repository is not public. A
+  checkout of SWF on its own checks, tests and builds every framework package and the other
+  examples, and leaves those three out, saying so; building or serving the application says it
+  needs the kit and where it is taken from.
 - **Safari.** The suites run in Playwright's WebKit on Linux, which is not Safari; Safari itself
   is checked once the suites run on macOS.
 - **Firefox's performance on Windows.** The Windows test guests run Firefox without a desktop

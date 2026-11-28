@@ -1032,19 +1032,15 @@ to any window by its name. The page installs the kit's automation driver as
 mounts the window in the body's first element (`#app`), which the kit lays out as the whole
 window; a page without it there is refused, saying so.
 
-The kit is taken from a checkout of wsb pinned as the git submodule `wsb`, at the commit the
-application builds with; the application depends on the kit's folder there
-(`file:../../wsb/wsb/daemon/uikit`), and no framework package depends on the kit, wsb or Svelte.
-Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in a clone made
-without it, before `npm ci`. npm installs the kit's own development tools inside its folder
-there; nothing of the application's build reads them. A new version of the kit is taken by moving
-the pin and installing again:
-
-```sh
-git -C wsb fetch && git -C wsb checkout <commit>
-npm install
-git add wsb package-lock.json && git commit
-```
+The kit is wsb's, and SWF is a git submodule of wsb at `wsb/daemon/swf`, beside the kit at
+`wsb/daemon/uikit`. The application depends on the kit in the folder beside SWF's checkout
+(`file:../../../uikit`), as the navigation controls and the navigation host do, and no framework
+package depends on the kit, wsb or Svelte. These three are built and tested in SWF's submodule of a
+checkout of wsb, where the kit is beside it; a checkout of SWF on its own leaves them out, saying
+so. The kit's own development tools are the kit's to install, and nothing of the application's
+build reads them. The kit the application builds with is the one in the checkout of wsb around
+it: a change to the kit is made and landed in wsb, and `npm install` here takes it into
+`package-lock.json`.
 
 ```sh
 npm run dev                                # the development server, reloading in place on every edit
@@ -1604,10 +1600,12 @@ fetches, so the page still runs offline from the file.
 
 ## Development
 
-The workspace needs Node.js 24 or later and npm. The reference application is built from the wsb
-UI kit, which comes from the git submodule `wsb`; its repository is not public. A clone without
-it checks, tests and builds every package and the examples, and leaves the reference application
-out, saying so; with access to it, `git submodule update --init wsb` and `npm install` bring it.
+The workspace needs Node.js 24 or later and npm. The reference application, the navigation
+controls and the navigation host are built from the wsb UI kit, which is taken from the folder
+beside the checkout (`../uikit`): in SWF's submodule of a checkout of wsb (`wsb/daemon/swf`, beside
+`wsb/daemon/uikit`) the whole workspace is checked, tested and built. A checkout of SWF on its own
+checks, tests and builds every framework package and the other examples, and leaves those three
+out, saying so.
 
 ```sh
 npm install     # install the locked development tools

@@ -37,7 +37,7 @@
     "@swf/math": "0.1.0",
     "@swf/models": "0.1.0",
     "@swf/interaction": "0.1.0",
-    "@wsb/uikit": "file:../../wsb/wsb/daemon/uikit"
+    "@wsb/uikit": "file:../../../uikit"
   },
   "peerDependencies": {
     "svelte": "5.57.3"

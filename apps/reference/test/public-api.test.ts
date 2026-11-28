@@ -41,7 +41,7 @@ const uiManifest = import.meta.glob<string>('../../../ui/navigation/package.json
   import: 'default',
   eager: true,
 });
-const kitManifest = import.meta.glob<string>('../../../wsb/wsb/daemon/uikit/package.json', {
+const kitManifest = import.meta.glob<string>('../../../../uikit/package.json', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -119,9 +119,9 @@ describe('the application uses only the public API (FR-185, ARCH-020)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('declares the framework, and the kit at the folder the pinned checkout of wsb holds', () => {
+  it('declares the framework, and the kit from the folder beside SWF in its host’s tree', () => {
     const dependencies = declared();
-    expect(dependencies['@wsb/uikit']).toBe('file:../../wsb/wsb/daemon/uikit');
+    expect(dependencies['@wsb/uikit']).toBe('file:../../../uikit');
     expect(Object.keys(dependencies)).not.toContain('@swf/conformance');
   });
 
@@ -218,8 +218,8 @@ describe('the navigation controls use only the public API', () => {
     expect(violations).toEqual([]);
   });
 
-  it('depends on the framework by its packages, the kit by its pinned checkout, and Svelte as its host’s', () => {
-    expect(manifest.dependencies['@wsb/uikit']).toBe('file:../../wsb/wsb/daemon/uikit');
+  it('depends on the framework by its packages, the kit from the folder beside SWF, and Svelte as its host’s', () => {
+    expect(manifest.dependencies['@wsb/uikit']).toBe('file:../../../uikit');
     expect(Object.keys(manifest.peerDependencies)).toEqual(['svelte']);
     const outside = Object.keys(manifest.dependencies).filter(
       (name) => !name.startsWith('@swf/') && name !== '@wsb/uikit',

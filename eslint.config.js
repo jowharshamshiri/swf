@@ -17,8 +17,7 @@ export default defineConfig(
       'packages/models/program/**',
       // Lake's build of the models and the sources of their dependencies.
       'models/.lake/**',
-      // The pinned checkout of wsb, for its UI kit, and the dev-server test's copy of the app.
-      'wsb/**',
+      // The dev-server test's copy of the app.
       'apps/reference/.dev-test-*/**',
       // The reference application, the navigation controls and the navigation host need the wsb
       // UI kit to be checked; without it, they are left out.

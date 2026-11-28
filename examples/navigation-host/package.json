@@ -16,7 +16,7 @@
     "@swf/navigation-ui": "0.1.0",
     "@swf/projections": "0.1.0",
     "@swf/surfaces": "0.1.0",
-    "@wsb/uikit": "file:../../wsb/wsb/daemon/uikit",
+    "@wsb/uikit": "file:../../../uikit",
     "svelte": "5.57.3"
   },
   "devDependencies": {

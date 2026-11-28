@@ -13,10 +13,10 @@ moves in.
 
 ## Decision
 
-The reference application (`apps/reference`) is built on the workbench's UI kit, reached through
-a pinned checkout, with every control and look from the kit. It uses the framework only through
-its packages' public entry points, which a test enforces. No framework package depends on
-anything of the workbench's.
+The reference application (`apps/reference`) is built on the workbench's UI kit, taken from the
+folder beside SWF's checkout in the workbench's tree, with every control and look from the kit. It
+uses the framework only through its packages' public entry points, which a test enforces. No
+framework package depends on anything of the workbench's.
 
 ## Alternatives
 
@@ -25,9 +25,9 @@ anything of the workbench's.
 
 ## Consequences
 
-The reference application's build needs the pinned kit; the packages do not. The kit's own
-development dependencies appear in the repository's install, and are not part of what a host
-installs.
+The reference application's build needs the kit beside SWF's checkout; the packages do not. The
+kit's own development dependencies are the kit's, and are not part of SWF's install or of what a
+host installs.
 
 ## Migration impact
 
