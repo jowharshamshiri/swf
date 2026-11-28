@@ -69,8 +69,29 @@
       });
     });
     // Whether the panorama itself has the keyboard, so its keys can be shown where hints are, or
-    // which window's live content in it has, so the way out of it can be.
+    // which window's live content in it has, so the way out of it can be. Read once the change
+    // that moved the keyboard has ended: a host's own Svelte update that removes the part holding
+    // the keyboard makes the browser say so in the middle of that update, where no state may be
+    // written, and only after it is it known where the keyboard went. Firefox and WebKit say
+    // nothing when the part holding the keyboard is removed, so while the keyboard is in the
+    // panorama, what is removed from it is watched too.
+    const removals = new MutationObserver(() => {
+      follow();
+    });
+    let following = false;
     const follow = () => {
+      if (following) {
+        return;
+      }
+      following = true;
+      queueMicrotask(() => {
+        following = false;
+        if (!gone) {
+          read();
+        }
+      });
+    };
+    const read = () => {
       const active = element.ownerDocument.activeElement;
       model.panoramaFocused = active === element;
       const slot = active !== null && element.contains(active) ? active.closest('[data-swf-slot]') : null;
@@ -79,6 +100,11 @@
         surfaceId === null
           ? null
           : (model.navigation?.workspace.getState().surfaces.get(surfaceId)?.ownerNodeId ?? null);
+      if (active !== null && element.contains(active)) {
+        removals.observe(element, { childList: true, subtree: true });
+      } else {
+        removals.disconnect();
+      }
     };
     element.addEventListener('focusin', follow);
     element.addEventListener('focusout', follow);
@@ -90,6 +116,7 @@
       guides = null;
       element.removeEventListener('focusin', follow);
       element.removeEventListener('focusout', follow);
+      removals.disconnect();
       model.panoramaFocused = false;
     };
   });

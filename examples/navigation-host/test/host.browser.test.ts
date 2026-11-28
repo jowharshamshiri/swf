@@ -2,11 +2,12 @@ import '@wsb/uikit/styles/uikit.scss';
 import '@wsb/uikit/fonts';
 import { installAutomation } from '@wsb/uikit/automation';
 import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
-import { mount, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import { FIELD_OF_VIEW, FOCUS_ID, MAP, OVERVIEW, PANORAMA, VIEWPORT_ID } from '@swf/navigation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import Host from '../src/Host.svelte';
+import Swapped from './support/Swapped.svelte';
 import { Host as HostState, OPENING_FIELD_OF_VIEW } from '../src/host.svelte.js';
 
 /**
@@ -109,6 +110,46 @@ describe('the host page', () => {
       'page.inspector',
     ]) {
       expect(handle(name), name).not.toBeNull();
+    }
+  });
+
+  it('follows the keyboard out of its content when its own Svelte update takes away the part that had it', async () => {
+    const { host, settle } = await visit();
+    const inbox = host.views.element('inbox');
+    const slot = need(inbox.closest('[data-swf-slot]'), 'a slot for the inbox');
+    const surfaceId = need(slot.getAttribute('data-swf-slot'), "the inbox slot's surface");
+    const windowId = host.model.navigation?.workspace
+      .getState()
+      .surfaces.get(surfaceId)?.ownerNodeId;
+    expect(windowId).toBeDefined();
+
+    const swapper = {
+      swap: () => {
+        throw new Error('the swapped part was not mounted');
+      },
+    };
+    const part = mount(Swapped, { target: inbox, props: { swapper } });
+    try {
+      flushSync();
+      const button = need(
+        inbox.querySelector<HTMLButtonElement>('[data-swapped="button"]'),
+        'the swapped button',
+      );
+      button.focus();
+      await settle();
+      expect(host.model.contentFocused, 'the keyboard is in the inbox').toBe(windowId);
+
+      // The host's own update removes the focused button inside one of its blocks: the browser
+      // says the keyboard left as it goes, in the middle of that update.
+      expect(() => {
+        swapper.swap();
+        flushSync();
+      }).not.toThrow();
+      expect(inbox.querySelector('[data-swapped="words"]')).not.toBeNull();
+      await settle();
+      expect(host.model.contentFocused, 'no content has the keyboard').toBeNull();
+    } finally {
+      await unmount(part);
     }
   });
 

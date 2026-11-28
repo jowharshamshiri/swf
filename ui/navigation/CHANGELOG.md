@@ -28,7 +28,8 @@ over the background turns the view, and a pinch, or Ctrl and the wheel, widens o
 `navigationKey` takes every key, those typed in a window's content too, and there takes only the
 key that leaves it (`NavigationKeys.leaveContent`, F6 by default, `DEFAULT_NAVIGATION_KEYS`), which
 runs `swf.content.leave`. `NavigationModel.contentFocused` says which window's content has the
-keyboard, and the messages say how to leave it.
+keyboard, and the messages say how to leave it. It follows the keyboard out of a window's content in
+every browser when the host's own update removes the part that held it, Svelte's included.
 
 The panorama focuses a window on the router's double press (`pointer.doublePressed`), not on the
 browser's `dblclick`: two presses on a window near in time and place, never two drags. A marker on
