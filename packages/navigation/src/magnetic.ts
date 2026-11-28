@@ -6,7 +6,7 @@ import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import type { Representation } from '@swf/presentation';
-import { windowCard } from '@swf/presentation';
+import { cardScale, readingScale, windowCard } from '@swf/presentation';
 import type { DepthBands, SnapSettings } from './features.js';
 import { SNAP_SPACING } from './features.js';
 import { representationAt } from './semantic-depth.js';
@@ -64,6 +64,8 @@ export interface CardMeasure {
   readonly vertical: number;
   /** Semantic depth's bands, or null when every window is shown in full. */
   readonly depth: DepthBands | null;
+  /** The host's reading distance (`readingScale`), or null for the card rules' own scale. */
+  readonly readingDistance: number | null;
 }
 
 /** A snap in force: what the moving window lines up with. */
@@ -281,13 +283,15 @@ export function spacedPlace(
 
 /**
  * How a viewport draws its cards: its size and the angles its equirectangular projection spans,
- * with semantic depth's `depth` bands when it represents windows by distance. Throws an Error for
- * a viewport that is not there or not shown equirectangularly.
+ * with semantic depth's `depth` bands when it represents windows by distance, and the host's
+ * `readingDistance` (null for none). Throws an Error for a viewport that is not there or not shown
+ * equirectangularly.
  */
 export function cardMeasureOf(
   scene: SceneState,
   viewportId: Id,
   depth: DepthBands | null,
+  readingDistance: number | null,
 ): CardMeasure {
   const viewport = scene.viewports.get(viewportId);
   const config = viewport?.projection.config as Readonly<Record<string, unknown>> | undefined;
@@ -302,6 +306,7 @@ export function cardMeasureOf(
     horizontal,
     vertical,
     depth,
+    readingDistance,
   });
 }
 
@@ -357,6 +362,7 @@ export function boxOf(
   // Represented as semantic depth represents it, by its distance along the floor.
   const representation: Representation =
     measure.depth === null ? 'full' : representationAt(at.floor, measure.depth);
+  const semantic = measure.depth !== null;
   const card = windowCard({
     bounds: [node.bounds[0], node.bounds[1]],
     worldScale: [
@@ -366,7 +372,14 @@ export function boxOf(
     floor: at.floor,
     representation,
     fieldOfView: measure.horizontal,
-    semantic: measure.depth !== null,
+    semantic,
+    // As the view draws it: the card rules' scale, in proportion to the host's reading distance.
+    scale: readingScale(
+      cardScale(representation, at.floor, measure.horizontal, semantic),
+      measure.readingDistance,
+      measure.horizontal,
+      semantic,
+    ),
   });
   const radians = Math.PI / 180;
   return Object.freeze({

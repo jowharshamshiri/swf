@@ -14,7 +14,7 @@ import {
   snappedPlace,
   spacedPlace,
 } from '@swf/navigation';
-import { centreOf, note, policyWorld, screenOf, VIEWPORT } from './policy-world.js';
+import { cardOf, centreOf, note, policyWorld, screenOf, VIEWPORT } from './policy-world.js';
 
 const RAD = Math.PI / 180;
 const SETTINGS: SnapSettings = { linear: 0.08, angular: 2, padding: 0.04, spoke: 0, ring: 0 };
@@ -239,7 +239,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
   const headingOf = (centre: readonly number[]) => Math.atan2(centre[0] ?? 0, -(centre[2] ?? 0));
   /** Half the angle a window's card spans across, as the panorama draws it at 3 out. */
   const halfOf = (w: ReturnType<typeof scene>) => {
-    const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth);
+    const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth, null);
     // A 1-unit card shown in full: its scale times 80 pixels, of the view's width for 360°.
     const scale = cardScale('full', 3, measure.horizontal, true);
     return ((CARD_PIXELS_PER_UNIT * scale) / measure.width) * Math.PI;
@@ -301,6 +301,33 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
     // One undo puts b back exactly.
     w.ws.undo({ source: 'user' });
     expect(w.ws.getState().nodes.get('b')?.transform).toEqual(before.nodes.get('b')?.transform);
+  });
+
+  it("lines up cards as the panorama draws them at a host's reading distance, 1:1 there", () => {
+    const w = policyWorld(
+      [note('a', { heading: 0, reach: 3 }), note('b', { heading: 40, reach: 3 })],
+      undefined,
+      { readingDistance: 3 },
+    );
+    const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth, 3);
+    // 3 out, at the reading distance: a 1-unit card is drawn at exactly its own 80 pixels.
+    expect(cardOf(w, 'a')[2]).toBeCloseTo(CARD_PIXELS_PER_UNIT, 9);
+    const half = (CARD_PIXELS_PER_UNIT / measure.width) * Math.PI;
+    const [x, y] = screenOf(w.ws, centreOf(w.ws, 'b'));
+    const target = x + ((2 * half) / RAD + 1.2 - 40) * (800 / 360);
+    w.input.pointer('down', VIEWPORT, x, y, { modifiers: { alt: true } });
+    for (let i = 1; i <= 6; i += 1) {
+      w.input.pointer('move', VIEWPORT, x + ((target - x) * i) / 6, y);
+    }
+    w.input.pointer('up', VIEWPORT, target, y, { buttons: 0 });
+    const headingOf = (centre: readonly number[]) => Math.atan2(centre[0] ?? 0, -(centre[2] ?? 0));
+    const a = centreOf(w.ws, 'a');
+    const b = centreOf(w.ws, 'b');
+    // b's left edge against a's right edge, the padding apart, as they are drawn.
+    expect(headingOf(b) - half - (headingOf(a) + half)).toBeCloseTo(
+      0.04 / Math.hypot(b[0], b[2]),
+      6,
+    );
   });
 
   it('moves a window dropped on a spoke beside another on to a clear spoke when let go, not while it moves', () => {

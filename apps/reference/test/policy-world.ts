@@ -56,8 +56,9 @@ export interface PolicyWorld {
 export function policyWorld(
   scene: PresetId | readonly PlannedWindow[] = 'sparse',
   features?: FeatureSettings,
-  options: { readonly now?: () => number } = {},
+  options: { readonly now?: () => number; readonly readingDistance?: number } = {},
 ): PolicyWorld {
+  const readingDistance = options.readingDistance ?? null;
   const ws = createWorkspace({
     id: 'test',
     ...(options.now === undefined ? {} : { now: options.now }),
@@ -92,7 +93,12 @@ export function policyWorld(
     if (depth?.bands !== settings.depth) {
       depth = {
         bands: settings.depth,
-        policy: semanticDepth({ bands: settings.depth, focusModeId: FOCUS_ID, focus: FOCUS }),
+        policy: semanticDepth({
+          bands: settings.depth,
+          focusModeId: FOCUS_ID,
+          focus: FOCUS,
+          readingDistance,
+        }),
       };
     }
     return depth.policy;
@@ -108,6 +114,7 @@ export function policyWorld(
     modes,
     focusMode: createFocusMode(FOCUS),
     focusOptions: FOCUS,
+    readingDistance,
     mapMode: MAP,
     homeModeId: PANORAMA.id,
     ...(features === undefined ? {} : { features }),

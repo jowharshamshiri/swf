@@ -53,3 +53,7 @@ renderers to show it.
 A representation policy may bring a window in front of every other, their title bars included
 (`frontOf`, held to its contract by `frontFor`): its fragments are `front`, ordered after every
 other, drawn over them and picked first.
+
+`readingScale` divides a card's scale by the scale of a window shown in full at a host's reading
+distance, so such a window is drawn at exactly its own size and every other card in proportion; with
+no reading distance it is the card rules' scale.

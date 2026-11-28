@@ -66,6 +66,29 @@ export function cardScale(
   }
 }
 
+/**
+ * A card's `scale` (as the card rules give it) in proportion to a host's reading distance: divided
+ * by the scale of a window shown in full at `readingDistance` along the floor, so such a window is
+ * drawn at exactly its own size (a scale of 1), its content's CSS pixels the screen's, as the host
+ * made them. Every card is divided alike, so a nearer card is never drawn smaller than a farther
+ * one where it was not before. `scale` itself when `readingDistance` is null: the card rules' own
+ * scale. Throws when `readingDistance` is not a finite distance above zero.
+ */
+export function readingScale(
+  scale: number,
+  readingDistance: number | null,
+  fieldOfView: number,
+  semantic: boolean,
+): number {
+  if (readingDistance === null) {
+    return scale;
+  }
+  if (!(readingDistance > 0 && readingDistance < Infinity)) {
+    throw new Error(`a reading distance is above zero (got ${String(readingDistance)})`);
+  }
+  return scale / cardScale('full', readingDistance, fieldOfView, semantic);
+}
+
 /** What a window's card is made from. */
 export interface CardInput {
   /** The window's own width and height, in its own units. */

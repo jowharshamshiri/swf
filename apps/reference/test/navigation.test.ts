@@ -274,7 +274,7 @@ describe('the radar', () => {
     const settings = () => ({
       settings: policies.status().features.snap,
       rings: [],
-      measure: cardMeasureOf(ws.getState(), VIEWPORT, policies.status().features.depth),
+      measure: cardMeasureOf(ws.getState(), VIEWPORT, policies.status().features.depth, null),
     });
     const drag = new MarkerDrag(ws, VIEWPORT, 'b', [bx, bz], settings);
     // On the ground to 1.2° right of straight ahead: within the 2° line-up with a's heading.

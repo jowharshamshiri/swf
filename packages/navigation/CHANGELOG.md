@@ -76,3 +76,9 @@ A window's pose (`poseOf`) is its place as the room reads it (`roomPlaceOf`): th
 announcements read the same place every move starts from, inside the room. A window wheeled or
 dragged to the room's far wall reads exactly 13.5 units out; before, its distance was taken again
 from its world position and could read 13.500000000000002, which the inspector's slider refused.
+
+A host may give a reading distance (`NavigationOptions.readingDistance`, `Navigation.readingDistance`):
+a window shown in full at that distance along the floor is drawn at exactly its own size, every
+other card in proportion, the window focus shows framed as without it. `semanticDepth`, `focusCards`
+and `cardMeasureOf` take the reading distance, null for none, and snapping measures cards as they
+are drawn with it. Without one, every card takes the card rules' scale as before.

@@ -268,6 +268,17 @@ navigation.workspace.transaction(myOpeningCommands);
 const commands = createNavigationCommands(() => navigation); // every swf.* command
 ```
 
+A host whose windows hold live content read and worked in where they stand (editors, terminals,
+forms) gives a reading distance: the distance along the floor, in world units, at which a window
+shown in full is drawn at exactly its own size, its content's CSS pixels the screen's. Give the
+distance it opens windows at; nearer and farther cards are scaled in proportion, and focus frames
+its window as without it
+([ADR 0017](../adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md)).
+
+```ts
+const navigation = await createNavigation({ ...options, readingDistance: 3.8 });
+```
+
 A host on the wsb UI kit takes the controls from `@swf/navigation-ui`: a `NavigationModel` bound
 to the navigation, and the components it wants, each taking only that model.
 

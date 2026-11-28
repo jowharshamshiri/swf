@@ -1,3 +1,5 @@
+import { equirectangular, projectorOf } from '@swf/projections';
+import type { RepresentationPolicy } from '@swf/presentation';
 import { representationFor, viewGeometryOf } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,7 +10,7 @@ import {
   semanticDepth,
 } from '@swf/navigation';
 import { planPreset } from '../src/presets.js';
-import { FOCUS, policyWorld, VIEWPORT } from './policy-world.js';
+import { FOCUS, note, policyWorld, VIEWPORT } from './policy-world.js';
 
 const BANDS = { full: 4, compact: 5.5 };
 
@@ -33,6 +35,7 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
       bands: DEFAULT_FEATURES.depth,
       focusModeId: FOCUS_ID,
       focus: FOCUS,
+      readingDistance: null,
     });
     const counts = { full: 0, compact: 0, label: 0 };
     for (const planned of planPreset('dense', 1)) {
@@ -59,7 +62,12 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
 
   it('follows a window as it moves nearer, and turns with the workspace without changing band', () => {
     const w = policyWorld('dense');
-    const policy = semanticDepth({ bands: BANDS, focusModeId: FOCUS_ID, focus: FOCUS });
+    const policy = semanticDepth({
+      bands: BANDS,
+      focusModeId: FOCUS_ID,
+      focus: FOCUS,
+      readingDistance: null,
+    });
     const represent = (nodeId: string) => {
       const scene = w.ws.getState();
       return representationFor(policy, {
@@ -99,7 +107,12 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
 
   it('shows the window focus presents in full, whatever its distance', () => {
     const w = policyWorld('dense');
-    const policy = semanticDepth({ bands: BANDS, focusModeId: FOCUS_ID, focus: FOCUS });
+    const policy = semanticDepth({
+      bands: BANDS,
+      focusModeId: FOCUS_ID,
+      focus: FOCUS,
+      readingDistance: null,
+    });
     const far = planPreset('dense', 1).find((p) => p.reach >= 5.5);
     if (far === undefined) {
       throw new Error('the dense scene has no far window');
@@ -122,5 +135,44 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
         view: viewGeometryOf(panorama, VIEWPORT),
       }),
     ).toBe('label');
+  });
+
+  it("draws a window in full at a host's reading distance at its own size, nearer and farther in proportion, and the window focus shows as without it", () => {
+    const w = policyWorld([
+      note('reading', { heading: 0, reach: 3.8 }),
+      note('near', { heading: 90, reach: 2 }),
+      note('far', { heading: -90, reach: 3.95 }),
+    ]);
+    const policy = (readingDistance: number | null) =>
+      semanticDepth({ bands: BANDS, focusModeId: FOCUS_ID, focus: FOCUS, readingDistance });
+    const scaleOf = (drawn: RepresentationPolicy, id: string) => {
+      const state = w.ws.getState();
+      const card = projectorOf(equirectangular)
+        .project(state, viewGeometryOf(state, VIEWPORT), (s) => w.ws.surfaceGeometry(s), drawn)
+        .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === id)?.card;
+      if (card === undefined) {
+        throw new Error(`window "${id}" has no card`);
+      }
+      // A 1-unit note's card across, over the 80 pixels it is at its own size.
+      return card[2] / 80;
+    };
+    const rules = policy(null);
+    const reading = policy(3.8);
+    // The rules draw a window in full there a little smaller than its own size; the host's
+    // reading distance draws it at its own size.
+    expect(scaleOf(rules, 'reading')).toBeLessThan(0.95);
+    expect(scaleOf(reading, 'reading')).toBeCloseTo(1, 9);
+    // Either side in proportion, nearer larger and farther smaller.
+    for (const id of ['near', 'far']) {
+      expect(scaleOf(reading, id)).toBeCloseTo(scaleOf(rules, id) / scaleOf(rules, 'reading'), 9);
+    }
+    expect(scaleOf(reading, 'near')).toBeGreaterThan(scaleOf(reading, 'reading'));
+    expect(scaleOf(reading, 'far')).toBeLessThan(scaleOf(reading, 'reading'));
+    // Focus frames its window as it does without one.
+    w.ws.transaction([
+      { type: 'focus.set', id: 'near' },
+      { type: 'viewport.patch', id: VIEWPORT, mode: FOCUS_ID },
+    ]);
+    expect(scaleOf(reading, 'near')).toBe(scaleOf(rules, 'near'));
   });
 });

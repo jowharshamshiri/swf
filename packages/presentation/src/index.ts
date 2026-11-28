@@ -131,6 +131,7 @@ export {
   COMPACT_CARD,
   LABEL_CARD,
   outlineOf,
+  readingScale,
   TITLE_BAR_HEIGHT,
   titleBarOf,
   WINDOW_HANDLES,

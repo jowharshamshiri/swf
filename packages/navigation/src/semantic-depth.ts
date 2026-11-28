@@ -10,7 +10,7 @@ import type {
   RepresentationPolicy,
   ViewGeometry,
 } from '@swf/presentation';
-import { cardScale } from '@swf/presentation';
+import { cardScale, readingScale } from '@swf/presentation';
 import type { DepthBands } from './features.js';
 import type { FocusOptions } from './focus.js';
 import { focusFrame } from './focus.js';
@@ -56,11 +56,26 @@ export interface SemanticDepthOptions {
   readonly focusModeId: string;
   /** How focus shows its window: the card of the focused window, in focus, is scaled to it. */
   readonly focus: FocusOptions;
+  /**
+   * The distance along the floor at which a window shown in full is drawn at exactly its own size,
+   * every other card in proportion (`readingScale`); null for the card rules' own scale.
+   */
+  readonly readingDistance: number | null;
 }
 
 /** The window a view in focus shows, or null when the view is not in focus. */
 function focusedIn(scene: SceneState, view: ViewGeometry, focusModeId: string): Id | null {
   return scene.viewports.get(view.viewportId)?.mode === focusModeId ? scene.focusedId : null;
+}
+
+/** The angle a view spans across, in degrees, as its equirectangular projection says. */
+function horizontalOf(view: ViewGeometry): number {
+  const config = view.projectionConfig as Readonly<Record<string, unknown>> | null;
+  const horizontal = config?.['horizontal'];
+  if (typeof horizontal !== 'number') {
+    throw new Error(`viewport "${view.viewportId}" is not shown by an equirectangular projection`);
+  }
+  return horizontal;
 }
 
 /** The scale focus gives the card of the window it shows, as `focusFrame` frames it. */
@@ -77,6 +92,8 @@ function focusScale(scene: SceneState, view: ViewGeometry, nodeId: Id, focus: Fo
 export function focusCards(options: {
   readonly focusModeId: string;
   readonly focus: FocusOptions;
+  /** As {@link SemanticDepthOptions.readingDistance}. */
+  readonly readingDistance: number | null;
 }): RepresentationPolicy {
   return Object.freeze({
     id: FOCUS_CARDS_ID,
@@ -86,12 +103,16 @@ export function focusCards(options: {
         return focusScale(scene, view, nodeId, options.focus);
       }
       const world = worldMatrix(scene.nodes, nodeId);
-      const config = view.projectionConfig as Readonly<Record<string, unknown>> | null;
-      const horizontal = config?.['horizontal'];
-      if (world === undefined || typeof horizontal !== 'number') {
+      if (world === undefined) {
         throw new Error(`window "${nodeId}" has no card to scale in viewport "${view.viewportId}"`);
       }
-      return cardScale('full', distanceOf(world, eyeOf(view)), horizontal, false);
+      const horizontal = horizontalOf(view);
+      return readingScale(
+        cardScale('full', distanceOf(world, eyeOf(view)), horizontal, false),
+        options.readingDistance,
+        horizontal,
+        false,
+      );
     },
     // The window focus shows stands in front of every other, their title bars included.
     frontOf: ({ scene, view, nodeId }: RepresentationContext): boolean =>
@@ -109,7 +130,7 @@ export const FOCUS_CARDS_ID = 'swf.navigation.focus-cards/1';
  * long as that scene and view are.
  */
 export function semanticDepth(options: SemanticDepthOptions): RepresentationPolicy {
-  const { bands, focusModeId, focus } = options;
+  const { bands, focusModeId, focus, readingDistance } = options;
   const frames = new WeakMap<SceneState, WeakMap<ViewGeometry, ReadonlyMap<Id, Representation>>>();
   const frameOf = (scene: SceneState, view: ViewGeometry): ReadonlyMap<Id, Representation> => {
     let byView = frames.get(scene);
@@ -136,7 +157,7 @@ export function semanticDepth(options: SemanticDepthOptions): RepresentationPoli
     scaleOf({ scene, view, nodeId }: RepresentationContext, natural: number): number {
       return focusedIn(scene, view, focusModeId) === nodeId
         ? focusScale(scene, view, nodeId, focus)
-        : natural;
+        : readingScale(natural, readingDistance, horizontalOf(view), true);
     },
     // The window focus shows stands in front of every other, their title bars included.
     frontOf: ({ scene, view, nodeId }: RepresentationContext): boolean =>

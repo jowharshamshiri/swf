@@ -415,6 +415,15 @@ export interface NavigationOptions {
   readonly words: NavigationWords;
   /** The window whose animation frames pace presentation. Default: the root's. */
   readonly window?: Window;
+  /**
+   * The distance along the floor, in world units, at which a window shown in full is drawn at
+   * exactly its own size, its content's CSS pixels the screen's: every card is scaled in
+   * proportion, nearer ones larger and farther ones smaller, by the same depth cues as without it,
+   * and focus still frames its window as it does. For a host whose windows hold live content read
+   * and worked in where they stand. Default: the card rules' own scale (`cardScale`), which draws
+   * a window in full at a little less than its own size at the usual distances.
+   */
+  readonly readingDistance?: number;
 }
 
 /**
@@ -453,6 +462,8 @@ export interface Navigation {
   readonly transitions: ViewTransitions;
   /** What the host said of its windows. */
   readonly windows: WindowTraits;
+  /** The host's reading distance ({@link NavigationOptions.readingDistance}), or null for none. */
+  readonly readingDistance: number | null;
   /** Where navigation stands now. */
   status(): NavigationStatus;
   /** Calls `listener` whenever the status changes; returns what stops it. */
@@ -583,6 +594,12 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   }
   if (options.adapters.length === 0) {
     throw new Error('adapters: navigation needs at least one of the host’s surface adapters');
+  }
+  const readingDistance = options.readingDistance ?? null;
+  if (readingDistance !== null && !(Number.isFinite(readingDistance) && readingDistance > 0)) {
+    throw new Error(
+      `readingDistance: a distance along the floor above zero, in world units (got ${String(readingDistance)})`,
+    );
   }
   if (!/^(?:host\.|ext\.[^.]+\.)./.test(windows.partOfKey)) {
     throw new Error(
@@ -770,6 +787,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     modes,
     focusMode: createFocusMode(FOCUS),
     focusOptions: FOCUS,
+    readingDistance,
     mapMode: MAP,
     homeModeId: PANORAMA.id,
   });
@@ -990,6 +1008,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     policies,
     transitions,
     windows,
+    readingDistance,
     status,
     subscribe(listener) {
       listeners.add(listener);

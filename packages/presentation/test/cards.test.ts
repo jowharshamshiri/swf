@@ -4,6 +4,7 @@ import {
   cardScale,
   COMPACT_CARD,
   LABEL_CARD,
+  readingScale,
   windowCard,
 } from '../src/index.js';
 
@@ -58,6 +59,43 @@ describe('the cards windows are drawn on', () => {
       semantic: true,
     });
     expect([label.width, label.height]).toEqual([LABEL_CARD.width, LABEL_CARD.height]);
+  });
+
+  it("draws a window in full at a host's reading distance at exactly its own size, every other card in proportion", () => {
+    for (const [fov, semantic] of [
+      [150, true],
+      [85, true],
+      [150, false],
+      [85, false],
+    ] as const) {
+      // At the reading distance, a card in full is 1:1, whatever the rules give it there.
+      expect(readingScale(cardScale('full', 3.8, fov, semantic), 3.8, fov, semantic)).toBe(1);
+      expect(readingScale(cardScale('full', 5, fov, semantic), 5, fov, semantic)).toBe(1);
+      // Either side, in proportion: each card the rules' scale over theirs at the reading distance.
+      const atReading = cardScale('full', 3.8, fov, semantic);
+      for (const r of [0.5, 2, 3, 4.5, 6, 9, 14]) {
+        expect(readingScale(cardScale('full', r, fov, semantic), 3.8, fov, semantic)).toBe(
+          cardScale('full', r, fov, semantic) / atReading,
+        );
+      }
+      // A compact preview and a label alike.
+      expect(readingScale(cardScale('compact', 8, fov, semantic), 3.8, fov, semantic)).toBe(
+        cardScale('compact', 8, fov, semantic) / atReading,
+      );
+      // Nearer is never drawn smaller than farther, as by the rules.
+      const along = Array.from({ length: 400 }, (_, i) => 0.05 + i * 0.05);
+      const drawn = along.map((r) =>
+        readingScale(cardScale('full', r, fov, semantic), 3.8, fov, semantic),
+      );
+      for (let i = 1; i < drawn.length; i += 1) {
+        expect(drawn[i]).toBeLessThanOrEqual(drawn[i - 1] ?? Infinity);
+      }
+    }
+    // With none, the rules' own scale.
+    expect(readingScale(0.936, null, 150, true)).toBe(0.936);
+    for (const wrong of [0, -2, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => readingScale(1, wrong, 150, true)).toThrow(/reading distance/);
+    }
   });
 
   it('takes a scale given in place of the rules', () => {

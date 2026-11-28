@@ -176,6 +176,11 @@ export interface PolicyOptions {
   readonly focusMode: ViewMode;
   /** How focus shows its window: its card is scaled to it, in focus. */
   readonly focusOptions: FocusOptions;
+  /**
+   * The distance along the floor at which a window shown in full is drawn at exactly its own size,
+   * or null for the card rules' own scale (see `NavigationOptions.readingDistance`).
+   */
+  readonly readingDistance: number | null;
   /** The map mode, registered while the map is on. */
   readonly mapMode: ViewMode;
   /** The mode a viewport goes back to when the mode it shows is turned off. */
@@ -192,6 +197,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   const { workspace, router, projections, viewportId, modes } = options;
   const focusModeId = options.focusMode.id;
   const focusOptions = options.focusOptions;
+  const readingDistance = options.readingDistance;
   /** Each registered mode feature's unregistration. */
   const registered = new Map<string, () => void>();
   /** Registers a feature's mode, or leaves it (for the view it came from) and unregisters it. */
@@ -275,6 +281,7 @@ export function createPolicies(options: PolicyOptions): Policies {
               workspace.getState(),
               viewportId,
               features.enabled.depth ? features.depth : null,
+              readingDistance,
             ),
           report: ({ gestureId, snap }) => {
             if (gesture?.gestureId === gestureId) {
@@ -294,8 +301,13 @@ export function createPolicies(options: PolicyOptions): Policies {
     ) {
       viewport.setRepresentation(
         on.depth
-          ? semanticDepth({ bands: features.depth, focusModeId, focus: focusOptions })
-          : focusCards({ focusModeId, focus: focusOptions }),
+          ? semanticDepth({
+              bands: features.depth,
+              focusModeId,
+              focus: focusOptions,
+              readingDistance,
+            })
+          : focusCards({ focusModeId, focus: focusOptions, readingDistance }),
       );
     }
     if (!on.cursor) {
@@ -531,8 +543,13 @@ export function createPolicies(options: PolicyOptions): Policies {
       cursor = createVirtualCursor({ container });
       viewport.setRepresentation(
         features.enabled.depth
-          ? semanticDepth({ bands: features.depth, focusModeId, focus: focusOptions })
-          : focusCards({ focusModeId, focus: focusOptions }),
+          ? semanticDepth({
+              bands: features.depth,
+              focusModeId,
+              focus: focusOptions,
+              readingDistance,
+            })
+          : focusCards({ focusModeId, focus: focusOptions, readingDistance }),
       );
       return () => {
         cursor?.dispose();

@@ -464,6 +464,7 @@ export class MapDrawer {
                     this.#options.app.workspace.getState(),
                     VIEWPORT_ID,
                     features.enabled.depth ? features.depth : null,
+                    this.#options.app.readingDistance,
                   ),
                 }
               : null;

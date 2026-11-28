@@ -124,6 +124,7 @@ function drawnCard(ws: Workspace, id: string) {
     bands: DEFAULT_FEATURES.depth,
     focusModeId: FOCUS_ID,
     focus: OPTIONS,
+    readingDistance: null,
   });
   const card = projectorOf(equirectangular)
     .project(state, viewGeometryOf(state, 'v'), (s) => ws.surfaceGeometry(s), policy)
