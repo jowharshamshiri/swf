@@ -77,7 +77,7 @@ describe('representations in the DOM backend (FR-122, ARCH-025)', () => {
       'none',
     );
     const mid = proxy('mid-view');
-    expect(mid === null ? '' : getComputedStyle(mid).overflow).toBe('hidden');
+    expect(mid === null ? '' : getComputedStyle(mid).overflow).toBe('clip');
     const chrome = (nodeId: string) =>
       view.root.querySelector(
         `[${DOM_ATTRIBUTES.layer}="chrome"][${DOM_ATTRIBUTES.node}="${nodeId}"]`,

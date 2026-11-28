@@ -84,7 +84,9 @@ export class LayerCompositor implements Compositor {
     const root = container.ownerDocument.createElement('div');
     root.setAttribute('data-swf-composition', target.viewportId);
     root.style.setProperty('position', 'relative');
-    root.style.setProperty('overflow', 'hidden');
+    // Clipped, never scrolled, as the DOM backend's view is: a scroll would move the live content
+    // laid over the canvas away from where the camera has it.
+    root.style.setProperty('overflow', 'clip');
     root.style.setProperty('isolation', 'isolate');
     container.append(root);
     return Promise.resolve(new LayerCompositorSession(this.id, target.viewportId, root));

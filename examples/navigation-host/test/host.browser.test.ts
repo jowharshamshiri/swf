@@ -3,7 +3,16 @@ import '@wsb/uikit/fonts';
 import { installAutomation } from '@wsb/uikit/automation';
 import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
 import { flushSync, mount, unmount } from 'svelte';
-import { FIELD_OF_VIEW, FOCUS_ID, MAP, OVERVIEW, PANORAMA, VIEWPORT_ID } from '@swf/navigation';
+import {
+  CAMERA_ID,
+  FIELD_OF_VIEW,
+  FOCUS_ID,
+  MAP,
+  OVERVIEW,
+  PANORAMA,
+  VIEWPORT_ID,
+} from '@swf/navigation';
+import { cameraRotation } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import Host from '../src/Host.svelte';
@@ -110,6 +119,74 @@ describe('the host page', () => {
       'page.inspector',
     ]) {
       expect(handle(name), name).not.toBeNull();
+    }
+  });
+
+  it('keeps its view where the camera has it when the page brings content out of view into view, as a focus or a find does, on either backend', async () => {
+    const { host, settle } = await visit();
+    // The narrowest view: some of the host's views stand outside it.
+    expect(host.navigation?.modes.fieldOfView(FIELD_OF_VIEW.min).status).toBe('committed');
+    await settle();
+    const keys = ['notes', 'tasks', 'run', 'log', 'inbox', 'outbox'];
+    const places = () =>
+      keys.map((key) => {
+        const box = host.views.element(key).getBoundingClientRect();
+        return [key, Math.round(box.x), Math.round(box.y)];
+      });
+    // What holds the host's content, up to the page: scrolled, it moves what is drawn off the camera.
+    const scrolled = () => {
+      const moved: string[] = [];
+      for (
+        let each = host.views.element('notes').parentElement;
+        each !== null;
+        each = each.parentElement
+      ) {
+        if (each.scrollLeft !== 0 || each.scrollTop !== 0) {
+          moved.push(
+            each.getAttribute('data-swf-viewport') ??
+              each.getAttribute('data-swf-composition') ??
+              each.getAttribute('data-swf-layer') ??
+              each.tagName,
+          );
+        }
+      }
+      return moved;
+    };
+    for (const backend of ['geometry', 'dom'] as const) {
+      if (backend === 'dom') {
+        await run(host, 'swf.backend.switch', { backend: 'dom' });
+        await settle();
+      }
+      // The notes window straddling the view's right edge: turned to, then half the view away.
+      const app = need(host.navigation, 'navigation');
+      const notes = need(
+        [...app.workspace.getState().nodes.values()].find((node) => node.label === 'Notes') ?? null,
+        'notes window',
+      );
+      expect(app.revealWindow(notes.id).status).toBe('committed');
+      const heading =
+        (Math.atan2(notes.transform.position[0], -notes.transform.position[2]) * 180) / Math.PI;
+      expect(
+        app.workspace.dispatch({
+          type: 'camera.patch',
+          id: CAMERA_ID,
+          rotation: cameraRotation(((heading - FIELD_OF_VIEW.min / 2) * Math.PI) / 180, 0),
+        }).status,
+      ).toBe('committed');
+      await settle();
+      // Its title bar as the DOM backend draws it, or its content where the geometry backend draws the bar on its canvas.
+      const shown =
+        document.querySelector<HTMLElement>(`[data-swf-title-bar="${notes.id}"]`) ??
+        host.views.element('notes');
+      const before = places();
+      shown.scrollIntoView();
+      host.views.element('notes').focus();
+      await settle();
+      expect(scrolled(), `nothing scrolled on the ${backend} backend`).toEqual([]);
+      expect(
+        places(),
+        `every window stands where the camera has it on the ${backend} backend`,
+      ).toEqual(before);
     }
   });
 

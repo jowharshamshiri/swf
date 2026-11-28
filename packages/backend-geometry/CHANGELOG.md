@@ -26,3 +26,6 @@ draws the edge of its band hovered.
 A window in front (the one focus shows) is drawn over every other window's title bar, the others'
 bars stacked under its cards and its own in a layer of its own over everything
 (`overlay:front-bars`).
+
+The view's root clips what lies past it and is never scrolled (`overflow: clip`): the page bringing
+live content laid over the canvas into view scrolled it away from where the camera had it.

@@ -46,3 +46,8 @@ A sample that reaches the view under a newly taken pointer lock before the brows
 took hold is reported after `locked`, as the first sample under the lock. Before, a drag carried to
 the panorama's seam could take the browser's own motion to where it holds the pointer as the
 mouse's, and jump half the view.
+
+The view, each live surface's clip box and each representation clip what lies past them and are
+never scrolled (`overflow: clip`): the page bringing a part of a window into view, a focus or a find,
+scrolled the view's `overflow: hidden` root and drew every window away from where the camera had it,
+while picking still went by the camera.

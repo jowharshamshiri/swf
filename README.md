@@ -592,7 +592,9 @@ gives the navigation a reading distance (`readingDistance`, `readingScale`) has 
 by the scale of a window in full at that distance, so its live content there is drawn at exactly
 its own size ([ADR 0017](docs/adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md)). Each live
 surface gets a slot of its own in each view, laid out at its size on the card before the card's
-scale and placed by a translation and that scale, inside a clip box at its place on the card. The
+scale and placed by a translation and that scale, inside a clip box at its place on the card;
+the view and every clip box clip what lies past them and are never scrolled, so the page bringing
+part of a window into view (a focus, a find) never moves what is drawn off the camera. The
 slot never moves to another parent, so content such as a frame or a video is never reloaded; layers
 are stacked by `z-index` in the planned order. Every live slot declares how it is placed
 (`data-swf-mode`, `data-swf-anchor`, `data-swf-shape`): a card is never bent, so a live element is

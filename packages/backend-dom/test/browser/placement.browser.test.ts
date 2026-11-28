@@ -106,7 +106,7 @@ describe('live DOM placement (FR-084, FR-086, ARCH-010, ARCH-012)', () => {
     // past the seam, where the view's edge clips it.
     expect(parseFloat(clip?.style.left ?? '')).toBeCloseTo(owner.bounds[0], 2);
     expect(parseFloat(clip?.style.width ?? '')).toBeCloseTo(owner.bounds[2], 2);
-    expect(getComputedStyle(clip ?? document.body).overflow).toBe('hidden');
+    expect(getComputedStyle(clip ?? document.body).overflow).toBe('clip');
     const slot = clip?.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.slot}]`);
     const root = view.root.getBoundingClientRect();
     const xs = slotCorners(slot ?? document.body).map(([x]) => x - root.left);

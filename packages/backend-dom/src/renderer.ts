@@ -294,9 +294,11 @@ export class DomRendererSession implements RendererSession {
     this.#standIn = options.standIn;
     this.root = options.document.createElement('div');
     this.root.setAttribute(DOM_ATTRIBUTES.viewport, view.viewportId);
+    // Clipped, never scrolled: `hidden` lets the page scroll the view when it brings a part of a
+    // window into view (a focus, a find), moving what is drawn away from where the camera has it.
     style(this.root, {
       position: 'relative',
-      overflow: 'hidden',
+      overflow: 'clip',
       isolation: 'isolate',
       width: `${String(view.width)}px`,
       height: `${String(view.height)}px`,
@@ -558,7 +560,7 @@ export class DomRendererSession implements RendererSession {
       const clip = this.#document.createElement('div');
       clip.setAttribute(DOM_ATTRIBUTES.layer, 'content-native');
       clip.setAttribute(DOM_ATTRIBUTES.surface, fragment.surfaceId);
-      style(clip, { position: 'absolute', overflow: 'hidden', 'pointer-events': 'none' });
+      style(clip, { position: 'absolute', overflow: 'clip', 'pointer-events': 'none' });
       const inner = this.#document.createElement('div');
       inner.setAttribute(DOM_ATTRIBUTES.slot, fragment.surfaceId);
       // Only the content takes input; the clip box around it does not.
@@ -595,7 +597,7 @@ export class DomRendererSession implements RendererSession {
     element.setAttribute(DOM_ATTRIBUTES.surface, fragment.surfaceId);
     element.setAttribute(DOM_ATTRIBUTES.fragment, fragment.id);
     // A representation hides what lies behind it, so it takes input (for the framework to route).
-    style(element, { position: 'absolute', overflow: 'hidden', 'pointer-events': 'auto' });
+    style(element, { position: 'absolute', overflow: 'clip', 'pointer-events': 'auto' });
     // The mark of a window shown by its label alone.
     const mark = this.#document.createElement('span');
     mark.setAttribute(DOM_ATTRIBUTES.mark, '');
