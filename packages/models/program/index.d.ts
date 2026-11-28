@@ -1992,13 +1992,17 @@ export type Change =
   | {
       /**
        * A transaction's commands; `layout` says whether they changed any node, surface or the root
-       * order (only such a commit is recorded for undo), `keyed` whether it carries an idempotency key.
+       * order (only such a commit is recorded for undo), `keyed` whether it carries an idempotency key,
+       * `recorded` whether the host keeps it in the history: one it keeps outside (the host's own
+       * change, which no reader's undo takes back) is neither recorded nor forgets what could be redone.
        */
       readonly kind: "commands";
       /** The field `layout` of Lean's Swf.Kernel.Change.commands. */
       readonly layout: boolean;
       /** The field `keyed` of Lean's Swf.Kernel.Change.commands. */
       readonly keyed: boolean;
+      /** The field `recorded` of Lean's Swf.Kernel.Change.commands. */
+      readonly recorded: boolean;
     }
   | {
       /**
@@ -2024,9 +2028,15 @@ export interface Commit {
   readonly next: Ledger;
   /** Forget what could be undone: the commit starts the history afresh. */
   readonly clearUndo: boolean;
-  /** Forget what could be redone: the commit changed the layout or starts the history afresh. */
+  /**
+   * Forget what could be redone: the commit changed the layout in the history or starts the
+   * history afresh.
+   */
   readonly clearRedo: boolean;
-  /** Record the commit for undo: it changed the layout and the workspace keeps an undo history. */
+  /**
+   * Record the commit for undo: it changed the layout in the history and the workspace keeps an
+   * undo history.
+   */
   readonly push: boolean;
   /** Then drop the oldest undo record: the stack is past its capacity. */
   readonly dropOldest: boolean;
@@ -4430,9 +4440,10 @@ export class SwfModels {
    * What committing a change does to the ledger and the records it counts. Commands move the
    * revision on by exactly one; a restore moves it on by at least one and never below the snapshot's
    * revision. A restore that starts the history afresh empties both stacks and records nothing.
-   * Otherwise a change to the layout empties the redo stack and, when the workspace keeps an undo
-   * history, is recorded for undo, dropping the oldest record past the capacity; any other change
-   * leaves the history as it was. A keyed commit remembers its key and forgets the oldest past the
+   * Otherwise a change to the layout in the history empties the redo stack and, when the workspace
+   * keeps an undo history, is recorded for undo, dropping the oldest record past the capacity; any
+   * other change, a change the host keeps outside the history among them, leaves the history as it
+   * was. A keyed commit remembers its key and forgets the oldest past the
    * key capacity. The counts move exactly as the records do, and the ledger stays within its bounds.
    *
    * Lean's Swf.Kernel.commit : Swf.Kernel.Ledger → Swf.Kernel.Change → Swf.Kernel.Commit

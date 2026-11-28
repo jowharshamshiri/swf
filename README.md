@@ -181,6 +181,12 @@ configuration, its size and its navigation target. They are view state: changing
 revision and reports events, but never touches node or surface records and is not undone. Node,
 surface, camera and viewport IDs share one ID space.
 
+A transaction that changes the layout is recorded for undo, as a reader's change. A host keeps a
+change of its own outside the history with `{ history: 'outside' }`, such as windows it stands for
+what its own state holds: no undo takes it back, what could be redone still can, and an undo or redo
+it has touched since is refused with `CONFLICT`
+([ADR 0018](docs/adr/0018-a-hosts-own-changes-outside-the-history.md)).
+
 A surface's geometry is a descriptor: the built-in `rect` and `polygon`, or a kind the host
 registers with `registerGeometry`. Descriptors are validated against configurable complexity
 limits, and `workspace.surfaceGeometry(id)` places one in the world for rendering and picking.
@@ -1644,9 +1650,9 @@ release` builds a versioned release from a commit ([Release the packages](docs/h
 A budget is raised only deliberately, by hand, to the package's measured gzip size rounded up to the
 next 256 bytes, so it leaves no room for growth nobody looked at; the measured sizes are recorded
 with `npm run size -- --record` in the same commit, whose message gives the old and the new budget.
-`@swf/models` is at 67584 bytes: it is the compiled program of every proved decision model the
-framework and the reference application run, so it grows with each model (67543 bytes
-measured, the room and its readings at its limits (`Swf.Room`), the spacing after a snap (`Swf.AppSpacing`), the title bars'
+`@swf/models` is at 67840 bytes: it is the compiled program of every proved decision model the
+framework and the reference application run, so it grows with each model (67661 bytes
+measured, a host's changes kept outside the history (`Swf.Kernel.commit`), the room and its readings at its limits (`Swf.Room`), the spacing after a snap (`Swf.AppSpacing`), the title bars'
 place in picking and a handle's reach (`Swf.Arbitration`), the selection after a press, what a
 hovering pointer shows, when two presses are a double press and when a takeover takes a press
 (`Swf.Gesture`), where the wheel

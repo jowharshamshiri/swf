@@ -29,7 +29,7 @@
     "Swf/Handoff.lean": "36619e1132d6c8a9966e96c19b2850897a347505e70c955336d62e38031c34d1",
     "Swf/Hierarchy.lean": "7f30f759bfb333e8ed5fae95c977f7afbe907b1f054e782f5c9572ba6efc94ec",
     "Swf/Json.lean": "efdc7f4f6f6e1c84ebac2b3fc39f887f8c3634cb87b10d5fe298635fa5a26631",
-    "Swf/Kernel.lean": "310900bd0b03b3aecb82c14a50749007157e07349dd0aab569a6243382d275cd",
+    "Swf/Kernel.lean": "8b47b5e64ca9fac8d897c213b0fd989fb72b8440afe3b4dc4bb89091d1e49b15",
     "Swf/Migration.lean": "939199ef7800c44b54bb3f8a0c903d0715824fcd411be1e5da58ba8d2fc80cde",
     "Swf/Names.lean": "bd0519c15aab9b25beb80e2b3691fb0aff5d893445674d42c07ec1fc6ad65cc8",
     "Swf/Order.lean": "d65ee8fdfc534b32123a8c89e1ddf90e2bdc588e7a473762641a11d28c09311b",
@@ -46,9 +46,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "0eef3d5182c25171a06eb51de21e92086bb1a21e4015f6e9754dfc0837a94479",
-    "index.d.ts": "003441d78be8e1d7516b883e212da8ced878d2fda708231abd01ce410d8ed7f7",
-    "index.js": "8b77284c48bc618e5be5350ee50e79e5723c9b3b54043a01d1554fc2591ad2a7"
+    "assurance.json": "c3f3c091912d051d1ef508a36983698cea0bb2d4699e3e390a562d20f94cab69",
+    "index.d.ts": "c36cfd1d495a2ea19a218950fb0b081a713776fc8248cb6dcf4d7322d4321042",
+    "index.js": "c6979f22e4ee578c4d809788710a47fa804f39f1b562a80790c5174863f64054"
   },
   "platform_products": [
     "program.wasm"

@@ -45,3 +45,10 @@ scene and leaves nothing to undo or redo, so that a snapshot of another document
 workspace's place is never undone back into the scene it replaced. The default, `record`, records
 the restore as one undoable revision as before; any other `history` is refused with
 `INVALID_INPUT` naming `options.history`.
+
+A host can keep its own change outside the history: `transaction(commands, { history: 'outside' })`
+records nothing for undo and leaves what could be redone, so no reader's undo takes back what the
+host did on its own account; an undo or redo whose transaction such a change has since touched is
+refused with `CONFLICT`. The default, `record`, records a change to the layout as before; any other
+`history` is refused with `INVALID_INPUT` naming `options.history`, and a replayed idempotency key
+must ask for the same.

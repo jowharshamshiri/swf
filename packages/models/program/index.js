@@ -2562,6 +2562,7 @@ export function changeType() {
           w.u32(0);
           L.BOOL.encode(w, v.layout);
           L.BOOL.encode(w, v.keyed);
+          L.BOOL.encode(w, v.recorded);
           return;
         case "restore":
           w.u32(1);
@@ -2576,7 +2577,7 @@ export function changeType() {
     (r) => {
       const c = r.u32();
       switch (c) {
-        case 0: return ({ kind: "commands", layout: L.BOOL.decode(r), keyed: L.BOOL.decode(r) });
+        case 0: return ({ kind: "commands", layout: L.BOOL.decode(r), keyed: L.BOOL.decode(r), recorded: L.BOOL.decode(r) });
         case 1: return ({ kind: "restore", layout: L.BOOL.decode(r), snapshotRevision: L.NAT.decode(r), fresh: L.BOOL.decode(r) });
         default: throw new L.MalformedError(`constructor index ${c} of Swf.Kernel.Change`);
       }
@@ -11633,11 +11634,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 225,
+          "line": 232,
           "column": 1
         },
         "end": {
-          "line": 228,
+          "line": 235,
           "column": 16
         }
       }
@@ -11666,11 +11667,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 355,
+          "line": 371,
           "column": 1
         },
         "end": {
-          "line": 359,
+          "line": 375,
           "column": 111
         }
       }
@@ -11682,7 +11683,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Kernel.commit"
       ],
       "specifications": [],
-      "statement": "∀ (l : Swf.Kernel.Ledger) (layout keyed fresh : Bool) (s : Nat),\n  (Swf.Kernel.commit l (Swf.Kernel.Change.commands layout keyed)).next.revision = l.revision + 1 ∧\n    l.revision + 1 ≤ (Swf.Kernel.commit l (Swf.Kernel.Change.restore layout s fresh)).next.revision ∧\n      s ≤ (Swf.Kernel.commit l (Swf.Kernel.Change.restore layout s fresh)).next.revision",
+      "statement": "∀ (l : Swf.Kernel.Ledger) (layout keyed recorded fresh : Bool) (s : Nat),\n  (Swf.Kernel.commit l (Swf.Kernel.Change.commands layout keyed recorded)).next.revision = l.revision + 1 ∧\n    l.revision + 1 ≤ (Swf.Kernel.commit l (Swf.Kernel.Change.restore layout s fresh)).next.revision ∧\n      s ≤ (Swf.Kernel.commit l (Swf.Kernel.Change.restore layout s fresh)).next.revision",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11694,16 +11695,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "089fa1a3604db76badfd8937ee66c8bbb21ad31c0a1be1085ba4718d2ce69b5e",
+      "fingerprint": "fe178de50077b2dbf5a070c6fd5e7972f2b9621b32388212db8600da821a6d66",
       "source": {
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 276,
+          "line": 283,
           "column": 1
         },
         "end": {
-          "line": 283,
+          "line": 290,
           "column": 23
         }
       }
@@ -11727,16 +11728,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "99f68fff10a1993ea71ab4df35b8200fceedadbee73ac1c1df9d1e09456f2d33",
+      "fingerprint": "21640b72f39994916e97b274b826a12dc9fdc9892eaa98f4b911758817e3ddc7",
       "source": {
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 326,
+          "line": 342,
           "column": 1
         },
         "end": {
-          "line": 339,
+          "line": 355,
           "column": 59
         }
       }
@@ -11758,16 +11759,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "459d522bf31070fce8766814733b9f296d91d2bbd907cd22a18238f5a1b1f16a",
+      "fingerprint": "41ffa44835ca30353f0bc17f858ea3444ad739d86d2a4acede5d21e9e9527bcc",
       "source": {
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 298,
+          "line": 314,
           "column": 1
         },
         "end": {
-          "line": 305,
+          "line": 321,
           "column": 16
         }
       }
@@ -11789,16 +11790,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "165ee00bc210c4359ce6b9b0237f42d486a46ec48158fc2b611462a80dbceca1",
+      "fingerprint": "8b0f908bfbbad9691a939ddf23064791186e3c7e34a251b8096c0a1cba2066d1",
       "source": {
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 285,
+          "line": 292,
           "column": 1
         },
         "end": {
-          "line": 296,
+          "line": 303,
           "column": 77
         }
       }
@@ -11810,7 +11811,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Kernel.commit"
       ],
       "specifications": [],
-      "statement": "∀ (l : Swf.Kernel.Ledger) (layout keyed fresh : Bool) (s : Nat),\n  (have r := Swf.Kernel.commit l (Swf.Kernel.Change.commands layout keyed);\n    ((r.next.undo + if r.dropOldest = true then 1 else 0) = l.undo + if r.push = true then 1 else 0) ∧\n      r.clearUndo = false ∧\n        (r.next.redo = if r.clearRedo = true then 0 else l.redo) ∧\n          r.next.keys + r.evictKeys = l.keys + if keyed = true then 1 else 0) ∧\n    have r := Swf.Kernel.commit l (Swf.Kernel.Change.restore layout s fresh);\n    ((r.next.undo + if r.dropOldest = true then 1 else 0) =\n        (if r.clearUndo = true then 0 else l.undo) + if r.push = true then 1 else 0) ∧\n      (r.next.redo = if r.clearRedo = true then 0 else l.redo) ∧ r.next.keys = l.keys ∧ r.evictKeys = 0",
+      "statement": "∀ (l : Swf.Kernel.Ledger) (layout keyed recorded fresh : Bool) (s : Nat),\n  (have r := Swf.Kernel.commit l (Swf.Kernel.Change.commands layout keyed recorded);\n    ((r.next.undo + if r.dropOldest = true then 1 else 0) = l.undo + if r.push = true then 1 else 0) ∧\n      r.clearUndo = false ∧\n        (r.next.redo = if r.clearRedo = true then 0 else l.redo) ∧\n          r.next.keys + r.evictKeys = l.keys + if keyed = true then 1 else 0) ∧\n    have r := Swf.Kernel.commit l (Swf.Kernel.Change.restore layout s fresh);\n    ((r.next.undo + if r.dropOldest = true then 1 else 0) =\n        (if r.clearUndo = true then 0 else l.undo) + if r.push = true then 1 else 0) ∧\n      (r.next.redo = if r.clearRedo = true then 0 else l.redo) ∧ r.next.keys = l.keys ∧ r.evictKeys = 0",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11821,17 +11822,48 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "d1d01ac7d2d9f25e670f62bddcd39ef6e58b34619a32f781007770d6ee2b5026",
+      "fingerprint": "7500676b6f7f8adc8de9229dd619cd3acf4c6ff4f62819c2114624926c9c26cc",
       "source": {
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 307,
+          "line": 323,
           "column": 1
         },
         "end": {
-          "line": 324,
+          "line": 340,
           "column": 52
+        }
+      }
+    },
+    {
+      "name": "Swf.Kernel.commit_outside_keeps_history",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Kernel.commit"
+      ],
+      "specifications": [],
+      "statement": "∀ (l : Swf.Kernel.Ledger) (layout keyed : Bool),\n  have r := Swf.Kernel.commit l (Swf.Kernel.Change.commands layout keyed false);\n  r.next.undo = l.undo ∧\n    r.next.redo = l.redo ∧ r.push = false ∧ r.dropOldest = false ∧ r.clearUndo = false ∧ r.clearRedo = false",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "9f22df14bb89ad5861a344e0928734f655890c931d3c47e8a56b16c2e375fa51",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Kernel.lean",
+        "start": {
+          "line": 305,
+          "column": 1
+        },
+        "end": {
+          "line": 312,
+          "column": 16
         }
       }
     },
@@ -11857,11 +11889,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 254,
+          "line": 261,
           "column": 1
         },
         "end": {
-          "line": 256,
+          "line": 263,
           "column": 18
         }
       }
@@ -11889,11 +11921,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 239,
+          "line": 246,
           "column": 1
         },
         "end": {
-          "line": 248,
+          "line": 255,
           "column": 26
         }
       }
@@ -11923,11 +11955,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 230,
+          "line": 237,
           "column": 1
         },
         "end": {
-          "line": 237,
+          "line": 244,
           "column": 40
         }
       }
@@ -11954,11 +11986,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 264,
+          "line": 271,
           "column": 1
         },
         "end": {
-          "line": 274,
+          "line": 281,
           "column": 66
         }
       }
@@ -11985,11 +12017,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 219,
+          "line": 226,
           "column": 1
         },
         "end": {
-          "line": 223,
+          "line": 230,
           "column": 26
         }
       }
@@ -12016,11 +12048,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 258,
+          "line": 265,
           "column": 1
         },
         "end": {
-          "line": 262,
+          "line": 269,
           "column": 17
         }
       }
@@ -12049,11 +12081,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 341,
+          "line": 357,
           "column": 1
         },
         "end": {
-          "line": 353,
+          "line": 369,
           "column": 35
         }
       }
@@ -16528,11 +16560,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 209,
+          "line": 216,
           "column": 1
         },
         "end": {
-          "line": 211,
+          "line": 218,
           "column": 81
         }
       }
@@ -16558,7 +16590,8 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Kernel.commit_bounded",
         "Swf.Kernel.commit_fresh_forgets",
         "Swf.Kernel.commit_history",
-        "Swf.Kernel.commit_mirrors_records"
+        "Swf.Kernel.commit_mirrors_records",
+        "Swf.Kernel.commit_outside_keeps_history"
       ],
       "assumptions": [],
       "facilities": [],
@@ -16567,11 +16600,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 144,
+          "line": 148,
           "column": 1
         },
         "end": {
-          "line": 172,
+          "line": 179,
           "column": 25
         }
       }
@@ -16597,11 +16630,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 250,
+          "line": 257,
           "column": 1
         },
         "end": {
-          "line": 252,
+          "line": 259,
           "column": 53
         }
       }
@@ -16763,11 +16796,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Kernel.lean",
         "start": {
-          "line": 193,
+          "line": 200,
           "column": 1
         },
         "end": {
-          "line": 207,
+          "line": 214,
           "column": 97
         }
       }
@@ -18089,7 +18122,7 @@ export const leanTypes = Object.freeze({
   "Swf.Kernel.Lifecycle": Object.freeze({ fingerprint: "2c835e6526aff4101d4bbb4b9d142f054824f1bdb476b84b0b62f4aacbd3d96a", type: lifecycleType }),
   "Swf.Kernel.Ledger": Object.freeze({ fingerprint: "c220d887d23ae5ca11e8e818db6a2bfc08e2400ee159795866f856e91978e3b7", type: ledgerType }),
   "Swf.Kernel.Direction": Object.freeze({ fingerprint: "17f21a59b3409ae5cc98ff66c27a7bf7d3bf29a8a9ce98aafed6304be9d63e4d", type: directionType }),
-  "Swf.Kernel.Change": Object.freeze({ fingerprint: "efe925298e0a7acf3e4e0a57d7dff4c219e8f291dfe53e235f5643cdb263934b", type: changeType }),
+  "Swf.Kernel.Change": Object.freeze({ fingerprint: "ae8d516399327bc057a5e186e80d9b1105b81c6efc0de2d000968d934fa5ab1f", type: changeType }),
   "Swf.Kernel.Commit": Object.freeze({ fingerprint: "c760a35ee9b26b5d2de078aae30dfa9d334b7993a733a608c376c324c35641ab", type: commitType }),
   "Swf.Kernel.TxRequest": Object.freeze({ fingerprint: "1c312f9c47cd212e5311f1a0393682a732340d0bad50b957efb53f7c7ffdf1a9", type: txRequestType }),
   "Swf.Kernel.TxGate": Object.freeze({ fingerprint: "5c5785c6e4e9e146c13696dd7cbde448a35f15d669c395f9c81a50e6bf0fb90d", type: txGateType }),

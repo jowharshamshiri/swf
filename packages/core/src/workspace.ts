@@ -118,8 +118,8 @@ export interface TxOptions {
    * Repeating a committed transaction with the same key and commands returns the first result
    * without applying it again. Reusing a key for different commands is rejected.
    *
-   * A non-blank string. The commands, `expectedRevision`, `source` and `previewId` must all match
-   * for a replay, which is marked `replayed`, applies nothing and sends no event; any difference
+   * A non-blank string. The commands, `expectedRevision`, `source`, `previewId` and `history` must
+   * all match for a replay, which is marked `replayed`, applies nothing and sends no event; any difference
    * is rejected with `INVALID_INPUT` at `options.idempotencyKey`. Only committed transactions are
    * remembered, the most recent `idempotencyCapacity` keys of them.
    */
@@ -142,7 +142,18 @@ export interface TxOptions {
    * `commit-rejected`).
    */
   readonly previewId?: string;
+  /**
+   * Whether the commit goes in the history: `record` (the default) records a change to the layout
+   * for undo, as a reader's change; `outside` keeps the host's own change out of it, so no undo
+   * takes it back and what could be redone still can. An undo or redo whose transaction such a
+   * change has since touched is refused with `CONFLICT`. Not given to a restore, whose `history`
+   * is its own ({@link RestoreOptions.history}).
+   */
+  readonly history?: 'record' | 'outside';
 }
+
+/** What a transaction may do to the history. */
+const TX_HISTORY = Object.freeze(['record', 'outside'] as const);
 
 /** A transaction that committed. The result is frozen. */
 export interface TxCommitted {
@@ -1067,8 +1078,10 @@ class WorkspaceImpl implements Workspace {
       return this.#reject(transactionId, error, null);
     }
     let options: CheckedTxOptions;
+    let history: (typeof TX_HISTORY)[number];
     try {
       options = checkTxOptions(rawOptions);
+      history = checkTxHistory(rawOptions);
     } catch (error) {
       return this.#reject(transactionId, error, {
         source: 'host',
@@ -1112,7 +1125,7 @@ class WorkspaceImpl implements Workspace {
       return outcome;
     };
     const key = this.#ready() ? options.idempotencyKey : null;
-    const fingerprint = key === null ? null : fingerprintOf(commands, options);
+    const fingerprint = key === null ? null : fingerprintOf(commands, options, history);
     const known = key === null ? undefined : this.#idempotency.get(key);
     const gate = models.gate(this.#ledger, {
       known: known === undefined ? null : known.fingerprint === fingerprint,
@@ -1166,6 +1179,7 @@ class WorkspaceImpl implements Workspace {
       kind: 'commands',
       layout: layoutChanged(this.#state, outcome),
       keyed: key !== null,
+      recorded: history === 'record',
     });
     const result = this.#commit(outcome, meta, durationMs, decision, {
       idempotencyKey: options.idempotencyKey,
@@ -2114,7 +2128,27 @@ interface CheckedTxOptions {
   readonly previewId: string | null;
 }
 
-const TX_OPTION_KEYS = ['expectedRevision', 'idempotencyKey', 'source', 'causeId', 'previewId'];
+const TX_OPTION_KEYS = [
+  'expectedRevision',
+  'idempotencyKey',
+  'source',
+  'causeId',
+  'previewId',
+  'history',
+];
+
+/** What a transaction's options ask of the history: `record` unless they say otherwise. */
+function checkTxHistory(raw: unknown): (typeof TX_HISTORY)[number] {
+  const value = (raw as { history?: unknown }).history ?? 'record';
+  if (!(TX_HISTORY as readonly unknown[]).includes(value)) {
+    throw new RejectionSignal(
+      'INVALID_INPUT',
+      `options.history must be one of ${TX_HISTORY.join(', ')} (got ${describe(value)})`,
+      { path: 'options.history' },
+    );
+  }
+  return value as (typeof TX_HISTORY)[number];
+}
 
 /** What a restore's options ask of the history: `record` unless they say otherwise. */
 function checkRestoreHistory(raw: unknown): (typeof RESTORE_HISTORY)[number] {
@@ -2356,13 +2390,18 @@ function commandTypesOf(commands: unknown): readonly OperationType[] {
 }
 
 /** A canonical rendering of a request, for recognizing a repeated idempotency key. */
-function fingerprintOf(commands: unknown, options: CheckedTxOptions): string {
+function fingerprintOf(
+  commands: unknown,
+  options: CheckedTxOptions,
+  history: (typeof TX_HISTORY)[number],
+): string {
   return JSON.stringify(
     {
       commands,
       expectedRevision: options.expectedRevision,
       source: options.source,
       previewId: options.previewId,
+      history,
     },
     (_key, value: unknown) =>
       typeof value === 'object' && value !== null && !Array.isArray(value)

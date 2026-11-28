@@ -217,6 +217,50 @@ describe('undo and redo', () => {
     expect(ws.canRedo()).toBe(false);
   });
 
+  it("keeps the host's own change outside the history: no undo takes it back, what could be redone still can, and an undo it has touched since is refused", () => {
+    const ws = makeWorkspace();
+    // The host stands its group and a window in it, outside the history; the reader moves it.
+    committed(
+      ws.transaction(
+        [
+          { type: 'node.create', node: { id: 'room', kind: 'group', bounds: [40, 40, 40] } },
+          window('a', { parentId: 'room' }),
+        ],
+        { history: 'outside' },
+      ),
+    );
+    expect(ws.canUndo()).toBe(false);
+    const placed = ws.getState().nodes.get('a');
+    committed(ws.dispatch({ type: 'node.patch', id: 'a', transform: at([2, 0, -3]) }));
+    // The host stands another window: the reader's undo takes back the move, never the host's.
+    committed(ws.dispatch(window('b', { parentId: 'room' }), { history: 'outside' }));
+    expect(ws.history().map((h) => h.revision)).toEqual([2]);
+    committed(ws.undo());
+    expect(ws.getState().nodes.get('a')?.transform).toEqual(placed?.transform);
+    expect(ws.getState().nodes.has('b')).toBe(true);
+    expect(ws.canUndo()).toBe(false);
+    // What could be redone still can after another change of the host's.
+    committed(ws.dispatch({ type: 'node.patch', id: 'b', label: 'B' }, { history: 'outside' }));
+    expect(ws.canRedo()).toBe(true);
+    committed(ws.redo());
+    expect(ws.getState().nodes.get('a')?.transform.position).toEqual([2, 0, -3]);
+    // The host then changes a outside the history: undoing the move would put back what the host
+    // changed since, so it is refused, and the history is left as it was.
+    committed(ws.dispatch({ type: 'node.patch', id: 'a', label: 'A' }, { history: 'outside' }));
+    const history = ws.history();
+    expect(rejected(ws.undo()).error.code).toBe('CONFLICT');
+    expect(ws.history()).toEqual(history);
+    // Asked for something else, it is refused naming the option; a replay must ask the same.
+    expect(
+      rejected(ws.dispatch(window('c'), { history: 'never' } as unknown as { history: 'outside' }))
+        .error.path,
+    ).toBe('options.history');
+    committed(ws.dispatch(window('d'), { idempotencyKey: 'd' }));
+    expect(
+      rejected(ws.dispatch(window('d'), { idempotencyKey: 'd', history: 'outside' })).error.path,
+    ).toBe('options.idempotencyKey');
+  });
+
   it('keeps at most undoCapacity transactions, and none with capacity 0', () => {
     const bounded = makeWorkspace({ undoCapacity: 2 });
     for (const id of ['a', 'b', 'c']) {

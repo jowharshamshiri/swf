@@ -7,17 +7,17 @@
     }
   },
   "@swf/models": {
-    "budget": 67584,
+    "budget": 67840,
     "recorded": {
-      "minified": 410943,
-      "gzip": 67543
+      "minified": 411773,
+      "gzip": 67661
     }
   },
   "@swf/core": {
     "budget": 24576,
     "recorded": {
-      "minified": 83217,
-      "gzip": 23186
+      "minified": 83499,
+      "gzip": 23238
     }
   },
   "@swf/surfaces": {
@@ -30,8 +30,8 @@
   "@swf/presentation": {
     "budget": 15616,
     "recorded": {
-      "minified": 49197,
-      "gzip": 15542
+      "minified": 49367,
+      "gzip": 15614
     }
   },
   "@swf/projections": {
@@ -86,8 +86,8 @@
   "@swf/navigation": {
     "budget": 29440,
     "recorded": {
-      "minified": 83835,
-      "gzip": 27615
+      "minified": 84451,
+      "gzip": 27782
     }
   },
   "@swf/benchmark": {
@@ -100,8 +100,8 @@
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 144939,
-      "gzip": 37295
+      "minified": 145151,
+      "gzip": 37375
     }
   }
 }
