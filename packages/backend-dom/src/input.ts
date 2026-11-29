@@ -127,6 +127,12 @@ const RESIZE_CURSORS: Readonly<Record<ResizeEdge, string>> = Object.freeze({
 const LINE_PX = 16;
 
 /**
+ * What the page shows above everything else, in its top layer: an open popover, a modal dialog,
+ * an element in fullscreen.
+ */
+const TOP_LAYER = ':popover-open, :modal, :fullscreen';
+
+/**
  * Connects a view's DOM to the interaction router. It listens on the view's root in the capture
  * phase and offers every pointer, wheel and key event as an intent. When the framework consumes
  * one, the event stops there (so content does not act on it too) and a pressed pointer is
@@ -259,8 +265,19 @@ export function createDomInput(options: DomInputOptions): DomInput {
        * without the pointer moving.
        */
       let over: PointerIntent | null = null;
-      const pointer = (phase: PointerPhase) => (event: Event) => {
-        const e = event as PointerEvent;
+      /**
+       * Whether an event's target is in what content shows above the view: an open popover, a
+       * modal dialog or a fullscreen element inside the root — a menu opened from a window's row,
+       * a dialog it asks in. Its events reach the root's listeners, being content's, but the view
+       * is not under the pointer there, wherever the view's own picking would put the point: a
+       * press, a wheel or a hover over it is its own, and the pointer moving onto it has left the
+       * view.
+       */
+      const aboveTheView = (target: EventTarget | null) => {
+        const top = target instanceof Element ? target.closest(TOP_LAYER) : null;
+        return top !== null && top !== root && root.contains(top);
+      };
+      const sample = (phase: PointerPhase, e: PointerEvent): DispatchResult => {
         // The browser may deliver the first sample under a lock (its own motion to where it holds
         // the pointer) before it says the lock took hold: the lock is told first, so that sample
         // is the first under it.
@@ -290,7 +307,17 @@ export function createDomInput(options: DomInputOptions): DomInput {
         if (phase === 'down' && result.consumed && !root.hasPointerCapture(e.pointerId)) {
           root.setPointerCapture(e.pointerId);
         }
-        settle(event, result);
+        return result;
+      };
+      const pointer = (phase: PointerPhase) => (event: Event) => {
+        const e = event as PointerEvent;
+        if (aboveTheView(e.target)) {
+          if (over !== null) {
+            sample('leave', e);
+          }
+          return;
+        }
+        settle(event, sample(phase, e));
       };
       const lost = (event: Event) => {
         const e = event as PointerEvent;
@@ -334,6 +361,9 @@ export function createDomInput(options: DomInputOptions): DomInput {
       };
       const wheel = (event: Event) => {
         const e = event as WheelEvent;
+        if (aboveTheView(e.target)) {
+          return;
+        }
         const { x, y } = position(e);
         const unit =
           e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? root.getBoundingClientRect().height : 1;

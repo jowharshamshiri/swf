@@ -191,7 +191,9 @@ const stopInput = router.registerInputAdapter(
 The router's built-in policies drag windows by their frames, turn the camera by the background,
 resize by the edges, and act on the keyboard
 ([Interaction](../../README.md#interaction)). Input over live content stays with the content
-unless the takeover modifier (Alt) is held. Every gesture is also a command, dispatched as an
+unless the takeover modifier (Alt) is held, and what content shows in the page's top layer (its
+open popovers, modal dialogs and fullscreen elements) keeps all of its input, over a window or
+over the room. Every gesture is also a command, dispatched as an
 intent (`router.dispatch({ kind: 'command', command: 'node.move', args: { viewportId: 'main-view', right: 0.2 }, deviceId: 'menu', timestamp: performance.now() })`),
 so a host's own controls, menus and assistive technology can do what the pointer does.
 

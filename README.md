@@ -376,6 +376,13 @@ local point, UV and region: `content`, `chrome`, `resize-handle`, `background` o
 Surface ID. A surface shown only as a proxy is marked so, with focus and activation offered in
 place of direct input.
 
+What content shows above the view, an open popover, a modal dialog or an element in fullscreen,
+is above it wherever it floats, over a window or over the room: the DOM input (`createDomInput`)
+gives the router none of the presses, wheels or hovers on it, and the pointer moving onto it has
+left the view. Content shows its menus and dialogs there, in the page's top layer: a box placed
+with `position: fixed` inside a window is placed against the window's transform and cut off by
+the view.
+
 Presses on content stay with the content unless a takeover takes them (`Swf.Gesture.takesOver`):
 the host's takeover control (`setTakeover(true)`), or the takeover modifier, Alt by default, held
 over content that does not keep it. Content that uses Alt and a press itself, a terminal or an

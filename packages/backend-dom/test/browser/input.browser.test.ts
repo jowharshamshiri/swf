@@ -95,6 +95,76 @@ describe('native input stays native (FR-053, FR-110, SEC-014)', () => {
   });
 });
 
+/** What the last hover said a press would do, null once the pointer left the view. */
+const lastHover = (s: Stage) =>
+  s.events.filter((e) => e.type === 'pointer.hovered').at(-1) as
+    { readonly shows: string | null } | undefined;
+
+describe('what content shows above the view (FR-053, FR-110)', () => {
+  it('leaves an open popover and a modal dialog of content’s to themselves where they float over the room, and the pointer over one has left the view', async () => {
+    current = await stage([framed]);
+    const view = current.views.get('v');
+    const live = current.lives.get('key-a');
+    if (view === undefined || live === undefined) {
+      throw new Error('no view');
+    }
+    // A corner of the view far from the window: only the room is under it.
+    const box = view.root.getBoundingClientRect();
+    const [x, y] = [box.left + 40, box.top + 40];
+    expect(live.element.contains(document.elementFromPoint(x, y))).toBe(false);
+    for (const kind of ['popover', 'dialog'] as const) {
+      // Content's, opened from inside the window — as a menu opens from a row — and floated in
+      // the page's top layer over the corner.
+      const above = document.createElement(kind === 'dialog' ? 'dialog' : 'div');
+      if (kind === 'popover') {
+        above.setAttribute('popover', 'manual');
+      }
+      above.style.cssText = `position: fixed; inset: auto; margin: 0; padding: 0; left: ${x - 20}px; top: ${y - 20}px; width: 80px; height: 80px; overflow: auto;`;
+      const inside = document.createElement('button');
+      inside.textContent = 'In it';
+      inside.style.cssText = 'display: block; width: 100%; height: 240px;';
+      const received: { type: string; prevented: boolean }[] = [];
+      for (const type of ['pointerdown', 'pointerup', 'click', 'wheel']) {
+        inside.addEventListener(type, (e) => {
+          // Seen after the framework's own listener, so whether it was taken shows here.
+          queueMicrotask(() => received.push({ type: e.type, prevented: e.defaultPrevented }));
+        });
+      }
+      above.append(inside);
+      live.element.append(above);
+      // The room hovered before it shows; moved onto it once it shows, the pointer has left the view.
+      await commands.mouse('move', x + 2, y + 2);
+      expect(lastHover(current)?.shows, `${kind}: the room was hovered`).not.toBeNull();
+      if (above instanceof HTMLDialogElement) {
+        above.showModal();
+      } else {
+        above.showPopover();
+      }
+      expect(document.elementFromPoint(x, y), kind).toBe(inside);
+      const before = current.ws.getState();
+      await commands.mouse('move', x, y);
+      expect(lastHover(current)?.shows, `${kind}: over it, the view is left`).toBeNull();
+      await commands.mouse('down', x, y);
+      await commands.mouse('up', x, y);
+      await commands.wheel(x, y, 0, 120);
+      await expect
+        .poll(() => received.map((r) => r.type), { message: kind })
+        .toEqual(['pointerdown', 'pointerup', 'click', 'wheel']);
+      expect(
+        received.every((r) => !r.prevented),
+        `${kind}: nothing taken`,
+      ).toBe(true);
+      await expect
+        .poll(() => above.scrollTop, { message: `${kind}: the wheel scrolls what it is over` })
+        .toBeGreaterThan(0);
+      expect(story(current), kind).toEqual([]);
+      expect(current.router.captures(), kind).toEqual([]);
+      expect(current.ws.getState(), kind).toBe(before);
+      above.remove();
+    }
+  });
+});
+
 describe('chrome on its own layers (FR-054, FR-089)', () => {
   it('draws frame and title without taking input, and handles that take it', async () => {
     current = await stage([framed]);
