@@ -153,10 +153,16 @@ export function windowCard(input: CardInput): WindowCard {
  */
 export type PointerPrecision = 'fine' | 'coarse';
 
-/** The sizes of a window's handles for one pointer precision, in CSS pixels. */
+/**
+ * The sizes of a window's handles for one pointer precision, in CSS pixels of the screen: they are
+ * the pointer's, not the window's, so they keep their size whatever the card's scale.
+ */
 export interface HandleSizes {
-  /** The title bar's height a press counts in, from the card's top edge up. */
-  readonly titleBar: number;
+  /**
+   * How far above the title bar as drawn a press still counts on it: the pointer's reach past the
+   * bar, nothing for a pointer as precise as the bar is drawn.
+   */
+  readonly barReach: number;
   /** How far outside the window's outline its resize band reaches. */
   readonly outside: number;
   /** How far inside the window's outline its resize band reaches, at its sides and bottom. */
@@ -167,39 +173,56 @@ export interface HandleSizes {
 
 /**
  * A window's handles: the title bar across the top of its card, drawn {@link TITLE_BAR_HEIGHT}
- * pixels high whatever the card's scale, where a press selects the window, a drag moves it and a
- * double press focuses it; and the resize band round its outline (its card with its title bar),
- * reaching `outside` beyond it and `inside` within it at the sides and bottom, never into the title
- * bar, with larger zones at the corners. A press counts on the title bar over `titleBar` pixels,
- * more than it is drawn for a coarse pointer, reaching up into the space above it. Sizes follow
- * WCAG 2.5.8's 24 CSS pixels for a fine pointer, and the 44 pixels of touch norms for a coarse one.
+ * pixels high at the card's scale, where a press selects the window, a drag moves it and a double
+ * press focuses it; and the resize band round its outline (its card with its title bar), reaching
+ * `outside` beyond it and `inside` within it at the sides and bottom, never into the title bar,
+ * with larger zones at the corners. A press counts on the title bar as it is drawn and, for a
+ * coarse pointer, `barReach` pixels above it, so a finger's press on a window drawn at its own size
+ * counts over 44 pixels, the size of touch norms; the band's sizes are a mouse's and a finger's.
+ * A window drawn so far off that its bar is smaller than a pointer is reached from the views that
+ * list windows, or from the keyboard.
  */
 export const WINDOW_HANDLES: Readonly<Record<PointerPrecision, HandleSizes>> = Object.freeze({
-  fine: Object.freeze({ titleBar: 24, outside: 8, inside: 4, corner: 20 }),
-  coarse: Object.freeze({ titleBar: 44, outside: 16, inside: 6, corner: 34 }),
+  fine: Object.freeze({ barReach: 0, outside: 8, inside: 4, corner: 20 }),
+  coarse: Object.freeze({ barReach: 20, outside: 16, inside: 6, corner: 34 }),
 });
 
-/** The height a window's title bar is drawn at, in CSS pixels, whatever the card's scale. */
+/**
+ * The height a window's title bar is drawn at on a card of scale 1, in CSS pixels: a card draws
+ * it at its own scale, as it draws the rest of its window.
+ */
 export const TITLE_BAR_HEIGHT = 24;
 
 /**
- * A window's title bar on a view, for a card drawn at `card` as `representation`: the bar across
- * the top of the card, `height` pixels high above it (by default as drawn); a window shown by its
- * label alone has the label's card as its title bar.
+ * Where a window's card is drawn on a view, as its handles are laid out by it: its rectangle, how
+ * its window is represented, and its scale. A projected fragment (`ProjectedFragment`) is one.
  */
-export function titleBarOf(
-  card: ScreenRect,
-  representation: Representation,
-  height: number = TITLE_BAR_HEIGHT,
-): ScreenRect {
-  const [x, y, w] = card;
-  return representation === 'label' ? card : [x, y - height, w, height];
+export interface CardPlace {
+  /** The card's rectangle on the view. */
+  readonly card: ScreenRect;
+  /** How the card's window is represented. */
+  readonly representation: Representation;
+  /** The card's scale, which its title bar is drawn at; finite and above zero. */
+  readonly scale: number;
+}
+
+/**
+ * A window's title bar on a view, for its card drawn at `place`: the bar across the top of the
+ * card, {@link TITLE_BAR_HEIGHT} pixels high at the card's scale, reaching `reach` pixels more above
+ * it (none by default: the bar as drawn); a window shown by its label alone has the label's card as
+ * its title bar.
+ */
+export function titleBarOf(place: CardPlace, reach = 0): ScreenRect {
+  const [x, y, w] = place.card;
+  const height = TITLE_BAR_HEIGHT * place.scale + reach;
+  return place.representation === 'label' ? place.card : [x, y - height, w, height];
 }
 
 /** A window's outline on a view: its card with its title bar as drawn. */
-export function outlineOf(card: ScreenRect, representation: Representation): ScreenRect {
-  const [x, y, w, h] = card;
-  return representation === 'label' ? card : [x, y - TITLE_BAR_HEIGHT, w, h + TITLE_BAR_HEIGHT];
+export function outlineOf(place: CardPlace): ScreenRect {
+  const [x, y, w, h] = place.card;
+  const bar = TITLE_BAR_HEIGHT * place.scale;
+  return place.representation === 'label' ? place.card : [x, y - bar, w, h + bar];
 }
 
 /** The edge or corner of a window's resize band, by compass point: `n` its top, `e` its right. */
@@ -214,14 +237,13 @@ export type ResizeEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
  * has a square zone `corner` pixels on a side, which is that corner's wherever the point lies in it.
  */
 export function bandEdgeAt(
-  card: ScreenRect,
-  representation: Representation,
+  place: CardPlace,
   precision: PointerPrecision,
   px: number,
   py: number,
 ): ResizeEdge | null {
-  const { outside, inside, corner } = bandSizes(representation, precision);
-  const [left, top, right, bottom] = outerBox(card, representation, precision);
+  const { outside, inside, corner } = bandSizes(place.representation, precision);
+  const [left, top, right, bottom] = outerBox(place, precision);
   if (px < left || px > right || py < top || py > bottom) {
     return null;
   }
@@ -254,12 +276,12 @@ function bandSizes(representation: Representation, precision: PointerPrecision):
  * with its title bar, as a press counts it for this precision) grown by the band's `outside`.
  */
 function outerBox(
-  card: ScreenRect,
-  representation: Representation,
+  place: CardPlace,
   precision: PointerPrecision,
 ): readonly [number, number, number, number] {
-  const { outside, titleBar } = WINDOW_HANDLES[precision];
-  const bar = titleBarOf(card, representation, titleBar);
+  const { outside, barReach } = WINDOW_HANDLES[precision];
+  const { card } = place;
+  const bar = titleBarOf(place, barReach);
   return [
     card[0] - outside,
     Math.min(bar[1], card[1]) - outside,
@@ -274,13 +296,12 @@ function outerBox(
  * its handles out by it.
  */
 export function bandZones(
-  card: ScreenRect,
-  representation: Representation,
+  place: CardPlace,
   precision: PointerPrecision,
 ): Readonly<Record<ResizeEdge, ScreenRect>> {
-  const { outside, inside, corner } = bandSizes(representation, precision);
-  const [l, t, r, b] = outerBox(card, representation, precision);
-  const [x, y] = card;
+  const { outside, inside, corner } = bandSizes(place.representation, precision);
+  const [l, t, r, b] = outerBox(place, precision);
+  const [x, y] = place.card;
   const at = (left: number, top: number, width: number, height: number): ScreenRect => [
     left - x,
     top - y,

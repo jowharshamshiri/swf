@@ -1,6 +1,6 @@
 import type { Browser } from 'playwright';
 import { chromium } from 'playwright';
-import { CARD_PIXELS_PER_UNIT, cardScale } from '@swf/presentation';
+import { CARD_PIXELS_PER_UNIT, cardScale, TITLE_BAR_HEIGHT } from '@swf/presentation';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from '../browser-host/serve.mjs';
 
@@ -69,7 +69,8 @@ it('draws each window as a flat card in the room, and moves one dragged by its t
     });
   // A window 3 units out in a view 120° across, drawn in full: its own size at the cards' pixels
   // a unit, times the scale for that distance and field of view.
-  const unit = CARD_PIXELS_PER_UNIT * cardScale('full', 3, 120, false);
+  const scale = cardScale('full', 3, 120, false);
+  const unit = CARD_PIXELS_PER_UNIT * scale;
   for (const [id, heading] of [
     ['notes', -25],
     ['tips', 25],
@@ -91,9 +92,10 @@ it('draws each window as a flat card in the room, and moves one dragged by its t
       card.width,
       card.height,
     ]);
-    // The window's title bar across the top of its card, 24 px high, named for it.
+    // The window's title bar across the top of its card, at the card's scale, named for it.
     const bar = await box(`[data-swf-title-bar="${id}-window"]`);
-    expect([bar.x, bar.width, bar.height]).toEqual([card.x, card.width, 24]);
+    expect([bar.x, bar.width]).toEqual([card.x, card.width]);
+    expect(bar.height).toBeCloseTo(TITLE_BAR_HEIGHT * scale, 1);
     expect(bar.y + bar.height).toBeCloseTo(card.y, 1);
     expect(await page.locator(`[data-swf-title-bar="${id}-window"]`).textContent()).toBe(
       id === 'notes' ? 'Notes' : 'Tips',

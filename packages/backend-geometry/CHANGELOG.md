@@ -14,18 +14,20 @@ each card (`WindowFrame.card`), and `windowFrames(frame)` takes no projection mo
 needed only for the indicators of windows out of view.
 
 Each window drawn with a card has its title bar drawn across the top of its card at every place the
-card is drawn, in a layer over every card (`overlay:bars`), named for the window and cut short with
-an ellipsis where the bar is narrow, in the host's colours (`titleBars`) or the inks. Frames are
-drawn round each card and its bar (`WindowFrame.cards`, every place the card is drawn), and
-floating names are written only for windows shown by their label alone, measured with the font set
-once a frame.
+card is drawn, at the card's scale (`WindowFrame.scale`), named for the window at that scale and
+cut short with an ellipsis where the bar is narrow, in the host's colours (`titleBars`) or the
+inks. Frames are drawn round each card and its bar (`WindowFrame.cards`, every place the card is
+drawn). The bar and the frame are the window's chrome (`chrome:<node>`), stacked right after its
+last fragment, and each window's card is filled in the `ground` ink under its surfaces
+(`ground:<node>`), stacked right before its first fragment, which a drawn layer names in its
+`before`: everything of a window lies at its depth, so a nearer window covers every part of a
+farther one. Floating names are written only for windows shown by their label alone, and every
+name is measured with the font set once a frame.
 
 `hover` edges the frame and title bar of the window a press would take in the `selected` ink, or
 draws the edge of its band hovered.
 
-A window in front (the one focus shows) is drawn over every other window's title bar, the others'
-bars stacked under its cards and its own in a layer of its own over everything
-(`overlay:front-bars`).
+A window in front (the one focus shows) is drawn over every other window, all of it.
 
 The view's root clips what lies past it and is never scrolled (`overflow: clip`): the page bringing
 live content laid over the canvas into view scrolled it away from where the camera had it.

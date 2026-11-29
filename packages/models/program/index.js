@@ -9258,11 +9258,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 409,
+          "line": 410,
           "column": 1
         },
         "end": {
-          "line": 429,
+          "line": 430,
           "column": 33
         }
       }
@@ -9286,16 +9286,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "347b4e765bb73aa015dcdb5d40e57457154c6325a4104d039fc645106c998d37",
+      "fingerprint": "70da9ad4e01f98a34ec8252b725216b6141bbbd69811d9ad2aeece60b1bfb99c",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 474,
+          "line": 484,
           "column": 1
         },
         "end": {
-          "line": 490,
+          "line": 500,
           "column": 18
         }
       }
@@ -9319,16 +9319,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "885d748e551f51142a92aa6727086e7a526743ea28493e3333f7d2eaa8b351dc",
+      "fingerprint": "f6c56c7a10b9bcfce29ae0aba64511f039d903235dd7bde6a5e95ac199d98452",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 645,
+          "line": 656,
           "column": 1
         },
         "end": {
-          "line": 668,
+          "line": 679,
           "column": 14
         }
       }
@@ -9373,7 +9373,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Arbitration.pickOrder"
       ],
       "specifications": [],
-      "statement": "∀ (hits : Array Swf.Arbitration.Hit) (tolerance : Float) (po : Swf.Arbitration.PickOrder),\n  Swf.Arbitration.pickOrder hits tolerance = Swf.Arbitration.PickOutcome.ordered po →\n    ∀ (k : Nat),\n      k < po.order.length →\n        (po.occluded[k]! = true ↔\n          hits[po.order[k]!]!.region ≠ Swf.Arbitration.HitRegion.titleBar ∧\n            hits[po.order[k]!]!.front = false ∧\n              ∃ j,\n                j ∈ List.filter (Swf.Arbitration.keeps hits) (List.range hits.size) ∧\n                  j ≠ po.order[k]! ∧\n                    hits[j]!.occluding = true ∧\n                      hits[j]!.reach = false ∧\n                        Swf.Order.floatKey (hits[j]!.distance + tolerance) <\n                          Swf.Order.floatKey hits[po.order[k]!]!.distance)",
+      "statement": "∀ (hits : Array Swf.Arbitration.Hit) (tolerance : Float) (po : Swf.Arbitration.PickOrder),\n  Swf.Arbitration.pickOrder hits tolerance = Swf.Arbitration.PickOutcome.ordered po →\n    ∀ (k : Nat),\n      k < po.order.length →\n        (po.occluded[k]! = true ↔\n          hits[po.order[k]!]!.front = false ∧\n            ∃ j,\n              j ∈ List.filter (Swf.Arbitration.keeps hits) (List.range hits.size) ∧\n                j ≠ po.order[k]! ∧\n                  hits[j]!.occluding = true ∧\n                    hits[j]!.reach = false ∧\n                      Swf.Order.floatKey (hits[j]!.distance + tolerance) <\n                        Swf.Order.floatKey hits[po.order[k]!]!.distance)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -9385,16 +9385,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "2068dd78ab637ac33f063d546984658c5dc09dd2b5daa53e9a1b33cc054a8e27",
+      "fingerprint": "e824fa858bef6d30d98b4cb5054009effab5c29fb317394f8cf3457e4fec1e7d",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 608,
+          "line": 618,
           "column": 1
         },
         "end": {
-          "line": 619,
+          "line": 630,
           "column": 47
         }
       }
@@ -9418,16 +9418,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fe048a0a07dd6c653c3c3fb4520e76725ff7f7d2c0e7503c554fe7239c1000c8",
+      "fingerprint": "03f3bc6e8c2ecf6c097d05ad2a593bb096357fc3417e5cc9d44a2e7183d53b36",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 590,
+          "line": 600,
           "column": 1
         },
         "end": {
-          "line": 596,
+          "line": 606,
           "column": 38
         }
       }
@@ -9451,16 +9451,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "ba54bf8ded07f4290bf2b7a779acdd1ec216c0813356fb4e297e87d357d044f0",
+      "fingerprint": "3cc04b0402503737e45541b83b86283a52a83054cc8cba49687ef276294445e2",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 621,
+          "line": 632,
           "column": 1
         },
         "end": {
-          "line": 643,
+          "line": 654,
           "column": 26
         }
       }
@@ -9484,16 +9484,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "842eaf9a960ae369b5eacfd7d0ce03f391282bbd83249c031db55c44827c45ab",
+      "fingerprint": "cf84e4d47c7465439f936a63c28403c99bb7648916d9fb01472496853162af0b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 492,
+          "line": 502,
           "column": 1
         },
         "end": {
-          "line": 509,
+          "line": 519,
           "column": 18
         }
       }
@@ -9517,16 +9517,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "22b82890097946b67a1b14481a3e18bc12fc95be81e9f81c174ff48445e8fa05",
+      "fingerprint": "b0641f674f47a8c3ab9007633dfe5efdc223783c0318d96271071bbbd0a2cb52",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 511,
+          "line": 521,
           "column": 1
         },
         "end": {
-          "line": 523,
+          "line": 533,
           "column": 30
         }
       }
@@ -9583,50 +9583,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "66410ea6a73d1d799e14fff7b3fba6c059830c6d622878b0f2fa9dd1302c76f9",
+      "fingerprint": "1463fd6b97c6a7cfa54ed7053491a2fadc6e4a09251d904e35663c0ff5d3c454",
       "source": {
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 598,
+          "line": 608,
           "column": 1
         },
         "end": {
-          "line": 606,
+          "line": 616,
           "column": 59
-        }
-      }
-    },
-    {
-      "name": "Swf.Arbitration.titleBar_before",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.Arbitration.hitKey"
-      ],
-      "specifications": [],
-      "statement": "∀ (hits : Array Swf.Arbitration.Hit) (kept : List Nat) (tolerance : Float) (i j : Nat),\n  hits[i]!.region = Swf.Arbitration.HitRegion.titleBar →\n    hits[i]!.front = false →\n      hits[i]!.reach = false →\n        hits[j]!.region ≠ Swf.Arbitration.HitRegion.titleBar →\n          hits[j]!.front = false →\n            Swf.Order.floatKey hits[i]!.priority = Swf.Order.floatKey hits[j]!.priority →\n              Swf.Arbitration.keyLe (Swf.Arbitration.hitKey hits kept tolerance i)\n                  (Swf.Arbitration.hitKey hits kept tolerance j) =\n                true",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "d2de0d048c9fca2f8be460a6a737429a67aeceeff25d2f9f8f01cb8c56b94da8",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/Arbitration.lean",
-        "start": {
-          "line": 454,
-          "column": 1
-        },
-        "end": {
-          "line": 472,
-          "column": 18
         }
       }
     },
@@ -9653,12 +9620,78 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 525,
+          "line": 535,
           "column": 1
         },
         "end": {
-          "line": 536,
+          "line": 546,
           "column": 31
+        }
+      }
+    },
+    {
+      "name": "Swf.Arbitration.titleBar_hidden_by_nearer",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Arbitration.occludedAt"
+      ],
+      "specifications": [],
+      "statement": "∀ (hits : Array Swf.Arbitration.Hit) (kept : List Nat) (tolerance : Float) (i j : Nat),\n  hits[i]!.region = Swf.Arbitration.HitRegion.titleBar →\n    hits[i]!.front = false →\n      j ∈ kept →\n        j ≠ i →\n          hits[j]!.occluding = true →\n            hits[j]!.reach = false →\n              Swf.Order.floatKey (hits[j]!.distance + tolerance) < Swf.Order.floatKey hits[i]!.distance →\n                Swf.Arbitration.occludedAt hits kept tolerance i = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "7944cceff7f2acc1056bae4f9dae0b959b54c67fedc7be9858bf5c94f62e9d8f",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Arbitration.lean",
+        "start": {
+          "line": 453,
+          "column": 1
+        },
+        "end": {
+          "line": 466,
+          "column": 48
+        }
+      }
+    },
+    {
+      "name": "Swf.Arbitration.unoccluded_before_occluded",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Arbitration.hitKey"
+      ],
+      "specifications": [],
+      "statement": "∀ (hits : Array Swf.Arbitration.Hit) (kept : List Nat) (tolerance : Float) (i j : Nat),\n  hits[i]!.reach = false →\n    hits[i]!.front = false →\n      Swf.Arbitration.occludedAt hits kept tolerance i = false →\n        hits[j]!.reach = false →\n          hits[j]!.front = false →\n            Swf.Arbitration.occludedAt hits kept tolerance j = true →\n              Swf.Order.floatKey hits[i]!.priority = Swf.Order.floatKey hits[j]!.priority →\n                Swf.Arbitration.keyLe (Swf.Arbitration.hitKey hits kept tolerance i)\n                    (Swf.Arbitration.hitKey hits kept tolerance j) =\n                  true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "adb107dd62a47633927aa8a3ab8a12c52b760c9c9c7e4daeb89306366ec18cd2",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Arbitration.lean",
+        "start": {
+          "line": 468,
+          "column": 1
+        },
+        "end": {
+          "line": 482,
+          "column": 7
         }
       }
     },
@@ -15478,11 +15511,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Arbitration.lean",
         "start": {
-          "line": 558,
+          "line": 568,
           "column": 1
         },
         "end": {
-          "line": 568,
+          "line": 578,
           "column": 50
         }
       }

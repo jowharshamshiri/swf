@@ -371,8 +371,9 @@ router's `timer` (`Date.now` unless the host gives a finer clock, such as `perfo
 Picking follows the viewport's projection inverse to a world ray, finds candidates in a
 bounding-volume tree kept in step with the scene, and intersects their exact geometry. Candidates
 are ordered by presentation priority, occlusion and depth, and each reports its window, surface,
-local point, UV and region: `content`, `chrome`, `resize-handle`, `background` or
-`modal-overlay`. A surface split by a seam is one surface in the world, so it always picks as one
+local point, UV and region: `content`, `chrome`, `title-bar`, `resize-handle`, `background` or
+`modal-overlay`. A title bar lies at its window's depth, so a nearer window's card hides it as it
+hides the rest of that window (`Swf.Arbitration`). A surface split by a seam is one surface in the world, so it always picks as one
 Surface ID. A surface shown only as a proxy is marked so, with focus and activation offered in
 place of direct input.
 
@@ -612,12 +613,20 @@ A surface whose endpoint has a single owner is live in one view only, and in one
 another view, or the other side of a seam, shows a proxy with the surface's label instead. If two
 views race for the same endpoint, the runtime refuses the second, and that view shows the proxy.
 
-Window chrome is drawn round each window's card. Every window drawn with a card has a title bar
-across the top of its card, 24 CSS pixels high whatever the card's scale (`TITLE_BAR_HEIGHT`),
-named for the window, in a layer of title bars over every card (`data-swf-layer="title-bars"`,
-each bar `data-swf-title-bar` with its window's node ID): a press on it selects the window, a drag
-moves it round the room, a double press focuses it, and a window behind a nearer one's card is
-still reached by its bar. Its colours are the host's for that window (`chrome.titleBars`, a
+Window chrome is drawn round each window's card, as part of the window: everything that belongs to
+a window lies at its depth, so a nearer window covers every part of a farther one, title bar and
+frame included, and a window brought nearer than another covers it in turn
+([ADR 0019](docs/adr/0019-every-part-of-a-window-at-its-depth-and-scale.md)). Each window's card
+has a ground of its own under its surfaces (`data-swf-layer="ground"`, in the `ground` ink, taking
+input), right before the window's first fragment, so where the card shows none of its surfaces it
+still hides what lies behind it; its chrome (`data-swf-layer="chrome"`) comes right after its last
+fragment. Every window drawn with a card has a title bar across the top of its card, in its
+chrome, `TITLE_BAR_HEIGHT` (24) CSS pixels high at the card's scale, its name written at that
+scale too (each bar `data-swf-title-bar` with its window's node ID): a press on it selects the
+window, a drag moves it round the room, a double press focuses it. Where a nearer window's card
+lies over a window's bar, the bar is hidden there and the press is the nearer window's; a window
+wholly covered, or drawn so far off that its bar is too small to press, is reached from the radar,
+the overview or the keyboard. Its colours are the host's for that window (`chrome.titleBars`, a
 `TitleBarColouring`: a fill, and text that stands out from it by 4.5:1), else `ground` with its
 name in `text`; the selected window's bar is edged in `selected`, the focused one's in `focused`.
 The frame outline round the card and its bar takes no pointer input, so it never intercepts
@@ -625,8 +634,10 @@ content; it is drawn in `chrome.inks` (CSS colours, custom properties included):
 `frame`, the selected window's thicker in `selected` and the focused one's in `focused`, so the
 window keys act on is seen. The resize band lies round the window's outline, 8 pixels outside it
 and 4 inside at the sides and bottom (above the bar at the top), with square corners 20 pixels on a
-side; for a coarse pointer (a finger, a pen) a press counts on a bar 44 pixels high and a band 16
-pixels outside and 6 inside (`WINDOW_HANDLES`, `bandEdgeAt`, `bandZones` of `@swf/presentation`).
+side; for a coarse pointer (a finger, a pen) a press counts on the bar and 20 pixels above it and on
+a band 16 pixels outside and 6 inside (`WINDOW_HANDLES`, `bandEdgeAt`, `bandZones` of
+`@swf/presentation`, which take the card's place: its rectangle, representation and scale). The
+band and a finger's reach are the pointer's sizes, the same at any distance.
 Where a handle reaches past what its window draws (its band outside the outline, a finger's bar
 above the bar as drawn) it is a reach (`reach` of a pick candidate): the Lean model
 `Swf.Arbitration` orders it after every hit on something drawn and lets it hide nothing, so it takes
@@ -641,8 +652,8 @@ and a name with no free place is not written. `placeNames` and `windowNames` of
 `@swf/presentation` place them, by the Lean model `Swf.Names`, for any renderer; places over
 another window's outline or mark are left out before the model is asked, which its proofs show
 changes none of its answers. The defaults stand out on a light page; a host gives the colours its
-own design system checks against its grounds. Only the title bars and the resize handles take
-input, so a press there reaches the framework even over a cross-origin frame. The DOM backend lays
+own design system checks against its grounds. Only the card grounds, the title bars and the resize
+handles take input, so a press there reaches the framework even over a cross-origin frame. The DOM backend lays
 the handles where the band lies on the window's card; outside the card the view itself hears a
 press and leaves it to whatever is drawn there. They are a finger's on a page whose every pointer
 is coarse (`(any-pointer: fine)` does not match), else a mouse's, so a mouse pressing a cross-origin
@@ -688,10 +699,12 @@ const compositor = new LayerCompositor();
 The geometry renderer draws: content a `drawable` adapter supplies (an image source with its
 size), drawn into its surface's rectangle on its window's card and clipped to the view, so a card
 across the panorama seam is drawn at both edges; proxies and placeholders,
-each on a ground of its own, saying why they stand in; window frames round each window's card and
-title bar, at every place the card is drawn; the title bars, one layer over every card, in the
-host's colours for each window (`titleBars`) or the inks, each window's name written on its bar
-and cut short with an ellipsis where the bar is too narrow; the names of windows shown by their
+each on a ground of its own, saying why they stand in; each window's card ground under its
+surfaces, stacked right before its first fragment (a drawn layer's `before`); and each window's
+chrome right after its last fragment, at every place the card is drawn: its title bar at the
+card's scale, in the host's colours for the window (`titleBars`) or the inks, its name written on
+it at that scale and cut short with an ellipsis where the bar is too narrow, then its frame round
+its card and title bar, so a nearer window covers every part of a farther one; the names of windows shown by their
 label alone; and markers at the edge of a narrow view pointing to windows outside it, each ringed
 in the ground ink so it reads over a window reaching that edge, and each with its window's name.
 Names beside a mark or a marker are placed as the DOM renderer places them (`placeNames`): wholly
@@ -1203,9 +1216,10 @@ content is attached or detached by a switch.
   three-quarters of the view at most two and a half times its content's own size, by turning the
   level camera to face it, setting the panorama's horizon so the window's card and title bar stand
   in the middle of the view (narrowing the panorama's span down only as far as a window standing
-  high or low needs, its image reaching no further than a pole), and scaling its card so its title
-  bar is always in view; a view too short to hold the bar refuses the focus, saying why. The window
-  in focus stands in front of every other, their title bars included (its representation policy's
+  high or low needs, its image reaching no further than a pole), and scaling its card, its title
+  bar at the same scale, so its whole outline is in view; a view with no height refuses the focus,
+  saying why. The window
+  in focus stands in front of every other, all of every other included (its representation policy's
   `frontOf`): drawn after them and picked first, so all of its content is its own. Inside its live
   content the content keeps every key, Escape included; F6 (`swf.content.leave`, which a host may
   bind to another key, `navigationKey`'s `NavigationKeys`) brings the keyboard back to the view,
@@ -1677,9 +1691,9 @@ the next 256: the navigation controls compiled as a host's build compiles them, 
 and the framework's packages left out; it is measured only where the kit is.
 `@swf/navigation` starts at 29440 bytes, 10% over its measured size (26635) rounded up to the
 next 256: the composition of the framework into the navigation experience and its capabilities.
-`@swf/presentation` is at 15616 bytes (15415 measured): placing names over a view (`placeNames`,
-`windowNames`), the cards windows are drawn on (`cardScale`, `windowCard`) and their title bars and
-resize bands (`WINDOW_HANDLES`, `bandEdgeAt`, `bandZones`).
+`@swf/presentation` is at 15872 bytes (15641 measured): placing names over a view (`placeNames`,
+`windowNames`), the cards windows are drawn on (`cardScale`, `windowCard`) and their title bars,
+at each card's scale, and resize bands (`WINDOW_HANDLES`, `bandEdgeAt`, `bandZones`).
 `@swf/backend-geometry` (8704) is where the geometry renderer's names, frames and edge marks take
 it.
 

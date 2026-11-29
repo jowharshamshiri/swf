@@ -56,10 +56,11 @@ clear of its neighbours. `Swf.Fallback` no longer weighs whether a projection is
 and native presentation need transforms that scale a card (`cards_need_scaling`). A wheel burst
 counts the wheel's turn in pixels (`Burst.turned`).
 
-`Swf.Arbitration` knows a window's title bar (`HitRegion.titleBar`): a title bar is never occluded,
-orders before every other hit of the same priority however near (`titleBar_before`), and a surface
-under its own window's title bar does not count (`titleBar_covers_own_surface`). `Swf.Gesture`'s
-`Region` has the title bar too.
+`Swf.Arbitration` knows a window's title bar (`HitRegion.titleBar`): a title bar lies at its
+window's depth, occluded by a nearer window's occluding card as any other hit is
+(`titleBar_hidden_by_nearer`), what is drawn and not occluded ranks before what is occluded
+(`unoccluded_before_occluded`), and a surface under its own window's title bar does not count
+(`titleBar_covers_own_surface`). `Swf.Gesture`'s `Region` has the title bar too.
 
 `Swf.Gesture.selectionOnPress` decides the selection after a press on a window: the window alone,
 unless it is already among the selected (claims `pressed_selected`, `changed_iff_not_selected`).
@@ -78,7 +79,7 @@ content always to the content, and over the background to turn or zoom the view
 carry a window along the floor or the workspace round the camera (`Carries`).
 
 `Swf.Arbitration` orders a window in front before every other window's hits of the same priority,
-title bars included, and never marks it occluded (`Hit.front`, `front_before`).
+and never marks it occluded (`Hit.front`, `front_before`).
 
 `Swf.Gesture.pressedTwice` says whether a tap is a double press's second: on the window of the tap
 before it, near enough and soon enough (`pressed_twice_iff`). `Swf.Arbitration` orders a handle's

@@ -2,8 +2,7 @@ import { SwfFailure } from '@swf/core';
 import { describe, expect, it } from 'vitest';
 import type { PickResult } from '../src/index.js';
 import { intentIssue, NO_MODIFIERS, wheelTurn } from '../src/index.js';
-import { TITLE_BAR_HEIGHT } from '@swf/presentation';
-import { cardOf, contentOf, H, onCard, titleBar, W, world } from './fixtures.js';
+import { barOf, cardOf, contentOf, H, onCard, titleBar, W, world } from './fixtures.js';
 
 function hit(result: PickResult) {
   if (result.kind !== 'hit') {
@@ -33,9 +32,10 @@ describe('input regions (FR-103)', () => {
 
     // The title bar across the top of the card, over its whole height and width but its corners.
     const [x, y, w, h] = cardOf(ws, 'a');
+    const bar = barOf(ws, 'a');
     for (const [px, py] of [
-      [x + w / 2, y - TITLE_BAR_HEIGHT / 2],
-      [x + w / 2, y - TITLE_BAR_HEIGHT + 0.5],
+      [x + w / 2, y - bar / 2],
+      [x + w / 2, y - bar + 0.5],
       [x + w / 2, y - 0.5],
       [x + 24, y - 6],
       [x + w - 24, y - 6],
@@ -58,8 +58,8 @@ describe('input regions (FR-103)', () => {
     expect(band(x - 6, y + h / 2)).toBe('w');
     expect(band(x + w / 2, y + h + 6)).toBe('s');
     expect(band(x + w / 2, y + h - 3)).toBe('s');
-    expect(band(x + w / 2, y - TITLE_BAR_HEIGHT - 6)).toBe('n');
-    expect(band(x - 6, y - TITLE_BAR_HEIGHT - 6)).toBe('nw');
+    expect(band(x + w / 2, y - bar - 6)).toBe('n');
+    expect(band(x - 6, y - bar - 6)).toBe('nw');
     expect(band(x + w + 6, y + h + 6)).toBe('se');
     expect(hit(router.pick('v', x + w + 6, y + h / 2)).region).toBe('resize-handle');
     // Past the band there is nothing of the window's.
@@ -83,22 +83,68 @@ describe('input regions (FR-103)', () => {
     }).toThrow(SwfFailure);
   });
 
-  it('picks a window by its title bar over a nearer window’s card, as the bar is drawn over it', () => {
-    // A farther window whose bar lies over the middle of a nearer one's content.
+  it('hides a farther window’s title bar under a nearer window’s card, as the rest of that window is', () => {
+    // A farther window whose bar lies under the middle of a nearer one's content.
     const { ws, router } = world([
       { id: 'near', heading: 0, distance: 3, y: 0.3 },
       { id: 'far', heading: 0.05, distance: 6, y: -0.2 },
     ]);
     const [fx, fy, fw] = cardOf(ws, 'far');
     const [nx, ny, nw, nh] = cardOf(ws, 'near');
-    const at: [number, number] = [fx + fw / 2, fy - TITLE_BAR_HEIGHT / 2];
+    const at: [number, number] = [fx + fw / 2, fy - barOf(ws, 'far') / 2];
     // The point is on the nearer window's content.
     expect(at[0] > nx && at[0] < nx + nw && at[1] > ny && at[1] < ny + nh).toBe(true);
     const picked = hit(router.pick('v', ...at));
-    expect(picked).toMatchObject({ region: 'title-bar', target: { nodeId: 'far' } });
-    expect(picked.target.occluded).toBe(false);
-    // The nearer window's content is still a candidate, after the bar.
-    expect(picked.candidates.map((c) => [c.nodeId, c.region])).toContainEqual(['near', 'content']);
+    expect(picked).toMatchObject({
+      region: 'content',
+      target: { nodeId: 'near', occluded: false },
+    });
+    // The farther window's bar is still a candidate, after the content, and occluded by it.
+    expect(picked.candidates.find((c) => c.nodeId === 'far')).toMatchObject({
+      region: 'title-bar',
+      occluded: true,
+    });
+    // Brought nearer than the other, in the same direction, its bar is pressed over the other's
+    // content, and the other's bar under its card is occluded.
+    const node = ws.getState().nodes.get('far');
+    expect(
+      ws.dispatch({
+        type: 'node.patch',
+        id: 'far',
+        transform: {
+          ...(node?.transform ?? {}),
+          position: [2 * Math.sin(0.05), 0.3, -2 * Math.cos(0.05)],
+        },
+      } as never).status,
+    ).toBe('committed');
+    const [gx, gy, gw, gh] = cardOf(ws, 'far');
+    const [mx, my, mw] = cardOf(ws, 'near');
+    const inside = ([px, py]: readonly [number, number], [rx, ry, rw, rh]: readonly number[]) =>
+      px > (rx ?? 0) && px < (rx ?? 0) + (rw ?? 0) && py > (ry ?? 0) && py < (ry ?? 0) + (rh ?? 0);
+    const bar: [number, number] = [mx + mw / 2, my - barOf(ws, 'near') / 2];
+    expect(inside(bar, [gx, gy, gw, gh])).toBe(true);
+    const under = hit(router.pick('v', ...bar));
+    expect(under.target).toMatchObject({ nodeId: 'far', occluded: false });
+    expect(under.candidates.find((c) => c.nodeId === 'near')).toMatchObject({
+      region: 'title-bar',
+      occluded: true,
+    });
+  });
+
+  it('draws and counts a title bar at its card’s scale: smaller the farther its window stands', () => {
+    const { ws, router } = world([
+      { id: 'near', heading: -0.8, distance: 3 },
+      { id: 'far', heading: 0.8, distance: 9 },
+    ]);
+    const near = barOf(ws, 'near');
+    const far = barOf(ws, 'far');
+    expect(far).toBeLessThan(near);
+    // In proportion to the cards, which are the same window size drawn at their scales.
+    expect(far / near).toBeCloseTo(cardOf(ws, 'far')[2] / cardOf(ws, 'near')[2], 9);
+    // Just inside the farther bar's top it is the bar; a few pixels above it, its resize band.
+    const [x, y, w] = cardOf(ws, 'far');
+    expect(hit(router.pick('v', x + w / 2, y - far + 0.5)).region).toBe('title-bar');
+    expect(hit(router.pick('v', x + w / 2, y - far - 2)).target.edge).toBe('n');
   });
 
   it('picks a window the view brings in front over every other, a nearer one’s title bar included', () => {
@@ -116,7 +162,7 @@ describe('input regions (FR-103)', () => {
       { router: { representation: () => front } },
     );
     const [nx, ny, nw] = cardOf(ws, 'near', 'v', front);
-    const at: [number, number] = [nx + nw / 2, ny - TITLE_BAR_HEIGHT / 2];
+    const at: [number, number] = [nx + nw / 2, ny - barOf(ws, 'near', 'v', front) / 2];
     const [fx, fy, fw, fh] = cardOf(ws, 'far', 'v', front);
     expect(at[0] > fx && at[0] < fx + fw && at[1] > fy && at[1] < fy + fh).toBe(true);
     const picked = hit(router.pick('v', ...at));
@@ -130,9 +176,11 @@ describe('input regions (FR-103)', () => {
   it('counts a press on the handles over larger sizes for a coarse pointer', () => {
     const { ws, router } = world([{ id: 'a', heading: 0, distance: 3 }]);
     const [x, y, w] = cardOf(ws, 'a');
-    // 36 px above the card: past a fine pointer's bar and band, on a coarse pointer's bar.
-    expect(router.pick('v', x + w / 2, y - 36)).toMatchObject({ kind: 'background' });
-    expect(hit(router.pick('v', x + w / 2, y - 36, undefined, 'coarse')).region).toBe('title-bar');
+    // 14 px above the bar as drawn: past a fine pointer's bar and band (8 px), on a coarse
+    // pointer's bar, which reaches 20 px above it.
+    const above = y - barOf(ws, 'a') - 14;
+    expect(router.pick('v', x + w / 2, above)).toMatchObject({ kind: 'background' });
+    expect(hit(router.pick('v', x + w / 2, above, undefined, 'coarse')).region).toBe('title-bar');
     // 12 px past the right edge: past a fine pointer's band, in a coarse pointer's.
     expect(router.pick('v', x + w + 12, y + 50)).toMatchObject({ kind: 'background' });
     expect(hit(router.pick('v', x + w + 12, y + 50, undefined, 'coarse')).target.edge).toBe('e');
@@ -166,7 +214,8 @@ describe('input regions (FR-103)', () => {
     });
     // A coarse pointer's title bar reaches 20 px above the bar as drawn: over the farther window's
     // content it is that content's.
-    const above: [number, number] = [x + w / 2, y - TITLE_BAR_HEIGHT - 10];
+    const bar = barOf(ws, 'near');
+    const above: [number, number] = [x + w / 2, y - bar - 10];
     expect(onFar(...above)).toBe(true);
     const coarse = hit(router.pick('v', ...above, undefined, 'coarse'));
     expect(coarse).toMatchObject({ region: 'content', target: { nodeId: 'far' } });
@@ -177,7 +226,7 @@ describe('input regions (FR-103)', () => {
     // On the bar as drawn, the nearer window's bar is pressed, for either pointer.
     for (const precision of ['fine', 'coarse'] as const) {
       expect(
-        hit(router.pick('v', x + w / 2, y - TITLE_BAR_HEIGHT / 2, undefined, precision)).target,
+        hit(router.pick('v', x + w / 2, y - bar / 2, undefined, precision)).target,
       ).toMatchObject({ nodeId: 'near', region: 'title-bar', reach: false });
     }
   });

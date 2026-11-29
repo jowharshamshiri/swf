@@ -437,32 +437,33 @@ function panoramaNames(app: ReferenceApp, f: ViewportFrame): PanoramaName[] {
 
 /**
  * The names written on the windows' title bars, in either backend: the bar elements' text, or what
- * the bars' layer writes.
+ * each window's chrome layer, which draws its bar, writes.
  */
 function barNames(app: ReferenceApp, f: ViewportFrame): string[] {
   const written = [...app.root.querySelectorAll<HTMLElement>('[data-swf-title-bar]')].map(
     (bar) => bar.textContent,
   );
-  const drawn = f.rendered.layers.find((l) => l.id === 'overlay:bars')?.content as
-    { draw?: (ctx: CanvasRenderingContext2D) => void } | undefined;
-  if (drawn?.draw !== undefined) {
-    const real = document.createElement('canvas').getContext('2d');
-    if (real === null) throw new Error('no 2D context');
-    const recorder = new Proxy(real, {
-      get(target, name) {
-        if (name === 'fillText') {
-          return (text: string) => written.push(text);
-        }
-        const value: unknown = Reflect.get(target, name, target);
-        return typeof value === 'function'
-          ? (value as (...a: unknown[]) => unknown).bind(target)
-          : value;
-      },
-      set(target, name, value) {
-        return Reflect.set(target, name, value, target);
-      },
-    });
-    drawn.draw(recorder);
+  const real = document.createElement('canvas').getContext('2d');
+  if (real === null) throw new Error('no 2D context');
+  const recorder = new Proxy(real, {
+    get(target, name) {
+      if (name === 'fillText') {
+        return (text: string) => written.push(text);
+      }
+      const value: unknown = Reflect.get(target, name, target);
+      return typeof value === 'function'
+        ? (value as (...a: unknown[]) => unknown).bind(target)
+        : value;
+    },
+    set(target, name, value) {
+      return Reflect.set(target, name, value, target);
+    },
+  });
+  for (const layer of f.rendered.layers) {
+    const drawn = layer.content as { draw?: (ctx: CanvasRenderingContext2D) => void } | undefined;
+    if (layer.id.startsWith('chrome:') && drawn?.draw !== undefined) {
+      drawn.draw(recorder);
+    }
   }
   return written.filter((text) => text !== '');
 }

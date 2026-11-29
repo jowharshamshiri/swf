@@ -103,14 +103,14 @@ function fit(ws: Workspace, id: string, scale: number, size: { width: number; he
 
 /**
  * Focus's frame fills the view by its binding side, its card across and its outline (the card with
- * its title bar) down, unless the magnification limit stops it.
+ * its title bar, at the card's scale) down, unless the magnification limit stops it.
  */
 function expectFramed(
   fits: { across: number; down: number },
   scale: number,
   size: { width: number; height: number },
 ) {
-  const outline = fits.down + TITLE_BAR_HEIGHT / size.height;
+  const outline = fits.down + (TITLE_BAR_HEIGHT * scale) / size.height;
   expect(fits.across).toBeLessThanOrEqual(0.75 + 1e-9);
   expect(outline).toBeLessThanOrEqual(0.75 + 1e-9);
   expect(scale).toBeLessThanOrEqual(2.5);
@@ -119,6 +119,11 @@ function expectFramed(
 
 /** The card the panorama draws a window on, with semantic depth and focus as the app has them. */
 function drawnCard(ws: Workspace, id: string) {
+  return drawnFragment(ws, id).card;
+}
+
+/** The fragment the panorama draws a window's card by: its card and its scale. */
+function drawnFragment(ws: Workspace, id: string) {
   const state = ws.getState();
   const policy = semanticDepth({
     bands: DEFAULT_FEATURES.depth,
@@ -126,11 +131,11 @@ function drawnCard(ws: Workspace, id: string) {
     focus: OPTIONS,
     readingDistance: null,
   });
-  const card = projectorOf(equirectangular)
+  const fragment = projectorOf(equirectangular)
     .project(state, viewGeometryOf(state, 'v'), (s) => ws.surfaceGeometry(s), policy)
-    .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === id)?.card;
-  if (card === undefined) throw new Error(`no card for ${id}`);
-  return card;
+    .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === id);
+  if (fragment === undefined) throw new Error(`no card for ${id}`);
+  return fragment;
 }
 
 describe('focus and context (FR-120, UX-003, WF-04)', () => {
@@ -166,13 +171,15 @@ describe('focus and context (FR-120, UX-003, WF-04)', () => {
     for (const height of [0.6, 4, -3]) {
       lift('window-03', height);
       expect(modes.switchTo(FOCUS_ID, { target: 'window-03' }).status).toBe('committed');
-      const [, y, , h] = drawnCard(ws, 'window-03');
-      expect(y - TITLE_BAR_HEIGHT, `${String(height)} up`).toBeGreaterThanOrEqual(0);
+      const {
+        card: [, y, , h],
+        scale,
+      } = drawnFragment(ws, 'window-03');
+      // The bar drawn at the card's scale, as the rest of the window.
+      const bar = TITLE_BAR_HEIGHT * scale;
+      expect(y - bar, `${String(height)} up`).toBeGreaterThanOrEqual(0);
       expect(y + h, `${String(height)} up`).toBeLessThanOrEqual(size.height);
-      expect((y - TITLE_BAR_HEIGHT + y + h) / 2, `${String(height)} up`).toBeCloseTo(
-        size.height / 2,
-        6,
-      );
+      expect((y - bar + y + h) / 2, `${String(height)} up`).toBeCloseTo(size.height / 2, 6);
       const span = (viewport(ws).projection.config as { vertical: number }).vertical;
       expect(span).toBeLessThanOrEqual(130);
       if (height === 0.6) {

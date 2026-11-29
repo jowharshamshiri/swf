@@ -5,10 +5,10 @@ import Swf.Order
 Picking arbitration: which hit under a pointer is the target, and which gesture wins a press. The
 hits a ray makes are merged (a window's frame counts inside it only where none of its surfaces
 covers it, and a surface only where its window's resize band and title bar do not lie over it),
-marked occluded when a nearer occluding hit lies in front (a title bar never is: title bars are drawn
-over every card), and ordered by presentation priority, then title bars before everything else,
-then occlusion, depth, region and identity, a handle's reach past what is drawn after everything
-drawn; the first is the target, ambiguous when the next is
+marked occluded when a nearer occluding hit lies in front (a title bar as any other: it is drawn
+with its window, at its window's depth), and ordered by presentation priority, then a window in
+front before everything else, then occlusion, depth, region and identity, a handle's reach past
+what is drawn after everything drawn; the first is the target, ambiguous when the next is
 another window that ties with it. Among the gestures the
 policies bid for a press, the highest priority wins, then the lower policy ID. Priorities, distances
 and the depth tolerance are compared by order keys (`Swf.Order`), so a number that is not finite is
@@ -292,12 +292,13 @@ inductive HitRegion where
   | chrome
   /-- The resize band along a resizable node's edges. -/
   | resizeHandle
-  /-- A window's title bar: the bar across the top of its card, drawn over every card. -/
+  /-- A window's title bar: the bar across the top of its card, drawn with its window, at its
+  window's depth. -/
   | titleBar
 deriving DecidableEq, Inhabited
 
-/-- The band along a window's edges comes first, then content, then the frame (title bars are
-ordered before every other region whatever its depth: `hitKey`). -/
+/-- Between hits otherwise tied, the band along a window's edges comes first, then content, then
+the frame, then the title bar (`hitKey`). -/
 def HitRegion.rank : HitRegion → Nat
   | .resizeHandle => 0
   | .content => 1
@@ -338,24 +339,24 @@ def keeps (hits : Array Hit) (i : Nat) : Bool :=
       ((hits[j]!).region = .resizeHandle || (hits[j]!).region = .titleBar))
 
 /-- A kept hit is occluded when another kept hit that occludes, and is drawn (not a handle's reach),
-lies nearer than it by more than the depth tolerance, unless it is a title bar or its window is in
-front: those are drawn over every other card, so nothing occludes them. -/
+lies nearer than it by more than the depth tolerance, unless its window is in front: that one is
+drawn over every other window, so nothing occludes it. A title bar is occluded as any other hit:
+it is drawn with its window, at its window's depth. -/
 def occludedAt (hits : Array Hit) (kept : List Nat) (tolerance : Float) (i : Nat) : Bool :=
-  (hits[i]!).region != .titleBar && !(hits[i]!).front &&
+  !(hits[i]!).front &&
     kept.any fun j => j != i && (hits[j]!).occluding && !(hits[j]!).reach &&
       decide (floatKey ((hits[j]!).distance + tolerance) < floatKey (hits[i]!).distance)
 
 /-- Where a hit lies among the layers a view draws: a window in front over everything (0), then
-title bars (1), then whatever is not occluded (2), then the occluded (3); a handle's reach past
-what is drawn under all of them (4). -/
+whatever is not occluded (1), then the occluded (2); a handle's reach past what is drawn under all
+of them (3). -/
 def layerOf (hits : Array Hit) (kept : List Nat) (tolerance : Float) (i : Nat) : Nat :=
-  if (hits[i]!).reach then 4
+  if (hits[i]!).reach then 3
   else if (hits[i]!).front then 0
-  else if (hits[i]!).region = .titleBar then 1
-  else if occludedAt hits kept tolerance i then 3 else 2
+  else if occludedAt hits kept tolerance i then 2 else 1
 
-/-- Presentation priority first (higher), then the layer (a window in front, title bars, the rest
-not occluded, the occluded, a handle's reach), nearer, region, and identity. -/
+/-- Presentation priority first (higher), then the layer (a window in front, the rest not
+occluded, the occluded, a handle's reach), nearer, region, and identity. -/
 def hitKey (hits : Array Hit) (kept : List Nat) (tolerance : Float) (i : Nat) : SortKey :=
   let h := hits[i]!
   ⟨-floatKey h.priority, layerOf hits kept tolerance i, floatKey h.distance,
@@ -428,12 +429,11 @@ theorem covered_frames_dropped (hits : Array Hit) (i j : Nat) (hi : i < hits.siz
       simp
       exact ⟨j, hj, by simp_all⟩
 
-/-- A hit is occluded exactly when it is not a title bar and another kept, occluding hit that is not a
-handle's reach lies nearer than it by more than the tolerance. -/
+/-- A hit is occluded exactly when its window is not in front and another kept, occluding hit that
+is not a handle's reach lies nearer than it by more than the tolerance. -/
 theorem orderHits_occluded (hits : Array Hit) (tolerance : Float) (k : Nat)
     (hk : k < (orderHits hits tolerance).order.length) :
     (orderHits hits tolerance).occluded[k]! = true ↔
-      (hits[(orderHits hits tolerance).order[k]!]!).region ≠ .titleBar ∧
       (hits[(orderHits hits tolerance).order[k]!]!).front = false ∧
       ∃ j ∈ (List.range hits.size).filter (keeps hits),
         j ≠ (orderHits hits tolerance).order[k]! ∧ (hits[j]!).occluding = true ∧
@@ -445,31 +445,41 @@ theorem orderHits_occluded (hits : Array Hit) (tolerance : Float) (k : Nat)
   simp only [Option.map_some, Option.getD_some, occludedAt, List.any_eq_true, Bool.and_eq_true,
     bne_iff_ne, ne_eq, decide_eq_true_eq, List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hk]
   constructor
-  · rintro ⟨⟨hr, hf⟩, j, hj, ⟨⟨hne, ho⟩, hre⟩, hlt⟩
-    exact ⟨hr, by simpa using hf, j, hj, hne, ho, by simpa using hre, hlt⟩
-  · rintro ⟨hr, hf, j, hj, hne, ho, hre, hlt⟩
-    exact ⟨⟨hr, by simpa using hf⟩, j, hj, ⟨⟨hne, ho⟩, by simpa using hre⟩, hlt⟩
+  · rintro ⟨hf, j, hj, ⟨⟨hne, ho⟩, hre⟩, hlt⟩
+    exact ⟨by simpa using hf, j, hj, hne, ho, by simpa using hre, hlt⟩
+  · rintro ⟨hf, j, hj, hne, ho, hre, hlt⟩
+    exact ⟨by simpa using hf, j, hj, ⟨⟨hne, ho⟩, by simpa using hre⟩, hlt⟩
 
+/-- A title bar lies at its window's depth: where a nearer window's occluding card is drawn over it
+by more than the tolerance, it is occluded, as every other part of its window is, unless its window
+is in front. -/
+@[lungo_claim "lungo.law" subject occludedAt]
+theorem titleBar_hidden_by_nearer (hits : Array Hit) (kept : List Nat) (tolerance : Float)
+    (i j : Nat) (hi : (hits[i]!).region = .titleBar) (hf : (hits[i]!).front = false)
+    (hj : j ∈ kept) (hne : j ≠ i) (ho : (hits[j]!).occluding = true)
+    (hr : (hits[j]!).reach = false)
+    (hlt : floatKey ((hits[j]!).distance + tolerance) < floatKey (hits[i]!).distance) :
+    occludedAt hits kept tolerance i = true := by
+  have _ := hi
+  simp only [occludedAt, hf, Bool.not_false, Bool.true_and, List.any_eq_true, Bool.and_eq_true,
+    bne_iff_ne, ne_eq, decide_eq_true_eq]
+  exact ⟨j, hj, ⟨⟨hne, ho⟩, by simp [hr]⟩, hlt⟩
 
-/-- A title bar, where it is drawn, ranks before every hit that is neither one nor of a window in
-front, of the same presentation priority, however near that hit is: title bars are drawn over every
-other card, so the one under the pointer is pressed. -/
+/-- What is drawn and not occluded ranks before what is occluded, of the same presentation priority,
+neither of a window in front: a nearer window's card, content or title bar is pressed where it is
+drawn over a farther window's title bar, as over the rest of that window. -/
 @[lungo_claim "lungo.law" subject hitKey]
-theorem titleBar_before (hits : Array Hit) (kept : List Nat) (tolerance : Float) (i j : Nat)
-    (hi : (hits[i]!).region = .titleBar) (hf : (hits[i]!).front = false)
-    (hir : (hits[i]!).reach = false)
-    (hj : (hits[j]!).region ≠ .titleBar) (hjf : (hits[j]!).front = false)
+theorem unoccluded_before_occluded (hits : Array Hit) (kept : List Nat) (tolerance : Float)
+    (i j : Nat) (hir : (hits[i]!).reach = false) (hf : (hits[i]!).front = false)
+    (hio : occludedAt hits kept tolerance i = false)
+    (hjr : (hits[j]!).reach = false) (hjf : (hits[j]!).front = false)
+    (hjo : occludedAt hits kept tolerance j = true)
     (hp : floatKey (hits[i]!).priority = floatKey (hits[j]!).priority) :
     keyLe (hitKey hits kept tolerance i) (hitKey hits kept tolerance j) = true := by
-  have li : layerOf hits kept tolerance i = 1 := by simp [layerOf, hi, hf, hir]
-  have lj : 1 < layerOf hits kept tolerance j := by
-    unfold layerOf
-    repeat' split
-    all_goals simp_all
-  simp only [keyLe, hitKey, hp, li]
-  simp only [ite_true]
-  have : (1 : Nat) ≠ layerOf hits kept tolerance j := by omega
-  simp [this, lj]
+  have li : layerOf hits kept tolerance i = 1 := by simp [layerOf, hir, hf, hio]
+  have lj : layerOf hits kept tolerance j = 2 := by simp [layerOf, hjr, hjf, hjo]
+  simp only [keyLe, hitKey, hp, li, lj]
+  simp
 
 /-- A hit of a window in front, where it is drawn, ranks before every hit of a window that is not, of
 the same presentation priority, a title bar included: the window the view brings forward is drawn
@@ -498,14 +508,14 @@ theorem reach_after (hits : Array Hit) (kept : List Nat) (tolerance : Float) (i 
     (hi : (hits[i]!).reach = false) (hj : (hits[j]!).reach = true)
     (hp : floatKey (hits[i]!).priority = floatKey (hits[j]!).priority) :
     keyLe (hitKey hits kept tolerance i) (hitKey hits kept tolerance j) = true := by
-  have lj : layerOf hits kept tolerance j = 4 := by simp [layerOf, hj]
-  have li : layerOf hits kept tolerance i < 4 := by
+  have lj : layerOf hits kept tolerance j = 3 := by simp [layerOf, hj]
+  have li : layerOf hits kept tolerance i < 3 := by
     unfold layerOf
     repeat' split
     all_goals simp_all
   simp only [keyLe, hitKey, hp, lj]
   simp only [ite_true]
-  have : layerOf hits kept tolerance i ≠ 4 := by omega
+  have : layerOf hits kept tolerance i ≠ 3 := by omega
   simp [this, li]
 
 /-- A handle's reach hides nothing: no hit is occluded by one. -/
@@ -605,13 +615,14 @@ theorem target_ranks_first (hits : Array Hit) (tolerance : Float) (po : PickOrde
   rw [pickOrder_ordered h] at ht
   exact orderHits_target_first hits tolerance t ht j hj hk
 
-/-- A hit is occluded exactly when it is neither a title bar nor of a window in front and another
-kept, occluding hit that is not a handle's reach lies nearer than it by more than the tolerance. -/
+/-- A hit, a title bar as any other, is occluded exactly when it is not of a window in front and
+another kept, occluding hit that is not a handle's reach lies nearer than it by more than the
+tolerance. -/
 @[lungo_claim "lungo.law" subject pickOrder]
 theorem occluded_by_nearer (hits : Array Hit) (tolerance : Float) (po : PickOrder)
     (h : pickOrder hits tolerance = .ordered po) (k : Nat) (hk : k < po.order.length) :
     po.occluded[k]! = true ↔
-      (hits[po.order[k]!]!).region ≠ .titleBar ∧ (hits[po.order[k]!]!).front = false ∧
+      (hits[po.order[k]!]!).front = false ∧
       ∃ j ∈ (List.range hits.size).filter (keeps hits),
         j ≠ po.order[k]! ∧ (hits[j]!).occluding = true ∧ (hits[j]!).reach = false ∧
         floatKey ((hits[j]!).distance + tolerance) < floatKey (hits[po.order[k]!]!).distance := by

@@ -163,6 +163,29 @@ export function cardOf(
   viewportId = 'v',
   representation: RepresentationPolicy | null = null,
 ): ScreenRect {
+  return ownFragment(ws, nodeId, viewportId, representation).card;
+}
+
+/**
+ * The height a window's title bar is drawn at in viewport `v`: {@link TITLE_BAR_HEIGHT} at its
+ * card's scale, with `representation` as the viewport's policy.
+ */
+export function barOf(
+  ws: Workspace,
+  nodeId: string,
+  viewportId = 'v',
+  representation: RepresentationPolicy | null = null,
+): number {
+  return TITLE_BAR_HEIGHT * ownFragment(ws, nodeId, viewportId, representation).scale;
+}
+
+/** A window's fragment at its own place in a viewport, as the view draws it. */
+function ownFragment(
+  ws: Workspace,
+  nodeId: string,
+  viewportId: string,
+  representation: RepresentationPolicy | null,
+) {
   const state = ws.getState();
   const fragments = projectorOf(equirectangular).project(
     state,
@@ -176,7 +199,7 @@ export function cardOf(
   if (own === undefined) {
     throw new Error(`window ${nodeId} has no card in view ${viewportId}`);
   }
-  return own.card;
+  return own;
 }
 
 /** The screen point of a point on a window's card, in the window's own units (x right, y up). */
@@ -197,7 +220,7 @@ export function onCard(
 /** The screen point in the middle of a window's title bar, across the top of its card. */
 export function titleBar(ws: Workspace, nodeId: string): [number, number] {
   const [x, y, w] = cardOf(ws, nodeId);
-  return [x + w / 2, y - TITLE_BAR_HEIGHT / 2];
+  return [x + w / 2, y - barOf(ws, nodeId) / 2];
 }
 
 /** The screen point of a window's content centre. */

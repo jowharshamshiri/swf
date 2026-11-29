@@ -35,8 +35,9 @@ export interface LayeredRendererOptions {
 
 /**
  * Two independent renderers as one: live content from the native renderer, everything else from
- * the geometry renderer, merged in plan order (each window's chrome right after its content,
- * indicators on top). Its capabilities are what the pair can honestly do together.
+ * the geometry renderer, merged in plan order (each window's card ground right before its content
+ * and its chrome right after it, indicators on top). Its capabilities are what the pair can
+ * honestly do together.
  */
 export class LayeredRenderer implements RendererBackend {
   /** The pair's ID, as its options gave it. */
@@ -157,8 +158,9 @@ export class LayeredRendererSession implements RendererSession {
 
   /**
    * Has the native session render the frame's live fragments and the geometry session everything
-   * else, then merges their layers in plan order: each fragment's layer, then the chrome stacked
-   * after it, then the layers of no fragment on top. Its writes are both sessions' together.
+   * else, then merges their layers in plan order: the card grounds stacked before each fragment,
+   * its own layer, then the chrome stacked after it, then the layers of no fragment on top. Its
+   * writes are both sessions' together.
    *
    * @throws {@link @swf/core!SwfFailure} `INVALID_TRANSITION` once released; `INVALID_INPUT`
    *   when the native session makes a layer that is not live content it was asked for; and as
@@ -190,6 +192,7 @@ export class LayeredRendererSession implements RendererSession {
     }
     const drawn = this.geometry.renderExcept(frame, liveIds);
     const drawnOf = new Map<string, CompositionLayer>();
+    const before = new Map<string, CompositionLayer[]>();
     const after = new Map<string, CompositionLayer[]>();
     const top: CompositionLayer[] = [];
     for (const l of drawn.layers) {
@@ -197,11 +200,13 @@ export class LayeredRendererSession implements RendererSession {
         drawnOf.set(l.fragmentId, l);
         continue;
       }
-      const anchor = isGeometryLayer(l.content) ? l.content.after : null;
-      if (anchor === null) {
-        top.push(l);
+      const content = isGeometryLayer(l.content) ? l.content : null;
+      if (content?.before != null) {
+        before.set(content.before, [...(before.get(content.before) ?? []), l]);
+      } else if (content?.after != null) {
+        after.set(content.after, [...(after.get(content.after) ?? []), l]);
       } else {
-        after.set(anchor, [...(after.get(anchor) ?? []), l]);
+        top.push(l);
       }
     }
     const layers: CompositionLayer[] = [];
@@ -210,7 +215,7 @@ export class LayeredRendererSession implements RendererSession {
       if (own === undefined) {
         throw new Error(`fragment "${p.fragment.id}" was realized by neither renderer`);
       }
-      layers.push(own, ...(after.get(p.fragment.id) ?? []));
+      layers.push(...(before.get(p.fragment.id) ?? []), own, ...(after.get(p.fragment.id) ?? []));
     }
     layers.push(...top);
     return Object.freeze({

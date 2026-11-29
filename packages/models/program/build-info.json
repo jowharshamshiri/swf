@@ -1,12 +1,12 @@
 {
-  "build_key": "91d8248be86c1adb2204839de7c50075e9178ef55bbede9a744ef7e1a8b72237",
+  "build_key": "5b76a8e389872479a4d2094f122dd49b98b4c64733c3f06a9528d226a10fa0cd",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
   "adapter_version": 4,
   "lungo_version": "1.131.83",
   "runtime_abi": 3,
-  "worker_identity": "72c9b8a91fbad12998aaf7450234ae878b899b71569b19557121bfd28b049463",
+  "worker_identity": "9bb859e93c50e571f85885822987af4b6f1a80f6058d5ff854d2190c7dd14356",
   "input_digests": {
     "Swf.lean": "af552582d04d5f545114696737e5fe92f1811b79bc278451de80c122b8079e17",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
@@ -23,7 +23,7 @@
     "Swf/AppSpacing.lean": "3571be1f63c14c16e45d0ce29dc70cd5b3836023ba8cc859bd752720cbcd6df0",
     "Swf/AppWheel.lean": "eaebe21e2566ac484e8a35ae0a8cadd0e232d9d1876593bf29b269e2bfeb42ad",
     "Swf/AppWorkspaces.lean": "f5a80d6775fd91b054a3856aaae2c3538ae2f6ca90156fffe66791d74bbb69d5",
-    "Swf/Arbitration.lean": "455c674f663a9f55e8a2d74f6ecb6474e554eda00da75f75f496d8f01262dd5a",
+    "Swf/Arbitration.lean": "feee65a10692785152696e1594c1175f9cdf235a9b30ef123fe3ce3ee6a84148",
     "Swf/Fallback.lean": "db0262b4bb6c56d827cab0345e38de7324f7124b0403286d1468a84e43129f7c",
     "Swf/Gesture.lean": "e22fb9a2202153b2b3b480d7a443bf5f3f44af635974f8a5f3bf78f3fd9f36ce",
     "Swf/Handoff.lean": "36619e1132d6c8a9966e96c19b2850897a347505e70c955336d62e38031c34d1",
@@ -46,9 +46,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "c3f3c091912d051d1ef508a36983698cea0bb2d4699e3e390a562d20f94cab69",
-    "index.d.ts": "c36cfd1d495a2ea19a218950fb0b081a713776fc8248cb6dcf4d7322d4321042",
-    "index.js": "c6979f22e4ee578c4d809788710a47fa804f39f1b562a80790c5174863f64054"
+    "assurance.json": "2f918ebf4493d5bbca98860aa2ae54bf214fe40a2ebde1e35cf9f03375be8a04",
+    "index.d.ts": "22f927c2212905932648a41e13c739688ac4d58b9dfbe381a050515113ba74f4",
+    "index.js": "f0c508b0da07ca895890ddfe8273b2c189c8991e5370b100e6eff0670f4832ed"
   },
   "platform_products": [
     "program.wasm"

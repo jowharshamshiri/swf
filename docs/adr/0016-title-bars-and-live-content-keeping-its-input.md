@@ -1,7 +1,9 @@
 # 0016. Every window moved by its title bar, live content keeping its input, every target sized for the pointer
 
 - **Status:** Accepted; supersedes the panorama's fixed span in focus in
-  [0015](0015-one-room-with-windows-drawn-as-flat-cards.md)
+  [0015](0015-one-room-with-windows-drawn-as-flat-cards.md); its title bars drawn over every card,
+  reached over nearer cards and drawn 24 pixels high whatever the card's scale superseded by
+  [0019](0019-every-part-of-a-window-at-its-depth-and-scale.md)
 - **Date:** 2026-11-28
 - **Requirements:** FR-103, FR-104, FR-105, FR-106, FR-108, FR-110, FR-113, NFR-003
 

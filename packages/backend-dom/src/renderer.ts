@@ -1,6 +1,7 @@
 import type { Id, SceneState } from '@swf/core';
 import { makeError, SwfFailure } from '@swf/core';
 import type {
+  CardPlace,
   CompositionLayer,
   HoverLookup,
   PlannedFragment,
@@ -71,7 +72,11 @@ export interface ChromeInks {
   readonly focused: string;
   /** Every other window's name: a non-blank CSS colour. */
   readonly text: string;
-  /** The ground a name is written on, so it reads over whatever lies under it: a CSS colour. */
+  /**
+   * The ground a name is written on, so it reads over whatever lies under it, and the ground of
+   * each window's card under its surfaces, so a nearer card hides what lies behind it: a CSS
+   * colour.
+   */
   readonly ground: string;
 }
 
@@ -86,13 +91,17 @@ export const DEFAULT_CHROME_INKS: ChromeInks = Object.freeze({
 
 /** How a window's name is written: its size, the height of its line, and its plate's margin. */
 const NAME = Object.freeze({ size: 12, line: 15, margin: 3 });
-/** How a title bar writes its window's name: the text's size, and its margin at either end. */
+/**
+ * How a title bar writes its window's name on a card of scale 1: the text's size, and its margin at
+ * either end. A card writes them at its scale.
+ */
 const BAR = Object.freeze({ size: 12, margin: 8 });
 
 /**
- * Window chrome: each window's frame, its title bar across the top of its card, drawn over every
- * card and taking input, and its resize handles round its outline (`WINDOW_HANDLES` of
- * `@swf/presentation`). A window shown by its label alone is marked, and its name written flat
+ * Window chrome: each window's frame, its title bar across the top of its card and its resize
+ * handles round its outline (`WINDOW_HANDLES` of `@swf/presentation`), all drawn with the window,
+ * at its depth and its card's scale: a nearer window lies over every part of a farther one. The
+ * bar takes input. A window shown by its label alone is marked, and its name written flat
  * where it can be read: wholly inside the view, over no other window and over no other name
  * (`placeNames` of `@swf/presentation`).
  */
@@ -156,7 +165,7 @@ export const DOM_ATTRIBUTES = Object.freeze({
   focused: 'data-swf-focused',
   /** On a window's name, in the layer of names. */
   label: 'data-swf-label',
-  /** On a window's title bar, in the layer of title bars: the window's node ID. */
+  /** On a window's title bar, in its window's chrome: the window's node ID. */
   titleBar: 'data-swf-title-bar',
   /** On the mark of a window shown by its label alone. */
   mark: 'data-swf-mark',
@@ -340,8 +349,9 @@ export class DomRendererSession implements RendererSession {
 
   /**
    * Realizes a frame: each planned fragment as a live clip box and slot, a proxy or a placeholder,
-   * with each window's chrome after its last fragment, in plan order, and, with chrome, the
-   * windows' names on top. Elements are reused and
+   * with each window's chrome, its title bar with it, after its last fragment, in plan order, and,
+   * with chrome, the names of the windows shown by their label alone on top, where they lie over
+   * no window. Elements are reused and
    * written only where something changed; slots unused this frame stay in place, hidden, and
    * other unused elements are removed.
    *
@@ -378,50 +388,38 @@ export class DomRendererSession implements RendererSession {
     const usedSlots = new Set<Id>();
     const usedElements = new Set<string>();
     const chrome = this.#chromeFrames(frame);
+    const firstOfNode = new Map<Id, number>();
     const lastOfNode = new Map<Id, number>();
     frame.planned.forEach((p, i) => {
       const nodeId = frame.scene.surfaces.get(p.fragment.surfaceId)?.ownerNodeId;
       if (nodeId !== undefined) {
+        if (!firstOfNode.has(nodeId)) {
+          firstOfNode.set(nodeId, i);
+        }
         lastOfNode.set(nodeId, i);
       }
     });
-    // The windows the view brings in front (the one focus shows), planned last: every other
-    // window's title bar is drawn under them, theirs over them.
-    const front = new Set(
-      frame.planned.flatMap((p) => {
-        const nodeId = frame.scene.surfaces.get(p.fragment.surfaceId)?.ownerNodeId;
-        return p.fragment.front && nodeId !== undefined ? [nodeId] : [];
-      }),
-    );
-    const of = (inFront: boolean) =>
-      new Map([...chrome].filter(([nodeId]) => front.has(nodeId) === inFront));
-    let barsLaid = false;
-    const layBars = () => {
-      if (this.#chrome !== null && !barsLaid) {
-        barsLaid = true;
-        layers.push(this.#barsLayer(frame, of(false), lastOfNode, usedElements, 'overlay:bars'));
-      }
-    };
+    // Back to front: each window's card ground right before its first fragment, and its chrome,
+    // its title bar with it, right after its last, so a nearer window lies over the whole of a
+    // farther one, and the window the view brings in front (planned last) over every other.
     frame.planned.forEach((planned, i) => {
-      if (planned.fragment.front) {
-        layBars();
+      for (const [nodeId, first] of firstOfNode) {
+        if (first === i) {
+          (chrome.get(nodeId) ?? []).forEach((place, copy) => {
+            layers.push(this.#groundLayer(nodeId, place, copy, usedElements));
+          });
+        }
       }
       layers.push(this.#content(frame, planned, usedSlots, usedElements));
       for (const [nodeId, last] of lastOfNode) {
         if (last === i) {
-          (chrome.get(nodeId) ?? []).forEach((card, copy) => {
-            layers.push(this.#chromeLayer(frame, nodeId, card, copy, usedElements));
+          (chrome.get(nodeId) ?? []).forEach((place, copy) => {
+            layers.push(this.#chromeLayer(frame, nodeId, place, copy, usedElements));
           });
         }
       }
     });
-    layBars();
     if (this.#chrome !== null) {
-      if (front.size > 0) {
-        layers.push(
-          this.#barsLayer(frame, of(true), lastOfNode, usedElements, 'overlay:front-bars'),
-        );
-      }
       layers.push(this.#namesLayer(frame, chrome, usedElements));
     }
     // Slots of surfaces not live here this frame stay in place, hidden, so their content is not
@@ -621,7 +619,7 @@ export class DomRendererSession implements RendererSession {
    */
   #namesLayer(
     frame: RenderFrame,
-    frames: ReadonlyMap<Id, readonly ScreenRect[]>,
+    frames: ReadonlyMap<Id, readonly CardPlace[]>,
     usedElements: Set<string>,
   ): CompositionLayer {
     const chrome = this.#chrome;
@@ -643,8 +641,8 @@ export class DomRendererSession implements RendererSession {
       frame,
       (text) => [Math.ceil(measure(text, font)) + 2 * NAME.margin, NAME.line + 2 * NAME.margin],
       new Map(
-        [...frames].flatMap(([nodeId, cards]) =>
-          cards[0] === undefined ? [] : [[nodeId, outlineOf(cards[0], 'full')] as const],
+        [...frames].flatMap(([nodeId, places]) =>
+          places[0] === undefined ? [] : [[nodeId, outlineOf(places[0])] as const],
         ),
       ),
     );
@@ -698,100 +696,6 @@ export class DomRendererSession implements RendererSession {
         'outline-offset': '-1px',
       });
     });
-    return Object.freeze({
-      id,
-      category: 'overlay',
-      fragmentId: null,
-      surfaceId: null,
-      content: layer,
-    });
-  }
-
-  /**
-   * The windows' title bars, one layer over every card: across the top of each window's card at
-   * every place it is drawn, {@link TITLE_BAR_HEIGHT} pixels high, in the host's colours for it or
-   * the ground and text inks, its name written on it, outlined in the selected or the focused
-   * window's ink for theirs. Nearer windows' bars lie over farther ones'. Each bar takes input, so a
-   * press on it reaches the framework wherever it lies over other windows' content.
-   */
-  #barsLayer(
-    frame: RenderFrame,
-    frames: ReadonlyMap<Id, readonly ScreenRect[]>,
-    nearness: ReadonlyMap<Id, number>,
-    usedElements: Set<string>,
-    id: 'overlay:bars' | 'overlay:front-bars',
-  ): CompositionLayer {
-    const chrome = this.#chrome;
-    if (chrome === null) {
-      throw new Error('title bars were drawn without chrome');
-    }
-    usedElements.add(id);
-    const layer = this.#element(id, () => {
-      const e = this.#document.createElement('div');
-      e.setAttribute(DOM_ATTRIBUTES.layer, 'title-bars');
-      style(e, { position: 'absolute', left: '0px', top: '0px', 'pointer-events': 'none' });
-      return e;
-    });
-    const font = `${String(BAR.size)}px ${this.#fontFamily()}`;
-    const { scene } = frame;
-    const hover = chrome.hover(this.viewportId);
-    // Farther first, so the nearer lie over them.
-    const order = [...frames.keys()].sort(
-      (a, b) => (nearness.get(a) ?? 0) - (nearness.get(b) ?? 0),
-    );
-    let index = 0;
-    for (const nodeId of order) {
-      const colours = chrome.titleBars(nodeId);
-      const selected = scene.selection.includes(nodeId);
-      const focused = scene.focusedId === nodeId;
-      const hovered = hover?.nodeId === nodeId && hover.edge === null;
-      const title = windowTitle(scene, nodeId) ?? '';
-      (frames.get(nodeId) ?? []).forEach((card, copy) => {
-        const key = copy === 0 ? `bar:${nodeId}` : `bar:${nodeId}/${String(copy)}`;
-        usedElements.add(key);
-        const bar = this.#element(key, () => {
-          const e = this.#document.createElement('div');
-          e.setAttribute(DOM_ATTRIBUTES.titleBar, nodeId);
-          e.setAttribute(DOM_ATTRIBUTES.node, nodeId);
-          style(e, {
-            position: 'absolute',
-            'box-sizing': 'border-box',
-            'white-space': 'nowrap',
-            overflow: 'hidden',
-            'text-overflow': 'ellipsis',
-            'pointer-events': 'auto',
-          });
-          return e;
-        });
-        if (layer.children[index] !== bar) {
-          layer.insertBefore(bar, layer.children[index] ?? null);
-          this.#write.structure();
-        }
-        index += 1;
-        const [x, y, w] = card;
-        const ink = focused
-          ? chrome.inks.focused
-          : selected || hovered
-            ? chrome.inks.selected
-            : null;
-        // Names are text, never markup.
-        this.#write.text(bar, title);
-        this.#write.style(bar, {
-          left: `${String(x)}px`,
-          top: `${String(y - TITLE_BAR_HEIGHT)}px`,
-          width: `${String(w)}px`,
-          height: `${String(TITLE_BAR_HEIGHT)}px`,
-          padding: `0 ${String(BAR.margin)}px`,
-          font,
-          'line-height': `${String(TITLE_BAR_HEIGHT)}px`,
-          color: colours?.text ?? chrome.inks.text,
-          background: colours?.fill ?? chrome.inks.ground,
-          'box-shadow': ink === null ? 'none' : `inset 0 0 0 2px ${ink}`,
-        });
-        this.#write.toggle(bar, DOM_ATTRIBUTES.selected, selected);
-        this.#write.toggle(bar, DOM_ATTRIBUTES.focused, focused);
-      });
-    }
     return Object.freeze({
       id,
       category: 'overlay',
@@ -868,8 +772,8 @@ export class DomRendererSession implements RendererSession {
 
   /**
    * A window's chrome element, built once: a frame outline round its card and title bar (taking no
-   * input) and the eight resize handles round it (taking input), shown or hidden as the window's
-   * edges allow.
+   * input), its title bar across the top of its card (taking input), and the eight resize handles
+   * round it (taking input), shown or hidden as the window's edges allow.
    */
   #chromeElement(nodeId: Id): HTMLElement {
     const e = this.#document.createElement('div');
@@ -886,7 +790,19 @@ export class DomRendererSession implements RendererSession {
       'pointer-events': 'none',
       'box-sizing': 'border-box',
     });
-    e.append(outline);
+    const bar = this.#document.createElement('div');
+    bar.setAttribute(DOM_ATTRIBUTES.titleBar, nodeId);
+    bar.setAttribute(DOM_ATTRIBUTES.node, nodeId);
+    style(bar, {
+      position: 'absolute',
+      left: '0px',
+      'box-sizing': 'border-box',
+      'white-space': 'nowrap',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+      'pointer-events': 'auto',
+    });
+    e.append(outline, bar);
     for (const edge of Object.keys(RESIZE_EDGES)) {
       const handle = this.#document.createElement('div');
       handle.setAttribute(DOM_ATTRIBUTES.handle, edge);
@@ -914,12 +830,12 @@ export class DomRendererSession implements RendererSession {
   }
 
   /**
-   * Each window's card, at every place it is drawn (its own first, then across the seam), when
-   * chrome is drawn. A window whose every surface is represented by its label alone has none: the
-   * label stands for the whole window.
+   * Each window's card, at every place it is drawn (its own first, then across the seam), with its
+   * scale, when chrome is drawn. A window whose every surface is represented by its label alone has
+   * none: the label stands for the whole window.
    */
-  #chromeFrames(frame: RenderFrame): Map<Id, ScreenRect[]> {
-    const frames = new Map<Id, ScreenRect[]>();
+  #chromeFrames(frame: RenderFrame): Map<Id, CardPlace[]> {
+    const frames = new Map<Id, CardPlace[]>();
     if (this.#chrome === null) {
       return frames;
     }
@@ -928,28 +844,72 @@ export class DomRendererSession implements RendererSession {
       if (owner === undefined || representation === 'label') {
         continue;
       }
-      const cards = frames.get(owner) ?? [];
-      cards[fragment.ordinal] ??= fragment.card;
-      frames.set(owner, cards);
+      const places = frames.get(owner) ?? [];
+      places[fragment.ordinal] ??= Object.freeze({
+        card: fragment.card,
+        representation,
+        scale: fragment.scale,
+      });
+      frames.set(owner, places);
     }
     return frames;
   }
 
   /**
-   * A window's chrome, a layer of its own: its frame outline round its card and title bar (which
-   * takes no input, so nothing over content is intercepted) and, for a resizable window, the
-   * handles of its resize band (`bandZones`) where the band lies on its card, along the edges that
-   * lie inside the view. They take input, so presses on them reach the framework even where the
-   * content under them is a cross-origin frame. Outside the card the view itself hears a press
-   * and leaves it to whatever is drawn there: a band's reach past the window never takes a press
-   * from another window's content. The band is a coarse pointer's on a page whose every pointer
-   * is coarse, where no press can be a mouse's; else a mouse's, so a mouse pressing a cross-origin
-   * frame near its edge reaches it.
+   * A window's card ground, a layer of its own right before its window's first fragment: the card
+   * filled in the ground ink, under the window's surfaces, so where the card shows none of them
+   * it still hides what lies behind it, as the rest of the window does. It takes input, so a
+   * press there is the framework's (on the window's card), never a farther window's content's.
+   */
+  #groundLayer(
+    nodeId: Id,
+    place: CardPlace,
+    copy: number,
+    usedElements: Set<string>,
+  ): CompositionLayer {
+    const chrome = this.#chrome;
+    if (chrome === null) {
+      throw new Error('a card ground was drawn without chrome');
+    }
+    const id = copy === 0 ? `ground:${nodeId}` : `ground:${nodeId}/${String(copy)}`;
+    usedElements.add(id);
+    const element = this.#element(id, () => {
+      const e = this.#document.createElement('div');
+      e.setAttribute(DOM_ATTRIBUTES.layer, 'ground');
+      e.setAttribute(DOM_ATTRIBUTES.node, nodeId);
+      style(e, { position: 'absolute', 'pointer-events': 'auto' });
+      return e;
+    });
+    this.#write.style(element, { ...boxOf(place.card), background: chrome.inks.ground });
+    return Object.freeze({
+      id,
+      category: 'chrome',
+      fragmentId: null,
+      surfaceId: null,
+      content: element,
+    });
+  }
+
+  /**
+   * A window's chrome, a layer of its own, drawn right after its window's content, so it lies at
+   * its window's depth: over every farther window and under every nearer one. It holds its frame
+   * outline round its card and title bar (which takes no input, so nothing over content is
+   * intercepted); its title bar across the top of its card, {@link TITLE_BAR_HEIGHT} pixels high at
+   * the card's scale, its name written on it at that scale, in the host's colours for it or the
+   * ground and text inks, edged in the selected or the focused window's ink for theirs, taking
+   * input, so a press on it reaches the framework over a cross-origin frame too; and, for a
+   * resizable window, the handles of its resize band (`bandZones`) where the band lies on its card,
+   * along the edges that lie inside the view. They take input, so presses on them reach the
+   * framework even where the content under them is a cross-origin frame. Outside the card the view
+   * itself hears a press and leaves it to whatever is drawn there: a band's reach past the window
+   * never takes a press from another window's content. The band is a coarse pointer's on a page
+   * whose every pointer is coarse, where no press can be a mouse's; else a mouse's, so a mouse
+   * pressing a cross-origin frame near its edge reaches it.
    */
   #chromeLayer(
     frame: RenderFrame,
     nodeId: Id,
-    card: ScreenRect,
+    place: CardPlace,
     copy: number,
     usedElements: Set<string>,
   ): CompositionLayer {
@@ -964,31 +924,55 @@ export class DomRendererSession implements RendererSession {
     usedElements.add(id);
     const element = this.#element(id, () => this.#chromeElement(nodeId));
     const outline = element.firstElementChild as HTMLElement | null;
-    if (outline === null) {
-      throw new Error(`the chrome of window "${nodeId}" lost its frame`);
+    const bar = outline?.nextElementSibling as HTMLElement | null | undefined;
+    if (outline === null || bar === null || bar === undefined) {
+      throw new Error(`the chrome of window "${nodeId}" lost its frame or its title bar`);
     }
+    const { card, scale } = place;
     const [x, y, w, h] = card;
+    const barHeight = TITLE_BAR_HEIGHT * scale;
     this.#write.style(element, boxOf(card));
     const selected = scene.selection.includes(nodeId);
     const focused = scene.focusedId === nodeId;
     const hover = chrome.hover(this.viewportId);
     this.#write.style(outline, {
-      top: `${String(-TITLE_BAR_HEIGHT)}px`,
+      top: `${String(-barHeight)}px`,
       width: `${String(w)}px`,
-      height: `${String(h + TITLE_BAR_HEIGHT)}px`,
+      height: `${String(h + barHeight)}px`,
       ...outlineBorders(
         focused ? 'focused' : selected ? 'selected' : 'plain',
         hover?.nodeId === nodeId ? hover : null,
         chrome.inks,
       ),
     });
+    const colours = chrome.titleBars(nodeId);
+    const ink = focused
+      ? chrome.inks.focused
+      : selected || (hover?.nodeId === nodeId && hover.edge === null)
+        ? chrome.inks.selected
+        : null;
+    // Names are text, never markup.
+    this.#write.text(bar, windowTitle(scene, nodeId) ?? '');
+    this.#write.style(bar, {
+      top: `${String(-barHeight)}px`,
+      width: `${String(w)}px`,
+      height: `${String(barHeight)}px`,
+      padding: `0 ${String(BAR.margin * scale)}px`,
+      font: `${String(BAR.size * scale)}px ${this.#fontFamily()}`,
+      'line-height': `${String(barHeight)}px`,
+      color: colours?.text ?? chrome.inks.text,
+      background: colours?.fill ?? chrome.inks.ground,
+      'box-shadow': ink === null ? 'none' : `inset 0 0 0 2px ${ink}`,
+    });
+    this.#write.toggle(bar, DOM_ATTRIBUTES.selected, selected);
+    this.#write.toggle(bar, DOM_ATTRIBUTES.focused, focused);
     this.#write.toggle(element, DOM_ATTRIBUTES.selected, selected);
     this.#write.toggle(element, DOM_ATTRIBUTES.focused, focused);
     const resizable = node.flags.resizable && !node.flags.locked;
-    const zones = bandZones(card, 'full', this.#precision());
+    const zones = bandZones(place, this.#precision());
     // An edge takes a handle only where it lies inside the view.
     const has = {
-      n: y - TITLE_BAR_HEIGHT >= 0,
+      n: y - barHeight >= 0,
       s: y + h <= view.height,
       w: x >= 0,
       e: x + w <= view.width,

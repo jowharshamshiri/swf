@@ -118,7 +118,7 @@
             "id": "main",
             "projection": {
               "config": {
-                "horizon": 0.484993259,
+                "horizon": 0.529993259,
                 "horizontal": 360,
                 "vertical": 130
               },

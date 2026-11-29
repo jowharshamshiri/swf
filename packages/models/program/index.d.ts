@@ -3269,7 +3269,10 @@ export type HitRegion =
       readonly kind: "resizeHandle";
     }
   | {
-      /** A window's title bar: the bar across the top of its card, drawn over every card. */
+      /**
+       * A window's title bar: the bar across the top of its card, drawn with its window, at its
+       * window's depth.
+       */
       readonly kind: "titleBar";
     }
 ;

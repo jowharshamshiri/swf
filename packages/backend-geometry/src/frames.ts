@@ -18,6 +18,8 @@ export interface WindowFrame {
    * seam, in view CSS pixels.
    */
   readonly cards: readonly ScreenRect[];
+  /** The card's scale, which its title bar is drawn at, as the rest of its window. */
+  readonly scale: number;
   /** The window is selected. */
   readonly selected: boolean;
   /** The window is focused. */
@@ -38,19 +40,19 @@ export interface WindowFrame {
  */
 export function windowFrames(frame: RenderFrame): Map<Id, WindowFrame> {
   const { scene } = frame;
-  const owners = new Map<Id, { cards: ScreenRect[]; framed: boolean }>();
+  const owners = new Map<Id, { cards: ScreenRect[]; scale: number; framed: boolean }>();
   for (const p of frame.planned) {
     const nodeId = scene.surfaces.get(p.fragment.surfaceId)?.ownerNodeId;
     if (nodeId === undefined) {
       continue;
     }
-    const entry = owners.get(nodeId) ?? { cards: [], framed: false };
+    const entry = owners.get(nodeId) ?? { cards: [], scale: p.fragment.scale, framed: false };
     entry.cards[p.fragment.ordinal] ??= p.fragment.card;
     entry.framed ||= p.representation !== 'label';
     owners.set(nodeId, entry);
   }
   const frames = new Map<Id, WindowFrame>();
-  for (const [nodeId, { cards, framed }] of owners) {
+  for (const [nodeId, { cards, scale, framed }] of owners) {
     const node = scene.nodes.get(nodeId);
     const card = cards[0];
     // A window whose every surface is represented by its label alone has no frame.
@@ -64,11 +66,12 @@ export function windowFrames(frame: RenderFrame): Map<Id, WindowFrame> {
       (selected || focused ? FRAME_STROKE.emphasised : FRAME_STROKE.plain) / 2,
       handles ? FRAME_STROKE.handle / 2 : 0,
     );
-    const [x, y, w, h] = outlineOf(card, 'full');
+    const [x, y, w, h] = outlineOf({ card, representation: 'full', scale });
     frames.set(nodeId, {
       card,
       // Only the places drawn: a window's copies are filed by their ordinal.
       cards: Object.values(cards),
+      scale,
       selected,
       focused,
       handles,

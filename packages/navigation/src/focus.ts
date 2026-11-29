@@ -89,9 +89,9 @@ function placed(state: SceneState, windowId: Id, eye: Vec3) {
  * The frame that shows a window readably in a viewport of a size, seen from an eye: the camera
  * facing it; the panorama's span down and horizon standing the window's outline (its card with its
  * title bar above it) in the middle of the view (`FocusFrame.vertical`); and its card scaled to fill
- * `fill` of the viewport's width, and its outline as much of its height, no more than
- * `maxMagnification`. Throws a {@link ModeRefusal} for a view too short to hold the window's title
- * bar within `fill` of its height.
+ * `fill` of the viewport's width, and its outline (its title bar drawn at the card's scale, as the
+ * rest of it) as much of its height, no more than `maxMagnification`. Throws a
+ * {@link ModeRefusal} for a view with no height to show it in.
  */
 export function focusFrame(
   state: SceneState,
@@ -102,18 +102,19 @@ export function focusFrame(
 ): FocusFrame {
   const { offset, width, height } = placed(state, windowId, eye);
   const unit = CARD_PIXELS_PER_UNIT;
-  const bar = TITLE_BAR_HEIGHT;
-  const room = options.fill * size.height - bar;
+  const room = options.fill * size.height;
   if (!(room > 0)) {
-    throw new ModeRefusal(
-      'id',
-      `the view is too short to show window "${windowId}" in focus with its title bar in view`,
-    );
+    throw new ModeRefusal('id', `the view has no height to show window "${windowId}" in focus`);
   }
+  const scale = Math.min(
+    (options.fill * size.width) / (width * unit),
+    room / (height * unit + TITLE_BAR_HEIGHT),
+    options.maxMagnification,
+  );
   // How high the window stands, in degrees, and how far above the view's middle its card's middle
   // stands for the outline (half a bar higher) to be in the middle, as a share of the height.
   const elevation = Math.atan2(offset[1], Math.hypot(offset[0], offset[2])) * DEGREES;
-  const lift = bar / 2 / size.height;
+  const lift = (TITLE_BAR_HEIGHT * scale) / 2 / size.height;
   // The panorama's span, narrowed so the horizon that centres the window keeps the image within a
   // pole either way: `max(horizon, 1 - horizon) × span ≤ 90`, with a millionth of a degree in hand
   // so rounding never carries it past the pole the projection checks.
@@ -124,11 +125,7 @@ export function focusFrame(
   return {
     heading: Math.atan2(offset[0], -offset[2]),
     vertical: { span, horizon: 0.5 + lift + elevation / span },
-    scale: Math.min(
-      (options.fill * size.width) / (width * unit),
-      room / (height * unit),
-      options.maxMagnification,
-    ),
+    scale,
   };
 }
 

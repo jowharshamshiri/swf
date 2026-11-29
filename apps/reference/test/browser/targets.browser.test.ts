@@ -1,6 +1,7 @@
 import { worldMatrix } from '@swf/core';
 import { createMemoryStore } from '@swf/persistence';
-import { viewGeometryOf } from '@swf/presentation';
+import type { Representation } from '@swf/presentation';
+import { outlineOf, TITLE_BAR_HEIGHT, titleBarOf, viewGeometryOf } from '@swf/presentation';
 import { equirectangular, projectorOf } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
@@ -33,13 +34,10 @@ declare module 'vitest/browser' {
 
 /**
  * Every window's hit targets, pressed, dragged and double pressed with the real mouse at their
- * edges in the studio scene as it first opens, on a 1512 by 949 page: each target is at least the
- * size its rule gives (WCAG 2.5.8's 24 CSS pixels for a mouse), and does what it says wherever on
- * it the pointer lands.
+ * edges in the studio scene as it first opens, on a 1512 by 949 page: each target is the size its
+ * rule gives (a title bar at its card's scale, a resize band a mouse's size), and does what it says
+ * wherever on it the pointer lands.
  */
-
-/** The title bar's height a mouse press counts in, the least WCAG 2.5.8 allows. */
-const BAR = 24;
 
 type Rect = readonly [number, number, number, number];
 
@@ -63,11 +61,52 @@ async function visit(backend: 'geometry' | 'dom' = 'geometry') {
   return { ...m, app };
 }
 
+/** A window's card as the view draws it. */
+interface Drawn {
+  /** Its card at every place the view draws it, its own place first, in the view's pixels. */
+  readonly cards: Rect[];
+  /** How it is represented. */
+  readonly representation: Representation;
+  /** The card's scale. */
+  readonly scale: number;
+  /** How far from the camera it is drawn, as picking takes it: its first fragment's depth. */
+  readonly depth: number;
+}
+
+/** A window's card as the view draws it; throws when the view draws none. */
+function cardsOf(app: ReferenceApp, id: string): Drawn {
+  const drawn = drawnIn(app, id);
+  if (drawn === null) {
+    throw new Error(`${id} has no card in view`);
+  }
+  return drawn;
+}
+
 /**
- * A window's card at every place the view draws it, its own place first, in the view's pixels,
- * and how it is represented.
+ * Whether a point of the view lies under a window drawn nearer than `id`: on that window's outline
+ * (its card with its title bar), where it covers every part of `id`, title bar included.
  */
-function cardsOf(app: ReferenceApp, id: string): { cards: Rect[]; representation: string } {
+function underNearer(app: ReferenceApp, id: string, x: number, y: number): boolean {
+  const own = cardsOf(app, id).depth;
+  return [...app.workspace.getState().nodes.values()].some((node) => {
+    const other = node.kind === 'window' && node.id !== id ? drawnIn(app, node.id) : null;
+    return (
+      other !== null &&
+      other.depth < own &&
+      other.cards.some((card) => {
+        const [ox, oy, ow, oh] = outlineOf({
+          card,
+          representation: other.representation,
+          scale: other.scale,
+        });
+        return x >= ox && x < ox + ow && y >= oy && y < oy + oh;
+      })
+    );
+  });
+}
+
+/** A window's card as the view draws it, or null where the view draws none. */
+function drawnIn(app: ReferenceApp, id: string): Drawn | null {
   const state = app.workspace.getState();
   const view = viewGeometryOf(state, app.viewport.viewportId);
   const fragments = projectorOf(equirectangular)
@@ -80,38 +119,66 @@ function cardsOf(app: ReferenceApp, id: string): { cards: Rect[]; representation
     .filter((f) => state.surfaces.get(f.surfaceId)?.ownerNodeId === id);
   const first = fragments[0];
   if (first === undefined) {
-    throw new Error(`${id} has no card in view`);
+    return null;
   }
   const byCopy = new Map(fragments.map((f) => [f.ordinal, f.card] as const));
   return {
     cards: [...byCopy.entries()].sort(([a], [b]) => a - b).map(([, card]) => card),
     representation: first.representation,
+    scale: first.scale,
+    depth: first.depth,
   };
 }
 
+/** The height a window's title bar is drawn at: `TITLE_BAR_HEIGHT` at its card's scale. */
+function barHeightOf(app: ReferenceApp, id: string): number {
+  return TITLE_BAR_HEIGHT * cardsOf(app, id).scale;
+}
+
 /**
- * A window's title bar as the rule places it, at its own place: across the top of its card, 24
- * pixels high, or the whole card of a window shown by its label alone.
+ * A window's title bar as the rule places it, at its own place: across the top of its card,
+ * `TITLE_BAR_HEIGHT` pixels high at the card's scale, or the whole card of a window shown by its
+ * label alone.
  */
 function barOf(app: ReferenceApp, id: string, copy = 0): Rect {
-  const { cards, representation } = cardsOf(app, id);
+  const { cards, representation, scale } = cardsOf(app, id);
   const card = cards[copy];
   if (card === undefined) {
     throw new Error(`${id} has no copy ${String(copy)}`);
   }
-  const [x, y, w] = card;
-  return representation === 'label' ? card : [x, y - BAR, w, BAR];
+  return titleBarOf({ card, representation, scale });
 }
 
-/** The points of a bar a press must count on: its middle, and 2 px in from each edge. */
-function edgesOf([x, y, w, h]: Rect): [string, number, number][] {
+/**
+ * The points of a window's title bar a press must count on, where the bar is drawn uncovered (a
+ * nearer window covers the part of it under its outline): the middle of the longest uncovered run
+ * along the bar, 2 px in from its top and bottom there, and the run's two ends, clear of the
+ * corners, whose zones resize. Throws when no run 20 px long is uncovered.
+ */
+function edgesOf(app: ReferenceApp, id: string): [string, number, number][] {
+  const [x, y, w, h] = barOf(app, id);
+  const middle = y + h / 2;
+  let best: [number, number] | null = null;
+  let start: number | null = null;
+  for (let px = Math.ceil(x + 22); px <= x + w - 22; px += 1) {
+    const clear = [middle, y + 2, y + h - 2].every((py) => !underNearer(app, id, px, py));
+    if (clear) {
+      start ??= px;
+      if (best === null || px - start > best[1] - best[0]) best = [start, px];
+    } else {
+      start = null;
+    }
+  }
+  if (best === null || best[1] - best[0] < 20) {
+    throw new Error(`${id}'s title bar is drawn uncovered nowhere 20 px long`);
+  }
+  const [a, b] = best;
   return [
-    ['middle', x + w / 2, y + h / 2],
-    ['top', x + w / 2, y + 2],
-    ['bottom', x + w / 2, y + h - 2],
-    // Clear of the corners, whose zones resize.
-    ['left', x + 22, y + h / 2],
-    ['right', x + w - 22, y + h / 2],
+    ['middle', (a + b) / 2, middle],
+    ['top', (a + b) / 2, y + 2],
+    ['bottom', (a + b) / 2, y + h - 2],
+    ['left', a, middle],
+    ['right', b, middle],
   ];
 }
 
@@ -154,7 +221,7 @@ const KINDS = [
 ] as const;
 
 describe('title bars', () => {
-  it('gives every window drawn with a card a title bar at least 24 px high across its card', async () => {
+  it('gives every window drawn with a card a title bar across its card, at its card’s scale', async () => {
     const m = await visit('dom');
     const bars = [...m.app.root.querySelectorAll<HTMLElement>('[data-swf-title-bar]')];
     const framed = [...m.app.workspace.getState().nodes.values()].filter(
@@ -165,7 +232,8 @@ describe('title bars', () => {
       const own = bars.find((b) => b.getAttribute('data-swf-title-bar') === node.id);
       const box = own?.getBoundingClientRect();
       const [, , cardWidth] = cardsOf(m.app, node.id).cards[0] ?? [0, 0, 0];
-      expect(box?.height, node.id).toBeGreaterThanOrEqual(BAR);
+      // As the page lays it out, to a 64th of a pixel.
+      expect(box?.height, node.id).toBeCloseTo(barHeightOf(m.app, node.id), 1);
       expect(box?.width, node.id).toBeCloseTo(cardWidth, 0);
       expect(own?.textContent, node.id).toBe(node.label);
     }
@@ -177,7 +245,7 @@ describe('title bars', () => {
       const view = viewGeometryOf(m.app.workspace.getState(), m.app.viewport.viewportId);
       // 40 px to the left in a view showing 360° across its width.
       const turned = (-40 * 360) / view.width;
-      for (const [where, x, y] of edgesOf(barOf(m.app, id))) {
+      for (const [where, x, y] of edgesOf(m.app, id)) {
         const before = headingOf(m.app, id);
         await dragAt(m, x, y);
         expect(m.app.workspace.getState().selection, `${id} ${where}`).toEqual([id]);
@@ -188,9 +256,9 @@ describe('title bars', () => {
     });
   }
 
-  it('reaches a window behind a nearer one’s card by its title bar, which is drawn over the card', async () => {
+  it('hides a window’s title bar behind a nearer one’s card, which takes the press there', async () => {
     const m = await visit();
-    // Code Review stands behind Calendar: its bar's left end lies over Calendar's content.
+    // Code Review stands behind Calendar: its bar's left end lies under Calendar's content.
     const [cx, cy, cw, ch] = cardsOf(m.app, 'calendar').cards[0] ?? [0, 0, 0, 0];
     const [bx, by, bw, bh] = barOf(m.app, 'review');
     const x = Math.max(bx, cx) + 30;
@@ -198,8 +266,8 @@ describe('title bars', () => {
     expect(x > cx && x < cx + cw && y > cy && y < cy + ch && x < bx + bw).toBe(true);
     const before = headingOf(m.app, 'review');
     await dragAt(m, x, y);
-    expect(m.app.workspace.getState().selection).toEqual(['review']);
-    expect(headingOf(m.app, 'review')).not.toBeCloseTo(before, 1);
+    expect(m.app.workspace.getState().selection).toEqual(['calendar']);
+    expect(headingOf(m.app, 'review')).toBeCloseTo(before, 9);
   });
 
   it('moves a live window by the copy of its card across the seam, a picture of its content', async () => {
@@ -250,7 +318,7 @@ describe('resize bands round the outline', () => {
     // Build Status: a live note with nothing else round it.
     const id = 'builds';
     const [x, y, w, h] = cardsOf(m.app, id).cards[0] ?? [0, 0, 0, 0];
-    const top = y - BAR;
+    const top = y - barHeightOf(m.app, id);
     // 4 px outside the outline (the card with its title bar), dragged 30 px outward.
     for (const [edge, px, py, dx, dy, grows] of [
       ['e', x + w + 4, y + h / 2, 30, 0, 'width'],
@@ -362,8 +430,10 @@ describe('a double press focuses', () => {
   for (const [kind, id] of KINDS) {
     it(`focuses ${kind} double-pressed on its title bar, and closes the focus double-pressed there again`, async () => {
       const m = await visit();
-      const [bx, by, bw, bh] = barOf(m.app, id);
-      await doubleAt(m, bx + bw / 2, by + bh / 2);
+      // Where its bar is drawn uncovered: a nearer window covers the part of it under its outline.
+      const [middle] = edgesOf(m.app, id);
+      if (middle === undefined) throw new Error(`${id} has no middle to its title bar`);
+      await doubleAt(m, middle[1], middle[2]);
       expect(m.app.modes.current()).toBe('focus');
       expect(m.app.workspace.getState().focusedId).toBe(id);
       // In focus the window is shown large: its bar is where the focus draws it.
@@ -453,10 +523,11 @@ describe('cursors and hover', () => {
       const m = await visit(backend);
       // Build Status: a live note with nothing else round it.
       const [x, y, w, h] = cardsOf(m.app, 'builds').cards[0] ?? [0, 0, 0, 0];
+      const bar = barHeightOf(m.app, 'builds');
       for (const [where, px, py, cursor] of [
-        ['its title bar', x + w / 2, y - BAR / 2, 'grab'],
+        ['its title bar', x + w / 2, y - bar / 2, 'grab'],
         ['its band’s east edge', x + w + 4, y + h / 2, 'ew-resize'],
-        ['its band’s north-west corner', x - 4, y - BAR - 4, 'nwse-resize'],
+        ['its band’s north-west corner', x - 4, y - bar - 4, 'nwse-resize'],
         ['the background', x + w / 2, y + h + 60, 'grab'],
       ] as const) {
         await hoverAt(m, px, py);
@@ -479,7 +550,7 @@ describe('cursors and hover', () => {
       await m.settle();
       expect(['auto', 'text']).toContain(cursorAt(m, kx, ky));
       // Dragging a window by its title bar, it is grabbed.
-      const [bx, by] = onPage(m.app, x + w / 2, y - BAR / 2);
+      const [bx, by] = onPage(m.app, x + w / 2, y - bar / 2);
       await commands.mouse('move', bx, by);
       await commands.mouse('down', bx, by);
       await commands.mouse('move', bx - 20, by);
@@ -490,7 +561,7 @@ describe('cursors and hover', () => {
       ).toBe('grabbing');
       await commands.mouse('up', bx - 20, by);
       await m.settle();
-      expect(cursorAt(m, x + w / 2 - 20, y - BAR / 2)).toBe('grab');
+      expect(cursorAt(m, x + w / 2 - 20, y - bar / 2)).toBe('grab');
     });
   }
 
@@ -498,8 +569,9 @@ describe('cursors and hover', () => {
     const m = await visit('dom');
     const bar = m.app.root.querySelector<HTMLElement>('[data-swf-title-bar="builds"]');
     const [x, y, w] = cardsOf(m.app, 'builds').cards[0] ?? [0, 0, 0];
+    const barHeight = barHeightOf(m.app, 'builds');
     expect(bar?.style.boxShadow).toBe('none');
-    await hoverAt(m, x + w / 2, y - BAR / 2);
+    await hoverAt(m, x + w / 2, y - barHeight / 2);
     await expect.poll(() => bar?.style.boxShadow).toMatch(/^inset 0 0 0 2px /);
     await hoverAt(m, x + w / 2, y + 400);
     await expect.poll(() => bar?.style.boxShadow).toBe('none');
@@ -529,10 +601,12 @@ describe('the wheel and the trackpad', () => {
   it('moves a window along the floor by the plain wheel over its title bar or its picture, as one change', async () => {
     const m = await visit();
     for (const id of ['builds', 'reading'] as const) {
-      const { cards, representation } = cardsOf(m.app, id);
+      const { cards, representation, scale } = cardsOf(m.app, id);
       const [x, y, w, h] = cards[0] ?? [0, 0, 0, 0];
       const [px, py] =
-        representation === 'full' ? [x + w / 2, y - BAR / 2] : [x + w / 2, y + h / 2];
+        representation === 'full'
+          ? [x + w / 2, y - (TITLE_BAR_HEIGHT * scale) / 2]
+          : [x + w / 2, y + h / 2];
       const before = floorOf(m, id);
       const history = m.app.workspace.history().length;
       await wheelAt(m, px, py, 0, 120);
@@ -556,10 +630,12 @@ describe('the wheel and the trackpad', () => {
     expect(await m.model.select('builds')).toBe(true);
     await m.settle();
     for (let notch = 0; notch < 6 && (m.app.poseOf('builds')?.reach ?? 0) < wall; notch += 1) {
-      const { cards, representation } = cardsOf(m.app, 'builds');
+      const { cards, representation, scale } = cardsOf(m.app, 'builds');
       const [x, y, w, h] = cards[0] ?? [0, 0, 0, 0];
       const [px, py] =
-        representation === 'full' ? [x + w / 2, y - BAR / 2] : [x + w / 2, y + h / 2];
+        representation === 'full'
+          ? [x + w / 2, y - (TITLE_BAR_HEIGHT * scale) / 2]
+          : [x + w / 2, y + h / 2];
       await wheelAt(m, px, py, 0, 120);
     }
     expect(m.app.poseOf('builds')?.reach).toBe(wall);
@@ -742,12 +818,12 @@ describe('fingers, pens and the mouse', () => {
     expect(m.app.workspace.history()).toHaveLength(changes);
   });
 
-  it('counts a finger’s press on a title bar 44 px high, reaching into the space above the bar', async () => {
+  it('counts a finger’s press on a title bar and 20 px above it, reaching into the space above the bar', async () => {
     const m = await visit();
     // Build Status: a live note with nothing above it.
     const [x, y, w] = cardsOf(m.app, 'builds').cards[0] ?? [0, 0, 0];
-    // 40 px above the card: 16 px above the bar as drawn.
-    const above: [number, number] = [x + w / 2, y - 40];
+    // 16 px above the bar as drawn: past a mouse's bar and band, in a finger's reach of 20 px.
+    const above: [number, number] = [x + w / 2, y - barHeightOf(m.app, 'builds') - 16];
     await clickAt(m, ...above);
     expect(m.app.workspace.getState().selection).toEqual([]);
     await tapAt(m, ...above);

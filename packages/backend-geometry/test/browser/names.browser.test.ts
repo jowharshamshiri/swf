@@ -261,11 +261,11 @@ describe('names over a drawn view', () => {
       id: 'test.rows/1',
       representationOf: ({ nodeId }) => (nodeId.endsWith('-1') ? 'label' : 'full'),
     });
-    // The names written beside marks and at the view's edge; each title bar names its own window
-    // over whatever lies under it.
+    // The names written beside marks and at the view's edge; each title bar, which names its own
+    // window in that window's chrome, is left out.
     const written = writtenIn({
       ...frame,
-      layers: frame.layers.filter((l) => l.id !== 'overlay:bars'),
+      layers: frame.layers.filter((l) => !l.id.startsWith('chrome:')),
     });
     const owners = new Map(placed.map((p) => [p.label, p.id]));
     const frames = frame.layers.flatMap((l) => {

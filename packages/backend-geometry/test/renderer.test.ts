@@ -115,7 +115,7 @@ describe('geometry renderer', () => {
     expect(images).toEqual([[...(planned?.fragment.bounds ?? [])]]);
   });
 
-  it('stacks each window’s chrome after its last fragment, then the title bars, and indicators on top', async () => {
+  it('stacks each window’s card ground before its first fragment, its chrome, title bar and all, after its last, and indicators on top', async () => {
     const { frame, rendered } = await render(
       [
         { id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' },
@@ -127,8 +127,9 @@ describe('geometry renderer', () => {
     );
     const ids = rendered.layers.map((l) => l.id);
     const fragmentIds = frame.planned.map((p) => p.fragment.id);
-    // The fragments keep the plan's order; each chrome layer follows its window's fragment.
-    expect(ids.filter((id) => !id.startsWith('chrome:') && !id.startsWith('overlay:'))).toEqual(
+    // The fragments keep the plan's order; each window's ground comes right before its fragment
+    // and its chrome right after it.
+    expect(ids.filter((id) => !/^(chrome|ground|overlay):/.test(id))).toEqual(
       frame.planned.map((p) => `${p.negotiation.layer}:${p.fragment.id}`),
     );
     for (const node of ['a', 'b']) {
@@ -137,18 +138,23 @@ describe('geometry renderer', () => {
       expect(ids[at - 1]).toContain(fragment);
       const content = rendered.layers[at]?.content;
       expect(isGeometryLayer(content) && content.after).toBe(fragment);
+      const ground = ids.indexOf(`ground:${node}`);
+      expect(ids[ground + 1]).toContain(fragment);
+      const under = rendered.layers[ground];
+      expect(under?.category).toBe('chrome');
+      expect(isGeometryLayer(under?.content) && under.content.before).toBe(fragment);
+      // The card filled in the ground ink.
+      expect(inked(under)).toEqual([`fill ${DEFAULT_GEOMETRY_INKS.ground}`]);
     }
-    // The windows' title bars over every window, each named on its own (no window here is shown by
-    // its label alone, so no name is written elsewhere); the window behind the camera is out of a
-    // 120° view: an indicator points the way.
-    expect(ids.slice(-2)).toEqual(['overlay:bars', 'overlay:indicators']);
-    expect(ids).not.toContain('overlay:names');
-    const bars = drawn(rendered.layers.find((l) => l.id === 'overlay:bars'));
-    // B stands farther: its bar is drawn first, and A's over it.
-    expect(bars.filter((call) => call.startsWith('fillText:'))).toEqual([
-      'fillText:B',
-      'fillText:A',
-    ]);
+    // Each window's title bar is in its own chrome, named on it (no window here is shown by its
+    // label alone, so no name is written elsewhere); the window behind the camera is out of a 120°
+    // view: an indicator points the way.
+    expect(ids.slice(-1)).toEqual(['overlay:indicators']);
+    expect(ids.filter((id) => id.startsWith('overlay:'))).toEqual(['overlay:indicators']);
+    // B stands farther: its chrome, bar and all, is drawn first, and A over it.
+    expect(ids.indexOf('chrome:b')).toBeLessThan(ids.findIndex((id) => id.includes('/a-s/')));
+    expect(drawn(rendered.layers.find((l) => l.id === 'chrome:b'))).toContain('fillText:B');
+    expect(drawn(rendered.layers.find((l) => l.id === 'chrome:a'))).toContain('fillText:A');
     expect(frame.planned.some((p) => p.fragment.surfaceId === 'away-s')).toBe(false);
   });
 
@@ -165,11 +171,13 @@ describe('geometry renderer', () => {
       },
     );
     expect(frame.planned.filter((p) => p.fragment.surfaceId === 'seam-s')).toHaveLength(2);
-    const bars = inked(rendered.layers.find((l) => l.id === 'overlay:bars'));
-    expect(bars.filter((call) => call === 'fillText:Seam rgb(40, 50, 60)')).toHaveLength(2);
-    expect(bars).toContain('fill rgb(10, 20, 30)');
+    const seam = inked(rendered.layers.find((l) => l.id === 'chrome:seam'));
+    expect(seam.filter((call) => call === 'fillText:Seam rgb(40, 50, 60)')).toHaveLength(2);
+    expect(seam).toContain('fill rgb(10, 20, 30)');
     // A window the host gives no colours is drawn in the inks.
-    expect(bars).toContain(`fillText:Plain ${DEFAULT_GEOMETRY_INKS.text}`);
+    expect(inked(rendered.layers.find((l) => l.id === 'chrome:plain'))).toContain(
+      `fillText:Plain ${DEFAULT_GEOMETRY_INKS.text}`,
+    );
   });
 
   it('edges the window hovered where a press would take it in the selection’s ink, or the edge of its band hovered', async () => {
@@ -188,20 +196,36 @@ describe('geometry renderer', () => {
       const { rendered } = await render(placed, { inks: () => inks, hover: () => hover });
       return (id: string) => inked(rendered.layers.find((l) => l.id === id));
     };
+    // Each chrome: its bar (filled, edged where it is, named), then its frame.
     let layer = await hovered({ nodeId: 'b', edge: null });
-    expect(layer('chrome:b')).toEqual(['stroke rgb(2, 2, 2)']);
-    expect(layer('chrome:a')).toEqual(['stroke rgb(1, 1, 1)']);
-    // B's bar edged in the selection's ink, A's not.
-    const bars = layer('overlay:bars');
-    expect(bars.slice(bars.indexOf('fillText:B rgb(4, 4, 4)') - 1)[0]).toBe('stroke rgb(2, 2, 2)');
-    expect(bars[bars.indexOf('fillText:A rgb(4, 4, 4)') - 1]).toBe('fill rgb(5, 5, 5)');
+    // B's bar and frame edged in the selection's ink, A's not.
+    expect(layer('chrome:b')).toEqual([
+      'fill rgb(5, 5, 5)',
+      'stroke rgb(2, 2, 2)',
+      'fillText:B rgb(4, 4, 4)',
+      'stroke rgb(2, 2, 2)',
+    ]);
+    expect(layer('chrome:a')).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
     // The east edge of A's band hovered: its frame as it is, the edge drawn over it.
     layer = await hovered({ nodeId: 'a', edge: 'e' });
-    expect(layer('chrome:a')).toEqual(['stroke rgb(1, 1, 1)', 'stroke rgb(2, 2, 2)']);
-    expect(layer('chrome:b')).toEqual(['stroke rgb(1, 1, 1)']);
+    expect(layer('chrome:a')).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+      'stroke rgb(2, 2, 2)',
+    ]);
+    expect(layer('chrome:b')).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:B rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
   });
 
-  it('draws a window the view brings in front over every other window’s title bar, its own bar over everything', async () => {
+  it('draws a window the view brings in front over every other window, title bars and all', async () => {
     const { frame, rendered } = await render(
       [
         { id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' },
@@ -216,19 +240,16 @@ describe('geometry renderer', () => {
         frontOf: ({ nodeId }) => nodeId === 'b',
       },
     );
-    // B, though farther, is planned last; A's bar lies under B's card, B's over everything.
+    // B, though farther, is planned last; A, its bar with it, lies under B's card, B over it.
     expect(frame.planned.at(-1)?.fragment.surfaceId).toBe('b-s');
     const ids = rendered.layers.map((l) => l.id);
     const lastOfA = frame.planned.findLastIndex((p) => p.fragment.surfaceId === 'a-s');
-    const bars = rendered.layers.find((l) => l.id === 'overlay:bars');
-    const content = bars?.content;
-    expect(isGeometryLayer(content) && content.after).toBe(frame.planned[lastOfA]?.fragment.id);
-    expect(ids.indexOf('overlay:bars')).toBeLessThan(ids.findIndex((id) => id.includes('/b-s/')));
-    expect(ids.indexOf('overlay:front-bars')).toBeGreaterThan(ids.indexOf('chrome:b'));
-    expect(drawn(rendered.layers.find((l) => l.id === 'overlay:bars'))).toContain('fillText:A');
-    expect(drawn(rendered.layers.find((l) => l.id === 'overlay:front-bars'))).toEqual([
-      'fillText:B',
-    ]);
+    const chromeOfA = rendered.layers.find((l) => l.id === 'chrome:a')?.content;
+    expect(isGeometryLayer(chromeOfA) && chromeOfA.after).toBe(frame.planned[lastOfA]?.fragment.id);
+    expect(ids.indexOf('chrome:a')).toBeLessThan(ids.findIndex((id) => id.includes('/b-s/')));
+    expect(ids.filter((id) => id.startsWith('chrome:'))).toEqual(['chrome:a', 'chrome:b']);
+    expect(drawn(rendered.layers.find((l) => l.id === 'chrome:a'))).toContain('fillText:A');
+    expect(drawn(rendered.layers.find((l) => l.id === 'chrome:b'))).toContain('fillText:B');
   });
 
   it('draws a compact window as its proxy, and a label-only one as a mark named beside it, without chrome (FR-122)', async () => {
@@ -254,8 +275,11 @@ describe('geometry renderer', () => {
     expect(ids).toContain('chrome:near');
     expect(ids).not.toContain('chrome:far');
     // The compact window named on its title bar, the label alone beside its mark.
-    const bars = drawn(rendered.layers.find((l) => l.id === 'overlay:bars'));
-    expect(bars).toEqual(['fillText:Near']);
+    expect(
+      drawn(rendered.layers.find((l) => l.id === 'chrome:near')).filter((call) =>
+        call.startsWith('fillText:'),
+      ),
+    ).toEqual(['fillText:Near']);
     const names = drawn(rendered.layers.find((l) => l.id === 'overlay:names'));
     expect(names).toEqual(['fillText:Far']);
   });
@@ -300,28 +324,27 @@ describe('geometry renderer', () => {
       return (id: string) => inked(rendered.layers.find((l) => l.id === id));
     };
     let layer = await draw();
-    // The selected window's frame and its handles, the focused one's frame, any other's frame.
-    expect(layer('chrome:a')).toEqual(['stroke rgb(2, 2, 2)', 'fill rgb(2, 2, 2)']);
-    expect(layer('chrome:b')).toEqual(['stroke rgb(3, 3, 3)']);
-    expect(layer('chrome:c')).toEqual(['stroke rgb(1, 1, 1)']);
     // Each title bar in the ground ink with its name in the text ink, the selected one's edged in
-    // its ink and the focused one's in its (the host gives no colours of its own here).
-    const bars = layer('overlay:bars');
-    const barOf = (name: string) => {
-      const at = bars.indexOf(`fillText:${name} rgb(4, 4, 4)`);
-      return bars.slice(bars.lastIndexOf('fill rgb(5, 5, 5)', at), at + 1);
-    };
-    expect(barOf('A')).toEqual([
+    // its ink and the focused one's in its (the host gives no colours of its own here); then the
+    // selected window's frame and its handles, the focused one's frame, any other's frame.
+    expect(layer('chrome:a')).toEqual([
       'fill rgb(5, 5, 5)',
       'stroke rgb(2, 2, 2)',
       'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(2, 2, 2)',
+      'fill rgb(2, 2, 2)',
     ]);
-    expect(barOf('B')).toEqual([
+    expect(layer('chrome:b')).toEqual([
       'fill rgb(5, 5, 5)',
       'stroke rgb(3, 3, 3)',
       'fillText:B rgb(4, 4, 4)',
+      'stroke rgb(3, 3, 3)',
     ]);
-    expect(barOf('C')).toEqual(['fill rgb(5, 5, 5)', 'fillText:C rgb(4, 4, 4)']);
+    expect(layer('chrome:c')).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:C rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
     // Each mark at the edge ringed in the ground ink, so it reads over a window there too, then
     // its window's name on its ground.
     expect(layer('overlay:indicators')).toEqual([
@@ -333,9 +356,11 @@ describe('geometry renderer', () => {
     // A change of the host's inks (a switch to a dark appearance) is drawn at the next frame.
     inks = { ...inks, frame: 'rgb(9, 9, 9)', text: 'rgb(8, 8, 8)', ground: 'rgb(7, 7, 7)' };
     layer = await draw();
-    expect(layer('chrome:c')).toEqual(['stroke rgb(9, 9, 9)']);
-    expect(layer('overlay:bars')).toContain('fillText:C rgb(8, 8, 8)');
-    expect(layer('overlay:bars')).toContain('fill rgb(7, 7, 7)');
+    expect(layer('chrome:c')).toEqual([
+      'fill rgb(7, 7, 7)',
+      'fillText:C rgb(8, 8, 8)',
+      'stroke rgb(9, 9, 9)',
+    ]);
     expect(layer('overlay:indicators').slice(0, 2)).toEqual([
       'stroke rgb(7, 7, 7)',
       'fill rgb(9, 9, 9)',
@@ -372,9 +397,9 @@ describe('geometry renderer', () => {
     const without = await render(placed, {}, 120, false);
     expect(without.rendered.layers.map((l) => l.id)).not.toContain('overlay:indicators');
     expect(without.rendered.layers.map((l) => l.category)).toEqual([
+      'chrome',
       'content-raster',
       'chrome',
-      'overlay',
     ]);
     const withModules = await render(placed, {}, 120, true);
     expect(withModules.rendered.layers.map((l) => l.id)).toContain('overlay:indicators');

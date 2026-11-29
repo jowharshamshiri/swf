@@ -49,10 +49,11 @@ a candidate says its card's `pixelsPerUnit`. The plane drags (`dragFrame`, `drag
 `withDepth`, `movedTransform`, `translatedBy`, `headingOf`, `DRAG_MODES`) and the scene index are
 gone; `placementOf`, `worldOrigin` and `turnedAbout` stay.
 
-Picking finds a window's title bar (the `title-bar` region), which takes a press, a drag and a
-double press as the window's own and is ordered before every other hit of the same presentation
-priority, and its resize band round the window's outline, both sized for the pointer: `pick` and
-the router's `pick` take a `PointerPrecision` (a press by a finger or a pen is `coarse`).
+Picking finds a window's title bar (the `title-bar` region), at its card's scale, which takes a
+press, a drag and a double press as the window's own and lies at its window's depth, hidden by a
+nearer window's card as the rest of that window is, and its resize band round the window's
+outline; a finger's reach past the bar and the band are sized for the pointer: `pick` and the
+router's `pick` take a `PointerPrecision` (a press by a finger or a pen is `coarse`).
 `PickOptions.handlePx` and the `handlePx` setting are gone. A copy of a live window's card across a
 seam picks as the window's card (`chrome`), not as content.
 
@@ -72,7 +73,7 @@ turns the camera by the angle it crosses, and Ctrl and the wheel are left to the
 view's field of view. The `depthModifier` setting is gone.
 
 A pick candidate says whether its window is in front (`front`): picked before every other window's
-hits of the same priority, title bars included.
+hits of the same priority.
 
 The slop is the pointer's: `slopPx` is a distance for each `PointerPrecision`, 4 pixels for a mouse
 and 10 for a finger or a pen (`PerPrecision`), patched by precision (`SettingsPatch`).

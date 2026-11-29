@@ -58,7 +58,7 @@
             "id": "main",
             "projection": {
               "config": {
-                "horizon": 0.472095268,
+                "horizon": 0.517095268,
                 "horizontal": 360,
                 "vertical": 130
               },
@@ -125,7 +125,7 @@
             "id": "main",
             "projection": {
               "config": {
-                "horizon": 0.480374823,
+                "horizon": 0.525374823,
                 "horizontal": 360,
                 "vertical": 130
               },
@@ -166,7 +166,7 @@
             "id": "main",
             "projection": {
               "config": {
-                "horizon": 0.480374823,
+                "horizon": 0.525374823,
                 "horizontal": 360,
                 "vertical": 130
               },

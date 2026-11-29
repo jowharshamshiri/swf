@@ -26,7 +26,7 @@ import {
   PRESENTATION_API_VERSION,
   STAND_IN_TEXT,
   standInReason,
-  TITLE_BAR_HEIGHT,
+  titleBarOf,
   viewGeometryIssue,
   windowNames,
   windowTitle,
@@ -62,7 +62,11 @@ export interface GeometryInks {
   readonly focused: string;
   /** Windows' names: a non-blank canvas colour. */
   readonly text: string;
-  /** The ground a name is written on, so it reads over whatever lies under it: a canvas colour. */
+  /**
+   * The ground a name is written on, so it reads over whatever lies under it, and the ground of
+   * each window's card under its surfaces, so a nearer card hides what lies behind it: a canvas
+   * colour.
+   */
   readonly ground: string;
 }
 
@@ -77,7 +81,10 @@ export const DEFAULT_GEOMETRY_INKS: GeometryInks = Object.freeze({
 
 /** How a window's name is written: its size, the height of its line, and its plate's margin. */
 const NAME = Object.freeze({ size: 12, line: 15, margin: 3 });
-/** How a title bar writes its window's name: the text's size, and its margin at either end. */
+/**
+ * How a title bar writes its window's name on a card of scale 1: the text's size, and its margin at
+ * either end. A card writes them at its scale.
+ */
 const BAR = Object.freeze({ size: 12, margin: 8 });
 /**
  * A mark at the view's edge, in CSS pixels: how far round it other names keep clear, how far its
@@ -267,10 +274,14 @@ export class GeometryRendererSession implements RendererSession {
     this.#used = new Set();
     this.#writes = 0;
     const layers: CompositionLayer[] = [];
+    const firstOfNode = new Map<Id, string>();
     const lastOfNode = new Map<Id, string>();
     for (const p of frame.planned) {
       const nodeId = frame.scene.surfaces.get(p.fragment.surfaceId)?.ownerNodeId;
       if (nodeId !== undefined) {
+        if (!firstOfNode.has(nodeId)) {
+          firstOfNode.set(nodeId, p.fragment.id);
+        }
         lastOfNode.set(nodeId, p.fragment.id);
       }
     }
@@ -282,29 +293,16 @@ export class GeometryRendererSession implements RendererSession {
       measuring ??= this.#measure();
       return measuring(text, font);
     };
-    // The windows the view brings in front (the one focus shows), planned last: every other
-    // window's title bar is drawn under them, theirs over them.
-    const front = new Set(
-      frame.planned.flatMap((p) => {
-        const nodeId = frame.scene.surfaces.get(p.fragment.surfaceId)?.ownerNodeId;
-        return p.fragment.front && nodeId !== undefined ? [nodeId] : [];
-      }),
-    );
-    const of = (inFront: boolean) =>
-      new Map([...frames].filter(([nodeId]) => front.has(nodeId) === inFront));
-    let barsLaid = false;
-    let previous: string | null = null;
-    const layBars = () => {
-      if (!barsLaid) {
-        barsLaid = true;
-        layers.push(this.#bars(frame, of(false), lastOfNode, measure, 'overlay:bars', previous));
-      }
-    };
+    // Back to front: each window's card ground right before its first fragment, and its chrome,
+    // its title bar with it, right after its last, so a nearer window lies over the whole of a
+    // farther one, and the window the view brings in front (planned last) over every other.
     for (const planned of frame.planned) {
-      if (planned.fragment.front) {
-        layBars();
+      for (const [nodeId, first] of firstOfNode) {
+        const drawn = frames.get(nodeId);
+        if (first === planned.fragment.id && drawn !== undefined) {
+          layers.push(this.#ground(nodeId, drawn, planned.fragment.id));
+        }
       }
-      previous = planned.fragment.id;
       if (planned.negotiation.layer === 'content-native') {
         if (!elsewhere.has(planned.fragment.id)) {
           throw new SwfFailure(
@@ -321,13 +319,9 @@ export class GeometryRendererSession implements RendererSession {
       for (const [nodeId, last] of lastOfNode) {
         const drawn = frames.get(nodeId);
         if (last === planned.fragment.id && drawn !== undefined) {
-          layers.push(this.#chrome(nodeId, drawn, planned.fragment.id));
+          layers.push(this.#chrome(frame, nodeId, drawn, planned.fragment.id, measure));
         }
       }
-    }
-    layBars();
-    if (front.size > 0) {
-      layers.push(this.#bars(frame, of(true), lastOfNode, measure, 'overlay:front-bars', null));
     }
     layers.push(...this.#names(frame, projection, frames, measure));
     return Object.freeze({
@@ -516,15 +510,82 @@ export class GeometryRendererSession implements RendererSession {
   }
 
   /**
-   * A window's frame, drawn round its card and its title bar at every place the card is drawn,
-   * stacked after `after`.
+   * A window's card ground at every place its card is drawn, stacked right before `before`, its
+   * window's first fragment: the card filled in the ground ink under the window's surfaces, so
+   * where the card shows none of them it still hides what lies behind it, as the rest of the
+   * window does.
    */
-  #chrome(nodeId: Id, drawn: WindowFrame, after: string): CompositionLayer {
-    const { cards, selected, focused, handles } = drawn;
+  #ground(nodeId: Id, drawn: WindowFrame, before: string): CompositionLayer {
+    const { cards } = drawn;
+    const ink = this.#inks.ground;
+    const signature = JSON.stringify([cards, ink, before]);
+    return Object.freeze({
+      id: `ground:${nodeId}`,
+      category: 'chrome',
+      fragmentId: null,
+      surfaceId: null,
+      content: this.#keep(`ground:${nodeId}`, signature, () =>
+        layerBefore(before, (ctx) => {
+          ctx.fillStyle = ink;
+          for (const [x, y, w, h] of cards) {
+            ctx.fillRect(x, y, w, h);
+          }
+        }),
+      ),
+    });
+  }
+
+  /**
+   * A window's chrome at every place its card is drawn, stacked after `after`, its window's last
+   * fragment, so it lies at its window's depth: over every farther window and under every nearer
+   * one. Its title bar across the top of its card, `TITLE_BAR_HEIGHT` pixels high at the
+   * card's scale, in the host's colours for it or the ground and text inks, its name written on it
+   * at that scale (cut short with an ellipsis where it is too long), edged in the selected or the
+   * focused window's ink for theirs; and its frame round its card and title bar.
+   */
+  #chrome(
+    frame: RenderFrame,
+    nodeId: Id,
+    drawn: WindowFrame,
+    after: string,
+    measure: (text: string, font: string) => number,
+  ): CompositionLayer {
+    const { cards, scale, selected, focused, handles } = drawn;
     const inks = this.#inks;
     const hover = this.#options.hover?.(this.viewportId) ?? null;
     const hovered = hover?.nodeId === nodeId ? hover : null;
-    const signature = JSON.stringify([cards, selected, focused, handles, after, inks, hovered]);
+    const colours = this.#options.titleBars?.(nodeId) ?? null;
+    const family = this.#typeface();
+    const font = `${String(BAR.size * scale)}px ${family}`;
+    // Names are measured in the font of a card of scale 1, the one every bar of the frame shares,
+    // and fitted to the bar's width at that scale: a font set once measures every bar's name.
+    const unscaled = `${String(BAR.size)}px ${family}`;
+    const margin = BAR.margin * scale;
+    const title = windowTitle(frame.scene, nodeId) ?? '';
+    const bar = {
+      fill: colours?.fill ?? inks.ground,
+      ink: colours?.text ?? inks.text,
+      edge: focused
+        ? inks.focused
+        : selected || (hovered !== null && hovered.edge === null)
+          ? inks.selected
+          : null,
+      texts: cards.map((card) =>
+        fitted(title, card[2] / scale - 2 * BAR.margin, (t) => measure(t, unscaled)),
+      ),
+    };
+    const signature = JSON.stringify([
+      cards,
+      scale,
+      selected,
+      focused,
+      handles,
+      after,
+      inks,
+      hovered,
+      bar,
+      font,
+    ]);
     return Object.freeze({
       id: `chrome:${nodeId}`,
       category: 'chrome',
@@ -532,8 +593,24 @@ export class GeometryRendererSession implements RendererSession {
       surfaceId: null,
       content: this.#keep(`chrome:${nodeId}`, signature, () =>
         layer(after, (ctx) => {
+          cards.forEach((card, i) => {
+            // The title bar, then the frame round it and the card.
+            const [bx, by, bw, bh] = titleBarOf({ card, representation: 'full', scale });
+            ctx.fillStyle = bar.fill;
+            ctx.fillRect(bx, by, bw, bh);
+            if (bar.edge !== null) {
+              ctx.strokeStyle = bar.edge;
+              ctx.lineWidth = 2;
+              ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+            }
+            ctx.font = font;
+            ctx.textAlign = 'start';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = bar.ink;
+            ctx.fillText(bar.texts[i] ?? '', bx + margin, by + bh / 2);
+          });
           for (const card of cards) {
-            const box = outlineOf(card, 'full');
+            const box = outlineOf({ card, representation: 'full', scale });
             const corners = rectQuad(box);
             outline(ctx, corners);
             const over = hovered !== null && hovered.edge === null;
@@ -581,74 +658,6 @@ export class GeometryRendererSession implements RendererSession {
                 ctx.fillRect(x - side / 2, y - side / 2, side, side);
               }
             }
-          }
-        }),
-      ),
-    });
-  }
-
-  /**
-   * The title bars of `frames`' windows, one layer: across the top of each window's card at every
-   * place it is drawn, {@link TITLE_BAR_HEIGHT} pixels high, in the host's colours for it or the
-   * ground and text inks, its name written on it (cut short with an ellipsis where it is too long),
-   * outlined in the selected or the focused window's ink for theirs. Nearer windows' bars lie over
-   * farther ones'. Every window's bar but those of windows in front lies over every card but
-   * theirs (stacked after the last fragment before them, `after`); theirs lie over everything.
-   */
-  #bars(
-    frame: RenderFrame,
-    frames: ReadonlyMap<Id, WindowFrame>,
-    nearness: ReadonlyMap<Id, string>,
-    measure: (text: string, font: string) => number,
-    id: 'overlay:bars' | 'overlay:front-bars',
-    after: string | null,
-  ): CompositionLayer {
-    const { scene } = frame;
-    const inks = this.#inks;
-    const family = this.#typeface();
-    const font = `${String(BAR.size)}px ${family}`;
-    const order = frame.planned.map((p) => p.fragment.id);
-    const rank = (nodeId: Id) => order.indexOf(nearness.get(nodeId) ?? '');
-    const hover = this.#options.hover?.(this.viewportId) ?? null;
-    const bars = [...frames]
-      .sort(([a], [b]) => rank(a) - rank(b))
-      .flatMap(([nodeId, drawn]) => {
-        const colours = this.#options.titleBars?.(nodeId) ?? null;
-        const title = windowTitle(scene, nodeId) ?? '';
-        return drawn.cards.map((card) => ({
-          box: [card[0], card[1] - TITLE_BAR_HEIGHT, card[2], TITLE_BAR_HEIGHT] as ScreenRect,
-          fill: colours?.fill ?? inks.ground,
-          text: fitted(title, card[2] - 2 * BAR.margin, (t) => measure(t, font)),
-          ink: colours?.text ?? inks.text,
-          edge: drawn.focused
-            ? inks.focused
-            : drawn.selected || (hover?.nodeId === nodeId && hover.edge === null)
-              ? inks.selected
-              : null,
-        }));
-      });
-    const signature = JSON.stringify([bars, font, after]);
-    return Object.freeze({
-      id,
-      category: 'overlay',
-      fragmentId: null,
-      surfaceId: null,
-      content: this.#keep(id, signature, () =>
-        layer(after, (ctx) => {
-          ctx.font = font;
-          ctx.textAlign = 'start';
-          ctx.textBaseline = 'middle';
-          for (const bar of bars) {
-            const [x, y, w, h] = bar.box;
-            ctx.fillStyle = bar.fill;
-            ctx.fillRect(x, y, w, h);
-            if (bar.edge !== null) {
-              ctx.strokeStyle = bar.edge;
-              ctx.lineWidth = 2;
-              ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-            }
-            ctx.fillStyle = bar.ink;
-            ctx.fillText(bar.text, x + BAR.margin, y + h / 2);
           }
         }),
       ),
@@ -1089,8 +1098,14 @@ function fitted(text: string, width: number, measure: (text: string) => number):
   return measure('…') <= width ? '…' : '';
 }
 
+/** A drawn layer stacked after `after` (null: above everything). */
 function layer(after: string | null, draw: (ctx: CanvasRenderingContext2D) => void): GeometryLayer {
-  return Object.freeze({ kind: GEOMETRY_LAYER, after, draw });
+  return Object.freeze({ kind: GEOMETRY_LAYER, after, before: null, draw });
+}
+
+/** A drawn layer stacked right before the planned fragment `before`. */
+function layerBefore(before: string, draw: (ctx: CanvasRenderingContext2D) => void): GeometryLayer {
+  return Object.freeze({ kind: GEOMETRY_LAYER, after: null, before, draw });
 }
 
 const identities = new WeakMap<object, number>();

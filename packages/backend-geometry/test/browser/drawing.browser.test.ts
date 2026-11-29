@@ -145,12 +145,13 @@ describe('drawn content (ARCH-011)', () => {
   });
 
   it('draws a wide surface flat on its card, its edges straight however wide it is', async () => {
-    const { compositor, screen } = await drawn([
+    const { compositor, frame, screen } = await drawn([
       { id: 'wide', kind: 'drawn', heading: 0, distance: 3, size: [8, 2] },
     ]);
     // A panorama never bends a card: just inside its bottom edge there is content all along, and
-    // just below it none, at its middle as at its ends; its title bar runs straight along its top,
-    // with nothing above the bar.
+    // just below it none, at its middle as at its ends; its title bar, drawn at the card's scale,
+    // runs straight along its top, with nothing above the bar.
+    const bar = TITLE_BAR_HEIGHT * (frame.planned[0]?.fragment.scale ?? Number.NaN);
     for (const x of [-3.8, 0, 3.8]) {
       const [ix, iy] = screen('wide', [x, -0.97]);
       const [ox, oy] = screen('wide', [x, -1.03]);
@@ -158,8 +159,8 @@ describe('drawn content (ARCH-011)', () => {
       expect(pixelAt(compositor.root, ix, iy)[3]).toBe(255);
       expect(pixelAt(compositor.root, ox, oy)[3]).toBe(0);
       const [tx, ty] = screen('wide', [x, 1]);
-      expect(pixelAt(compositor.root, tx, ty - TITLE_BAR_HEIGHT / 2)[3]).toBe(255);
-      expect(pixelAt(compositor.root, tx, ty - TITLE_BAR_HEIGHT - 4)[3]).toBe(0);
+      expect(pixelAt(compositor.root, tx, ty - bar / 2)[3]).toBe(255);
+      expect(pixelAt(compositor.root, tx, ty - bar - 4)[3]).toBe(0);
     }
   });
 
@@ -269,11 +270,14 @@ describe('live and drawn layers together (D3, FR-088, ARCH-013)', () => {
     const rendered = s.session.render(s.frameOf());
     const composed = s.compositor.compose(rendered);
     expect(composed.occlusion).toBe('layer-order');
-    // Each window's chrome stacks right after its own content, live or drawn.
+    // Each window's card ground stacks right before its own content and its chrome right after it,
+    // live or drawn.
     const order = composed.order;
     for (const node of ['far', 'live', 'near']) {
       const at = order.indexOf(`chrome:${node}`);
       expect(order[at - 1]).toContain(`/${node}-s/`);
+      const ground = order.indexOf(`ground:${node}`);
+      expect(order[ground + 1]).toContain(`/${node}-s/`);
     }
     // From here on, nothing the compositor does moves the live element in the document.
     const moves: MutationRecord[] = [];
@@ -286,7 +290,8 @@ describe('live and drawn layers together (D3, FR-088, ARCH-013)', () => {
     const [below, above] = canvases.sort((a, b) => zOf(a) - zOf(b));
     expect(zOf(below)).toBeLessThan(zOf(slot));
     expect(zOf(slot)).toBeLessThan(zOf(above));
-    // Depth order changes: the live window goes behind everything; one canvas above it.
+    // Depth order changes: the live window goes behind everything; under it only its own card
+    // ground, and one canvas above it for the rest.
     expect(
       s.ws.dispatch({
         type: 'node.patch',
@@ -294,10 +299,15 @@ describe('live and drawn layers together (D3, FR-088, ARCH-013)', () => {
         transform: { position: [0, 0, -8], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
       }).status,
     ).toBe('committed');
-    s.compositor.compose(s.session.render(s.frameOf()));
-    const after = [...s.compositor.root.querySelectorAll('canvas')];
-    expect(after).toHaveLength(1);
-    expect(zOf(after[0])).toBeGreaterThan(zOf(slot));
+    const behind = s.compositor.compose(s.session.render(s.frameOf()));
+    expect(behind.order.slice(0, 2)).toEqual([
+      'ground:live',
+      expect.stringContaining('/live-s/') as string,
+    ]);
+    const after = [...s.compositor.root.querySelectorAll('canvas')].sort((a, b) => zOf(a) - zOf(b));
+    expect(after).toHaveLength(2);
+    expect(zOf(after[0])).toBeLessThan(zOf(slot));
+    expect(zOf(after[1])).toBeGreaterThan(zOf(slot));
     // The live element stayed where it was in the document.
     expect(s.compositor.root.querySelector('[data-swf-surface="live-s"]')).toBe(slot);
     const moved = watch.takeRecords().concat(moves);

@@ -19,7 +19,8 @@ import type { Continuity, Projection } from '@swf/projections';
  * - `content`: a surface's content, whose input stays native unless a takeover gesture is active;
  * - `chrome`: a window's card where no content takes input: its frame, a surface that only shows
  *   something, or a picture of content (a copy of a card across a seam);
- * - `title-bar`: the bar across the top of a window's card, drawn over every card;
+ * - `title-bar`: the bar across the top of a window's card, at its window's depth and its card's
+ *   scale;
  * - `resize-handle`: the band round a window's outline;
  * - `background`: no window;
  * - `modal-overlay`: anything outside an active modal, which takes no input.
@@ -216,9 +217,10 @@ const HIT_REGIONS: Readonly<Record<PickCandidate['region'], HitRegion['kind']>> 
  * Picks at a viewport point what the view draws there: each surface where it lies on its window's
  * card, each window's card and its title bar, and the resize band round a resizable window's
  * outline, sized for the pointer's precision (`WINDOW_HANDLES`). Hits are kept only for entities
- * that are visible and take pointer input, then ordered by presentation priority, title bars before
- * the rest (they are drawn over every card), occlusion and depth (the card's distance). A card drawn at
- * both edges of a seam is one window, so it is picked as one Surface ID at either. The projection's
+ * that are visible and take pointer input, then ordered by presentation priority, a window the view
+ * brings in front before the rest, occlusion and depth (the card's distance): a title bar lies at
+ * its window's depth, hidden by a nearer card as the rest of its window is. A card drawn at both
+ * edges of a seam is one window, so it is picked as one Surface ID at either. The projection's
  * inverse gives the ray the point looks along; where it has none the point is reported
  * unpickable, never guessed.
  *
@@ -412,9 +414,9 @@ function nodeHit(
   if (node === undefined || world === undefined || !takesPointer(scene, nodeId)) {
     return null;
   }
-  const { card, representation } = fragment;
-  const edge = node.flags.resizable ? bandEdgeAt(card, representation, precision, x, y) : null;
-  const bar = titleBarOf(card, representation, WINDOW_HANDLES[precision].titleBar);
+  const { card } = fragment;
+  const edge = node.flags.resizable ? bandEdgeAt(fragment, precision, x, y) : null;
+  const bar = titleBarOf(fragment, WINDOW_HANDLES[precision].barReach);
   const region =
     edge !== null
       ? ('resize-handle' as const)
@@ -428,8 +430,8 @@ function nodeHit(
   }
   const reach =
     region === 'resize-handle'
-      ? !inside(outlineOf(card, representation), x, y)
-      : region === 'title-bar' && !inside(titleBarOf(card, representation), x, y);
+      ? !inside(outlineOf(fragment), x, y)
+      : region === 'title-bar' && !inside(titleBarOf(fragment), x, y);
   const [cx, cy, cw, ch] = card;
   const [w, h] = node.bounds;
   const localPoint: Vec3 = [((x - cx) / cw - 0.5) * w, (0.5 - (y - cy) / ch) * h, 0];

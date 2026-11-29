@@ -22,10 +22,14 @@ declares `affine-2d` transforms. The `pixelsPerUnit` option, `ChromeOptions.proj
 seam. The package no longer depends on `@swf/projections`.
 
 Each window drawn with a card has a title bar element (`data-swf-title-bar`, with its
-`data-swf-node`) across the top of its card, in a layer over every card, named for the window, in
-the host's colours (`chrome.titleBars`) or the inks, taking input; its resize handles lie round its
-outline as `bandZones` lays them out. Floating names are written only for windows shown by their
-label alone. `chrome.handlePx` is gone.
+`data-swf-node`) across the top of its card, `TITLE_BAR_HEIGHT` high at the card's scale, named for
+the window at that scale, in the host's colours (`chrome.titleBars`) or the inks, taking input; its
+resize handles lie round its outline as `bandZones` lays them out. The bar is in its window's
+chrome (`chrome:<node>`), stacked right after the window's last fragment, and each window's card
+has a ground in the `ground` ink (`data-swf-layer="ground"`, taking input) stacked right before its
+first fragment: everything of a window lies at its depth, so a nearer window covers every part of a
+farther one. Floating names are written only for windows shown by their label alone.
+`chrome.handlePx` is gone.
 
 The view's cursor says what a press would do (`pointer.hovered`): a grab on a title bar, a card or
 the background, the edge's resize cursor on a band, a move on taken-over content, the content's
@@ -35,8 +39,7 @@ a sample of the pointer where it is when a modifier goes down or up anywhere on 
 `chrome.hover` edges the window a press would take in the `selected` ink, or draws the edge of its
 band hovered.
 
-A window in front (the one focus shows) is drawn over every other window's title bar, its own bar in
-a layer of its own over everything (`overlay:front-bars`).
+A window in front (the one focus shows) is drawn over every other window, all of it.
 
 The resize handles lie where the band lies on the window's card, and nowhere outside it, so a press
 just past a window's edge reaches whatever is drawn there. They are a finger's on a page whose every

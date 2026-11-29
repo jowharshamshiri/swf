@@ -114,6 +114,7 @@ export {
 export type { FrameInput, ViewProjector } from './stages.js';
 export type {
   CardInput,
+  CardPlace,
   HandleSizes,
   HoverLookup,
   PointerPrecision,

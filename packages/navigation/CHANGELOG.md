@@ -46,8 +46,8 @@ A double press on a window focuses it, and on the window in focus closes the foc
 dots, the overview's cards and a host's lists alike. Focus stands its window's card and title bar
 in the middle of the view by the panorama's horizon, narrowing the panorama's span down only as
 far as a window standing high or low needs (`FocusFrame.vertical`; `panoramaProjection` takes the
-span and horizon, the panorama's own by default), and scales its card so its outline fills `fill`
-of the view, its title bar always in view; `focusFrame` refuses a view too short to hold the bar
+span and horizon, the panorama's own by default), and scales its card so its outline, its title bar
+at the card's scale, fills `fill` of the view; `focusFrame` refuses a view with no height
 (`ModeRefusal`). The move into and out of focus moves the horizon evenly too, where
 it dropped it before. `framingOf` gives what the viewport frames, as the focus model takes it.
 
@@ -62,7 +62,7 @@ trackpad's pinch, over the background widen or narrow the panorama's field of vi
 `orbit.turn`). The panorama's element carries no scroll past it (`overscroll-behavior: none`), so a
 trackpad's swipe sideways turns the view instead of going back a page.
 
-The window in focus stands in front of every other, their title bars included, in both focus
+The window in focus stands in front of every other, all of every other included, in both focus
 policies (`frontOf`). `swf.content.leave` takes the keyboard out of a window's live content to the
 view, the window selected.
 

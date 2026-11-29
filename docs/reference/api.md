@@ -66,16 +66,18 @@ reading distance when it gives one (`readingScale`,
 card, its scale and how the window is represented, and its surface's rectangle on the card.
 
 [ADR 0016](../adr/0016-title-bars-and-live-content-keeping-its-input.md) decides how a window is
-pressed, moved and sized for the pointer. Every window drawn with a card has a title bar across the
-top of the card, `TITLE_BAR_HEIGHT` (24)
-CSS pixels high whatever the card's scale, drawn over every card; a window shown by its label alone
-has its small card as its title bar (`titleBarOf`, `outlineOf`). Its resize band lies round its
-outline (`bandEdgeAt`, `bandZones`). How large a press counts them depends on the pointer
-(`WINDOW_HANDLES`, by `PointerPrecision`): for a mouse a bar of 24 pixels and a band 8 pixels out
-and 4 in, for a finger or a pen a bar of 44 pixels and a band 16 out and 6 in. Picking reports a
-press on a bar in the `title-bar` region; the Lean model `Swf.Arbitration` orders title bars before
-every other hit of the same presentation priority, however near that hit is, and never marks a bar
-occluded. A handle's part past what its window draws (its band outside the outline, a finger's bar
+pressed and moved, and
+[ADR 0019](../adr/0019-every-part-of-a-window-at-its-depth-and-scale.md) that every part of a
+window lies at its depth and its card's scale. Every window drawn with a card has a title bar across
+the top of the card, `TITLE_BAR_HEIGHT` (24) CSS pixels high at the card's scale, drawn with its
+window, so a nearer window's card covers it; a window shown by its label alone has its small card
+as its title bar (`titleBarOf`, `outlineOf`, which take the card's place, `CardPlace`: a projected
+fragment's card, representation and scale). Its resize band lies round its outline (`bandEdgeAt`,
+`bandZones`). The pointer's own sizes, the same at any distance, are `WINDOW_HANDLES` by
+`PointerPrecision`: for a mouse a band 8 pixels out and 4 in, for a finger or a pen a band 16 out
+and 6 in and a reach of 20 pixels above the bar as drawn. Picking reports a press on a bar in the
+`title-bar` region; the Lean model `Swf.Arbitration` puts a bar at its window's depth and marks it
+occluded where a nearer window's occluding card lies over it, as any other hit. A handle's part past what its window draws (its band outside the outline, a finger's bar
 above the bar as drawn) is its reach (`PickCandidate.reach`), ordered after every hit on something
 drawn and hiding nothing, so it never takes a press from another window's content or card. A copy of a live window's card across a panorama's seam is a picture of its content, and
 picks as the window's card (`chrome`). A host colours each window's bar (`TitleBarColouring`;

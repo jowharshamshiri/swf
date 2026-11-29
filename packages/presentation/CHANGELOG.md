@@ -38,11 +38,14 @@ is never bent, so negotiation asks only for transforms that scale it (`affine-2d
 content exactly or natively, and a renderer declares a handle kind `exact` only with such transforms.
 
 Every window drawn with a card has a title bar across the top of it, `TITLE_BAR_HEIGHT` (24) CSS
-pixels high whatever the card's scale, and a resize band round its outline; a window shown by its
-label alone has its small card as its title bar. `WINDOW_HANDLES` gives the sizes a press counts
-them at for each `PointerPrecision` (a mouse: a 24 px bar, a band 8 px out and 4 in; a finger or a
-pen: 44, 16 and 6), and `titleBarOf`, `outlineOf`, `bandEdgeAt` and `bandZones` lay them out for
-picking and renderers alike. `ResizeEdge` is defined here. `TitleBarColours` and
+pixels high at the card's scale, as the rest of the window, and a resize band round its outline; a
+window shown by its label alone has its small card as its title bar. `WINDOW_HANDLES` gives the
+pointer's sizes for each `PointerPrecision`, the same at any distance: how far above the bar a press
+still counts on it (`barReach`: nothing for a mouse, 20 px for a finger or a pen) and the band's
+reach (8 px out and 4 in for a mouse; 16 and 6 for a finger or a pen). `titleBarOf`, `outlineOf`,
+`bandEdgeAt` and `bandZones` lay them out for picking and renderers alike from a card's place
+(`CardPlace`: its rectangle, representation and scale, as a projected fragment carries them).
+`ResizeEdge` is defined here. `TitleBarColours` and
 `TitleBarColouring` are how a host colours each window's bar. `windowNames` names only the windows
 shown by their label alone, keeping their names clear of every other window's outline; a window
 drawn with a card is named on its bar (`windowTitle` gives the name).
@@ -50,8 +53,7 @@ drawn with a card is named on its bar (`windowTitle` gives the name).
 `WindowHover` and `HoverLookup` say which window a press would take where the pointer hovers, for
 renderers to show it.
 
-A representation policy may bring a window in front of every other, their title bars included
-(`frontOf`, held to its contract by `frontFor`): its fragments are `front`, ordered after every
+A representation policy may bring a window in front of every other (`frontOf`, held to its contract by `frontFor`): its fragments are `front`, ordered after every
 other, drawn over them and picked first.
 
 `readingScale` divides a card's scale by the scale of a window shown in full at a host's reading
