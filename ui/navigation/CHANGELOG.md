@@ -23,7 +23,7 @@ the window in focus (`MapDrawerOptions.onopen`), as a double press on its title 
 and on its card in the overview do.
 
 The key help says the wheel over a title bar brings a window nearer or farther, a scroll sideways
-over the background turns the view, and a pinch, or Ctrl and the wheel, widens or narrows it.
+over the background turns the view, and the wheel over it, or a pinch, narrows or widens it.
 
 `navigationKey` takes every key, those typed in a window's content too, and there takes only the
 key that leaves it (`NavigationKeys.leaveContent`, F6 by default, `DEFAULT_NAVIGATION_KEYS`), which
@@ -42,5 +42,4 @@ The view's controls have a camera pitch slider beside the heading (`page.view.pi
 90°, running `swf.view.pitch`. The controls stand in two columns, the camera's heading and pitch
 beside the field of view and the workspace's turn, while each column has room to be read, and one
 under another where it has not (the kit's `Columns`), where a row squeezed their labels a letter to
-a line. The panorama's keys say a drag on the room, the wheel and Alt with Up and Down look up and
-down.
+a line. The panorama's keys say a drag on the room and Alt with Up and Down look up and down.

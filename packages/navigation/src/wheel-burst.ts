@@ -29,7 +29,8 @@ import { fieldOfViewOf } from './modes.js';
  * brings the window nearer along the floor or sends it farther (turned down, farther, at the room's
  * wheel pace); over the background, a scroll sideways turns the workspace round the camera while
  * that is what a drag on the background turns (the router turns the camera itself otherwise), and
- * Ctrl, a trackpad's pinch included, zooms the panorama's field of view; live content keeps every
+ * an upright scroll, or any with Ctrl (a trackpad's pinch included), zooms the panorama's field of
+ * view, narrower as the wheel turns up and wider as it turns down; live content keeps every
  * wheel. A burst of ticks carrying one thing one way is one gesture: shown where the ticks so far
  * take it (a preview) and committed once, as one undoable change, when the wheel rests, when other
  * input comes (a press, a key) or when another window, or the same one another way, is wheeled;
@@ -46,9 +47,10 @@ import { fieldOfViewOf } from './modes.js';
 export const WHEEL_REST_MS = 300;
 
 /**
- * How fast the wheel with Ctrl, or a trackpad's pinch, zooms the field of view: by `e` to this
- * times the pixels turned (a mouse's notch of 120 pixels, about a third; a pinch's few pixels a
- * step, a few in a hundred).
+ * How fast the wheel over the background, or a trackpad's pinch, zooms the field of view: by `e` to
+ * this times the pixels turned. A mouse's notch of 120 pixels zooms by about a third (e^0.3, 1.35),
+ * so five notches go from the panorama's narrowest to its widest; a trackpad's or a pinch's few
+ * pixels a step zoom by a few in a hundred, continuously.
  */
 export const ZOOM_PACE = 0.0025;
 
@@ -261,7 +263,7 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
   /**
    * What a wheel tick is here, as `wheelRoute` decides it: a burst's tick, carrying a movable
    * window along the floor or the workspace's orbit root round the camera; a zoom of the field of
-   * view; or neither, for the router (the camera turned or pitched, content scrolled, nothing).
+   * view; or neither, for the router (the camera turned, content scrolled, nothing).
    */
   const wheeled = (
     intent: WheelIntent,
@@ -302,8 +304,6 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
       }
       case 'zoomView':
         return { kind: 'zoom' };
-      // Looking up or down is the router's, the camera's view state in either navigation.
-      case 'pitchView':
       case 'press':
       case 'ignore':
       case 'blocked':
@@ -341,7 +341,7 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
                 return CONSUMED;
               }
               settle();
-              // Turned down (or a pinch closed), wider; up, narrower.
+              // Turned down (or a pinch closed), wider; up (or a pinch opened), narrower.
               if (what?.kind === 'zoom' && options.zoom(Math.exp(intent.deltaY * ZOOM_PACE))) {
                 return CONSUMED;
               }

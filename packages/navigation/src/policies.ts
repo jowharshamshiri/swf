@@ -325,8 +325,8 @@ export function createPolicies(options: PolicyOptions): Policies {
   };
 
   // A burst of the wheel over a window, or turning the workspace, is a gesture of its own: shown
-  // as one, ended as one. Ctrl and the wheel, or a pinch, over the background zoom the panorama's
-  // field of view.
+  // as one, ended as one. An upright scroll over the background, the wheel with Ctrl or a pinch
+  // zooms the panorama's field of view.
   const bursts = createWheelBursts({
     workspace,
     router,

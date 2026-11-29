@@ -30,10 +30,11 @@ pitch)`, and view state like the heading: never undone, kept when the camera tur
   reaches there is still pressed and picked. A rolled camera is refused by name.
 - **Every way the heading is set, the pitch is set too.** A drag on the room's background moves the
   room with the pointer both ways: across it turns as before, up and down it pitches (a drag down
-  looks up), in camera and in workspace navigation alike. An upright scroll over the background
-  pitches (`Swf.Gesture.wheelRoute` routes it `pitchView`), as a sideways one turns. Alt with Up and
-  Down steps it as Alt with Left and Right turn (`camera.pitch`, the `turn` step). The view's
-  controls have a pitch slider beside the heading, and `swf.view.pitch` sets it.
+  looks up), in camera and in workspace navigation alike. Alt with Up and Down steps it as Alt with
+  Left and Right turn (`camera.pitch`, the `turn` step). The view's controls have a pitch slider
+  beside the heading, and `swf.view.pitch` sets it. The wheel does not pitch: an upright scroll over
+  the background zooms the field of view (`Swf.Gesture.wheelRoute` routes it `zoomView`), as map
+  and 3D viewers zoom by the wheel, and a sideways one turns.
 - **Its range, and its bound.** From -90° to 90°, any window wherever the room lets it stand, whose
   card with its title bar is no taller than the view, can be brought wholly into view: looking
   straight up, the zenith stands where the horizon stood, and the room's highest place is 26.6°
@@ -74,6 +75,9 @@ pitch)`, and view state like the heading: never undone, kept when the camera tur
 - **Narrow the span as focus does.** That is a zoom: every other window's height on the view
   changes with it, and the low windows leave the view.
 - **Keep the camera level and move the window.** The reader asked to look, not to rearrange.
+- **Pitch by the upright wheel over the background, as a page scrolls.** The reader wants the wheel
+  over the room to zoom the view, as maps and 3D viewers do (2026-11-29); a drag up or down, the
+  keys, the slider and the command look up and down.
 
 ## Consequences
 
@@ -84,13 +88,15 @@ pitch)`, and view state like the heading: never undone, kept when the camera tur
 - Tests: the projection's suite holds the picture to a shift of a row of latitude a degree with the
   columns kept, verticals and the horizon upright at any pitch, rows past a pole unprojecting to
   it, and a rolled camera refused (`packages/projections/test/equirectangular.test.ts`); the
-  interaction suites hold the command, the keys, the wheel and the drag in both navigations, its
+  interaction suites hold the command, the keys and the drag in both navigations, the wheel left to
+  the host's zoom, its
   cancel, and the limits (`packages/interaction/test/commands.test.ts`, `gestures.test.ts`); the
   navigation host's Chromium suite stands a window at the room's highest and lowest and finds its
   title bar and bottom edge on screen by `elementFromPoint` after each way of pitching and after the
   radar, the overview and focus bring it into view, and in a short view finds the title bar of a
   card more than 1.39 times its height out of sight looking straight up and in sight, in focus,
-  after the radar, a window's actions and the overview bring it into view
+  after the radar, a window's actions and the overview bring it into view, and finds the wheel over
+  the room zooming the field of view a notch at a time within its limits, the pitch kept
   (`examples/navigation-host/test/pitch.browser.test.ts`).
 
 ## Migration impact
@@ -99,5 +105,4 @@ A host that set a camera's rotation with a pitch saw the sphere turned; it now s
 moved, the room upright. A host that sets a rolled camera is refused by the projection and gives a
 rotation of a heading and a pitch (`cameraRotation`). `camera.turn` keeps the pitch it found where
 it set the camera level. Saved layouts keep their cameras; nothing migrates. Reversing this record
-would take `camera.pitch` and `swf.view.pitch` out, give the wheel's upright scroll over the
-background back to nothing, and level the camera again.
+would take `camera.pitch` and `swf.view.pitch` out and level the camera again.

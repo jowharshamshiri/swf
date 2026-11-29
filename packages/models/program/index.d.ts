@@ -1737,13 +1737,9 @@ export type WheelRoute =
       readonly kind: "turnView";
     }
   | {
-      /** The camera looks up or down: what a drag up or down the background pitches. */
-      readonly kind: "pitchView";
-    }
-  | {
       /**
-       * The view's field of view is zoomed: taken by the host that sets the view's field of view,
-       * else left to the browser.
+       * The view's field of view is zoomed, narrower as the wheel turns up and wider as it turns
+       * down: taken by the host that sets the view's field of view, else left to the browser.
        */
       readonly kind: "zoomView";
     }
@@ -4350,9 +4346,11 @@ export class SwfModels {
    * what is under it. Live content keeps every wheel (`native`), whatever is held: it scrolls, or the
    * page zooms. Over a window's title bar, its frame or a picture of its content, the wheel moves the
    * window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`); over its resize
-   * band nothing takes it (`ignored`). Over the background, Ctrl zooms the view (`zoomView`), a scroll
-   * sideways turns it (`turnView`), and an upright scroll looks up or down (`pitchView`), as a drag
-   * there does across and up or down. Outside an active
+   * band nothing takes it (`ignored`). Over the background, an upright scroll zooms the view's field of
+   * view (`zoomView`), as map and 3D viewers zoom by the wheel, and so does a scroll with Ctrl (a
+   * mouse's zoom, or a trackpad's pinch) whichever way it goes; a scroll sideways without Ctrl turns
+   * the view (`turnView`), as a drag across there does. No wheel looks up or down: that is a drag up
+   * or down the background, the keys, the view's controls and their command. Outside an active
    * modal it is `blocked`, and over nothing spatial `ignore`. A keyboard hold holds no press: the wheel
    * goes by what is under it, and the hold takes a depth move of its own node into itself.
    *
@@ -4623,8 +4621,8 @@ export class SwfModels {
   pitchLimit(): number;
   /**
    * The camera's pitch once it looks `angle` radians further up than `pitch`, as read
-   * (`readPitch`), or down for a negative angle: a drag on the room, the wheel or a key, stopping at
-   * straight up or straight down.
+   * (`readPitch`), or down for a negative angle: a drag on the room or a key, stopping at straight up
+   * or straight down.
    *
    * Lean's Swf.Room.pitchedBy : Float → Float → Float
    */

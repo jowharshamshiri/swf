@@ -56,8 +56,8 @@ Both backends show the window a press would take where the pointer hovers, from 
 
 The navigation's wheel follows `wheelRoute` too: the wheel over a window's title bar or its picture
 moves it nearer or farther in one burst; in workspace navigation a scroll sideways over the
-background turns the workspace round the camera, in one burst; and Ctrl and the wheel, or a
-trackpad's pinch, over the background widen or narrow the panorama's field of view
+background turns the workspace round the camera, in one burst; and an upright scroll, Ctrl and the
+wheel, or a trackpad's pinch, over the background widen or narrow the panorama's field of view
 (`WheelBurstOptions.zoom`, `ZOOM_PACE`). A burst reports what it carries (`node.move` or
 `orbit.turn`). The panorama's element carries no scroll past it (`overscroll-behavior: none`), so a
 trackpad's swipe sideways turns the view instead of going back a page.

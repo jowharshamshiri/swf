@@ -96,8 +96,9 @@ limits (`readAt`): a reading within a billionth of a unit of a limit is that lim
 window the room keeps at a wall reads as standing at it, and every other reading is left as it is
 (`read_at_far_limit`, `read_at_near_limit`, `read_elsewhere_unchanged`, `place_read_at_limits`).
 
-`Swf.Gesture.wheelRoute` routes an upright scroll over the background `pitchView`
-(`background_turns_pitches_and_zooms`). `Swf.Room` has the camera's pitch: `pitchLimit` (straight
+`Swf.Gesture.wheelRoute` routes an upright scroll over the background, Ctrl held or not, `zoomView`,
+and a sideways one without Ctrl `turnView` (`background_turns_and_zooms`,
+`upright_background_wheel_zooms`); no wheel pitches the camera. `Swf.Room` has the camera's pitch: `pitchLimit` (straight
 up), `keepPitch`, `readPitch` (a pitch within a billionth of a limit is the limit) and `pitchedBy`,
 never past straight up or down, and `revealPitch`, the pitch that brings a window into view: kept
 when it is in view, centred when it fits, its top at the view's top when taller

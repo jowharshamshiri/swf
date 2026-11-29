@@ -481,7 +481,7 @@ export const BUILT_IN_COMMANDS: readonly InteractionCommand[] = Object.freeze([
   {
     // Looks a viewport's camera `pitch` radians further up (down for a negative angle), keeping
     // its heading and stopping at straight up or down (`Swf.Room.pitchedBy`): what a background
-    // drag up or down and an upright wheel there do.
+    // drag up or down and Alt with Up and Down do.
     id: 'camera.pitch',
     run(args, ctx) {
       const a = new Args(this.id, args, ['viewportId', 'pitch']);

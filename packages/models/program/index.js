@@ -2195,11 +2195,8 @@ export function wheelRouteType() {
         case "turnView":
           w.u32(6);
           return;
-        case "pitchView":
-          w.u32(7);
-          return;
         case "zoomView":
-          w.u32(8);
+          w.u32(7);
           return;
         default:
           throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.Gesture.WheelRoute`);
@@ -2215,8 +2212,7 @@ export function wheelRouteType() {
         case 4: return ({ kind: "ignored" });
         case 5: return ({ kind: "depthMove" });
         case 6: return ({ kind: "turnView" });
-        case 7: return ({ kind: "pitchView" });
-        case 8: return ({ kind: "zoomView" });
+        case 7: return ({ kind: "zoomView" });
         default: throw new L.MalformedError(`constructor index ${c} of Swf.Gesture.WheelRoute`);
       }
     },
@@ -10136,13 +10132,13 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
-      "name": "Swf.Gesture.background_turns_pitches_and_zooms",
+      "name": "Swf.Gesture.background_turns_and_zooms",
       "relation": "lungo.law",
       "subjects": [
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n      f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.zoom = true) ∧\n    (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n        f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.zoom = false ∧ f.sideways = true) ∧\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.pitchView ↔\n        f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.zoom = false ∧ f.sideways = false)",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n      f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ (f.zoom = true ∨ f.sideways = false)) ∧\n    (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n      f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.zoom = false ∧ f.sideways = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -10152,7 +10148,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "baec1528703afed08371ef32ba6a95b12f600847c8e69e593195b18e1ec58c33",
+      "fingerprint": "c30d61d253149ad49ffe6c04da0e4bb7531b5290163e5b542f2afb1494588132",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
@@ -10309,7 +10305,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "50ad600f7f1ca6b25e432194e0184de7650567b01f8e62563b488c2c6d424fed",
+      "fingerprint": "e3f8f8702c18dc8d0ad7e70f00e06e3802ad001e4fc33367b8e3b10d5cc2c486",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
@@ -10340,7 +10336,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "bab2cfbb93b0ff2d3020c84f60fcb15e1d512408fcbdceb70b4f8cfad7615bd5",
+      "fingerprint": "60f5c9f0bba8b242f904f153a5c535c9becca4c6a7c12aad6b5efa6dcdd9971c",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
@@ -10433,16 +10429,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4f02c4f529a7acc3b403212c38e042e9d7538a6cb41285bc8da3003f53a3f02a",
+      "fingerprint": "c56e4e72dde545967eb357621604ba875b2d260eb40e622afb726e8f367986e0",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 621,
+          "line": 628,
           "column": 1
         },
         "end": {
-          "line": 628,
+          "line": 635,
           "column": 20
         }
       }
@@ -10533,11 +10529,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 630,
+          "line": 637,
           "column": 1
         },
         "end": {
-          "line": 643,
+          "line": 650,
           "column": 52
         }
       }
@@ -10658,11 +10654,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 645,
+          "line": 652,
           "column": 1
         },
         "end": {
-          "line": 651,
+          "line": 658,
           "column": 101
         }
       }
@@ -10715,7 +10711,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "7564fbbbf39bde6a3d305594fd1f805b9cdf31f284ebd3b68a879d7bf1ff1594",
+      "fingerprint": "3fb014d474752c964fa617560b8b7aa75e42f7be1bce51bfeb98ea6882ae039a",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
@@ -10810,7 +10806,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "5c5b669880b955337e0d1a8f135cda30e0b386be0636a9f7711435b5a5511a3e",
+      "fingerprint": "eeb843cfe7c18cffeaa78dcb386147bb3f24cbddad7e5bf4d8bef3c9f6aa86dc",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
@@ -10946,6 +10942,37 @@ export const ASSURANCE = L.parseAssurance({
         "end": {
           "line": 131,
           "column": 19
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.upright_background_wheel_zooms",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.wheelRoute"
+      ],
+      "specifications": [],
+      "statement": "∀ (region : Swf.Gesture.Region) (proxy zoom : Bool),\n  Swf.Gesture.wheelRoute\n      { pressed := false, pick := Swf.Gesture.PressPick.background, region := region, proxy := proxy, zoom := zoom,\n        sideways := false } =\n    Swf.Gesture.WheelRoute.zoomView",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "1113a85bfc0216312ec58367675c5c61772570aeddffb6138cdfd3ad94429210",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 621,
+          "column": 1
+        },
+        "end": {
+          "line": 626,
+          "column": 35
         }
       }
     },
@@ -16575,12 +16602,13 @@ export const ASSURANCE = L.parseAssurance({
         "extern_dependencies": []
       },
       "claims": [
-        "Swf.Gesture.background_turns_pitches_and_zooms",
+        "Swf.Gesture.background_turns_and_zooms",
         "Swf.Gesture.content_keeps_the_wheel",
         "Swf.Gesture.depth_move_iff",
         "Swf.Gesture.free_wheel_routes",
         "Swf.Gesture.press_route_only_pressed",
-        "Swf.Gesture.pressed_wheel_is_the_press"
+        "Swf.Gesture.pressed_wheel_is_the_press",
+        "Swf.Gesture.upright_background_wheel_zooms"
       ],
       "assumptions": [],
       "facilities": [],
@@ -16589,7 +16617,7 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 291,
+          "line": 289,
           "column": 1
         },
         "end": {
@@ -19128,7 +19156,7 @@ export const leanTypes = Object.freeze({
   "Swf.Gesture.PressRoute": Object.freeze({ fingerprint: "601b56817c509f3faa4fee1acdca2048593e347b08b499b2639cc71e5e1fe7dc", type: pressRouteType }),
   "Swf.Gesture.Tap": Object.freeze({ fingerprint: "a2b9c444ef203cf24bd74637eef133b4b208a52996720ac69b3342f185190ed5", type: tapType }),
   "Swf.Gesture.WheelFacts": Object.freeze({ fingerprint: "0dea71b9cdf872abed0e49a98ec92c98c121d74b6ce2cfdf4bcc7e1f9fab7df9", type: wheelFactsType }),
-  "Swf.Gesture.WheelRoute": Object.freeze({ fingerprint: "df2094c38df1fc18cce404acc73eca51b97046baae209c57e2a96f1a8cb96636", type: wheelRouteType }),
+  "Swf.Gesture.WheelRoute": Object.freeze({ fingerprint: "cbdca835c3f02168f3267e50f902acc326c154e9ff63ec481fa5bc21fc13c9e1", type: wheelRouteType }),
   "Swf.Handoff.ViewportState": Object.freeze({ fingerprint: "d48034198877ad49b1509eb60cee794fd46e222a1b8d66a43bc44948b1d0d7ba", type: viewportStateType }),
   "Swf.Handoff.HandoffEvent": Object.freeze({ fingerprint: "1003345b43c4439a0986800a75279cc5e04f9b1f5cff95ffadf57abf0f0823e3", type: handoffEventType }),
   "Swf.Handoff.Attempt": Object.freeze({ fingerprint: "0326a95ed685352ab2175ba71daf148aabf052c5fe989569d05587caffca9d9f", type: attemptType }),

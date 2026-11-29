@@ -812,9 +812,8 @@ export class InteractionRouter {
    * it, and any other wheel is consumed and does nothing; with no press held, the wheel goes as the
    * gesture model's `wheelRoute` decides: live content keeps it, the wheel over a window's title
    * bar or its picture moves the window nearer or farther, a scroll sideways over the background
-   * turns the camera and an upright one looks up or down, and Ctrl and the wheel over the
-   * background is left to the host that sets the
-   * view's field of view. A pointer no gesture holds hovers (`pointer.hovered`). A key runs the keymap while focus is
+   * turns the camera, and an upright one, or any with Ctrl, over the background is left to the host
+   * that sets the view's field of view, which zooms it. A pointer no gesture holds hovers (`pointer.hovered`). A key runs the keymap while focus is
    * in the workspace, Escape cancels every gesture, and Enter or Space puts a held node down. An exception thrown by a gesture's code
    * cancels that gesture (`host`) and then reaches the caller.
    */
@@ -1397,9 +1396,6 @@ export class InteractionRouter {
     if (route.kind === 'turnView') {
       return this.#turnView(intent, view);
     }
-    if (route.kind === 'pitchView') {
-      return this.#pitchView(intent, view);
-    }
     if (result.kind !== 'hit') {
       throw new Error(`the gesture model routed a wheel over no window to ${route.kind}`);
     }
@@ -1548,29 +1544,6 @@ export class InteractionRouter {
       target: null,
       gestureId: null,
       operation: { name: 'camera.turn', outcome },
-      reason: null,
-    };
-  }
-
-  /**
-   * Looks up or down by an upright scroll over the background, the way the view would scroll: a
-   * scroll down looks down by the angle its pixels span down the view (the projection's vertical
-   * angle a pixel), as a drag up the background does. The camera's pitch is the camera's whatever
-   * a drag across turns, so it looks up and down in either navigation.
-   */
-  #pitchView(intent: WheelIntent, view: ViewGeometry): Routed {
-    const perPixel = this.#projection(view).describeDomain().verticalCoverage / view.height;
-    const outcome = this.#run('camera.pitch', {
-      viewportId: intent.viewportId,
-      pitch: -intent.deltaY * perPixel,
-    });
-    return {
-      consumed: true,
-      route: 'command',
-      region: 'background',
-      target: null,
-      gestureId: null,
-      operation: { name: 'camera.pitch', outcome },
       reason: null,
     };
   }

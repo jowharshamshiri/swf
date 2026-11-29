@@ -177,8 +177,8 @@ whatever rounding its rotation carries; any other is left as it is. -/
 def readPitch (pitch : Float) : Float := readAt pitch (-pitchLimit) pitchLimit
 
 /-- The camera's pitch once it looks `angle` radians further up than `pitch`, as read
-(`readPitch`), or down for a negative angle: a drag on the room, the wheel or a key, stopping at
-straight up or straight down. -/
+(`readPitch`), or down for a negative angle: a drag on the room or a key, stopping at straight up
+or straight down. -/
 def pitchedBy (pitch angle : Float) : Float := keepPitch (readPitch pitch + angle)
 
 /-- What bringing a window into view decides the camera's pitch from: the pitch now, where the

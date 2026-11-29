@@ -5,7 +5,15 @@ import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
 import { mount, unmount } from 'svelte';
 import { DOM_ATTRIBUTES } from '@swf/backend-dom';
 import { ROOM_LIMITS } from '@swf/interaction';
-import { CAMERA_ID, FOCUS_ID, OVERVIEW, PANORAMA, VIEWPORT_ID } from '@swf/navigation';
+import {
+  CAMERA_ID,
+  FIELD_OF_VIEW,
+  FOCUS_ID,
+  OVERVIEW,
+  PANORAMA,
+  VIEWPORT_ID,
+  fieldOfViewOf,
+} from '@swf/navigation';
 import { cameraRotation, headingPitchOf } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
@@ -15,10 +23,10 @@ import { Host as HostState } from '../src/host.svelte.js';
 /**
  * The camera looks up and down as well as round: a window standing as high or as low as the room
  * lets it, its title bar or its bottom edge out of the view, is brought into sight by looking up or
- * down, by every way the view is set (a drag on the room, the wheel, the keys, the slider and the
- * command), and by every way a window is brought into view (the radar, the overview, focus). What is
- * on screen is what the page's own hit-testing finds there (`elementFromPoint`), drawn by the DOM
- * backend in Chromium.
+ * down, by every way the view is pitched (a drag on the room, the keys, the slider and the
+ * command), and by every way a window is brought into view (the radar, the overview, focus). The
+ * wheel over the room zooms the field of view and leaves the pitch alone. What is on screen is what
+ * the page's own hit-testing finds there (`elementFromPoint`), drawn by the DOM backend in Chromium.
  */
 
 declare module 'vitest/browser' {
@@ -255,13 +263,6 @@ describe('looking up and down (Chromium)', () => {
         },
       ],
       [
-        'the wheel turned up over the room',
-        async (pixels) => {
-          const [x, y] = background(m.host, m.view);
-          await commands.wheel(x, y, 0, -pixels);
-        },
-      ],
-      [
         'Alt and the up arrow',
         async (pixels) => {
           m.view.focus();
@@ -326,13 +327,6 @@ describe('looking up and down (Chromium)', () => {
         },
       ],
       [
-        'the wheel turned down over the room',
-        async (pixels) => {
-          const [x, y] = background(m.host, m.view);
-          await commands.wheel(x, y, 0, -pixels);
-        },
-      ],
-      [
         'Alt and the down arrow',
         async (pixels) => {
           m.view.focus();
@@ -374,11 +368,16 @@ describe('looking up and down (Chromium)', () => {
   it('looks from straight down to straight up and no further, the slider’s range the same', async () => {
     const m = await visit();
     const history = m.host.navigation?.workspace.history().length;
-    const [x, y] = background(m.host, m.view);
-    await commands.wheel(x, y, 0, -100000);
+    // Each Alt and arrow steps 5°: 19 steps up pass straight up, 38 down pass straight down.
+    m.view.focus();
+    for (let i = 0; i < 19; i += 1) {
+      await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    }
     await m.settle();
     expect(pitch(m.host)).toBeCloseTo(90, 9);
-    await commands.wheel(x, y, 0, 100000);
+    for (let i = 0; i < 38; i += 1) {
+      await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    }
     await m.settle();
     expect(pitch(m.host)).toBeCloseTo(-90, 9);
     const slider = handle('page.view.pitch');
@@ -388,6 +387,47 @@ describe('looking up and down (Chromium)', () => {
     expect(m.host.model.refusal).not.toBeNull();
     // Looking up and down is view state: nothing to undo.
     expect(m.host.navigation?.workspace.history().length).toBe(history);
+  });
+
+  it('zooms the field of view by the wheel over the room, a notch at a time within its limits, and leaves the pitch where it is', async () => {
+    const m = await visit();
+    const app = m.host.navigation;
+    if (app === null) {
+      throw new Error('the host has no navigation');
+    }
+    const fov = () => fieldOfViewOf(app.modes.panorama());
+    const slider = () => Number(handle('page.view.fov').getAttribute('aria-valuenow'));
+    await run(m.host, 'swf.view.pitch', { degrees: 20 });
+    await run(m.host, 'swf.view.fov', { degrees: 200 });
+    await m.settle();
+    const history = app.workspace.history().length;
+    const [x, y] = background(m.host, m.view);
+    const notch = async (deltaY: number) => {
+      await commands.wheel(x, y, 0, deltaY);
+      await m.settle();
+    };
+    // A notch (120 pixels) turned up narrows the view by about a third, e^0.3; one turned down
+    // widens it back.
+    await notch(-120);
+    expect(fov()).toBeCloseTo(200 * Math.exp(-0.3), 6);
+    expect(slider()).toBeCloseTo(fov(), 0);
+    expect(pitch(m.host)).toBeCloseTo(20, 9);
+    await notch(120);
+    expect(fov()).toBeCloseTo(200, 6);
+    expect(pitch(m.host)).toBeCloseTo(20, 9);
+    // Turned on, it stops at the narrowest and the widest.
+    for (let i = 0; i < 8; i += 1) {
+      await notch(-120);
+    }
+    expect(fov()).toBe(FIELD_OF_VIEW.min);
+    for (let i = 0; i < 8; i += 1) {
+      await notch(120);
+    }
+    expect(fov()).toBe(FIELD_OF_VIEW.max);
+    expect(slider()).toBe(FIELD_OF_VIEW.max);
+    expect(pitch(m.host)).toBeCloseTo(20, 9);
+    // Zooming is view state: nothing to undo.
+    expect(app.workspace.history().length).toBe(history);
   });
 
   it('brings a window standing at the room’s highest or lowest wholly into view, title bar and all, from the radar, the overview and focus', async () => {

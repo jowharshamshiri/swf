@@ -548,7 +548,7 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     expect(heading()).toBeCloseTo((80 / W) * 2 * Math.PI, 9);
   });
 
-  it('looks up and down by an upright scroll over the background, by the angle it spans, in either navigation', () => {
+  it('leaves an upright scroll over the background to the host that zooms the field of view, the camera neither pitched nor turned, in either navigation', () => {
     const w = world([ahead], {
       extra: [
         { type: 'node.create', node: { id: 'root', kind: 'group', bounds: [1, 1, 1] } },
@@ -556,27 +556,26 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
       ],
     });
     const history = w.ws.history().length;
-    const look = () => headingPitchOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
-    // 60 px down in a 400 px view 120° high: 18° down, the way a page scrolls.
-    expect(w.input.wheel('v', 2, H / 2, 60)).toMatchObject({
-      consumed: true,
-      route: 'command',
-      operation: { name: 'camera.pitch' },
-    });
-    expect(look().pitch).toBeCloseTo((-18 * Math.PI) / 180, 9);
-    expect(look().heading).toBeCloseTo(0, 9);
-    // Up looks up; far enough, it stops at straight up.
-    w.input.wheel('v', 2, H / 2, -100);
-    expect(look().pitch).toBeCloseTo((12 * Math.PI) / 180, 9);
-    w.input.wheel('v', 2, H / 2, -10000);
-    expect(look().pitch).toBeCloseTo(Math.PI / 2, 9);
-    // In orbit navigation as well: the pitch is the camera's.
-    expect(w.ws.dispatch({ type: 'viewport.patch', id: 'v', navigation: 'orbit' }).status).toBe(
-      'committed',
-    );
-    w.input.wheel('v', 2, H / 2, 300);
-    expect(look().pitch).toBeCloseTo(Math.PI / 2 - (90 * Math.PI) / 180, 9);
-    // View state: no undo step.
+    const rotation = () => w.ws.getState().cameras.get('cam')?.rotation;
+    const before = rotation();
+    for (const navigation of ['camera', 'orbit'] as const) {
+      expect(w.ws.dispatch({ type: 'viewport.patch', id: 'v', navigation }).status).not.toBe(
+        'rejected',
+      );
+      // Down and up, with Shift held too: the host's, the field of view.
+      for (const [deltaY, modifiers] of [
+        [60, {}],
+        [-100, {}],
+        [120, { shift: true }],
+      ] as const) {
+        expect(w.input.wheel('v', 2, H / 2, deltaY, { modifiers }), navigation).toMatchObject({
+          consumed: false,
+          region: 'background',
+          reason: 'the view is zoomed by its host',
+        });
+      }
+      expect(rotation(), navigation).toEqual(before);
+    }
     expect(w.ws.history()).toHaveLength(history);
   });
 

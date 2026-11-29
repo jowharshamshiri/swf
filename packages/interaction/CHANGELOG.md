@@ -95,6 +95,7 @@ The camera looks up and down: `camera.pitch` `{ viewportId, pitch }` looks it th
 further up, keeping its heading and stopping at straight up or down (`Swf.Room.pitchedBy`), and
 `camera.turn` keeps the pitch it finds. A drag on the background pitches the camera by its motion up
 and down, the room following the pointer, in either navigation, and its cancel puts the camera
-back; an upright scroll over the background pitches it (`wheelRoute`'s `pitchView`); Alt with Up
-and Down bind `camera.pitch` by the `turn` step. `swf.background-navigation/1`'s operations include
+back; Alt with Up and Down bind `camera.pitch` by the `turn` step. An upright scroll over the
+background, Ctrl held or not, is left to the host that sets the view's field of view
+(`wheelRoute`'s `zoomView`), which zooms it; no wheel pitches the camera. `swf.background-navigation/1`'s operations include
 `camera.pitch`.

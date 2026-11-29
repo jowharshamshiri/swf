@@ -25,7 +25,7 @@
     "Swf/AppWorkspaces.lean": "f5a80d6775fd91b054a3856aaae2c3538ae2f6ca90156fffe66791d74bbb69d5",
     "Swf/Arbitration.lean": "feee65a10692785152696e1594c1175f9cdf235a9b30ef123fe3ce3ee6a84148",
     "Swf/Fallback.lean": "db0262b4bb6c56d827cab0345e38de7324f7124b0403286d1468a84e43129f7c",
-    "Swf/Gesture.lean": "a40704a80d9c618ef42b816c596cdd6a25f2098aca1e8c1b86d73cb5a950cf06",
+    "Swf/Gesture.lean": "d486de96fea05e8135bbf5a36aa8085f64d97eb036cbd63760b7267e21008a9a",
     "Swf/Handoff.lean": "36619e1132d6c8a9966e96c19b2850897a347505e70c955336d62e38031c34d1",
     "Swf/Hierarchy.lean": "7f30f759bfb333e8ed5fae95c977f7afbe907b1f054e782f5c9572ba6efc94ec",
     "Swf/Json.lean": "efdc7f4f6f6e1c84ebac2b3fc39f887f8c3634cb87b10d5fe298635fa5a26631",
@@ -34,7 +34,7 @@
     "Swf/Names.lean": "bd0519c15aab9b25beb80e2b3691fb0aff5d893445674d42c07ec1fc6ad65cc8",
     "Swf/Order.lean": "d65ee8fdfc534b32123a8c89e1ddf90e2bdc588e7a473762641a11d28c09311b",
     "Swf/Presenter.lean": "2cb636c9d1268450cd84cde787c2f827157dc79eaed929594ef42024cebdf790",
-    "Swf/Room.lean": "27ca44ffd362b3f0bf0166d3ec7d5291a9f4126482295cc06cdf16bc0112e809",
+    "Swf/Room.lean": "2da6d47d55cc9783e306f039d4d3463bd1eb6c73ea6f755ec8e3a5299f73724d",
     "Swf/Save.lean": "232b29c02db841a7675e740890576313a54c8d4c8e384d7065cd33795fc8af00",
     "Swf/Spaces.lean": "3fe23a7bd2ce9cf8cd3d97c3cb78809063f6a8b11a54e6aadc3f99ac8e4be59e",
     "Swf/Surface.lean": "d0989ad8f8807f4c035b196143887112cea53c25c324626e796d8aeb6683dee9",
@@ -46,9 +46,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "f14f89143ab3489bc3331be0050d8ac4ce3cd78efa56a0bfcebd0c9bb1271a22",
-    "index.d.ts": "25159b3bdbacc377f8bb4ab84aadf4ba4a1bbc357b4454617c5a77e3363880eb",
-    "index.js": "82b97cf03537dcf781e5d65046c644b30508232631ea6722774bf107c46667c7"
+    "assurance.json": "46c1e5cf3f252be3c2733dee717ff7c0d45865a38a78c6a3e70c6ed55cad1232",
+    "index.d.ts": "75f893d1d64a4d7d7abdca9535f6722a9e84c5d2295814921f4ef156a36d5dd5",
+    "index.js": "ea4e1d065799a2887ca2a6218fe3365b1323ffe6d8bd672e3d0665ee33537604"
   },
   "platform_products": [
     "program.wasm"
