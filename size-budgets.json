@@ -7,10 +7,10 @@
     }
   },
   "@swf/models": {
-    "budget": 67840,
+    "budget": 70144,
     "recorded": {
-      "minified": 412689,
-      "gzip": 67759
+      "minified": 430959,
+      "gzip": 69907
     }
   },
   "@swf/core": {
@@ -30,22 +30,22 @@
   "@swf/presentation": {
     "budget": 15872,
     "recorded": {
-      "minified": 49471,
-      "gzip": 15641
+      "minified": 49447,
+      "gzip": 15639
     }
   },
   "@swf/projections": {
     "budget": 5888,
     "recorded": {
-      "minified": 11380,
-      "gzip": 4638
+      "minified": 11863,
+      "gzip": 4832
     }
   },
   "@swf/interaction": {
     "budget": 17408,
     "recorded": {
-      "minified": 49059,
-      "gzip": 15587
+      "minified": 50268,
+      "gzip": 15874
     }
   },
   "@swf/backend-dom": {
@@ -58,8 +58,8 @@
   "@swf/backend-geometry": {
     "budget": 8704,
     "recorded": {
-      "minified": 22083,
-      "gzip": 8005
+      "minified": 22217,
+      "gzip": 8079
     }
   },
   "@swf/conformance": {
@@ -86,8 +86,8 @@
   "@swf/navigation": {
     "budget": 29440,
     "recorded": {
-      "minified": 84427,
-      "gzip": 27766
+      "minified": 87840,
+      "gzip": 28835
     }
   },
   "@swf/benchmark": {
@@ -100,8 +100,8 @@
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 145151,
-      "gzip": 37375
+      "minified": 145922,
+      "gzip": 37511
     }
   }
 }

@@ -225,6 +225,7 @@ const PLACES: Readonly<Partial<Record<NavigationCommandId, string>>> = Object.fr
   'swf.window.arrange': 'radar',
   'swf.view.fov': 'view',
   'swf.view.heading': 'view',
+  'swf.view.pitch': 'view',
   'swf.orbit.turnTo': 'view',
 });
 

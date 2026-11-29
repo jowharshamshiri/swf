@@ -101,6 +101,7 @@ export {
   OVERVIEW,
   PANORAMA,
   PANORAMA_VERTICAL,
+  PITCH,
   createModes,
   fieldOfViewOf,
   panoramaProjection,
@@ -126,6 +127,7 @@ export {
 export type { OrbitEvent, OrbitState, OrbitTransition } from './orbit.js';
 export {
   cameraHeading,
+  cameraPitch,
   nodeHeading,
   orbitHeading,
   orbitKeymap,

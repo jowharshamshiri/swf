@@ -18,7 +18,7 @@ export interface ProjectionDomain {
   readonly seamWrapping: boolean;
   /** The full 360° around the camera is shown. */
   readonly fullCircle: boolean;
-  /** Straight up and straight down are shown (each as a whole edge row of the image). */
+  /** Straight up or straight down can be shown, at some camera orientation, each as a whole row. */
   readonly poles: boolean;
   /** The image depends on the camera's orientation, not only its position. */
   readonly orientationDependent: boolean;

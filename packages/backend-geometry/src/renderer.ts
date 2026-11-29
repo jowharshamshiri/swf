@@ -1,7 +1,7 @@
 import type { Id, SceneState } from '@swf/core';
 import { effectiveState, makeError, nodeFrameGeometry, SwfFailure } from '@swf/core';
 import type { Vec2, Vec3 } from '@swf/math';
-import { mat4TransformDirection, rectQuad } from '@swf/math';
+import { rectQuad } from '@swf/math';
 import type {
   CompositionLayer,
   HoverLookup,
@@ -1038,9 +1038,11 @@ function plate(
 }
 
 /**
- * Where an out-of-view point's marker goes: its direction from the camera, turned towards the
- * view until it lies just inside the covered angles, projected; with the unit screen direction
- * from the marker towards the point. Null when the point is in view.
+ * Where an out-of-view point's marker goes: its direction from the camera, measured from the
+ * camera's heading and the horizon as the panorama measures it, turned towards the view until it
+ * lies just inside the angles the image shows (across, the covered angle about the heading; down,
+ * the latitudes of the image's top and bottom rows at the camera's pitch), projected; with the unit
+ * screen direction from the marker towards the point. Null when the point is in view.
  */
 function edgeMark(
   projection: Projection,
@@ -1051,18 +1053,23 @@ function edgeMark(
 ): { at: Vec2; toward: Vec2 } | null {
   const c = view.camera;
   const d: Vec3 = [point[0] - c[12], point[1] - c[13], point[2] - c[14]];
-  // Into the camera's frame: its columns are right, up and back.
-  const local: Vec3 = [
-    d[0] * c[0] + d[1] * c[1] + d[2] * c[2],
-    d[0] * c[4] + d[1] * c[5] + d[2] * c[6],
-    d[0] * c[8] + d[1] * c[9] + d[2] * c[10],
-  ];
-  const longitude = Math.atan2(local[0], -local[2]);
-  const latitude = Math.atan2(local[1], Math.hypot(local[0], local[2]));
+  // The camera's right is level, along its heading's right: (cos h, 0, sin h).
+  const heading = Math.atan2(c[2], c[0]);
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const level: Vec3 = [d[0] * cos + d[2] * sin, d[1], d[2] * cos - d[0] * sin];
+  const longitude = Math.atan2(level[0], -level[2]);
+  const latitude = Math.atan2(level[1], Math.hypot(level[0], level[2]));
+  // The latitudes the image's top and bottom rows show, a pole for a row past it.
+  const top = projection.unprojectPoint(view.width / 2, 0, view);
+  const bottom = projection.unprojectPoint(view.width / 2, view.height, view);
+  if (top.kind !== 'ray' || bottom.kind !== 'ray') {
+    return null;
+  }
   const marginH = horizontal * 0.03;
   const marginV = vertical * 0.05;
   const lon = Math.max(-horizontal / 2 + marginH, Math.min(horizontal / 2 - marginH, longitude));
-  const lat = Math.max(-vertical / 2 + marginV, Math.min(vertical / 2 - marginV, latitude));
+  const lat = Math.max(bottom.latitude + marginV, Math.min(top.latitude - marginV, latitude));
   if (lon === longitude && lat === latitude) {
     return null;
   }
@@ -1071,7 +1078,12 @@ function edgeMark(
     Math.sin(lat),
     -Math.cos(lat) * Math.cos(lon),
   ];
-  const image = projection.projectDirection(mat4TransformDirection(c, inside), view).images[0];
+  const world: Vec3 = [
+    inside[0] * cos - inside[2] * sin,
+    inside[1],
+    inside[0] * sin + inside[2] * cos,
+  ];
+  const image = projection.projectDirection(world, view).images[0];
   if (image === undefined) {
     return null;
   }

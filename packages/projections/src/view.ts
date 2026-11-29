@@ -1,4 +1,4 @@
-import type { Quat } from '@swf/math';
+import type { Quat, Vec3 } from '@swf/math';
 import { quatFromAxisAngle, quatMultiply, quatRotate } from '@swf/math';
 
 /**
@@ -28,14 +28,28 @@ export function headingPitchOf(rotation: Quat): {
   /** Radians above the horizon. */
   pitch: number;
 } {
-  const forward = quatRotate(rotation, [0, 0, -1]);
-  const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
+  return lookOf(quatRotate(rotation, [0, 0, -1]), quatRotate(rotation, [0, 1, 0]));
+}
+
+/**
+ * The heading and pitch of a camera looking along the unit vector `forward` with the unit vector
+ * `up` as its up, as {@link headingPitchOf} gives them.
+ */
+export function lookOf(
+  forward: Vec3,
+  up: Vec3,
+): {
+  heading: number;
+  pitch: number;
+} {
   const horizontal = Math.hypot(forward[0], forward[2]);
+  // The angle above the horizon from both parts, exact to rounding near straight up or down too,
+  // where an arcsine of the upright part alone loses half the digits.
+  const pitch = Math.atan2(forward[1], horizontal);
   if (horizontal > 1e-9) {
     return { heading: Math.atan2(forward[0], -forward[2]), pitch };
   }
   // Straight up, the camera's up vector points along its heading; straight down, against it.
-  const up = quatRotate(rotation, [0, 1, 0]);
   const sign = forward[1] > 0 ? -1 : 1;
   return { heading: Math.atan2(sign * up[0], -sign * up[2]), pitch };
 }

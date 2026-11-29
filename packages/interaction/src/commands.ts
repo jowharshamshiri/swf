@@ -1,4 +1,5 @@
 import type {
+  CameraRecord,
   CancelReason,
   Id,
   JsonValue,
@@ -213,6 +214,20 @@ export const eyeOf = (view: ViewGeometry): Vec3 => [
   view.camera[14],
 ];
 
+/** The camera of the viewport a command names, or the failure that names no viewport. */
+function viewportCamera(a: Args, scene: SceneState): CameraRecord {
+  const viewport = scene.viewports.get(a.requiredId('viewportId'));
+  const camera = viewport === undefined ? undefined : scene.cameras.get(viewport.cameraId);
+  if (viewport === undefined || camera === undefined) {
+    throw new SwfFailure(
+      makeError('UNKNOWN_ENTITY', `no viewport "${String(a.id('viewportId'))}"`, {
+        path: 'args.viewportId',
+      }),
+    );
+  }
+  return camera;
+}
+
 const NOTHING_SELECTED = { status: 'unchanged', reason: 'no node is named or selected' } as const;
 const PARENT_SINGULAR = {
   status: 'unchanged',
@@ -399,8 +414,9 @@ export function heldChange(
  *   the viewport's camera: `heading` radians to the right, `height` world units up and `floor`
  *   world units out along the floor, kept inside the room (`ROOM_LIMITS`);
  * - `node.resize` `{ nodeId?, width?, height? }`, changes in world units, never below `minSize`;
- * - `camera.turn` `{ viewportId, heading? }`, radians to the right, the camera kept level (view
- *   state, not undoable); `orbit.turn` `{ viewportId, angle? }`, radians, the orbit root about the
+ * - `camera.turn` `{ viewportId, heading? }`, radians to the right, the camera's pitch kept (view
+ *   state, not undoable); `camera.pitch` `{ viewportId, pitch? }`, radians further up, its heading
+ *   kept, stopping at straight up or down (view state, not undoable); `orbit.turn` `{ viewportId, angle? }`, radians, the orbit root about the
  *   vertical through the camera (undoable);
  * - `history.undo` and `history.redo` `{}`;
  * - `gesture.grab` `{ viewportId, nodeId? }`, picking a node up from the keyboard;
@@ -441,31 +457,50 @@ export const BUILT_IN_COMMANDS: readonly InteractionCommand[] = Object.freeze([
   nodeCommand('node.move'),
   nodeCommand('node.resize'),
   {
-    // Turns a viewport's camera by `heading` radians to the right, keeping it level: what a
-    // background drag does in camera navigation.
+    // Turns a viewport's camera by `heading` radians to the right, keeping its pitch: what a
+    // background drag across does in camera navigation.
     id: 'camera.turn',
     run(args, ctx) {
       const a = new Args(this.id, args, ['viewportId', 'heading']);
-      const scene = ctx.workspace.getState();
-      const viewport = scene.viewports.get(a.requiredId('viewportId'));
-      const camera = viewport === undefined ? undefined : scene.cameras.get(viewport.cameraId);
-      if (viewport === undefined || camera === undefined) {
-        throw new SwfFailure(
-          makeError('UNKNOWN_ENTITY', `no viewport "${String(a.id('viewportId'))}"`, {
-            path: 'args.viewportId',
-          }),
-        );
-      }
-      const { heading } = headingPitchOf(camera.rotation);
+      const camera = viewportCamera(a, ctx.workspace.getState());
+      const { heading, pitch } = headingPitchOf(camera.rotation);
       return settle(
         ctx.workspace.transaction(
           [
             {
               type: 'camera.patch',
               id: camera.id,
-              rotation: cameraRotation(heading + a.number('heading', 0), 0),
+              rotation: cameraRotation(heading + a.number('heading', 0), pitch),
             },
           ],
+          user,
+        ),
+      );
+    },
+  },
+  {
+    // Looks a viewport's camera `pitch` radians further up (down for a negative angle), keeping
+    // its heading and stopping at straight up or down (`Swf.Room.pitchedBy`): what a background
+    // drag up or down and an upright wheel there do.
+    id: 'camera.pitch',
+    run(args, ctx) {
+      const a = new Args(this.id, args, ['viewportId', 'pitch']);
+      const camera = viewportCamera(a, ctx.workspace.getState());
+      const { heading, pitch } = headingPitchOf(camera.rotation);
+      const angle = a.number('pitch', 0);
+      const looked = models.pitchedBy(pitch, angle);
+      if (looked === models.readPitch(pitch)) {
+        return {
+          status: 'unchanged',
+          reason:
+            angle === 0
+              ? 'a pitch of 0 looks no further up or down'
+              : `the camera looks straight ${angle > 0 ? 'up' : 'down'} already`,
+        };
+      }
+      return settle(
+        ctx.workspace.transaction(
+          [{ type: 'camera.patch', id: camera.id, rotation: cameraRotation(heading, looked) }],
           user,
         ),
       );

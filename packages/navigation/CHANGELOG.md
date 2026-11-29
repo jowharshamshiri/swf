@@ -91,3 +91,10 @@ A host may give its own settings of the capabilities (`NavigationOptions.feature
 `DEFAULT_FEATURES`): navigation starts with them, and `swf.feature.reset` (`Policies.reset`) puts
 them back, where it put back `DEFAULT_FEATURES` whatever the host had set. A setting that cannot be
 used is refused, naming it (`features.<field>`).
+
+The camera looks up and down: `pitchCamera` and `swf.view.pitch` set its pitch in degrees within
+`PITCH` (-90 to 90), refusing any other, and `cameraPitch` reads it. `revealWindow` looks up or down
+as far as the window's outline, title bar included, needs to be in sight (kept when it is wholly in
+view, centred when it fits, its title bar at the top when taller than the view), shows it in focus
+where no pitch brings its title bar into view (refused, as a `ModeRefusal` naming `id`, while focus
+is off), and brings it into view again when the view's size changes while the camera stays there.

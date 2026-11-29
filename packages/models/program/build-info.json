@@ -1,12 +1,12 @@
 {
-  "build_key": "5b76a8e389872479a4d2094f122dd49b98b4c64733c3f06a9528d226a10fa0cd",
+  "build_key": "1ff36e86ec5508ea3b8e1ffaa36129048d38016df5555aa4008d316aa87918af",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
   "adapter_version": 4,
   "lungo_version": "1.131.83",
   "runtime_abi": 3,
-  "worker_identity": "9bb859e93c50e571f85885822987af4b6f1a80f6058d5ff854d2190c7dd14356",
+  "worker_identity": "72c9b8a91fbad12998aaf7450234ae878b899b71569b19557121bfd28b049463",
   "input_digests": {
     "Swf.lean": "af552582d04d5f545114696737e5fe92f1811b79bc278451de80c122b8079e17",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
@@ -25,7 +25,7 @@
     "Swf/AppWorkspaces.lean": "f5a80d6775fd91b054a3856aaae2c3538ae2f6ca90156fffe66791d74bbb69d5",
     "Swf/Arbitration.lean": "feee65a10692785152696e1594c1175f9cdf235a9b30ef123fe3ce3ee6a84148",
     "Swf/Fallback.lean": "db0262b4bb6c56d827cab0345e38de7324f7124b0403286d1468a84e43129f7c",
-    "Swf/Gesture.lean": "e22fb9a2202153b2b3b480d7a443bf5f3f44af635974f8a5f3bf78f3fd9f36ce",
+    "Swf/Gesture.lean": "a40704a80d9c618ef42b816c596cdd6a25f2098aca1e8c1b86d73cb5a950cf06",
     "Swf/Handoff.lean": "36619e1132d6c8a9966e96c19b2850897a347505e70c955336d62e38031c34d1",
     "Swf/Hierarchy.lean": "7f30f759bfb333e8ed5fae95c977f7afbe907b1f054e782f5c9572ba6efc94ec",
     "Swf/Json.lean": "efdc7f4f6f6e1c84ebac2b3fc39f887f8c3634cb87b10d5fe298635fa5a26631",
@@ -34,7 +34,7 @@
     "Swf/Names.lean": "bd0519c15aab9b25beb80e2b3691fb0aff5d893445674d42c07ec1fc6ad65cc8",
     "Swf/Order.lean": "d65ee8fdfc534b32123a8c89e1ddf90e2bdc588e7a473762641a11d28c09311b",
     "Swf/Presenter.lean": "2cb636c9d1268450cd84cde787c2f827157dc79eaed929594ef42024cebdf790",
-    "Swf/Room.lean": "046ba3a9a574c9173f31b4d20f01b28b7bab23779cabd76ef4df3fb92dc30c35",
+    "Swf/Room.lean": "27ca44ffd362b3f0bf0166d3ec7d5291a9f4126482295cc06cdf16bc0112e809",
     "Swf/Save.lean": "232b29c02db841a7675e740890576313a54c8d4c8e384d7065cd33795fc8af00",
     "Swf/Spaces.lean": "3fe23a7bd2ce9cf8cd3d97c3cb78809063f6a8b11a54e6aadc3f99ac8e4be59e",
     "Swf/Surface.lean": "d0989ad8f8807f4c035b196143887112cea53c25c324626e796d8aeb6683dee9",
@@ -46,9 +46,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "2f918ebf4493d5bbca98860aa2ae54bf214fe40a2ebde1e35cf9f03375be8a04",
-    "index.d.ts": "22f927c2212905932648a41e13c739688ac4d58b9dfbe381a050515113ba74f4",
-    "index.js": "f0c508b0da07ca895890ddfe8273b2c189c8991e5370b100e6eff0670f4832ed"
+    "assurance.json": "f14f89143ab3489bc3331be0050d8ac4ce3cd78efa56a0bfcebd0c9bb1271a22",
+    "index.d.ts": "25159b3bdbacc377f8bb4ab84aadf4ba4a1bbc357b4454617c5a77e3363880eb",
+    "index.js": "82b97cf03537dcf781e5d65046c644b30508232631ea6722774bf107c46667c7"
   },
   "platform_products": [
     "program.wasm"

@@ -27,3 +27,10 @@ the view's height from the top) and refuses a configuration that passes a pole.
 
 The equirectangular projection's horizon may lie past its image's top or bottom, the image then
 wholly below or above it, so long as the image reaches no further than a pole either way.
+
+The equirectangular projection keeps the room upright at any camera pitch: it measures a direction
+from the camera's heading and the horizon, and the camera's pitch moves the whole image down as it
+looks up, a row of latitude for each. Rows past straight up or down unproject to that pole. A camera
+turned about its line of sight (rolled) is refused with a RangeError saying by how much. The
+domain's `poles` and `nonInjective` are always true, since some pitch brings a pole into any image.
+`headingPitchOf` reads the pitch exactly to rounding near straight up and down.

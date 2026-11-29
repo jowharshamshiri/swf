@@ -541,12 +541,43 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     expect(heading()).toBeCloseTo((80 / W) * 2 * Math.PI, 9);
     // View state: no undo step.
     expect(w.ws.history()).toHaveLength(history);
-    // An upright scroll over the background does nothing; Ctrl is the host's (its field of view).
-    expect(w.input.wheel('v', 2, H / 2, 120)).toMatchObject({ consumed: false });
+    // Ctrl is the host's (its field of view).
     expect(w.input.wheel('v', 2, H / 2, 120, { modifiers: { ctrl: true } })).toMatchObject({
       consumed: false,
     });
     expect(heading()).toBeCloseTo((80 / W) * 2 * Math.PI, 9);
+  });
+
+  it('looks up and down by an upright scroll over the background, by the angle it spans, in either navigation', () => {
+    const w = world([ahead], {
+      extra: [
+        { type: 'node.create', node: { id: 'root', kind: 'group', bounds: [1, 1, 1] } },
+        { type: 'orbitRoot.set', nodeId: 'root' },
+      ],
+    });
+    const history = w.ws.history().length;
+    const look = () => headingPitchOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    // 60 px down in a 400 px view 120° high: 18° down, the way a page scrolls.
+    expect(w.input.wheel('v', 2, H / 2, 60)).toMatchObject({
+      consumed: true,
+      route: 'command',
+      operation: { name: 'camera.pitch' },
+    });
+    expect(look().pitch).toBeCloseTo((-18 * Math.PI) / 180, 9);
+    expect(look().heading).toBeCloseTo(0, 9);
+    // Up looks up; far enough, it stops at straight up.
+    w.input.wheel('v', 2, H / 2, -100);
+    expect(look().pitch).toBeCloseTo((12 * Math.PI) / 180, 9);
+    w.input.wheel('v', 2, H / 2, -10000);
+    expect(look().pitch).toBeCloseTo(Math.PI / 2, 9);
+    // In orbit navigation as well: the pitch is the camera's.
+    expect(w.ws.dispatch({ type: 'viewport.patch', id: 'v', navigation: 'orbit' }).status).toBe(
+      'committed',
+    );
+    w.input.wheel('v', 2, H / 2, 300);
+    expect(look().pitch).toBeCloseTo(Math.PI / 2 - (90 * Math.PI) / 180, 9);
+    // View state: no undo step.
+    expect(w.ws.history()).toHaveLength(history);
   });
 
   it('stops presses outside an active modal', () => {
@@ -817,6 +848,62 @@ describe('background navigation (FR-106)', () => {
     // Dragging right by 100 of 800 px pulls the view left by 45°.
     expect(heading).toBeCloseTo(-Math.PI / 4, 9);
     expect(w.ws.history()).toHaveLength(history);
+  });
+
+  it('looks up and down by the drag up and down, the room following the pointer, as view state', () => {
+    const w = world([]);
+    const history = w.ws.history().length;
+    const look = () => headingPitchOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    w.input.pointer('down', 'v', W / 2, H / 2);
+    // 100 px down of a 400 px view 120° high: the camera looks 30° up as the room comes down.
+    w.input.pointer('move', 'v', W / 2 + 100, H / 2 + 100);
+    expect(look().pitch).toBeCloseTo(Math.PI / 6, 9);
+    expect(look().heading).toBeCloseTo(-Math.PI / 4, 9);
+    // Past straight up the camera stops there.
+    w.input.pointer('move', 'v', W / 2 + 100, H / 2 + 1000);
+    expect(look().pitch).toBeCloseTo(Math.PI / 2, 9);
+    w.input.pointer('move', 'v', W / 2 + 100, H / 2 - 200);
+    expect(look().pitch).toBeCloseTo(-Math.PI / 3, 9);
+    w.input.pointer('up', 'v', W / 2 + 100, H / 2 - 200);
+    expect(look().pitch).toBeCloseTo(-Math.PI / 3, 9);
+    expect(w.ws.history()).toHaveLength(history);
+    // Escape puts the camera back as the drag found it.
+    const before = w.ws.getState().cameras.get('cam')?.rotation;
+    w.input.pointer('down', 'v', W / 2, H / 2);
+    w.input.pointer('move', 'v', W / 2 + 30, H / 2 + 50);
+    expect(w.ws.getState().cameras.get('cam')?.rotation).not.toEqual(before);
+    w.input.key('Escape', { viewportId: 'v' });
+    expect(w.ws.getState().cameras.get('cam')?.rotation).toEqual(before);
+  });
+
+  it('looks up and down by the drag up and down in orbit navigation too, the turn previewed and committed once', () => {
+    const w = world([ahead], {
+      extra: [
+        { type: 'node.create', node: { id: 'root', kind: 'group', bounds: [1, 1, 1] } },
+        { type: 'orbitRoot.set', nodeId: 'root' },
+        { type: 'viewport.patch', id: 'v', navigation: 'orbit' },
+      ],
+    });
+    const history = w.ws.history().length;
+    const look = () => headingPitchOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    w.input.pointer('down', 'v', 2, H / 2);
+    w.input.pointer('move', 'v', 2 + 100, H / 2 - 50);
+    expect(look().heading).toBeCloseTo(0, 9);
+    expect(look().pitch).toBeCloseTo(-Math.PI / 12, 9);
+    expect(w.ws.history()).toHaveLength(history);
+    w.input.pointer('up', 'v', 2 + 100, H / 2 - 50);
+    // One undoable change, the workspace's turn; the pitch is the camera's view state.
+    expect(w.ws.history()).toHaveLength(history + 1);
+    expect(
+      headingPitchOf(w.ws.getState().nodes.get('root')?.transform.rotation ?? [0, 0, 0, 1]).heading,
+    ).toBeCloseTo(Math.PI / 4, 9);
+    expect(w.ws.undo().status).toBe('committed');
+    expect(look().pitch).toBeCloseTo(-Math.PI / 12, 9);
+    // Escape puts back both the turn and the look.
+    w.input.pointer('down', 'v', 2, H / 2);
+    w.input.pointer('move', 'v', 2 + 100, H / 2 + 50);
+    w.input.key('Escape', { viewportId: 'v' });
+    expect(look().pitch).toBeCloseTo(-Math.PI / 12, 9);
   });
 
   it('turns the orbit root in orbit navigation, previewed and committed once', () => {

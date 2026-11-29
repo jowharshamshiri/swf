@@ -1,12 +1,22 @@
 <script lang="ts">
-  // THE VIEW'S OWN CONTROLS, across the top of the panorama: how wide it looks (its field of view,
-  // which zooms it), which way the camera faces (its heading), and how far the workspace is turned
-  // about the camera. Each is the kit's slider with a number to type; the camera's heading and the
-  // field of view are view state, never undone, while turning the workspace changes the scene: it
-  // previews as the slider moves and is one undoable change when let go.
-  import { Button, Notice, Slider, Stack, Text, Toolbar } from '@wsb/uikit/components';
+  // THE VIEW'S OWN CONTROLS, across the top of the panorama: which way the camera faces (its
+  // heading) and how far it looks up or down (its pitch), side by side, then how wide it looks (its
+  // field of view, which zooms it) and how far the workspace is turned about the camera. Each is the
+  // kit's slider with a number to type, and a row too narrow for them all goes on to the next line;
+  // the camera's heading and pitch and the field of view are view state, never undone, while
+  // turning the workspace changes the scene: it previews as the slider moves and is one undoable
+  // change when let go.
+  import { Button, Columns, Notice, Slider, Stack, Text, Toolbar } from '@wsb/uikit/components';
   import { handleOf } from '@wsb/uikit/handles';
-  import { FIELD_OF_VIEW, VIEWPORT_ID, cameraHeading, fieldOfViewOf, orbitHeading } from '@swf/navigation';
+  import {
+    FIELD_OF_VIEW,
+    PITCH,
+    VIEWPORT_ID,
+    cameraHeading,
+    cameraPitch,
+    fieldOfViewOf,
+    orbitHeading,
+  } from '@swf/navigation';
   import type { NavigationMessageId } from './messages.js';
   import type { NavigationModel } from './model.svelte.js';
 
@@ -36,6 +46,7 @@
       panoramic,
       fov: fieldOfViewOf(panoramic ? record.projection : app.modes.panorama()),
       heading: cameraHeading(state, VIEWPORT_ID) * DEGREES,
+      pitch: cameraPitch(state, VIEWPORT_ID) * DEGREES,
       turned: turned === null ? null : turned * DEGREES,
     };
   });
@@ -54,9 +65,41 @@
 </script>
 
 {#if view !== null}
-  <Toolbar ariaLabel={t('view.controls')}>
-    <Stack direction="row" gap="large" align="start" grow wrap>
-      <Stack grow gap="small">
+  {#snippet camera()}
+    <Stack gap="medium">
+      <Stack gap="small">
+        <Slider
+          handle={handleOf`page.view.heading`}
+          label={t('view.heading')}
+          value={view.heading}
+          min={-180}
+          max={180}
+          unit="°"
+          field
+          oninput={(degrees) => {
+            void model.run('swf.view.heading', { degrees });
+          }}
+        />
+      </Stack>
+      <Stack gap="small">
+        <Slider
+          handle={handleOf`page.view.pitch`}
+          label={t('view.pitch')}
+          value={view.pitch}
+          min={PITCH.min}
+          max={PITCH.max}
+          unit="°"
+          field
+          oninput={(degrees) => {
+            void model.run('swf.view.pitch', { degrees });
+          }}
+        />
+      </Stack>
+    </Stack>
+  {/snippet}
+  {#snippet sight()}
+    <Stack gap="medium">
+      <Stack gap="small">
         {#if view.fov < FIELD_OF_VIEW.min || view.fov > FIELD_OF_VIEW.max}
           <!-- A restored workspace may show the panorama wider or narrower than this control sets. -->
           <Text>{model.messages.format('view.fov.outside', { value: Number(view.fov.toFixed(1)) })}</Text>
@@ -87,21 +130,7 @@
           <Text quiet>{t('view.fov.focus')}</Text>
         {/if}
       </Stack>
-      <Stack grow gap="small">
-        <Slider
-          handle={handleOf`page.view.heading`}
-          label={t('view.heading')}
-          value={view.heading}
-          min={-180}
-          max={180}
-          unit="°"
-          field
-          oninput={(degrees) => {
-            void model.run('swf.view.heading', { degrees });
-          }}
-        />
-      </Stack>
-      <Stack grow gap="small">
+      <Stack gap="small">
         <Slider
           handle={handleOf`page.view.workspace`}
           label={t('view.workspace')}
@@ -122,6 +151,12 @@
           <Text quiet>{turnBlocked}</Text>
         {/if}
       </Stack>
+    </Stack>
+  {/snippet}
+  <Toolbar ariaLabel={t('view.controls')}>
+    <!-- The camera's look beside the view's width and turn, while each column has room to be read. -->
+    <Stack grow>
+      <Columns columns={[camera, sight]} />
     </Stack>
   </Toolbar>
   {#if refusal !== null}

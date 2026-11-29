@@ -37,3 +37,10 @@ the map moves past the slop of the pointer that pressed it.
 
 A finger or a pen takes a window's mark on the radar or the map within 22 pixels of it (a 44 pixel
 target), a mouse within 12; a double press there reaches as far as the presses before it.
+
+The view's controls have a camera pitch slider beside the heading (`page.view.pitch`), from -90° to
+90°, running `swf.view.pitch`. The controls stand in two columns, the camera's heading and pitch
+beside the field of view and the workspace's turn, while each column has room to be read, and one
+under another where it has not (the kit's `Columns`), where a row squeezed their labels a letter to
+a line. The panorama's keys say a drag on the room, the wheel and Alt with Up and Down look up and
+down.

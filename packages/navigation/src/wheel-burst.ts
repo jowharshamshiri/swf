@@ -261,7 +261,7 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
   /**
    * What a wheel tick is here, as `wheelRoute` decides it: a burst's tick, carrying a movable
    * window along the floor or the workspace's orbit root round the camera; a zoom of the field of
-   * view; or neither, for the router (the camera turned, content scrolled, nothing).
+   * view; or neither, for the router (the camera turned or pitched, content scrolled, nothing).
    */
   const wheeled = (
     intent: WheelIntent,
@@ -302,6 +302,8 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
       }
       case 'zoomView':
         return { kind: 'zoom' };
+      // Looking up or down is the router's, the camera's view state in either navigation.
+      case 'pitchView':
       case 'press':
       case 'ignore':
       case 'blocked':

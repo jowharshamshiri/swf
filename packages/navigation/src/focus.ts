@@ -38,7 +38,7 @@ export interface FocusOptions {
 
 /** How the viewport shows a focused window. */
 export interface FocusFrame {
-  /** The camera's heading to face the window, in radians; the camera stays level. */
+  /** The camera's heading to face the window, in radians; the camera looks level. */
   readonly heading: number;
   /**
    * The panorama's span down and where its horizon lies (a share of the view's height from its

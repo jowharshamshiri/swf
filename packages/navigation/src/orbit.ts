@@ -153,6 +153,19 @@ export function nodeHeading(scene: SceneState, nodeId: string): number | null {
   return heading === 0 ? 0 : heading;
 }
 
+/**
+ * How far the camera of a viewport looks up, in radians above the horizon (negative looking down),
+ * read against straight up and down (`Swf.Room.readPitch`).
+ */
+export function cameraPitch(scene: SceneState, viewportId: Id): number {
+  const viewport = scene.viewports.get(viewportId);
+  const camera = viewport === undefined ? undefined : scene.cameras.get(viewport.cameraId);
+  if (camera === undefined) {
+    throw new Error(`viewport "${viewportId}" has no camera`);
+  }
+  return models.readPitch(headingPitchOf(camera.rotation).pitch);
+}
+
 /** How far the camera of a viewport is turned, in radians to the right of straight ahead. */
 export function cameraHeading(scene: SceneState, viewportId: Id): number {
   const viewport = scene.viewports.get(viewportId);

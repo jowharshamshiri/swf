@@ -393,7 +393,9 @@ moved by its title bar alone. Every wheel over content stays with it, whatever i
 held. With no press held, the wheel goes as the gesture model's `wheelRoute` decides: over a
 window's title bar, its frame or a picture of its content it moves the window nearer or farther
 (Ctrl and the wheel there zoom the page, as the browser zooms it); over the background a scroll
-sideways turns the view, and Ctrl and the wheel, a trackpad's pinch included, are the host's: the
+sideways turns the view and an upright one looks up or down (a scroll down looks down, by the angle
+its pixels span down the view, in either navigation), and Ctrl and the wheel, a trackpad's pinch
+included, are the host's: the
 navigation zooms the panorama's field of view by them (by e^0.0025 a pixel, within 85° to 360°),
 and the router leaves them to the browser for a host that does not. In workspace navigation a
 scroll sideways turns the workspace round the camera instead, in bursts of one change each. Pressed pointers enter a gesture arena per target;
@@ -430,12 +432,31 @@ capture across the seam, outside the viewport and through viewport resizes, and 
 release. Escape, a lost capture, a deleted viewport or target, a rejected commit, a host `cancel()`,
 an invalidated preview and workspace disposal each end it without a change, release its pointers
 (`capture.released`) and report the reason (`gesture.ended`). Background drags turn the camera or
-the orbit root, as the viewport's `navigation` setting says.
+the orbit root, as the viewport's `navigation` setting says, by the motion across; by the motion up
+and down they look the camera up or down in either navigation, the room following the pointer (a
+drag down looks up), stopping at straight up or down.
+
+The camera stands at the room's centre. It turns round, its heading, and looks up and down, its
+pitch: from straight down (-90°) to straight up (90°) and never past either (`Swf.Room.pitchedBy`),
+so every height a window may stand at can be looked at. Both are view state, never undone. The
+panorama keeps the room upright whatever the pitch: looking up moves the whole picture down, a row
+of latitude for each degree, so the horizon stays level and a wall's edge vertical, and each
+window's card keeps its own size and stands upright. Looking up past the room's highest window
+shows the rows beyond straight up, where nothing but the part of a card that reaches there is
+drawn. Its range brings any window whose card, title bar included, is no taller than the view
+wholly into view wherever the room lets it stand (its highest, 4 units up at 2 out, looks 63° up;
+its lowest, 3 down at 2 out, 56° down). A card is drawn in pixels, though, so one standing at the
+room's highest can reach farther above its centre than looking straight up brings into view: its
+title bar is in reach of the pitch while the card, title bar included, is no taller than about 1.39
+times the view's height (looking straight up, the room's highest place stands 0.7 of the view down
+from its top). A taller one, a near window drawn large in a short view, has its title bar reached by
+bringing it into view, which shows it in focus, scaled to the view, or by moving it farther, where
+it is drawn smaller.
 
 Every operation a gesture performs is also a command (`node.move` in heading, height and along the
-floor, `node.resize`, `camera.turn`, `orbit.turn`, `selection.set`, `focus.set` and more), and a
-policy is registered only if its operations are. Turning a window is not an operation: a window
-carries no rotation of its own in the room, and the camera stays level. A command honours the flags
+floor, `node.resize`, `camera.turn`, `camera.pitch`, `orbit.turn`, `selection.set`, `focus.set`
+and more), and a policy is registered only if its operations are. Turning a window is not an
+operation: a window carries no rotation of its own in the room, and the camera never rolls. A command honours the flags
 its gesture does: a window that is not draggable or resizable is left as it is, saying why, and a
 locked one is refused by the scene. `configure` changes the keymap and the other settings, validating every
 field, and announces each change as a `settings.changed` event so a host can save the settings
@@ -445,7 +466,8 @@ the default bindings with those steps, to configure as `keymap`.
 
 The default keymap acts on the selected window while the view has the keyboard: Left and Right turn
 it round the room and Up and Down raise and lower it (with Shift, five times as far), Page Up and
-Page Down move it out and in along the floor, `+` and `-` resize it; Alt with the arrows turns the camera, and
+Page Down move it out and in along the floor, `+` and `-` resize it; Alt with Left and Right turns the camera and
+Alt with Up and Down looks it up and down (5° a press, the `turn` step), and
 Alt+Shift with Left and Right the orbit root; N and P select the next and previous window, Enter
 focuses the selected one, and Ctrl or Cmd with Z, Shift+Z or Y undo and redo. Tab is never bound,
 so the keyboard can always leave the view. A sign is matched however it is typed: `+` is Shift
@@ -1051,7 +1073,7 @@ Its window is built from wsb's UI kit (`@wsb/uikit`) with Svelte 5, and nothing 
 control, look and automation handle is the kit's. The scene's controls and the windows (with their
 search) are on the left; the radar and what is selected are on the right; the panorama is the whole
 centre, with the view mode, what a drag turns, the command list and the panel across its top and
-the view's own controls (field of view, camera heading, workspace turned) above it; the panel below
+the view's own controls (field of view, camera heading, camera pitch, workspace turned) above it; the panel below
 it says where things stand: how many windows the space holds, how many the panorama shows, how many
 lie behind you, where the camera faces, and how many windows are shown whole, as a compact preview
 and by their name alone. Which backend presents the panorama is chosen in the Developer panel. In a
@@ -1129,7 +1151,7 @@ one.
 Every string the application shows is a message with a stable ID, in English unless a translation
 pack is given, and each action is a command with a stable ID (`reference.preset.load`,
 `reference.scene.reset`, `reference.scene.reseed`, `swf.mode.switch`,
-`swf.mode.back`, `swf.view.fov`, `swf.view.heading`,
+`swf.mode.back`, `swf.view.fov`, `swf.view.heading`, `swf.view.pitch`,
 `swf.backend.switch`, `swf.window.reveal`, `swf.window.bringFront`,
 `swf.window.sendBehind`, `swf.window.arrange`, `swf.focus.enter`,
 `swf.focus.exit`, `swf.focus.toggle`, `swf.focus.step`, `swf.window.map`,
@@ -1163,7 +1185,8 @@ gesture, saving and restoring.
 - **The panorama** is one stop of the page's keyboard order, an application a screen reader
   names "Panorama" and describes by its keys (`aria-description`). With the keyboard there, the
   framework's keymap acts on the selected window (arrows, Page Up/Down, `[` `]`, `+` `-`, N and
-  P, Enter, Space to pick it up), A and D turn the camera as Alt with Left and Right do, 1 to 4
+  P, Enter, Space to pick it up), A and D turn the camera as Alt with Left and Right do, Alt with
+  Up and Down looks up and down, 1 to 4
   show the views in the switcher's order, F shows the selected window in focus, M shows the map
   and Escape leaves the map or the overview for the view it was opened from; the panel's hint lists
   the keys. These single keys act only while the panorama has the keyboard. While it has the keyboard
@@ -1303,13 +1326,15 @@ drawing, always centred on the camera and scaled to hold every window inside its
 distance of each ring and the bearings round the rim written on it, and a line saying what its
 marks mean. Pressing a window on it selects it; dragging one moves it round the camera, behind it
 too, previewed in the panorama as it goes and committed once when let go. Under it, Centre on the
-selected turns the camera to face the selected window, and Arrange round spreads every window that
+selected turns the camera to face the selected window, looking up or down as far as its outline,
+title bar included, needs to be in sight, and Arrange round spreads every window that
 stands on its own and is not locked evenly round the whole circle from straight ahead, by what it
 shows and its colour, on three rings (one in each band semantic depth draws by), as one undoable
 change. Its head folds it, leaving the side to the selection, and opens it again.
 
-Above the panorama, three sliders set the view: the field of view, the camera's heading and the
-workspace's turn. The heading and the field of view are view state, never undone; turning the
+Above the panorama, four sliders set the view: the field of view, the camera's heading, its pitch
+(from -90°, straight down, to 90°, straight up) and the workspace's turn. The heading, the pitch
+and the field of view are view state, never undone; turning the
 workspace previews as the slider moves and is one undoable change when let go, and is offered while
 workspace orbit is on and a group is designated, saying why when it is not. Switching what a drag
 on the panorama's background turns, the camera or the workspace, changes no scene coordinate.
@@ -1327,7 +1352,8 @@ named beside its mark where the name can be read (see Presenting in the browser)
 found and told apart by its name and frame, never by reading its coordinates.
 
 Each window's actions, in the inspector, the Windows view's rows and the overview, focus it,
-centre the view on it, bring it straight in front of the camera or send it straight behind (at the
+centre the view on it (looking up or down as far as its title bar and bottom edge need to be in
+sight), bring it straight in front of the camera or send it straight behind (at the
 distance and height it stands, facing the camera; one undoable change each), and show it in the
 map.
 
@@ -1571,35 +1597,37 @@ in every environment; the packages call it synchronously and keep their own publ
 their values at the boundary. The TypeScript does the work (binding, rendering, storing, moving
 attachments); the model decides each state it passes through and each request it admits.
 
-| Model                | Decides                                                                                                                                                                                                        |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Swf.Kernel`         | The workspace lifecycle (§13.1); a transaction's admission, idempotent replay and refusals in order; what a commit, undo, redo or restore does to the revision, the history and the idempotency cache          |
-| `Swf.Hierarchy`      | That a node never becomes its own ancestor (reparenting, grouping), and which commands a lock refuses                                                                                                          |
-| `Swf.Surface`        | Every surface presentation state and its announcement (§13.2), and the bind, unbind, present, replace, move and hide requests each state admits, single-owner mounts and handovers included                    |
-| `Swf.Gesture`        | Where each pointer sample, press and key goes; each gesture phase from press to commit or cancel (§13.3); the keyboard hold's admission; a held press taking the wheel; how far a wheel turned                 |
-| `Swf.Arbitration`    | Which gesture wins a press, and which hit under a pointer is the target, in what order and whether ambiguously                                                                                                 |
-| `Swf.Save`           | The snapshot save states (§13.4), which acknowledgements count, and that the saved revision never goes back                                                                                                    |
-| `Swf.Spaces`         | Named spaces: valid names; what a switch, save as, removal or clear does at each step, another space opening only once the one shown is saved or its changes are given up                                      |
-| `Swf.Migration`      | The steps that bring a snapshot of an older format to the current one, without cycles                                                                                                                          |
-| `Swf.Fallback`       | Each fragment's presentation mode, its fallback report, fidelities and layer, which fragment holds the live handle, and which fallback orders are policies; a whole frame in one call                          |
-| `Swf.Handoff`        | Each backend handoff stage (§13.5), what becomes of every attached surface, what a failed handoff puts back for each, and whether it switched, kept the previous backend or degraded the viewport              |
-| `Swf.Names`          | Which names are written over a drawing, each at the first place offered that overlaps no other owner's frame or mark and no name written before it: the panorama's, its edge marks', the map's and the radar's |
-| `Swf.Presenter`      | Which viewport IDs the presenter admits and lists: one viewport per ID, listed once it started, its ID freed when it is disposed or fails to start                                                             |
-| `Swf.ViewMode`       | The reference application's view-mode switch and the view a mode returns to                                                                                                                                    |
-| `Swf.Order`          | An order key for doubles, so the models' claims about order (priorities, distances) are proved over integers                                                                                                   |
-| `Swf.AppOrbit`       | The reference application's workspace orbit: which group it turns, what a background drag navigates, and the commands of each change                                                                           |
-| `Swf.AppCursor`      | Which pointers the wrapped cursor carries across the seam and where, when it locks the pointer to the view and lets it go, what a lost lock ends, and when its cursor is drawn                                 |
-| `Swf.AppFeatures`    | Which feature toggles and settings a patch may set, refused field by field, and what changes                                                                                                                   |
-| `Swf.AppExperiments` | The experiments: the modules each turns on (one alone, or all), the view it sets up from what the scene offers, and which experiment a combination of switches is, any other being custom                      |
-| `Swf.AppSnap`        | The magnetic snap: which neighbour edge or line-up, spoke round the camera or ring a moved window snaps to, nearest first, within its thresholds                                                               |
-| `Swf.AppDepth`       | The semantic-depth band of every window of a frame at once, farther never showing more                                                                                                                         |
-| `Swf.AppComposition` | Composition plans (detaching, moving and merging surfaces, breaking a window into parts and recombining them, regrouping and grouping windows) and the IDs of new windows                                      |
-| `Swf.AppWheel`       | A burst of the wheel over a window as one gesture: what it shows, when it is committed once, and when cancelled                                                                                                |
-| `Swf.AppWorkspaces`  | The reference application's saving: autosave, saving now, which files import, and which entries stored before spaces become which spaces                                                                       |
-| `Swf.AppScenarios`   | How a guided scenario advances: from its first step, one step at a time and in order, each only once its condition holds while it is due, never undone                                                         |
-| `Swf.AppChallenge`   | The timed window-finding task: which window a run names (never the selected one, behind the camera when any is), what it counts, when it ends and the records it keeps                                         |
-| `Swf.AppOverview`    | Where each window's card stands on the overview's board (across at its heading, never overlapping, the higher above, at the largest size that holds them all)                                                  |
-| `Swf.AppFocus`       | When the view moves into a focus, between focused windows and out of it: when a move starts, goes on through a fit, finishes or ends at once                                                                   |
+| Model                | Decides                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Swf.Kernel`         | The workspace lifecycle (§13.1); a transaction's admission, idempotent replay and refusals in order; what a commit, undo, redo or restore does to the revision, the history and the idempotency cache                                                              |
+| `Swf.Hierarchy`      | That a node never becomes its own ancestor (reparenting, grouping), and which commands a lock refuses                                                                                                                                                              |
+| `Swf.Surface`        | Every surface presentation state and its announcement (§13.2), and the bind, unbind, present, replace, move and hide requests each state admits, single-owner mounts and handovers included                                                                        |
+| `Swf.Gesture`        | Where each pointer sample, press, key and wheel goes (over the background, turning, pitching or zooming the view); each gesture phase from press to commit or cancel (§13.3); the keyboard hold's admission; a held press taking the wheel; how far a wheel turned |
+| `Swf.Arbitration`    | Which gesture wins a press, and which hit under a pointer is the target, in what order and whether ambiguously                                                                                                                                                     |
+| `Swf.Save`           | The snapshot save states (§13.4), which acknowledgements count, and that the saved revision never goes back                                                                                                                                                        |
+| `Swf.Spaces`         | Named spaces: valid names; what a switch, save as, removal or clear does at each step, another space opening only once the one shown is saved or its changes are given up                                                                                          |
+| `Swf.Migration`      | The steps that bring a snapshot of an older format to the current one, without cycles                                                                                                                                                                              |
+| `Swf.Fallback`       | Each fragment's presentation mode, its fallback report, fidelities and layer, which fragment holds the live handle, and which fallback orders are policies; a whole frame in one call                                                                              |
+| `Swf.Handoff`        | Each backend handoff stage (§13.5), what becomes of every attached surface, what a failed handoff puts back for each, and whether it switched, kept the previous backend or degraded the viewport                                                                  |
+| `Swf.Names`          | Which names are written over a drawing, each at the first place offered that overlaps no other owner's frame or mark and no name written before it: the panorama's, its edge marks', the map's and the radar's                                                     |
+| `Swf.Presenter`      | Which viewport IDs the presenter admits and lists: one viewport per ID, listed once it started, its ID freed when it is disposed or fails to start                                                                                                                 |
+| `Swf.Room`           | The room every window stands in: a drag's, the wheel's and a drop's place for a window, kept inside the room's limits, and its readings at them; the camera's pitch, from straight down to straight up, and the pitch that brings a window into view               |
+| `Swf.ViewMode`       | The reference application's view-mode switch and the view a mode returns to                                                                                                                                                                                        |
+| `Swf.Order`          | An order key for doubles, so the models' claims about order (priorities, distances) are proved over integers                                                                                                                                                       |
+| `Swf.AppOrbit`       | The reference application's workspace orbit: which group it turns, what a background drag navigates, and the commands of each change                                                                                                                               |
+| `Swf.AppCursor`      | Which pointers the wrapped cursor carries across the seam and where, when it locks the pointer to the view and lets it go, what a lost lock ends, and when its cursor is drawn                                                                                     |
+| `Swf.AppFeatures`    | Which feature toggles and settings a patch may set, refused field by field, and what changes                                                                                                                                                                       |
+| `Swf.AppExperiments` | The experiments: the modules each turns on (one alone, or all), the view it sets up from what the scene offers, and which experiment a combination of switches is, any other being custom                                                                          |
+| `Swf.AppSnap`        | The magnetic snap: which neighbour edge or line-up, spoke round the camera or ring a moved window snaps to, nearest first, within its thresholds                                                                                                                   |
+| `Swf.AppDepth`       | The semantic-depth band of every window of a frame at once, farther never showing more                                                                                                                                                                             |
+| `Swf.AppComposition` | Composition plans (detaching, moving and merging surfaces, breaking a window into parts and recombining them, regrouping and grouping windows) and the IDs of new windows                                                                                          |
+| `Swf.AppWheel`       | A burst of the wheel over a window as one gesture: what it shows, when it is committed once, and when cancelled                                                                                                                                                    |
+| `Swf.AppWorkspaces`  | The reference application's saving: autosave, saving now, which files import, and which entries stored before spaces become which spaces                                                                                                                           |
+| `Swf.AppScenarios`   | How a guided scenario advances: from its first step, one step at a time and in order, each only once its condition holds while it is due, never undone                                                                                                             |
+| `Swf.AppChallenge`   | The timed window-finding task: which window a run names (never the selected one, behind the camera when any is), what it counts, when it ends and the records it keeps                                                                                             |
+| `Swf.AppSpacing`     | Where a window a snap put on a spoke round the camera goes when another stands too near it: the first clear spoke either side, its distance and height kept                                                                                                        |
+| `Swf.AppOverview`    | Where each window's card stands on the overview's board (across at its heading, never overlapping, the higher above, at the largest size that holds them all)                                                                                                      |
+| `Swf.AppFocus`       | When the view moves into a focus, between focused windows and out of it: when a move starts, goes on through a fit, finishes or ends at once                                                                                                                       |
 
 `lungo.toml` names the exports and requires a proved claim of every one (`require-claims`); a claim
 proved with `sorry` fails the build. Read what was proved of an export with
@@ -1675,9 +1703,9 @@ release` builds a versioned release from a commit ([Release the packages](docs/h
 A budget is raised only deliberately, by hand, to the package's measured gzip size rounded up to the
 next 256 bytes, so it leaves no room for growth nobody looked at; the measured sizes are recorded
 with `npm run size -- --record` in the same commit, whose message gives the old and the new budget.
-`@swf/models` is at 67840 bytes: it is the compiled program of every proved decision model the
-framework and the reference application run, so it grows with each model (67661 bytes
-measured, a host's changes kept outside the history (`Swf.Kernel.commit`), the room and its readings at its limits (`Swf.Room`), the spacing after a snap (`Swf.AppSpacing`), the title bars'
+`@swf/models` is at 70144 bytes: it is the compiled program of every proved decision model the
+framework and the reference application run, so it grows with each model (69907 bytes
+measured, a host's changes kept outside the history (`Swf.Kernel.commit`), the room and its readings at its limits and the camera's pitch (`Swf.Room`), the spacing after a snap (`Swf.AppSpacing`), the title bars'
 place in picking and a handle's reach (`Swf.Arbitration`), the selection after a press, what a
 hovering pointer shows, when two presses are a double press and when a takeover takes a press
 (`Swf.Gesture`), where the wheel
@@ -1693,7 +1721,7 @@ the next 256: the navigation controls compiled as a host's build compiles them, 
 and the framework's packages left out; it is measured only where the kit is.
 `@swf/navigation` starts at 29440 bytes, 10% over its measured size (26635) rounded up to the
 next 256: the composition of the framework into the navigation experience and its capabilities.
-`@swf/presentation` is at 15872 bytes (15641 measured): placing names over a view (`placeNames`,
+`@swf/presentation` is at 15872 bytes (15639 measured): placing names over a view (`placeNames`,
 `windowNames`), the cards windows are drawn on (`cardScale`, `windowCard`) and their title bars,
 at each card's scale, and resize bands (`WINDOW_HANDLES`, `bandEdgeAt`, `bandZones`).
 `@swf/backend-geometry` (8704) is where the geometry renderer's names, frames and edge marks take

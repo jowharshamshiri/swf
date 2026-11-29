@@ -1,4 +1,5 @@
 import type { Framing } from '@swf/models';
+import { models } from '@swf/models';
 import type { ChromeInks } from '@swf/backend-dom';
 import {
   animationFrames,
@@ -27,7 +28,7 @@ import type {
   TxResult,
   Workspace,
 } from '@swf/core';
-import { createWorkspace, worldMatrix } from '@swf/core';
+import { createWorkspace } from '@swf/core';
 import type {
   CommandOutcome,
   DispatchResult,
@@ -78,7 +79,17 @@ import { MANIPULATION_POLICIES } from './manipulation.js';
 import type { AroundSide } from './map.js';
 import { aroundCamera, arrangedAround, inView, placedAt } from './map.js';
 import type { Modes } from './modes.js';
-import { createModes, FIELD_OF_VIEW, fieldOfViewOf, MAP, OVERVIEW, PANORAMA } from './modes.js';
+import {
+  createModes,
+  FIELD_OF_VIEW,
+  fieldOfViewOf,
+  MAP,
+  ModeRefusal,
+  OVERVIEW,
+  PANORAMA,
+  PITCH,
+} from './modes.js';
+import { revealLook } from './reveal.js';
 import type { Policies } from './policies.js';
 import { createPolicies } from './policies.js';
 import type { Pose, PoseTarget } from './pose.js';
@@ -481,8 +492,16 @@ export interface Navigation {
   /** Presents the viewport with another backend, handing its live content over. */
   switchBackend(backend: BackendId): Promise<SwitchOutcome>;
   /**
-   * Selects and focuses a window and turns the camera to face it, level with the horizon, showing
-   * the panorama: the window itself does not move. Throws an Error naming an ID that is no window.
+   * Selects and focuses a window and turns the camera to face it, showing the panorama, looking up
+   * or down as far as the window's outline, title bar included, needs to be in sight: kept when it
+   * is wholly in view already, else centred down the view, or, taller than the view, its title bar
+   * at the top (`revealLook`); a window so tall, standing so high or low, that no pitch brings its
+   * title bar into view is shown in focus instead, which scales it to the view (a
+   * {@link ModeRefusal} naming `id` while focus is off). While the camera stays where this leaves
+   * it, the window is brought
+   * into view again whenever the view's size changes (the panorama growing back as the overview or
+   * the map gives way to it). The window itself does not move. Throws an Error naming an ID that is
+   * no window.
    */
   revealWindow(id: string): TxResult;
   /** Selects a window and shows the map. */
@@ -529,6 +548,12 @@ export interface Navigation {
    * view state, never undone.
    */
   turnCamera(degrees: number): TxResult;
+  /**
+   * Looks the camera up or down to a pitch, in degrees above the horizon from {@link PITCH}'s `min`
+   * (straight down) to its `max` (straight up), keeping its heading: view state, never undone.
+   * Throws {@link ModeRefusal} naming `degrees` for a pitch out of that range.
+   */
+  pitchCamera(degrees: number): TxResult;
   /** The windows around the focused one while focus is shown; null otherwise. */
   focusNeighbours(): FocusContext | null;
   /** How a window stands as the panorama shows it now (a held window where it is held). */
@@ -958,9 +983,83 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       listener(next);
     }
   };
+  /**
+   * The window last brought into view (`revealWindow`) and the camera's rotation that left: while
+   * the camera stays so, a change of the view's size (the panorama growing back as the overview or
+   * the map gives way to it, the host's page resized) brings the window into view again at the new
+   * size, as focus fits its window again. Moving the camera, another mode shown, or the window
+   * going, ends it.
+   */
+  let revealed: { readonly id: Id; readonly rotation: readonly number[] } | null = null;
+  const lookAt = (id: Id) =>
+    revealLook(
+      workspace.getState(),
+      VIEWPORT_ID,
+      id,
+      projections,
+      (surfaceId) => workspace.presentedGeometry(surfaceId),
+      mount.viewport.representation(),
+    );
+  /** Keeps the window revealed as the camera's rotation committed now leaves it, once committed. */
+  const keepRevealed = (id: Id, result: TxResult) => {
+    const keep = (status: string) => {
+      const rotation = workspace.getState().cameras.get(CAMERA_ID)?.rotation;
+      revealed = status === 'committed' && rotation !== undefined ? { id, rotation } : null;
+    };
+    if (result.status === 'queued') {
+      revealed = null;
+      void result.completion.then((outcome) => {
+        keep(outcome.status);
+      });
+    } else {
+      keep(result.status);
+    }
+  };
+  const refitRevealed = () => {
+    const kept = revealed;
+    if (kept === null) {
+      return;
+    }
+    const state = workspace.getState();
+    const rotation = state.cameras.get(CAMERA_ID)?.rotation;
+    const mode = state.viewports.get(VIEWPORT_ID)?.mode;
+    if (
+      rotation === undefined ||
+      rotation.some((v, i) => v !== kept.rotation[i]) ||
+      state.nodes.get(kept.id)?.kind !== 'window' ||
+      mode !== PANORAMA.id
+    ) {
+      revealed = null;
+      return;
+    }
+    const look = lookAt(kept.id);
+    if (look.focus && modes.list().some((m) => m.id === FOCUS_ID)) {
+      // Grown or shrunk so no pitch brings its title bar into view: it is shown in focus.
+      revealed = null;
+      modes.switchTo(FOCUS_ID, { target: kept.id });
+      return;
+    }
+    const next = cameraRotation(look.heading, look.pitch);
+    if (next.every((v, i) => v === rotation[i])) {
+      return;
+    }
+    keepRevealed(
+      kept.id,
+      workspace.transaction([{ type: 'camera.patch', id: CAMERA_ID, rotation: next }], {
+        source: 'system',
+      }),
+    );
+  };
   const unwatch = workspace.subscribe((event) => {
     if (event.type === 'transaction.committed') {
       announce();
+    }
+    if (
+      event.type === 'viewport.updated' &&
+      event.payload.viewportId === VIEWPORT_ID &&
+      event.payload.fields.includes('size')
+    ) {
+      refitRevealed();
     }
   });
   const unwatchPresenter = presenter.subscribe(() => {
@@ -1041,19 +1140,36 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       if (node?.kind !== 'window') {
         throw new Error(`no window "${id}"`);
       }
-      if (modes.current() !== PANORAMA.id) {
+      // From the map or the overview, the panorama grows back once it is shown alone: the window
+      // is fitted again at that size (`refitRevealed`), in focus if it must be.
+      const switching = modes.current() !== PANORAMA.id;
+      if (switching) {
         modes.switchTo(PANORAMA.id);
       }
-      const world = worldMatrix(workspace.getState().nodes, id);
-      const [x, z] = world === undefined ? [0, -1] : [world[12], world[14]];
-      return workspace.transaction(
+      const look = lookAt(id);
+      if (look.focus && !switching) {
+        if (!modes.list().some((m) => m.id === FOCUS_ID)) {
+          throw new ModeRefusal(
+            'id',
+            `window "${id}" stands too high or too low, and is too tall, for any pitch to bring its title bar into view, and focus is off: turn focus on, or move the window farther`,
+          );
+        }
+        return modes.switchTo(FOCUS_ID, { target: id });
+      }
+      const result = workspace.transaction(
         [
           { type: 'selection.set', ids: [id] },
           { type: 'focus.set', id },
-          { type: 'camera.patch', id: CAMERA_ID, rotation: cameraRotation(Math.atan2(x, -z), 0) },
+          {
+            type: 'camera.patch',
+            id: CAMERA_ID,
+            rotation: cameraRotation(look.heading, look.pitch),
+          },
         ],
         { source: 'user' },
       );
+      keepRevealed(id, result);
+      return result;
     },
     showInMap(id) {
       const selected = workspace.dispatch({ type: 'selection.set', ids: [id] }, { source: 'user' });
@@ -1119,6 +1235,28 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           type: 'camera.patch',
           id: CAMERA_ID,
           rotation: cameraRotation((degrees * Math.PI) / 180, pitch),
+        },
+        { source: 'user' },
+      );
+    },
+    pitchCamera(degrees) {
+      if (
+        typeof degrees !== 'number' ||
+        !Number.isFinite(degrees) ||
+        degrees < PITCH.min ||
+        degrees > PITCH.max
+      ) {
+        throw new ModeRefusal(
+          'degrees',
+          `the pitch is a number of degrees from ${String(PITCH.min)} (straight down) to ${String(PITCH.max)} (straight up) (got ${String(degrees)})`,
+        );
+      }
+      const { heading } = headingPitchOf(camera().rotation);
+      return workspace.dispatch(
+        {
+          type: 'camera.patch',
+          id: CAMERA_ID,
+          rotation: cameraRotation(heading, models.keepPitch((degrees * Math.PI) / 180)),
         },
         { source: 'user' },
       );

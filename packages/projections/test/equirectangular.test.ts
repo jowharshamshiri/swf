@@ -1,21 +1,30 @@
 import type { JsonValue } from '@swf/core';
 import type { Quat, Vec3 } from '@swf/math';
-import { cross, dot, length, mat4TransformDirection, normalize, quatNormalize } from '@swf/math';
+import { cross, dot, length, normalize, quatFromAxisAngle, quatMultiply } from '@swf/math';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { EQUIRECTANGULAR_POLE_BAND, equirectangular } from '../src/index.js';
+import { cameraRotation, EQUIRECTANGULAR_POLE_BAND, equirectangular } from '../src/index.js';
 import type { EquirectangularConfig } from '../src/index.js';
 import { H, setup, W } from './fixtures.js';
 
-const rotation = fc
-  .tuple(
-    fc.double({ min: -1, max: 1, noNaN: true }),
-    fc.double({ min: -1, max: 1, noNaN: true }),
-    fc.double({ min: -1, max: 1, noNaN: true }),
-    fc.double({ min: -1, max: 1, noNaN: true }),
-  )
-  .filter((q) => Math.hypot(...q) > 0.1)
-  .map((q): Quat => quatNormalize(q));
+/** A camera turned in heading and pitch: any heading, any pitch from straight down to straight up. */
+interface Look {
+  readonly heading: number;
+  readonly pitch: number;
+}
+
+const look = fc.oneof(
+  fc.record({
+    heading: fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
+    pitch: fc.double({ min: -Math.PI / 2, max: Math.PI / 2, noNaN: true }),
+  }),
+  fc.record({
+    heading: fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
+    pitch: fc.constantFrom(-Math.PI / 2, 0, Math.PI / 2),
+  }),
+);
+
+const rotationOf = (l: Look): Quat => cameraRotation(l.heading, l.pitch);
 
 /** Slack for rounding at the very edge of a pole band, in radians. */
 const BAND_EDGE = 1e-14;
@@ -30,10 +39,15 @@ const row = fc.oneof(
   fc.double({ min: 0, max: 2e-8, noNaN: true }).map((d) => 1 - d),
 );
 
-/** A camera-local direction from longitude (right of -Z) and latitude (up). */
+/** A direction from longitude (right of -Z) and latitude (up): of a camera looking level ahead. */
 function local(longitude: number, latitude: number): Vec3 {
   const c = Math.cos(latitude);
   return [c * Math.sin(longitude), Math.sin(latitude), -c * Math.cos(longitude)];
+}
+
+/** A world direction `longitude` right of a camera's heading and `latitude` above the horizon. */
+function around(l: Look, longitude: number, latitude: number): Vec3 {
+  return local(l.heading + longitude, latitude);
 }
 
 /** The angle between two directions, accurate near zero (unlike acos of their dot product). */
@@ -44,26 +58,23 @@ describe('equirectangular configuration', () => {
   it('defaults to 360° across and 120° up and down, adjustable to 180°', () => {
     expect(equirectangular.defaultConfig).toEqual({ horizontal: 360, vertical: 120 });
     const domain = equirectangular.create(equirectangular.defaultConfig).describeDomain();
-    expect(domain).toMatchObject({ fullCircle: true, seamWrapping: true, poles: false });
+    expect(domain).toMatchObject({ fullCircle: true, seamWrapping: true });
     expect(domain.horizontalCoverage).toBeCloseTo(2 * Math.PI, 15);
     expect(domain.verticalCoverage).toBeCloseTo((2 * Math.PI) / 3, 15);
-    const poles = equirectangular.create({ horizontal: 360, vertical: 180 }).describeDomain();
-    expect(poles).toMatchObject({ poles: true, nonInjective: true });
-    // A view whose top and bottom rows reach into the pole bands shows the poles; one short of
-    // them does not.
-    const band = (EQUIRECTANGULAR_POLE_BAND * 180) / Math.PI;
-    for (const [vertical, reaches] of [
-      [180, true],
-      [180 - band, true],
-      [180 - 1.9 * band, true],
-      [180 - 2.1 * band, false],
-    ] as const) {
-      expect(equirectangular.create({ horizontal: 360, vertical }).describeDomain().poles).toBe(
-        reaches,
-      );
+    // Some pitch brings a pole into any image, a whole row standing for it: the mapping is never
+    // one to one.
+    for (const config of [
+      { horizontal: 360, vertical: 180 },
+      { horizontal: 360, vertical: 120 },
+      { horizontal: 90, vertical: 60 },
+    ]) {
+      expect(equirectangular.create(config).describeDomain()).toMatchObject({
+        poles: true,
+        nonInjective: true,
+      });
     }
     expect(equirectangular.create({ horizontal: 90, vertical: 60 }).describeDomain()).toMatchObject(
-      { fullCircle: false, seamWrapping: false, poles: false, nonInjective: false },
+      { fullCircle: false, seamWrapping: false },
     );
   });
 
@@ -124,8 +135,8 @@ describe('equirectangular mapping (QA-002)', () => {
   it('round-trips every image point to a ray and back, for any camera and size', () => {
     // A point 3e-13 of the height below the top edge of a 180° view: its ray's longitude is lost
     // to rounding through the camera, so it must be the pole.
-    const nearPole: [Quat, number, number, number, number, EquirectangularConfig] = [
-      [0.9998934104654372, 0.014600263963241733, 0, 0],
+    const nearPole: [Look, number, number, number, number, EquirectangularConfig] = [
+      { heading: 0.4, pitch: 0 },
       1,
       1,
       0,
@@ -134,17 +145,26 @@ describe('equirectangular mapping (QA-002)', () => {
     ];
     // A point on the seam just beyond the bottom pole band: rounding moves its ray by a hair of arc
     // but by 1e-12 of longitude, and it must keep its images on both edges.
-    const onSeamNearPole: [Quat, number, number, number, number, EquirectangularConfig] = [
-      [0, 0, 0.00006103515727318154, -0.9999999981373549],
+    const onSeamNearPole: [Look, number, number, number, number, EquirectangularConfig] = [
+      { heading: -3.0000000001, pitch: 0 },
       1,
       1,
       0,
       0.999999992500363,
       { horizontal: 360, vertical: 180 },
     ];
+    // Looking straight up, the image's top half lies past the pole: every point there is the pole.
+    const pastPole: [Look, number, number, number, number, EquirectangularConfig] = [
+      { heading: 1, pitch: Math.PI / 2 },
+      300,
+      200,
+      0.3,
+      0.2,
+      { horizontal: 360, vertical: 120 },
+    ];
     fc.assert(
       fc.property(
-        rotation,
+        look,
         fc.integer({ min: 1, max: 4000 }),
         fc.integer({ min: 1, max: 4000 }),
         fc.double({ min: 0, max: 1, noNaN: true }),
@@ -155,8 +175,8 @@ describe('equirectangular mapping (QA-002)', () => {
           { horizontal: 120, vertical: 90 },
           { horizontal: 120, vertical: 180 },
         ),
-        (r, width, height, u, v, config) => {
-          const { projection, view } = setup({ rotation: r, width, height, config });
+        (l, width, height, u, v, config) => {
+          const { projection, view } = setup({ rotation: rotationOf(l), width, height, config });
           const x = u * width;
           const y = v * height;
           const result = projection.unprojectPoint(x, y, view);
@@ -166,19 +186,26 @@ describe('equirectangular mapping (QA-002)', () => {
           expect(result.error).toBe(0);
           const horizontal = (config.horizontal * Math.PI) / 180;
           const vertical = (config.vertical * Math.PI) / 180;
-          // The point's angle from the nearer pole, from its row alone.
-          const colatitude = Math.PI / 2 - Math.abs(0.5 - y / height) * vertical;
+          // The point's latitude from its row alone (the horizon in the middle while level, moved
+          // down by the pitch), and its angle from the nearer pole: negative past it.
+          const top = vertical / 2 + l.pitch;
+          const row = top - (y / height) * vertical;
+          const colatitude = Math.PI / 2 - Math.abs(row);
           const projected = projection.projectDirection(result.ray.direction, view);
           if (colatitude < EQUIRECTANGULAR_POLE_BAND - BAND_EDGE) {
-            // Within a pole band the point is the pole, whatever its column: its ray is straight
-            // up or down, its longitude its column's, and the pole's one image its row's centre.
-            const north = y < height / 2;
-            const pole = mat4TransformDirection(view.camera, [0, north ? 1 : -1, 0]);
+            // Within a pole band, or past the pole, the point is the pole, whatever its column:
+            // its ray is straight up or down, its longitude its column's, and the pole's one
+            // image the centre of the pole's own row.
+            const north = row > 0;
+            const pole: Vec3 = [0, north ? 1 : -1, 0];
             expect(angleBetween(result.ray.direction, pole)).toBeLessThan(1e-12);
             expect(result.latitude).toBe(north ? Math.PI / 2 : -Math.PI / 2);
             expect(result.longitude).toBeCloseTo((u - 0.5) * horizontal, 12);
             expect(projected.singular).toBe(true);
-            expect(projected.images).toEqual([[width / 2, north ? 0 : height]]);
+            const poleRow = ((top - (north ? Math.PI / 2 : -Math.PI / 2)) / vertical) * height;
+            expect(projected.images).toHaveLength(1);
+            expect(projected.images[0]?.[0]).toBe(width / 2);
+            expect(projected.images[0]?.[1]).toBeCloseTo(poleRow, 6);
             return true;
           }
           if (projected.singular) {
@@ -190,27 +217,29 @@ describe('equirectangular mapping (QA-002)', () => {
           return projected.images.some(([px, py]) => Math.hypot(px - x, py - y) <= tolerance);
         },
       ),
-      { numRuns: 500, examples: [nearPole, onSeamNearPole] },
+      { numRuns: 500, examples: [nearPole, onSeamNearPole, pastPole] },
     );
   });
 
   it('takes every direction within a pole band for the pole, and round-trips every other', () => {
     fc.assert(
       fc.property(
-        rotation,
+        fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
         fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
         fc.oneof(
           fc.double({ min: 0, max: 3 * EQUIRECTANGULAR_POLE_BAND, noNaN: true }),
           fc.double({ min: 0, max: Math.PI / 2, noNaN: true }),
         ),
         fc.boolean(),
-        (r, longitude, colatitude, north) => {
+        (heading, longitude, colatitude, north) => {
+          // Level, 180° down: the poles are the top and bottom rows.
+          const l = { heading, pitch: 0 };
           const { projection, view } = setup({
-            rotation: r,
+            rotation: rotationOf(l),
             config: { horizontal: 360, vertical: 180 },
           });
           const latitude = (north ? 1 : -1) * (Math.PI / 2 - colatitude);
-          const direction = mat4TransformDirection(view.camera, local(longitude, latitude));
+          const direction = around(l, longitude, latitude);
           const projected = projection.projectDirection(direction, view);
           if (colatitude < EQUIRECTANGULAR_POLE_BAND - BAND_EDGE) {
             // The pole's image is its row's centre, and that point is the pole: the direction
@@ -243,12 +272,17 @@ describe('equirectangular mapping (QA-002)', () => {
   it('round-trips every covered direction to each of its images and back', () => {
     fc.assert(
       fc.property(
-        rotation,
+        look,
         fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
         fc.double({ min: -Math.PI / 3, max: Math.PI / 3, noNaN: true }),
-        (r, longitude, latitude) => {
-          const { projection, view } = setup({ rotation: r });
-          const direction = mat4TransformDirection(view.camera, local(longitude, latitude));
+        (l, longitude, shown) => {
+          const { projection, view } = setup({ rotation: rotationOf(l) });
+          // A latitude the image shows at this pitch (the 120° image's rows, moved by the pitch).
+          const latitude = Math.max(
+            -Math.PI / 2 + 1e-6,
+            Math.min(Math.PI / 2 - 1e-6, shown + l.pitch),
+          );
+          const direction = around(l, longitude, latitude);
           const { images } = projection.projectDirection(direction, view);
           expect(images.length).toBeGreaterThanOrEqual(1);
           for (const [x, y] of images) {
@@ -266,8 +300,8 @@ describe('equirectangular mapping (QA-002)', () => {
 
   it('maps both seam edges to the same direction, exactly behind the camera', () => {
     fc.assert(
-      fc.property(rotation, fc.double({ min: 0, max: 1, noNaN: true }), (r, v) => {
-        const { projection, view } = setup({ rotation: r });
+      fc.property(look, fc.double({ min: 0, max: 1, noNaN: true }), (l, v) => {
+        const { projection, view } = setup({ rotation: rotationOf(l) });
         const left = projection.unprojectPoint(0, v * H, view);
         const right = projection.unprojectPoint(W, v * H, view);
         if (left.kind !== 'ray' || right.kind !== 'ray') {
@@ -281,7 +315,7 @@ describe('equirectangular mapping (QA-002)', () => {
     );
   });
 
-  it('maps a pole to its whole edge row when the view reaches it, and hides it otherwise', () => {
+  it('maps a pole to its whole row when the view reaches it, and hides it otherwise', () => {
     const up: Vec3 = [0, 1, 0];
     const full = setup({ config: { horizontal: 360, vertical: 180 } });
     expect(full.projection.projectDirection(up, full.view)).toEqual({
@@ -299,20 +333,42 @@ describe('equirectangular mapping (QA-002)', () => {
       images: [],
       singular: true,
     });
+    // 120° down, looking 30° up: straight up is the top row; 60° up, a quarter of the way down,
+    // and every row above it is straight up as well.
+    const degrees = Math.PI / 180;
+    const up30 = setup({ rotation: cameraRotation(0.3, 30 * degrees) });
+    expect(up30.projection.projectDirection(up, up30.view).images[0]?.[1]).toBeCloseTo(0, 9);
+    const up60 = setup({ rotation: cameraRotation(0.3, 60 * degrees) });
+    expect(up60.projection.projectDirection(up, up60.view).images[0]?.[1]).toBeCloseTo(H / 4, 9);
+    for (const [x, y] of [
+      [0, 0],
+      [W / 3, H / 8],
+      [W, H / 4 - 1],
+    ] as const) {
+      const ray = up60.projection.unprojectPoint(x, y, up60.view);
+      expect(ray.kind === 'ray' && angleBetween(ray.ray.direction, up)).toBeLessThan(1e-12);
+      expect(ray.kind === 'ray' && ray.latitude).toBe(Math.PI / 2);
+    }
+    // Looking down, straight down likewise.
+    const down60 = setup({ rotation: cameraRotation(-2, -60 * degrees) });
+    expect(down60.projection.projectDirection([0, -1, 0], down60.view).images[0]?.[1]).toBeCloseTo(
+      (3 * H) / 4,
+      9,
+    );
   });
 
   it('scales every image with the viewport on resize, without changing the directions', () => {
     fc.assert(
       fc.property(
-        rotation,
+        look,
         fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
         fc.double({ min: -1, max: 1, noNaN: true }),
         fc.integer({ min: 1, max: 4000 }),
         fc.integer({ min: 1, max: 4000 }),
-        (r, longitude, latitude, width, height) => {
-          const a = setup({ rotation: r });
-          const b = setup({ rotation: r, width, height });
-          const direction = mat4TransformDirection(a.view.camera, local(longitude, latitude));
+        (l, longitude, latitude, width, height) => {
+          const a = setup({ rotation: rotationOf(l) });
+          const b = setup({ rotation: rotationOf(l), width, height });
+          const direction = around(l, longitude, latitude);
           const before = a.projection.projectDirection(direction, a.view).images;
           const after = b.projection.projectDirection(direction, b.view).images;
           expect(after).toHaveLength(before.length);
@@ -341,11 +397,24 @@ describe('equirectangular mapping (QA-002)', () => {
     }
   });
 
-  it('rejects a zero direction and a singular camera', () => {
+  it('rejects a zero direction, a singular camera and a rolled one', () => {
     const { projection, view } = setup();
     expect(() => projection.projectDirection([0, 0, 0], view)).toThrow(RangeError);
     const flat = { ...view, camera: view.camera.map((v, i) => (i === 0 ? 0 : v)) as never };
     expect(() => projection.unprojectPoint(1, 1, flat)).toThrow(/singular/);
+    // A camera turned about its own line of sight, by a little or upside down, is not turned in
+    // heading and pitch alone: refused, saying by how much.
+    const look = cameraRotation(0.5, 0.3);
+    for (const [roll, said] of [
+      [0.01, /rolled 0\.57\d*°/],
+      [Math.PI, /rolled 180°|rolled 179\.9\d*°/],
+    ] as const) {
+      const rolled = setup({ rotation: quatMultiply(look, quatFromAxisAngle([0, 0, 1], roll)) });
+      expect(() => rolled.projection.projectDirection([0, 0, -1], rolled.view)).toThrow(said);
+      expect(() => rolled.projection.unprojectPoint(1, 1, rolled.view)).toThrow(
+        /heading and pitch alone/,
+      );
+    }
   });
 });
 
@@ -466,5 +535,58 @@ describe('the horizon and places past the edges', () => {
     const [behind] = projection.placeDirection(local((179 * Math.PI) / 180, 0), view);
     expect(behind).toBeCloseTo(W / 2 + (179 / 90) * W, 6);
     expect(() => projection.placeDirection([0, 0, 0], view)).toThrow(RangeError);
+  });
+});
+
+describe('the camera’s pitch', () => {
+  it('moves the whole image down as the camera looks up, a row of latitude for each, columns kept', () => {
+    const config = { horizontal: 360, vertical: 130, horizon: 0.49 };
+    const span = (130 * Math.PI) / 180;
+    fc.assert(
+      fc.property(
+        fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
+        fc.double({ min: -Math.PI / 2, max: Math.PI / 2, noNaN: true }),
+        fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
+        fc.double({ min: -1.4, max: 1.4, noNaN: true }),
+        (heading, pitch, longitude, latitude) => {
+          const level = setup({ rotation: cameraRotation(heading, 0), config });
+          const pitched = setup({ rotation: cameraRotation(heading, pitch), config });
+          const direction = local(heading + longitude, latitude);
+          const [x0, y0] = level.projection.placeDirection(direction, level.view);
+          const [x1, y1] = pitched.projection.placeDirection(direction, pitched.view);
+          expect(Math.abs(x1 - x0)).toBeLessThan(1e-9 * W);
+          expect(Math.abs(y1 - (y0 + (pitch / span) * H))).toBeLessThan(1e-9 * H);
+        },
+      ),
+      { numRuns: 300 },
+    );
+  });
+
+  it('keeps the room upright: a vertical stays one column and the horizon one row at any pitch', () => {
+    const degrees = Math.PI / 180;
+    for (const pitch of [-90, -45, -10, 0, 25, 63, 90]) {
+      const { projection, view } = setup({
+        rotation: cameraRotation(0.7, pitch * degrees),
+        config: { horizontal: 120, vertical: 130, horizon: 0.49 },
+      });
+      const columns = [-70, -30, 0, 40, 80].map(
+        (up) => projection.placeDirection(local(0.7 + 0.4, up * degrees), view)[0],
+      );
+      for (const x of columns) {
+        expect(x).toBeCloseTo(columns[0] ?? NaN, 9);
+      }
+      const rows = [-50, -10, 0, 20, 55].map(
+        (across) => projection.placeDirection(local(0.7 + across * degrees, 0), view)[1],
+      );
+      for (const y of rows) {
+        expect(y).toBeCloseTo((0.49 + pitch / 130) * H, 9);
+      }
+      // And the horizon's row unprojects to a level ray.
+      const ray = projection.unprojectPoint(W / 2, (0.49 + pitch / 130) * H, view);
+      if ((0.49 + pitch / 130) * H <= H && (0.49 + pitch / 130) * H >= 0) {
+        expect(ray.kind === 'ray' ? ray.latitude : NaN).toBeCloseTo(0, 12);
+        expect(ray.kind === 'ray' ? ray.ray.direction[1] : NaN).toBeCloseTo(0, 12);
+      }
+    }
   });
 });

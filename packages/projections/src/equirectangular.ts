@@ -1,12 +1,6 @@
 import type { JsonValue } from '@swf/core';
-import type { Mat4, Vec3 } from '@swf/math';
-import {
-  length,
-  mat4InvertAffine,
-  mat4TransformDirection,
-  mat4TransformPoint,
-  normalize,
-} from '@swf/math';
+import type { Vec3 } from '@swf/math';
+import { length, mat4InvertAffine, mat4TransformPoint, normalize } from '@swf/math';
 import type { ScreenPoint, ViewGeometry } from '@swf/presentation';
 import type {
   Continuity,
@@ -17,6 +11,7 @@ import type {
   RayResult,
 } from './contract.js';
 import { PROJECTION_API_VERSION } from './contract.js';
+import { lookOf } from './view.js';
 
 const TWO_PI = 2 * Math.PI;
 /** Angular slack for edges that are inclusive, in radians of arc. */
@@ -24,24 +19,23 @@ const EPS = 1e-12;
 
 /**
  * The angular radius of each pole band of the equirectangular projection, in radians: 2⁻²⁶, the
- * square root of a double's epsilon. A direction this close to straight up or down (in the
- * camera's frame) has a horizontal part so small that rounding through the camera's transform,
- * a few parts in 10¹⁶, changes its longitude by up to about 10⁻⁷ radians; within the band its
- * longitude is noise, and beyond it the longitude holds to that much.
+ * square root of a double's epsilon. A direction this close to straight up or down has a
+ * horizontal part so small that rounding through the camera's heading, a few parts in 10¹⁶,
+ * changes its longitude by up to about 10⁻⁷ radians; within the band its longitude is noise, and
+ * beyond it the longitude holds to that much.
  *
  * So the projection takes everything within the band for the pole, both ways: `projectDirection`
  * reports a direction whose angle from a pole is at most this as `singular`, imaged at the
- * centre of that pole's edge row; `unprojectPoint` gives a point whose row lies within this of a
- * pole the ray straight up or down, with latitude ±π/2 and its column's longitude. A view shows
- * the poles when its top and bottom rows reach their bands, that is when its vertical angle is
- * at least π − 2 × the band.
+ * centre of that pole's row; `unprojectPoint` gives a point whose row lies within this of a pole,
+ * or past it, the ray straight up or down, with latitude ±π/2 and its column's longitude. The
+ * image shows a pole when its rows reach that pole's band.
  */
 export const EQUIRECTANGULAR_POLE_BAND = 2 ** -26;
 
 /**
  * Configuration of the equirectangular projection: the horizontal and vertical angles the viewport
  * covers, in degrees, centred across on the camera's heading, and where down the image its horizon
- * lies.
+ * lies while the camera looks level.
  */
 export interface EquirectangularConfig {
   /** In (0, 360]. 360 shows the full circle with a wrapping seam. */
@@ -49,10 +43,11 @@ export interface EquirectangularConfig {
   /** In (0, 180]. The angle from the image's top row to its bottom row. */
   readonly vertical: number;
   /**
-   * Where the horizon lies, as a share of the image's height from its top: 0.5 in the middle; less
-   * is higher, showing more below the horizon. It may lie past the image's top (below 0) or its
-   * bottom (above 1), the image then wholly below or above it, so long as the image reaches no
-   * further than a pole either way. Default 0.5.
+   * Where the horizon lies while the camera looks level, as a share of the image's height from its
+   * top: 0.5 in the middle; less is higher, showing more below the horizon. It may lie past the
+   * image's top (below 0) or its bottom (above 1), the image then wholly below or above it, so long
+   * as the image of a level camera reaches no further than a pole either way. The camera's pitch
+   * moves the horizon from here: down as it looks up. Default 0.5.
    */
   readonly horizon?: number;
 }
@@ -105,22 +100,26 @@ function configIssue(config: JsonValue): string | null {
 }
 
 /**
- * The equirectangular projection: longitude across, latitude down. A direction in the camera's
- * frame has longitude `atan2(x, -z)` (positive to the right) and latitude `atan2(y, √(x² + z²))`
- * (positive up); the viewport spans the configured angles centred on the camera's heading. At
- * 360° the left and right edges meet at a seam behind the camera; at 180° vertically, the top and
- * bottom rows are the poles. Within {@link EQUIRECTANGULAR_POLE_BAND} of a pole, where longitude
- * is lost to rounding, a direction is the pole and a point unprojects to it. Its inverse is exact
- * everywhere in the image.
+ * The equirectangular projection: longitude across, latitude down, the room kept upright. A
+ * direction is measured from the camera's heading and the horizon: in the camera's level frame
+ * (turned by its heading alone), its longitude is `atan2(x, -z)` (positive to the right) and its
+ * latitude `atan2(y, √(x² + z²))` (positive up). The viewport spans the configured angles, centred
+ * across on the camera's heading, with the horizon at the configured row while the camera looks
+ * level; the camera's pitch moves the whole image down as it looks up (up as it looks down), one
+ * row of latitude for each, so a world vertical stays vertical and the horizon level at any pitch.
+ * Rows past straight up or straight down are not the image of any direction: a point there
+ * unprojects to that pole. At 360° the left and right edges meet at a seam behind the camera.
+ * Within {@link EQUIRECTANGULAR_POLE_BAND} of a pole, where longitude is lost to rounding, a
+ * direction is the pole and a point unprojects to it. Its inverse is exact everywhere in the image
+ * of the sphere.
  *
  * Its configuration is an {@link EquirectangularConfig} in degrees; `configIssue` names a missing,
- * out-of-range or unknown setting, and `create` throws a RangeError for one. A surface crossing the
- * seam is placed as one fragment on each side, both carrying the whole surface's corners; the one
- * showing the surface's centre (or else the widest) is its native owner. With continuity, an
- * interaction ray's longitude follows the drag across the seam instead of jumping a full turn. A
- * surface whose outline circles a pole is one approximate fragment the full width of the image.
- * Its methods throw a RangeError for a view whose camera matrix cannot be inverted, and
- * `projectDirection` for a zero or non-finite direction.
+ * out-of-range or unknown setting, and `create` throws a RangeError for one. With continuity, an
+ * interaction ray's longitude follows the drag across the seam instead of jumping a full turn.
+ * Its methods throw a RangeError for a view whose camera matrix cannot be inverted, or whose camera
+ * is rolled (its right not level): a camera is turned in heading and pitch alone
+ * (`cameraRotation`). `projectDirection` and `placeDirection` throw one for a zero or non-finite
+ * direction.
  */
 export const equirectangular: ProjectionModule = Object.freeze({
   id: 'equirectangular/1',
@@ -148,7 +147,11 @@ export const equirectangular: ProjectionModule = Object.freeze({
 
 interface Frame {
   readonly eye: Vec3;
-  readonly toCamera: Mat4;
+  /** The cosine and sine of the camera's heading. */
+  readonly cos: number;
+  readonly sin: number;
+  /** The camera's pitch, in radians above the horizon. */
+  readonly pitch: number;
 }
 
 interface Angles {
@@ -158,19 +161,49 @@ interface Angles {
   readonly singular: boolean;
 }
 
+/**
+ * How far a camera's right may lean from level and still count as level: a billionth, far coarser
+ * than the rounding a rotation built from a heading and a pitch carries, far finer than any roll.
+ */
+const LEVEL = 1e-9;
+
 const frames = new WeakMap<ViewGeometry, Frame>();
 
 function frameOf(view: ViewGeometry): Frame {
   let frame = frames.get(view);
   if (frame === undefined) {
-    const toCamera = mat4InvertAffine(view.camera);
-    if (toCamera === null) {
+    if (mat4InvertAffine(view.camera) === null) {
       throw new RangeError(`the camera of viewport "${view.viewportId}" is singular`);
     }
-    frame = { eye: mat4TransformPoint(view.camera, [0, 0, 0]), toCamera };
+    const c = view.camera;
+    const right = normalize([c[0], c[1], c[2]]);
+    const up = normalize([c[4], c[5], c[6]]);
+    const forward = normalize([-c[8], -c[9], -c[10]]);
+    const { heading, pitch } = lookOf(forward, up);
+    const cos = Math.cos(heading);
+    const sin = Math.sin(heading);
+    // A camera turned in heading and pitch alone has its right level, along its heading's right.
+    const lean = Math.hypot(right[0] - cos, right[1], right[2] - sin);
+    if (!(lean <= LEVEL)) {
+      const roll = (2 * Math.asin(Math.min(1, lean / 2)) * 180) / Math.PI;
+      throw new RangeError(
+        `the camera of viewport "${view.viewportId}" is rolled ${String(roll)}° from level: the equirectangular projection shows a camera turned in heading and pitch alone`,
+      );
+    }
+    frame = { eye: mat4TransformPoint(c, [0, 0, 0]), cos, sin, pitch };
     frames.set(view, frame);
   }
   return frame;
+}
+
+/** A world direction in the camera's level frame: turned by its heading alone, +Y up, -Z ahead. */
+function toLevel(d: Vec3, f: Frame): Vec3 {
+  return [d[0] * f.cos + d[2] * f.sin, d[1], d[2] * f.cos - d[0] * f.sin];
+}
+
+/** A direction in the camera's level frame back in the world. */
+function fromLevel(l: Vec3, f: Frame): Vec3 {
+  return [l[0] * f.cos - l[2] * f.sin, l[1], l[0] * f.sin + l[2] * f.cos];
 }
 
 /** Whether an angle from the nearer pole, in radians, lies within that pole's band. */
@@ -198,14 +231,12 @@ class Equirectangular implements Projection {
   readonly #v: number;
   readonly #horizon: number;
   readonly #fullCircle: boolean;
-  readonly #poles: boolean;
 
   constructor(horizontal: number, vertical: number, horizon: number) {
     this.#h = horizontal;
     this.#v = vertical;
     this.#horizon = horizon;
     this.#fullCircle = horizontal >= TWO_PI - EPS;
-    this.#poles = inPoleBand(Math.PI / 2 - Math.max(horizon, 1 - horizon) * vertical);
   }
 
   describeDomain(): ProjectionDomain {
@@ -214,9 +245,10 @@ class Equirectangular implements Projection {
       verticalCoverage: this.#v,
       seamWrapping: this.#fullCircle,
       fullCircle: this.#fullCircle,
-      poles: this.#poles,
+      // Some pitch from straight down to straight up brings a pole into the image.
+      poles: true,
       orientationDependent: true,
-      nonInjective: this.#fullCircle || this.#poles,
+      nonInjective: true,
       inverse: 'exact',
       maxInverseError: 0,
     });
@@ -226,24 +258,27 @@ class Equirectangular implements Projection {
     if (!(length(direction) > 0)) {
       throw new RangeError('a projected direction must be finite and non-zero');
     }
-    const d = mat4TransformDirection(frameOf(view).toCamera, direction);
+    const frame = frameOf(view);
+    const d = toLevel(direction, frame);
     const { longitude, latitude, singular } = anglesOf(d);
     const behind = d[2] > 0;
+    const top = this.#top(frame);
+    const bottom = this.#bottom(frame);
     if (singular) {
-      // A pole is the whole top or bottom row, when the view reaches it; its centre stands for it.
-      const reaches =
-        latitude > 0 ? this.#top >= Math.PI / 2 - EPS : this.#bottom <= EPS - Math.PI / 2;
+      // A pole is a whole row, when the image shows it; its centre stands for it.
+      const pole = latitude > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const shown = pole <= top + EPS && pole >= bottom - EPS;
       return {
-        images: this.#poles && reaches ? [[view.width / 2, latitude > 0 ? 0 : view.height]] : [],
+        images: shown ? [[view.width / 2, this.#y(pole, frame, view)]] : [],
         singular: true,
         behind,
       };
     }
-    if (latitude > this.#top + EPS || latitude < this.#bottom - EPS) {
+    if (latitude > top + EPS || latitude < bottom - EPS) {
       return { images: [], singular: false, behind };
     }
     // Directions within the edge slack land on the edge, so every image is inside the image.
-    const y = this.#y(Math.min(this.#top, Math.max(this.#bottom, latitude)), view);
+    const y = this.#y(Math.min(top, Math.max(bottom, latitude)), frame, view);
     const images: ScreenPoint[] = [];
     for (const k of [-1, 0, 1]) {
       const l = longitude + TWO_PI * k;
@@ -258,10 +293,9 @@ class Equirectangular implements Projection {
     if (!(length(direction) > 0)) {
       throw new RangeError('a placed direction must be finite and non-zero');
     }
-    const { longitude, latitude } = anglesOf(
-      mat4TransformDirection(frameOf(view).toCamera, direction),
-    );
-    return [this.#x(longitude, view), this.#y(latitude, view)];
+    const frame = frameOf(view);
+    const { longitude, latitude } = anglesOf(toLevel(direction, frame));
+    return [this.#x(longitude, view), this.#y(latitude, frame, view)];
   }
 
   unprojectPoint(x: number, y: number, view: ViewGeometry): RayResult {
@@ -278,9 +312,10 @@ class Equirectangular implements Projection {
         reason: `(${String(x)}, ${String(y)}) is outside the ${String(view.width)}×${String(view.height)} image`,
       };
     }
+    const frame = frameOf(view);
     const longitude = (x / view.width - 0.5) * this.#h;
-    const row = (this.#horizon - y / view.height) * this.#v;
-    // A row within a pole band is the pole itself, whatever the column.
+    const row = this.#top(frame) - (y / view.height) * this.#v;
+    // A row within a pole's band, or past the pole, is the pole itself, whatever the column.
     const pole = inPoleBand(Math.PI / 2 - Math.abs(row));
     const latitude = pole ? Math.sign(row) * (Math.PI / 2) : row;
     const cos = Math.cos(row);
@@ -289,10 +324,7 @@ class Equirectangular implements Projection {
       : [cos * Math.sin(longitude), Math.sin(row), -cos * Math.cos(longitude)];
     return {
       kind: 'ray',
-      ray: {
-        origin: frameOf(view).eye,
-        direction: normalize(mat4TransformDirection(view.camera, local)),
-      },
+      ray: { origin: frame.eye, direction: normalize(fromLevel(local, frame)) },
       error: 0,
       longitude,
       latitude,
@@ -318,17 +350,21 @@ class Equirectangular implements Projection {
     return (longitude / this.#h + 0.5) * view.width;
   }
 
-  #y(latitude: number, view: ViewGeometry): number {
-    return (this.#horizon - latitude / this.#v) * view.height;
+  #y(latitude: number, frame: Frame, view: ViewGeometry): number {
+    return ((this.#top(frame) - latitude) / this.#v) * view.height;
   }
 
-  /** The highest latitude the image shows, in radians. */
-  get #top(): number {
-    return this.#horizon * this.#v;
+  /**
+   * The latitude of the image's top row, in radians: the configured horizon's, raised by the
+   * camera's pitch. Past straight up (above π/2), the rows down to the pole show nothing but what
+   * a card drawn below reaches up into.
+   */
+  #top(frame: Frame): number {
+    return this.#horizon * this.#v + frame.pitch;
   }
 
-  /** The lowest latitude the image shows, in radians (negative below the horizon). */
-  get #bottom(): number {
-    return (this.#horizon - 1) * this.#v;
+  /** The latitude of the image's bottom row, in radians (negative below the horizon). */
+  #bottom(frame: Frame): number {
+    return this.#top(frame) - this.#v;
   }
 }

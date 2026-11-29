@@ -1733,8 +1733,12 @@ export type WheelRoute =
       readonly kind: "depthMove";
     }
   | {
-      /** The view is turned round: what a drag on the background turns. */
+      /** The view is turned round: what a drag across the background turns. */
       readonly kind: "turnView";
+    }
+  | {
+      /** The camera looks up or down: what a drag up or down the background pitches. */
+      readonly kind: "pitchView";
     }
   | {
       /**
@@ -2288,6 +2292,50 @@ export interface RoomPoint {
 }
 /** The descriptor of Swf.Room.RoomPoint: how its values cross the boundary. */
 export function roomPointType(): L.Type<RoomPoint>;
+
+/**
+ * What bringing a window into view decides the camera's pitch from: the pitch now, where the
+ * window's outline (its card with its title bar) stands at that pitch, as rows of the view from its
+ * top, the view's height, and how many pixels its picture moves down for each radian the camera
+ * looks further up.
+ */
+export interface RevealFacts {
+  /** The camera's pitch now, in radians. */
+  readonly pitch: number;
+  /** The outline's top row at that pitch, in pixels from the view's top (negative above it). */
+  readonly top: number;
+  /** The outline's bottom row at that pitch, in pixels from the view's top. */
+  readonly bottom: number;
+  /** The view's height, in pixels. */
+  readonly height: number;
+  /** How far the picture moves down for each radian the camera looks further up, in pixels. */
+  readonly perRadian: number;
+}
+/** The descriptor of Swf.Room.RevealFacts: how its values cross the boundary. */
+export function revealFactsType(): L.Type<RevealFacts>;
+
+/**
+ * How a window is brought into view: by looking to a pitch, or, where no pitch from straight down
+ * to straight up brings its title bar into view, by showing it in focus, which scales its card to the
+ * view.
+ */
+export type RevealLook =
+  | {
+      /** The camera looks to this pitch, in radians, as it turns to the window. */
+      readonly kind: "pitch";
+      /** The field `to` of Lean's Swf.Room.RevealLook.pitch. */
+      readonly to: number;
+    }
+  | {
+      /**
+       * The window is shown in focus: its card, taller than any pitch can bring its top into view,
+       * standing high or low, is scaled to the view, its title bar in sight.
+       */
+      readonly kind: "focus";
+    }
+;
+/** The descriptor of Swf.Room.RevealLook: how its values cross the boundary. */
+export function revealLookType(): L.Type<RevealLook>;
 
 /**
  * Where saving is, what the store holds of this workspace (the revision it acknowledged and the
@@ -4303,7 +4351,8 @@ export class SwfModels {
    * page zooms. Over a window's title bar, its frame or a picture of its content, the wheel moves the
    * window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`); over its resize
    * band nothing takes it (`ignored`). Over the background, Ctrl zooms the view (`zoomView`), a scroll
-   * sideways turns it (`turnView`), and an upright scroll does nothing (`ignore`). Outside an active
+   * sideways turns it (`turnView`), and an upright scroll looks up or down (`pitchView`), as a drag
+   * there does across and up or down. Outside an active
    * modal it is `blocked`, and over nothing spatial `ignore`. A keyboard hold holds no press: the wheel
    * goes by what is under it, and the hold takes a depth move of its own node into itself.
    *
@@ -4561,6 +4610,26 @@ export class SwfModels {
    */
   keepInRoom(l: RoomLimits, p: RoomPlace): RoomPlace;
   /**
+   * A pitch kept from straight down to straight up.
+   *
+   * Lean's Swf.Room.keepPitch : Float → Float
+   */
+  keepPitch(pitch: number): number;
+  /**
+   * How steeply the camera may look up or down: straight up, π/2 radians.
+   *
+   * Lean's Swf.Room.pitchLimit : Float
+   */
+  pitchLimit(): number;
+  /**
+   * The camera's pitch once it looks `angle` radians further up than `pitch`, as read
+   * (`readPitch`), or down for a negative angle: a drag on the room, the wheel or a key, stopping at
+   * straight up or straight down.
+   *
+   * Lean's Swf.Room.pitchedBy : Float → Float → Float
+   */
+  pitchedBy(pitch: number, angle: number): number;
+  /**
    * The place of a point of the room, `x` to the right, `y` up and `z` toward the viewer as the
    * room starts (straight ahead is `-z`), its distance along the floor and its height read against the
    * room's limits (`readAt`), kept inside the room.
@@ -4574,6 +4643,30 @@ export class SwfModels {
    * Lean's Swf.Room.pointOf : Swf.Room.RoomPlace → Swf.Room.RoomPoint
    */
   pointOf(p: RoomPlace): RoomPoint;
+  /**
+   * A pitch read back from a camera's rotation, against straight up and straight down: one within
+   * `readTolerance` of either is that limit exactly, so a camera looking straight up reads as doing so
+   * whatever rounding its rotation carries; any other is left as it is.
+   *
+   * Lean's Swf.Room.readPitch : Float → Float
+   */
+  readPitch(pitch: number): number;
+  /**
+   * How a window is brought into view: at `revealPitch` when the window stays wholly in view or its
+   * title bar comes into view there (its outline's top at or below the view's top); in focus otherwise,
+   * a card taller than the reach of the pitch from where it stands.
+   *
+   * Lean's Swf.Room.revealLook : Swf.Room.RevealFacts → Swf.Room.RevealLook
+   */
+  revealLook(f: RevealFacts): RevealLook;
+  /**
+   * The pitch that brings a window into view as the camera turns to it: kept when its outline is
+   * wholly in view already; else the outline centred down the view; else, taller than the view, its top
+   * at the view's top so its title bar is in sight. Kept from straight down to straight up.
+   *
+   * Lean's Swf.Room.revealPitch : Swf.Room.RevealFacts → Float
+   */
+  revealPitch(f: RevealFacts): number;
   /**
    * Where the wheel puts a window: nearer or farther along the floor by a factor for the pixels it
    * scrolls (down is farther), its heading and height kept, inside the room.

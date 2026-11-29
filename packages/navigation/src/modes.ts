@@ -6,6 +6,7 @@ import type {
   WorkspaceMutator,
   WorkspaceReader,
 } from '@swf/core';
+import { models } from '@swf/models';
 import type { ModeMachine, ModeTraits, ViewSettings } from './mode-machine.js';
 import { initialMode, observedMode, transition } from './mode-machine.js';
 
@@ -132,6 +133,21 @@ export const FIELD_OF_VIEW: {
   /** The widest: the whole circle. */
   readonly max: number;
 } = Object.freeze({ min: 85, max: 360 });
+
+/**
+ * How far the camera looks up and down, in degrees above the horizon: from straight down to
+ * straight up (`Swf.Room.pitchLimit`). The room's every height lies between, so some pitch brings
+ * any window, its title bar and its bottom edge, into view.
+ */
+export const PITCH: {
+  /** Straight down. */
+  readonly min: number;
+  /** Straight up. */
+  readonly max: number;
+} = Object.freeze({
+  min: (-models.pitchLimit() * 180) / Math.PI,
+  max: (models.pitchLimit() * 180) / Math.PI,
+});
 
 /**
  * The panorama's vertical angle and its horizon: 130° from the top row to the bottom whatever the

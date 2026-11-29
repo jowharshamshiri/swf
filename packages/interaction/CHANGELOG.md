@@ -90,3 +90,11 @@ The takeover modifier takes a press on content over only where the content does 
 router asks its `takeover` lookup (`TakeoverLookup`) for the surface pressed or hovered, and the
 host's takeover control still takes every content's presses. `ClaimContext.takeover` says whether
 a takeover took the press.
+
+The camera looks up and down: `camera.pitch` `{ viewportId, pitch }` looks it that many radians
+further up, keeping its heading and stopping at straight up or down (`Swf.Room.pitchedBy`), and
+`camera.turn` keeps the pitch it finds. A drag on the background pitches the camera by its motion up
+and down, the room following the pointer, in either navigation, and its cancel puts the camera
+back; an upright scroll over the background pitches it (`wheelRoute`'s `pitchView`); Alt with Up
+and Down bind `camera.pitch` by the `turn` step. `swf.background-navigation/1`'s operations include
+`camera.pitch`.

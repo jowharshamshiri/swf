@@ -31,3 +31,6 @@ A window in front (the one focus shows) is drawn over every other window, all of
 
 The view's root clips what lies past it and is never scrolled (`overflow: clip`): the page bringing
 live content laid over the canvas into view scrolled it away from where the camera had it.
+
+A window's mark at the view's edge stands inside the latitudes the image shows at the camera's
+pitch, measured from the camera's heading and the horizon.

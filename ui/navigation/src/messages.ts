@@ -56,6 +56,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'command.orbit.turnTo': 'Turn the workspace to a heading',
   'command.view.fov': 'Set the field of view',
   'command.view.heading': 'Turn the camera to a heading',
+  'command.view.pitch': 'Look up or down to a pitch',
   'command.window.arrange': 'Arrange the windows round the camera',
   'command.window.bringFront': 'Bring a window in front of the camera',
   'command.window.bringFront.named': 'Bring {label} in front of the camera',
@@ -102,6 +103,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'view.fov.whole': 'Show the whole circle',
   'view.fov.focus': 'Focus frames its window: close it to set the field of view.',
   'view.heading': 'Camera heading',
+  'view.pitch': 'Camera pitch',
   'view.workspace': 'Workspace turned',
   'view.workspace.off': 'Workspace rotation is off in Experiments.',
   'view.workspace.noroot': 'No group is designated for workspace orbit.',
@@ -166,7 +168,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'panorama.role': 'spatial workspace',
   'panorama.label': 'Panorama',
   'panorama.keys':
-    'Drag a window by its title bar to move it round you, its edges to resize it, and double-click its title bar to focus it; Shift and drag, or the wheel over its title bar, bring it nearer or farther; Ctrl (⌘) and click add it to the selection. Scroll sideways over the background to turn the view, and pinch, or Ctrl and the wheel, to widen or narrow it. Arrows move the selected window, Page Up and Page Down bring it nearer or farther, + and − resize it; N and P select the next and previous window, Enter focuses it, Space picks it up, Delete removes it; Alt with arrows, or A and D, turn the camera; 1 to 4 show the views in the switcher’s order, F shows the selected window in focus, M shows the map, Escape goes back; Tab leaves the view. The Windows view lists every window.',
+    'Drag a window by its title bar to move it round you, its edges to resize it, and double-click its title bar to focus it; Shift and drag, or the wheel over its title bar, bring it nearer or farther; Ctrl (⌘) and click add it to the selection. Drag the background to look round and up or down; scroll sideways over it to turn the view and up or down to look up or down; pinch, or Ctrl and the wheel, to widen or narrow it. Arrows move the selected window, Page Up and Page Down bring it nearer or farther, + and − resize it; N and P select the next and previous window, Enter focuses it, Space picks it up, Delete removes it; Alt with the left and right arrows, or A and D, turn the camera, and Alt with the up and down arrows look up or down; 1 to 4 show the views in the switcher’s order, F shows the selected window in focus, M shows the map, Escape goes back; Tab leaves the view. The Windows view lists every window.',
   'panorama.held.keys':
     'Arrows, Page Up/Down and + − change it · Enter or Space puts it down · Escape cancels',
   'where.text': '{heading}° {side}, {distance} units away, {height} units {updown}',
@@ -563,6 +565,7 @@ export const NAVIGATION_COMMAND_NAMES: Readonly<Record<NavigationCommandId, Navi
     'swf.orbit.turnTo': 'command.orbit.turnTo',
     'swf.view.fov': 'command.view.fov',
     'swf.view.heading': 'command.view.heading',
+    'swf.view.pitch': 'command.view.pitch',
     'swf.window.arrange': 'command.window.arrange',
     'swf.window.bringFront': 'command.window.bringFront',
     'swf.window.sendBehind': 'command.window.sendBehind',

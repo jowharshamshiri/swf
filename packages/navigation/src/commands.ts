@@ -188,6 +188,11 @@ export interface NavigationCommandSpecs {
     /** Degrees to the right of straight ahead. */
     readonly degrees: number;
   };
+  /** Looks the camera up or down to a pitch, in degrees above the horizon. */
+  'swf.view.pitch': {
+    /** Degrees above the horizon, within `PITCH`: -90 straight down, 90 straight up. */
+    readonly degrees: number;
+  };
   /** Arranges the windows round the camera on three rings, by what they show. */
   'swf.window.arrange': Readonly<Record<string, never>>;
   /** Puts a window straight ahead of the camera, at its distance. */
@@ -421,6 +426,7 @@ export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.fre
   'swf.orbit.turnTo',
   'swf.view.fov',
   'swf.view.heading',
+  'swf.view.pitch',
   'swf.window.arrange',
   'swf.window.bringFront',
   'swf.window.sendBehind',
@@ -558,7 +564,7 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       if (navigation().workspace.getState().nodes.get(id)?.kind !== 'window') {
         return rejected('id', `no window "${id}"`);
       }
-      return committed(navigation().revealWindow(id));
+      return viewChange(() => navigation().revealWindow(id));
     },
     'swf.focus.enter': async ({ id }) => {
       const focusOff = off('focus', 'focus');
@@ -820,6 +826,7 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       viewChange(() => navigation().modes.fieldOfView(degrees)),
     'swf.view.heading': async ({ degrees }) =>
       finite(degrees, 'degrees', 'degrees') ?? committed(navigation().turnCamera(degrees)),
+    'swf.view.pitch': async ({ degrees }) => viewChange(() => navigation().pitchCamera(degrees)),
     'swf.window.arrange': async () => {
       const result = navigation().arrangeWindows();
       return result === null

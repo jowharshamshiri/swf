@@ -144,6 +144,67 @@ describe('command equivalents (FR-109)', () => {
     expect(ws.history()).toHaveLength(history + 1);
   });
 
+  it('look the camera up and down as view state, keeping its heading, never past straight up or down', () => {
+    const { ws, input } = world([]);
+    const history = ws.history().length;
+    const look = () => headingPitchOf(ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    input.command('camera.turn', { viewportId: 'v', heading: 0.4 });
+    expect(
+      input.command('camera.pitch', { viewportId: 'v', pitch: 0.5 }).operation?.outcome,
+    ).toMatchObject({ status: 'committed' });
+    expect(look().heading).toBeCloseTo(0.4, 9);
+    expect(look().pitch).toBeCloseTo(0.5, 9);
+    // Turning keeps the pitch.
+    input.command('camera.turn', { viewportId: 'v', heading: -0.1 });
+    expect(look().heading).toBeCloseTo(0.3, 9);
+    expect(look().pitch).toBeCloseTo(0.5, 9);
+    // Past straight up it stops there, and asked further says so.
+    input.command('camera.pitch', { viewportId: 'v', pitch: 3 });
+    expect(look().pitch).toBeCloseTo(Math.PI / 2, 9);
+    expect(look().heading).toBeCloseTo(0.3, 9);
+    expect(
+      input.command('camera.pitch', { viewportId: 'v', pitch: 0.1 }).operation?.outcome,
+    ).toEqual({
+      status: 'unchanged',
+      reason: 'the camera looks straight up already',
+    });
+    input.command('camera.pitch', { viewportId: 'v', pitch: -10 });
+    expect(look().pitch).toBeCloseTo(-Math.PI / 2, 9);
+    expect(
+      input.command('camera.pitch', { viewportId: 'v', pitch: -1 }).operation?.outcome,
+    ).toEqual({
+      status: 'unchanged',
+      reason: 'the camera looks straight down already',
+    });
+    expect(input.command('camera.pitch', { viewportId: 'v', pitch: 0 }).operation?.outcome).toEqual(
+      {
+        status: 'unchanged',
+        reason: 'a pitch of 0 looks no further up or down',
+      },
+    );
+    // View state: nothing to undo.
+    expect(ws.history()).toHaveLength(history);
+    const bad = (args: JsonValue) => codeOf(() => input.command('camera.pitch', args));
+    expect(bad({ viewportId: 'v', pitch: 'up' })).toMatch(/pitch must be a finite number/);
+    expect(bad({ viewportId: 'v', heading: 1 })).toMatch(/heading is not an argument/);
+    expect(bad({ viewportId: 'nowhere', pitch: 1 })).toMatch(
+      /^UNKNOWN_ENTITY: no viewport "nowhere"/,
+    );
+  });
+
+  it('look up and down with Alt and the up and down arrows, by the turning step', () => {
+    const { ws, input } = world([]);
+    const pitch = () =>
+      headingPitchOf(ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]).pitch;
+    expect(
+      input.key('ArrowUp', { viewportId: 'v', modifiers: { alt: true } }).operation?.name,
+    ).toBe('camera.pitch');
+    expect(pitch()).toBeCloseTo(DEFAULT_KEYBOARD_STEPS.turn, 9);
+    input.key('ArrowDown', { viewportId: 'v', modifiers: { alt: true } });
+    input.key('ArrowDown', { viewportId: 'v', modifiers: { alt: true } });
+    expect(pitch()).toBeCloseTo(-DEFAULT_KEYBOARD_STEPS.turn, 9);
+  });
+
   it('cancel a running gesture by command', () => {
     const { ws, input, router } = world(two);
     const [x, y] = titleBar(ws, 'a');
@@ -167,7 +228,7 @@ describe('command equivalents (FR-109)', () => {
       /^INVALID_INPUT: .*heading must be a finite number/,
     );
     expect(bad('node.move', { heading: 1, nodeId: 'a' })).toMatch(/viewportId is required/);
-    // A window no longer turns on its own, nor does the camera look up or down.
+    // A window no longer turns on its own; the camera looks up and down by camera.pitch alone.
     expect(bad('node.move', { nodeId: 'a', viewportId: 'v', right: 1 })).toMatch(
       /right is not an argument/,
     );

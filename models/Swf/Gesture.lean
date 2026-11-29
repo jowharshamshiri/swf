@@ -279,8 +279,10 @@ inductive WheelRoute where
   | ignored
   /-- The window under it is moved nearer or farther along the floor, as a change of its own. -/
   | depthMove
-  /-- The view is turned round: what a drag on the background turns. -/
+  /-- The view is turned round: what a drag across the background turns. -/
   | turnView
+  /-- The camera looks up or down: what a drag up or down the background pitches. -/
+  | pitchView
   /-- The view's field of view is zoomed: taken by the host that sets the view's field of view,
   else left to the browser. -/
   | zoomView
@@ -294,7 +296,8 @@ what is under it. Live content keeps every wheel (`native`), whatever is held: i
 page zooms. Over a window's title bar, its frame or a picture of its content, the wheel moves the
 window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`); over its resize
 band nothing takes it (`ignored`). Over the background, Ctrl zooms the view (`zoomView`), a scroll
-sideways turns it (`turnView`), and an upright scroll does nothing (`ignore`). Outside an active
+sideways turns it (`turnView`), and an upright scroll looks up or down (`pitchView`), as a drag
+there does across and up or down. Outside an active
 modal it is `blocked`, and over nothing spatial `ignore`. A keyboard hold holds no press: the wheel
 goes by what is under it, and the hold takes a depth move of its own node into itself. -/
 def wheelRoute (f : WheelFacts) : WheelRoute :=
@@ -302,7 +305,7 @@ def wheelRoute (f : WheelFacts) : WheelRoute :=
   else
     match f.pick, f.region with
     | .none, _ => .ignore
-    | .background, _ => if f.zoom then .zoomView else if f.sideways then .turnView else .ignore
+    | .background, _ => if f.zoom then .zoomView else if f.sideways then .turnView else .pitchView
     | .hit, .modalOverlay => .blocked
     | .hit, .content => if f.proxy && !f.zoom then .depthMove else .native
     | .hit, .resizeHandle => .ignored
@@ -602,13 +605,15 @@ theorem content_keeps_the_wheel (zoom sideways : Bool) :
     wheelRoute ⟨false, .hit, .content, false, zoom, sideways⟩ = .native := by
   cases zoom <;> cases sideways <;> simp [wheelRoute]
 
-/-- Over the background, with no press held, Ctrl zooms the view and a sideways scroll turns it;
-the view is turned or zoomed nowhere else. -/
+/-- Over the background, with no press held, Ctrl zooms the view, a sideways scroll turns it and
+an upright one pitches it; the view is turned, pitched or zoomed nowhere else. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
-theorem background_turns_and_zooms (f : WheelFacts) :
+theorem background_turns_pitches_and_zooms (f : WheelFacts) :
     (wheelRoute f = .zoomView ↔ f.pressed = false ∧ f.pick = .background ∧ f.zoom = true) ∧
       (wheelRoute f = .turnView ↔
-        f.pressed = false ∧ f.pick = .background ∧ f.zoom = false ∧ f.sideways = true) := by
+        f.pressed = false ∧ f.pick = .background ∧ f.zoom = false ∧ f.sideways = true) ∧
+      (wheelRoute f = .pitchView ↔
+        f.pressed = false ∧ f.pick = .background ∧ f.zoom = false ∧ f.sideways = false) := by
   obtain ⟨pressed, pick, region, proxy, zoom, sideways⟩ := f
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases zoom <;>
     cases sideways <;> simp [wheelRoute]

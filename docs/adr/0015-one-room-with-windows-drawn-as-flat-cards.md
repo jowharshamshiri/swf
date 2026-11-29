@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; supersedes the placement in
   [0003](0003-two-presentation-paths-with-declared-fidelity.md); the panorama's fixed span in focus
-  superseded by [0016](0016-title-bars-and-live-content-keeping-its-input.md)
+  superseded by [0016](0016-title-bars-and-live-content-keeping-its-input.md); the camera kept
+  level superseded by [0021](0021-the-camera-looks-up-and-down.md)
 - **Date:** 2026-11-27
 - **Requirements:** ARCH-010 to ARCH-014, FR-084, FR-086, FR-090, FR-105, FR-122, FR-125, AC-013
 

@@ -95,3 +95,13 @@ takeover takes a press (`takes_over_iff`), and content that keeps the modifier k
 limits (`readAt`): a reading within a billionth of a unit of a limit is that limit exactly, so a
 window the room keeps at a wall reads as standing at it, and every other reading is left as it is
 (`read_at_far_limit`, `read_at_near_limit`, `read_elsewhere_unchanged`, `place_read_at_limits`).
+
+`Swf.Gesture.wheelRoute` routes an upright scroll over the background `pitchView`
+(`background_turns_pitches_and_zooms`). `Swf.Room` has the camera's pitch: `pitchLimit` (straight
+up), `keepPitch`, `readPitch` (a pitch within a billionth of a limit is the limit) and `pitchedBy`,
+never past straight up or down, and `revealPitch`, the pitch that brings a window into view: kept
+when it is in view, centred when it fits, its top at the view's top when taller
+(`reveal_within`, `reveal_keeps_a_window_in_view`, `reveal_centres_a_window_that_fits`,
+`reveal_tops_a_window_taller_than_the_view`), and `revealLook`, which shows the window in focus
+where that pitch leaves its title bar out of view (`reveal_look_pitches_by_reveal_pitch`,
+`reveal_focuses_only_out_of_reach`, `reveal_in_view_never_focuses`).
