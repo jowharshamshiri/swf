@@ -72,8 +72,9 @@ function axisScale(m: Mat4, i: 0 | 1): number {
 /**
  * Stage 4 for a projection module: every shown surface on its window's card. A window's card is a
  * flat, upright rectangle centred where the projection places the window's centre, its own size at
- * `CARD_PIXELS_PER_UNIT` times the card's scale (`cardScale`, by its representation and its
- * distance along the floor); its surfaces lie on it where they lie on the window, across and up.
+ * `CARD_PIXELS_PER_UNIT` times the card's scale: the card rules' (`cardScale`, by its
+ * representation and its distance along the floor), or the one the viewport's representation
+ * policy gives it (`scaleOf`, which carries a host's reading distance); its surfaces lie on it where they lie on the window, across and up.
  * Short of the full circle, a card whose centre is past the view's edge still shows the part of it
  * inside; at the full circle, a card across the seam is drawn at both edges, its widest part the
  * native owner. A card drawn upright and facing the camera shows no rotation, and draws a surface
@@ -116,7 +117,8 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
           representation === null ? 'full' : representationFor(representation, context);
         const floor = Math.hypot(direction[0], direction[2]);
         const semantic = representation !== null;
-        const natural = cardScale(shown, floor, fieldOfView, semantic);
+        // The card rules' own scale: a host's reading distance is its representation policy's.
+        const natural = cardScale(shown, floor, fieldOfView, semantic, null);
         const card = windowCard({
           bounds: [node.bounds[0], node.bounds[1]],
           worldScale: [axisScale(world, 0), axisScale(world, 1)],
@@ -124,6 +126,7 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
           representation: shown,
           fieldOfView,
           semantic,
+          readingDistance: null,
           scale: representation === null ? natural : cardScaleFor(representation, context, natural),
         });
         const { scale } = card;

@@ -60,9 +60,10 @@ floor and its height (`RoomPlace`, kept within `ROOM_LIMITS`), as
 [ADR 0015](../adr/0015-one-room-with-windows-drawn-as-flat-cards.md) decides. Each view draws every
 window as a card: a flat, upright rectangle centred where its projection places the window's
 centre, the window's own size at `CARD_PIXELS_PER_UNIT` times a scale that follows its distance
-along the floor (`cardScale`, `windowCard`), divided by the scale of a window in full at the host's
-reading distance when it gives one (`readingScale`,
-[ADR 0017](../adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md)). A projected fragment (`ProjectedFragment`) carries its
+along the floor (`cardScale`, `windowCard`): under the host's reading distance R, when it gives
+one, a window in full at `R / r`, its own size at R
+([ADR 0017](../adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md),
+[ADR 0020](../adr/0020-windows-in-full-drawn-by-perspective.md)). A projected fragment (`ProjectedFragment`) carries its
 card, its scale and how the window is represented, and its surface's rectangle on the card.
 
 [ADR 0016](../adr/0016-title-bars-and-live-content-keeping-its-input.md) decides how a window is

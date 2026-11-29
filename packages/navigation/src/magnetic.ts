@@ -6,7 +6,7 @@ import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import type { Representation } from '@swf/presentation';
-import { cardScale, readingScale, windowCard } from '@swf/presentation';
+import { windowCard } from '@swf/presentation';
 import type { DepthBands, SnapSettings } from './features.js';
 import { SNAP_SPACING } from './features.js';
 import { representationAt } from './semantic-depth.js';
@@ -64,7 +64,7 @@ export interface CardMeasure {
   readonly vertical: number;
   /** Semantic depth's bands, or null when every window is shown in full. */
   readonly depth: DepthBands | null;
-  /** The host's reading distance (`readingScale`), or null for the card rules' own scale. */
+  /** The host's reading distance (as `cardScale` takes it), or null for the card rules' own scale. */
   readonly readingDistance: number | null;
 }
 
@@ -373,13 +373,8 @@ export function boxOf(
     representation,
     fieldOfView: measure.horizontal,
     semantic,
-    // As the view draws it: the card rules' scale, in proportion to the host's reading distance.
-    scale: readingScale(
-      cardScale(representation, at.floor, measure.horizontal, semantic),
-      measure.readingDistance,
-      measure.horizontal,
-      semantic,
-    ),
+    // As the view draws it: by the card rules, or by the host's reading distance.
+    readingDistance: measure.readingDistance,
   });
   const radians = Math.PI / 180;
   return Object.freeze({

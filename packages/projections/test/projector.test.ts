@@ -36,7 +36,7 @@ describe('cards at the windows’ projected centres', () => {
     const x = W / 2 + (0.5 / (2 * Math.PI)) * W;
     const y = H / 2 - (Math.atan2(1, 5) / ((120 * Math.PI) / 180)) * H;
     // Every window shown in full: scaled by its distance along the floor and the field of view.
-    const scale = cardScale('full', 5, 360, false);
+    const scale = cardScale('full', 5, 360, false, null);
     expect(f?.scale).toBeCloseTo(scale, 12);
     const [cx, cy, cw, ch] = f?.card ?? [];
     expect(cw).toBeCloseTo(2 * 80 * scale, 9);
@@ -153,7 +153,7 @@ describe('cards at the windows’ projected centres', () => {
     );
     expect(asked).toEqual(['near', 'mid', 'far']);
     const of = (id: string) => fragments.find((f) => f.surfaceId === id);
-    expect(of('near')?.card[2]).toBeCloseTo(2 * 80 * cardScale('full', 4, 360, true), 9);
+    expect(of('near')?.card[2]).toBeCloseTo(2 * 80 * cardScale('full', 4, 360, true, null), 9);
     expect(of('mid')?.card[2]).toBeCloseTo(2 * 80 * 0.9 * COMPACT_CARD.width, 9);
     expect(of('far')?.card[2]).toBeCloseTo(LABEL_CARD.width, 9);
     expect(of('mid')?.representation).toBe('compact');
@@ -175,7 +175,7 @@ describe('cards at the windows’ projected centres', () => {
     );
     expect(fragments.find((f) => f.surfaceId === 'a')?.scale).toBe(2);
     expect(fragments.find((f) => f.surfaceId === 'b')?.scale).toBeCloseTo(
-      cardScale('full', 6, 360, true),
+      cardScale('full', 6, 360, true, null),
       12,
     );
     const broken: RepresentationPolicy = { ...focus, scaleOf: () => Number.NaN };

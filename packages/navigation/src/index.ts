@@ -175,7 +175,7 @@ export {
   VISIBILITY_FILTERS,
   createSearch,
 } from './search.js';
-export { distanceFrom, representationAt, semanticDepth } from './semantic-depth.js';
+export { distanceFrom, focusCards, representationAt, semanticDepth } from './semantic-depth.js';
 export type { SpaceStatus } from './space.js';
 export { spaceStatus } from './space.js';
 export type { StripCard, StripLayout, StripMetrics, StripWindow } from './strip.js';

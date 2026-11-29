@@ -117,6 +117,11 @@ export interface Policies {
    * installed. Throws a {@link FeatureError} naming the field at fault, changing nothing.
    */
   configure(patch: FeaturePatch): FeatureSettings;
+  /**
+   * Puts the features' settings back as the host has them (`features` of the policies' options),
+   * as {@link Policies.configure} changes them.
+   */
+  reset(): FeatureSettings;
   /** Sets what background drags turn. Throws {@link PolicyRefusal} when it cannot. */
   navigate(to: NavigationTarget): TxResult | null;
   /** Designates the group workspace orbit turns, or none. Throws {@link PolicyRefusal}. */
@@ -185,7 +190,10 @@ export interface PolicyOptions {
   readonly mapMode: ViewMode;
   /** The mode a viewport goes back to when the mode it shows is turned off. */
   readonly homeModeId: string;
-  /** The settings to start with. Default: {@link DEFAULT_FEATURES}. */
+  /**
+   * The host's settings: the policies start with them, and {@link Policies.reset} puts them back.
+   * Default: {@link DEFAULT_FEATURES}.
+   */
   readonly features?: FeatureSettings;
 }
 
@@ -218,7 +226,8 @@ export function createPolicies(options: PolicyOptions): Policies {
     }
   };
   const keymap: readonly KeyBinding[] = router.settings().keymap;
-  let features = options.features ?? DEFAULT_FEATURES;
+  const hostFeatures = options.features ?? DEFAULT_FEATURES;
+  let features = hostFeatures;
   let gesture: RunningGesture | null = null;
   let ended: EndedGesture | null = null;
   let viewport: PresentedViewport | null = null;
@@ -437,6 +446,15 @@ export function createPolicies(options: PolicyOptions): Policies {
       const next = updateFeatures(previous, patch);
       if (next !== previous) {
         features = next;
+        install(previous);
+        tell();
+      }
+      return features;
+    },
+    reset() {
+      const previous = features;
+      if (hostFeatures !== previous) {
+        features = hostFeatures;
         install(previous);
         tell();
       }

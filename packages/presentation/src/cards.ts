@@ -6,11 +6,14 @@ import type { Representation } from './representation.js';
  * How windows are drawn: each as a card, a flat, upright rectangle at the window's projected centre,
  * never warped by the projection. A card is the window's own size at
  * {@link CARD_PIXELS_PER_UNIT}, times its scale; its surfaces lie on it where they lie on the
- * window, across and up. How a card's scale follows its distance:
- * - where the viewport chooses how to represent its windows by distance (semantic depth), a card
- *   keeps nearly one size, and distance changes what it shows: a window shown in full is scaled
- *   `0.91 + (6 − r) × 0.012` (r its distance along the floor), kept within 0.75 to 1.08; a compact
- *   preview 0.9, the size {@link COMPACT_CARD} gives; a label alone 1, as {@link LABEL_CARD};
+ * window, across and up. How a card's scale follows its distance r along the floor:
+ * - where the host gives a reading distance R, a window shown in full is scaled `R / r`, by
+ *   perspective alone: exactly its own size at R, larger nearer and smaller farther, continuously,
+ *   whatever the view's field of view; a compact preview and a label keep the sizes below;
+ * - otherwise, where the viewport chooses how to represent its windows by distance (semantic
+ *   depth), a card keeps nearly one size, and distance changes what it shows: a window shown in
+ *   full is scaled `0.91 + (6 − r) × 0.012`, kept within 0.75 to 1.08; a compact preview 0.9, the
+ *   size {@link COMPACT_CARD} gives; a label alone 1, as {@link LABEL_CARD};
  * - otherwise every window is shown in full, scaled `7.1 / r × 200 / (fov + 50)` (fov the view's
  *   horizontal angle in degrees), kept within 0.36 to 1.5.
  */
@@ -44,15 +47,25 @@ const NEAREST = 0.01;
 /**
  * A card's scale for a window `floor` units out along the floor, shown as `representation`, in a
  * view `fieldOfView` degrees across; `semantic` when the viewport represents its windows by
- * distance. See {@link CARD_PIXELS_PER_UNIT}.
+ * distance; `readingDistance` the host's reading distance, null for none. See
+ * {@link CARD_PIXELS_PER_UNIT}. Throws when `readingDistance` is not a finite distance above zero.
  */
 export function cardScale(
   representation: Representation,
   floor: number,
   fieldOfView: number,
   semantic: boolean,
+  readingDistance: number | null,
 ): number {
   const r = Math.max(NEAREST, floor);
+  if (readingDistance !== null) {
+    if (!(readingDistance > 0 && readingDistance < Infinity)) {
+      throw new Error(`a reading distance is above zero (got ${String(readingDistance)})`);
+    }
+    if (!semantic || representation === 'full') {
+      return readingDistance / r;
+    }
+  }
   if (!semantic) {
     return Math.min(1.5, Math.max(0.36, (7.1 / r) * (200 / (fieldOfView + 50))));
   }
@@ -64,29 +77,6 @@ export function cardScale(
     case 'label':
       return 1;
   }
-}
-
-/**
- * A card's `scale` (as the card rules give it) in proportion to a host's reading distance: divided
- * by the scale of a window shown in full at `readingDistance` along the floor, so such a window is
- * drawn at exactly its own size (a scale of 1), its content's CSS pixels the screen's, as the host
- * made them. Every card is divided alike, so a nearer card is never drawn smaller than a farther
- * one where it was not before. `scale` itself when `readingDistance` is null: the card rules' own
- * scale. Throws when `readingDistance` is not a finite distance above zero.
- */
-export function readingScale(
-  scale: number,
-  readingDistance: number | null,
-  fieldOfView: number,
-  semantic: boolean,
-): number {
-  if (readingDistance === null) {
-    return scale;
-  }
-  if (!(readingDistance > 0 && readingDistance < Infinity)) {
-    throw new Error(`a reading distance is above zero (got ${String(readingDistance)})`);
-  }
-  return scale / cardScale('full', readingDistance, fieldOfView, semantic);
 }
 
 /** What a window's card is made from. */
@@ -103,6 +93,8 @@ export interface CardInput {
   readonly fieldOfView: number;
   /** The viewport represents its windows by distance (semantic depth). */
   readonly semantic: boolean;
+  /** The host's reading distance, as {@link cardScale} takes it; null for none. */
+  readonly readingDistance: number | null;
   /**
    * The card's scale, when something other than the card rules decides it (a representation
    * policy's `scaleOf`); default the rules' {@link cardScale}.
@@ -128,7 +120,14 @@ export interface WindowCard {
  */
 export function windowCard(input: CardInput): WindowCard {
   const scale =
-    input.scale ?? cardScale(input.representation, input.floor, input.fieldOfView, input.semantic);
+    input.scale ??
+    cardScale(
+      input.representation,
+      input.floor,
+      input.fieldOfView,
+      input.semantic,
+      input.readingDistance,
+    );
   const unit = CARD_PIXELS_PER_UNIT * scale;
   const [w, h] = input.bounds;
   const [across, up] = input.worldScale;

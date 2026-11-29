@@ -70,7 +70,8 @@ import {
 } from './composition.js';
 import type { ExperimentId } from './experiments.js';
 import { experimentPlan } from './experiments.js';
-import { ARRANGE_RINGS } from './features.js';
+import type { FeaturePatch, FeatureSettings } from './features.js';
+import { ARRANGE_RINGS, DEFAULT_FEATURES, FeatureError, updateFeatures } from './features.js';
 import type { FocusContext } from './focus.js';
 import { createFocusMode, FOCUS_ID, focusContext } from './focus.js';
 import { MANIPULATION_POLICIES } from './manipulation.js';
@@ -416,14 +417,21 @@ export interface NavigationOptions {
   /** The window whose animation frames pace presentation. Default: the root's. */
   readonly window?: Window;
   /**
-   * The distance along the floor, in world units, at which a window shown in full is drawn at
-   * exactly its own size, its content's CSS pixels the screen's: every card is scaled in
-   * proportion, nearer ones larger and farther ones smaller, by the same depth cues as without it,
-   * and focus still frames its window as it does. For a host whose windows hold live content read
-   * and worked in where they stand. Default: the card rules' own scale (`cardScale`), which draws
-   * a window in full at a little less than its own size at the usual distances.
+   * The distance R along the floor, in world units, at which a window shown in full is drawn at
+   * exactly its own size, its content's CSS pixels the screen's: a window in full r units out is
+   * drawn at `R / r` of its size, larger nearer and smaller farther, continuously, and focus still
+   * frames its window as it does. For a host whose windows hold live content read and worked in
+   * where they stand. Default: the card rules' own scale (`cardScale`), which draws a window in full
+   * at a little less than its own size at the usual distances.
    */
   readonly readingDistance?: number;
+  /**
+   * The host's own settings of the capabilities, as a change to the defaults ({@link
+   * DEFAULT_FEATURES}): navigation starts with them, and putting the capabilities back
+   * (`swf.feature.reset`) returns to them. Refused, naming the setting (`features.<field>`), when
+   * one cannot be used. Default: the defaults, every capability on.
+   */
+  readonly features?: FeaturePatch;
 }
 
 /**
@@ -601,6 +609,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       `readingDistance: a distance along the floor above zero, in world units (got ${String(readingDistance)})`,
     );
   }
+  const features = hostFeatures(options.features);
   if (!/^(?:host\.|ext\.[^.]+\.)./.test(windows.partOfKey)) {
     throw new Error(
       `windows.partOfKey: "${windows.partOfKey}" must be a host.<name> or ext.<extension-id>.<name> metadata key`,
@@ -790,6 +799,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     readingDistance,
     mapMode: MAP,
     homeModeId: PANORAMA.id,
+    features,
   });
   modes.register(OVERVIEW);
   // Into a focus, from one focused window to another, and out of it, the view moves there.
@@ -1283,4 +1293,19 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     await workspace.dispose();
   }
   return navigation;
+}
+
+/** The host's settings of the capabilities over the defaults; throws naming the one at fault. */
+function hostFeatures(patch: FeaturePatch | undefined): FeatureSettings {
+  if (patch === undefined) {
+    return DEFAULT_FEATURES;
+  }
+  try {
+    return updateFeatures(DEFAULT_FEATURES, patch);
+  } catch (error) {
+    if (error instanceof FeatureError) {
+      throw new Error(`features.${error.field}: ${error.reason}`, { cause: error });
+    }
+    throw error;
+  }
 }

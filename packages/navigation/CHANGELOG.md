@@ -82,3 +82,12 @@ a window shown in full at that distance along the floor is drawn at exactly its 
 other card in proportion, the window focus shows framed as without it. `semanticDepth`, `focusCards`
 and `cardMeasureOf` take the reading distance, null for none, and snapping measures cards as they
 are drawn with it. Without one, every card takes the card rules' scale as before.
+
+Under a reading distance R, semantic depth and `focusCards` draw a window in full at `R / r` of its
+size, continuously, and snapping measures cards so. `focusCards`, the policy the viewport takes while
+semantic depth is off, is exported.
+
+A host may give its own settings of the capabilities (`NavigationOptions.features`, a change to
+`DEFAULT_FEATURES`): navigation starts with them, and `swf.feature.reset` (`Policies.reset`) puts
+them back, where it put back `DEFAULT_FEATURES` whatever the host had set. A setting that cannot be
+used is refused, naming it (`features.<field>`).

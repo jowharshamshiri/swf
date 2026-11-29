@@ -273,12 +273,22 @@ const commands = createNavigationCommands(() => navigation); // every swf.* comm
 A host whose windows hold live content read and worked in where they stand (editors, terminals,
 forms) gives a reading distance: the distance along the floor, in world units, at which a window
 shown in full is drawn at exactly its own size, its content's CSS pixels the screen's. Give the
-distance it opens windows at; nearer and farther cards are scaled in proportion, and focus frames
-its window as without it
-([ADR 0017](../adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md)).
+distance it opens windows at; a window in full r units out is then drawn at `R / r` of its size,
+smaller and smaller as it moves away and larger as it comes near, and focus frames its window as
+without it ([ADR 0017](../adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md),
+[ADR 0020](../adr/0020-windows-in-full-drawn-by-perspective.md)).
+
+A host gives its own settings of the capabilities as a change to `DEFAULT_FEATURES`: navigation
+starts with them, and putting the capabilities back (`swf.feature.reset`) returns to them, not to
+the defaults. A host that wants every window drawn whole however far it stands turns semantic depth
+off there; one a capability does not suit turns it off.
 
 ```ts
-const navigation = await createNavigation({ ...options, readingDistance: 3.8 });
+const navigation = await createNavigation({
+  ...options,
+  readingDistance: 3.8,
+  features: { enabled: { depth: false } },
+});
 ```
 
 A host on the wsb UI kit takes the controls from `@swf/navigation-ui`: a `NavigationModel` bound

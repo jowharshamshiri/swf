@@ -10,7 +10,7 @@ import type {
   RepresentationPolicy,
   ViewGeometry,
 } from '@swf/presentation';
-import { cardScale, readingScale } from '@swf/presentation';
+import { cardScale } from '@swf/presentation';
 import type { DepthBands } from './features.js';
 import type { FocusOptions } from './focus.js';
 import { focusFrame } from './focus.js';
@@ -57,8 +57,8 @@ export interface SemanticDepthOptions {
   /** How focus shows its window: the card of the focused window, in focus, is scaled to it. */
   readonly focus: FocusOptions;
   /**
-   * The distance along the floor at which a window shown in full is drawn at exactly its own size,
-   * every other card in proportion (`readingScale`); null for the card rules' own scale.
+   * The host's reading distance R: a window shown in full is drawn at `R / r` (r its distance along
+   * the floor), exactly its own size at R (`cardScale`); null for the card rules' own scale.
    */
   readonly readingDistance: number | null;
 }
@@ -86,8 +86,8 @@ function focusScale(scene: SceneState, view: ViewGeometry, nodeId: Id, focus: Fo
 /**
  * Focus's representation policy for a view that shows every window in full (semantic depth off):
  * every surface is shown in full, the focused window's card, in focus, scaled to read and in front
- * of every other window, and every
- * other card by the card rules' geometric scale (by its distance and the view's field of view).
+ * of every other window, and every other card by the card rules' geometric scale (by its distance
+ * and the view's field of view), or at `R / r` under a host's reading distance R (`cardScale`).
  */
 export function focusCards(options: {
   readonly focusModeId: string;
@@ -106,12 +106,12 @@ export function focusCards(options: {
       if (world === undefined) {
         throw new Error(`window "${nodeId}" has no card to scale in viewport "${view.viewportId}"`);
       }
-      const horizontal = horizontalOf(view);
-      return readingScale(
-        cardScale('full', distanceOf(world, eyeOf(view)), horizontal, false),
-        options.readingDistance,
-        horizontal,
+      return cardScale(
+        'full',
+        distanceOf(world, eyeOf(view)),
+        horizontalOf(view),
         false,
+        options.readingDistance,
       );
     },
     // The window focus shows stands in front of every other, their title bars included.
@@ -155,9 +155,24 @@ export function semanticDepth(options: SemanticDepthOptions): RepresentationPoli
       return representation;
     },
     scaleOf({ scene, view, nodeId }: RepresentationContext, natural: number): number {
-      return focusedIn(scene, view, focusModeId) === nodeId
-        ? focusScale(scene, view, nodeId, focus)
-        : readingScale(natural, readingDistance, horizontalOf(view), true);
+      if (focusedIn(scene, view, focusModeId) === nodeId) {
+        return focusScale(scene, view, nodeId, focus);
+      }
+      if (readingDistance === null) {
+        return natural;
+      }
+      const representation = frameOf(scene, view).get(nodeId);
+      const world = worldMatrix(scene.nodes, nodeId);
+      if (representation === undefined || world === undefined) {
+        throw new Error(`no node "${nodeId}" in the scene`);
+      }
+      return cardScale(
+        representation,
+        distanceOf(world, eyeOf(view)),
+        horizontalOf(view),
+        true,
+        readingDistance,
+      );
     },
     // The window focus shows stands in front of every other, their title bars included.
     frontOf: ({ scene, view, nodeId }: RepresentationContext): boolean =>

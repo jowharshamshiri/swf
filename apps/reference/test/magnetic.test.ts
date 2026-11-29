@@ -241,7 +241,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
   const halfOf = (w: ReturnType<typeof scene>) => {
     const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth, null);
     // A 1-unit card shown in full: its scale times 80 pixels, of the view's width for 360°.
-    const scale = cardScale('full', 3, measure.horizontal, true);
+    const scale = cardScale('full', 3, measure.horizontal, true, null);
     return ((CARD_PIXELS_PER_UNIT * scale) / measure.width) * Math.PI;
   };
   /** Moves b's centre (pressed with the takeover modifier) to a heading, in degrees. */

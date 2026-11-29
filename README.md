@@ -596,9 +596,11 @@ nearly one size and distance changes what it shows (in full `0.91 + (6 − r) ×
 label alone 112 by 31 pixels); otherwise every window is in full at `7.1 / r × 200 / (fov + 50)`
 within 0.36 to 1.5. A card's size does not follow the view's size, so a window stays readable in a
 small view ([ADR 0015](docs/adr/0015-one-room-with-windows-drawn-as-flat-cards.md)). A host that
-gives the navigation a reading distance (`readingDistance`, `readingScale`) has every card divided
-by the scale of a window in full at that distance, so its live content there is drawn at exactly
-its own size ([ADR 0017](docs/adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md)). Each live
+gives the navigation a reading distance R (`readingDistance`) has every window in full drawn at
+`R / r` instead, by perspective alone: its live content at exactly its own size at R, larger
+nearer and smaller farther, continuously, at any field of view; a compact preview and a label keep
+their sizes ([ADR 0017](docs/adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md),
+[ADR 0020](docs/adr/0020-windows-in-full-drawn-by-perspective.md)). Each live
 surface gets a slot of its own in each view, laid out at its size on the card before the card's
 scale and placed by a translation and that scale, inside a clip box at its place on the card;
 the view and every clip box clip what lies past them and are never scrolled, so the page bringing

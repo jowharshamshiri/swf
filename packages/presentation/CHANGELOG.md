@@ -59,3 +59,10 @@ other, drawn over them and picked first.
 `readingScale` divides a card's scale by the scale of a window shown in full at a host's reading
 distance, so such a window is drawn at exactly its own size and every other card in proportion; with
 no reading distance it is the card rules' scale.
+
+Under a host's reading distance R, a window shown in full r units out is drawn at `R / r` of its
+size (`cardScale`), by perspective alone: its own size at R, smaller farther and larger nearer,
+continuously, at any field of view and whether semantic depth is on. Before, the card rules' scale
+was divided by theirs at R, so a window kept nearly one size wherever it stood. `cardScale` takes
+the reading distance, null for none, and `windowCard` takes it as `CardInput.readingDistance`;
+`readingScale` is removed: `readingScale(cardScale(…), R, …)` is `cardScale(…, R)`.

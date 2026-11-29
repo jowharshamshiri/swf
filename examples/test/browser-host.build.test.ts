@@ -69,7 +69,7 @@ it('draws each window as a flat card in the room, and moves one dragged by its t
     });
   // A window 3 units out in a view 120° across, drawn in full: its own size at the cards' pixels
   // a unit, times the scale for that distance and field of view.
-  const scale = cardScale('full', 3, 120, false);
+  const scale = cardScale('full', 3, 120, false, null);
   const unit = CARD_PIXELS_PER_UNIT * scale;
   for (const [id, heading] of [
     ['notes', -25],

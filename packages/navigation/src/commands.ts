@@ -5,7 +5,7 @@ import { CompositionRefusal } from './composition.js';
 import type { ExperimentId } from './experiments.js';
 import { EXPERIMENT_IDS } from './experiments.js';
 import type { FeatureId } from './features.js';
-import { DEFAULT_FEATURES, FEATURE_IDS, FeatureError } from './features.js';
+import { FEATURE_IDS, FeatureError } from './features.js';
 import { FOCUS_ID } from './focus.js';
 import { ModeRefusal, PANORAMA } from './modes.js';
 import type { BackendId, Navigation } from './navigation.js';
@@ -123,7 +123,7 @@ export interface NavigationCommandSpecs {
     /** On, or off. */
     readonly enabled: boolean;
   };
-  /** Puts every capability and its settings back as they start. */
+  /** Puts every capability and its settings back as the host has them (`NavigationOptions.features`). */
   'swf.feature.reset': Readonly<Record<string, never>>;
   /**
    * Applies an experiment: one capability alone, or every one, with the view set up to show it.
@@ -774,7 +774,7 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
     },
     'swf.feature.reset': async () =>
       viewChange(() => {
-        navigation().policies.configure(DEFAULT_FEATURES);
+        navigation().policies.reset();
         return null;
       }),
     'swf.experiment.run': async ({ experiment }) => {

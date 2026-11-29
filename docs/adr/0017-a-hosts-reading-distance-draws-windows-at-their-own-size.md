@@ -1,6 +1,7 @@
 # 0017. A host's reading distance draws its windows in full at their own size there
 
-- **Status:** Accepted
+- **Status:** Accepted; the scale of a window in full under a reading distance superseded by
+  [0020](0020-windows-in-full-drawn-by-perspective.md)
 - **Date:** 2026-11-28
 - **Requirements:** FR-122, FR-125
 

@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FEATURES,
   FOCUS_ID,
+  PANORAMA,
   distanceFrom,
+  focusCards,
   representationAt,
   semanticDepth,
 } from '@swf/navigation';
@@ -137,15 +139,42 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     ).toBe('label');
   });
 
-  it("draws a window in full at a host's reading distance at its own size, nearer and farther in proportion, and the window focus shows as without it", () => {
+  it("draws a window in full at a host's reading distance R at R / r, its drawn size following it continuously across the room, with semantic depth on or off, and the window focus shows as without it", () => {
+    const R = 3.8;
     const w = policyWorld([
-      note('reading', { heading: 0, reach: 3.8 }),
-      note('near', { heading: 90, reach: 2 }),
-      note('far', { heading: -90, reach: 3.95 }),
+      note('moving', { heading: 0, reach: 2 }),
+      note('other', { heading: 90, reach: 5 }),
     ]);
-    const policy = (readingDistance: number | null) =>
-      semanticDepth({ bands: BANDS, focusModeId: FOCUS_ID, focus: FOCUS, readingDistance });
-    const scaleOf = (drawn: RepresentationPolicy, id: string) => {
+    const policies: readonly (readonly [string, (r: number | null) => RepresentationPolicy])[] = [
+      // Semantic depth's full band reaching past the room, so every place shows the window in full.
+      [
+        'semantic depth',
+        (readingDistance) =>
+          semanticDepth({
+            bands: { full: 20, compact: 30 },
+            focusModeId: FOCUS_ID,
+            focus: FOCUS,
+            readingDistance,
+          }),
+      ],
+      [
+        'every window in full',
+        (readingDistance) => focusCards({ focusModeId: FOCUS_ID, focus: FOCUS, readingDistance }),
+      ],
+    ];
+    const moveTo = (r: number) => {
+      const node = w.ws.getState().nodes.get('moving');
+      if (node === undefined) {
+        throw new Error('no moving window');
+      }
+      const moved = w.ws.dispatch({
+        type: 'node.patch',
+        id: 'moving',
+        transform: { ...node.transform, position: [0, 0, -r] },
+      });
+      expect(moved.status).toBe('committed');
+    };
+    const drawnScale = (drawn: RepresentationPolicy, id: string) => {
       const state = w.ws.getState();
       const card = projectorOf(equirectangular)
         .project(state, viewGeometryOf(state, VIEWPORT), (s) => w.ws.surfaceGeometry(s), drawn)
@@ -156,23 +185,43 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
       // A 1-unit note's card across, over the 80 pixels it is at its own size.
       return card[2] / 80;
     };
-    const rules = policy(null);
-    const reading = policy(3.8);
-    // The rules draw a window in full there a little smaller than its own size; the host's
-    // reading distance draws it at its own size.
-    expect(scaleOf(rules, 'reading')).toBeLessThan(0.95);
-    expect(scaleOf(reading, 'reading')).toBeCloseTo(1, 9);
-    // Either side in proportion, nearer larger and farther smaller.
-    for (const id of ['near', 'far']) {
-      expect(scaleOf(reading, id)).toBeCloseTo(scaleOf(rules, id) / scaleOf(rules, 'reading'), 9);
+    for (const horizontal of [85, 150, 360]) {
+      const fov = w.ws.dispatch({
+        type: 'viewport.patch',
+        id: VIEWPORT,
+        projection: {
+          ...PANORAMA.projection,
+          config: { ...(PANORAMA.projection.config as object), horizontal },
+        },
+      });
+      expect(fov.status).toBe('committed');
+      for (const [name, policy] of policies) {
+        const reading = policy(R);
+        moveTo(R);
+        expect(drawnScale(reading, 'moving'), `${name} at ${horizontal}°`).toBeCloseTo(1, 9);
+        // From the room's nearest place to its farthest, in steps of a hundredth of a unit: each
+        // farther place draws the window smaller, never by more than the slope allows.
+        let previous = Infinity;
+        for (let i = 0; i <= 1150; i += 1) {
+          const r = 2 + i / 100;
+          moveTo(r);
+          const scale = drawnScale(reading, 'moving');
+          expect(scale, `${name} at ${horizontal}°, ${r.toFixed(2)} out`).toBeCloseTo(R / r, 9);
+          if (previous !== Infinity) {
+            expect(scale).toBeLessThan(previous);
+            expect(previous - scale).toBeLessThanOrEqual((R / 4) * 0.01 + 1e-9);
+          }
+          previous = scale;
+        }
+        // Focus frames its window as it does without one.
+        moveTo(9);
+        w.ws.transaction([
+          { type: 'focus.set', id: 'moving' },
+          { type: 'viewport.patch', id: VIEWPORT, mode: FOCUS_ID },
+        ]);
+        expect(drawnScale(reading, 'moving')).toBe(drawnScale(policy(null), 'moving'));
+        w.ws.transaction([{ type: 'viewport.patch', id: VIEWPORT, mode: PANORAMA.id }]);
+      }
     }
-    expect(scaleOf(reading, 'near')).toBeGreaterThan(scaleOf(reading, 'reading'));
-    expect(scaleOf(reading, 'far')).toBeLessThan(scaleOf(reading, 'reading'));
-    // Focus frames its window as it does without one.
-    w.ws.transaction([
-      { type: 'focus.set', id: 'near' },
-      { type: 'viewport.patch', id: VIEWPORT, mode: FOCUS_ID },
-    ]);
-    expect(scaleOf(reading, 'near')).toBe(scaleOf(rules, 'near'));
   });
 });
