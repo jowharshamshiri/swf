@@ -4,7 +4,7 @@ import { createProjectionRegistry, equirectangular } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands } from '../src/presets.js';
 import type { ViewMode } from '@swf/navigation';
-import { CAMERA_ID, PANORAMA, createModes } from '@swf/navigation';
+import { CAMERA_ID, FIELD_OF_VIEW, PANORAMA, createModes } from '@swf/navigation';
 
 function scene() {
   const ws = createWorkspace({ id: 'test' });
@@ -53,7 +53,7 @@ function layout(ws: ReturnType<typeof scene>) {
 describe('view modes (FR-129, ARCH-022)', () => {
   it('starts in the panorama, the mode the viewport records', () => {
     const ws = scene();
-    const modes = createModes(ws, 'v');
+    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
     modes.register(PANORAMA);
     expect(modes.current()).toBe('panorama');
     expect(modes.list().map((m) => m.id)).toEqual(['panorama']);
@@ -62,7 +62,7 @@ describe('view modes (FR-129, ARCH-022)', () => {
   it('switches at once, changing only the viewport, never a window, a surface or the history', () => {
     const ws = scene();
     const log: string[] = [];
-    const modes = createModes(ws, 'v');
+    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
     modes.register(PANORAMA);
     modes.register(frontMode(log));
     const before = layout(ws);
@@ -88,7 +88,7 @@ describe('view modes (FR-129, ARCH-022)', () => {
   it('follows the viewport record when something else changes the mode', () => {
     const ws = scene();
     const log: string[] = [];
-    const modes = createModes(ws, 'v');
+    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
     modes.register(PANORAMA);
     modes.register(frontMode(log));
     ws.dispatch({ type: 'viewport.patch', id: 'v', mode: 'front' });
@@ -100,7 +100,7 @@ describe('view modes (FR-129, ARCH-022)', () => {
 
   it('refuses an unknown mode, a second mode of the same ID, and unregistering the active one', () => {
     const ws = scene();
-    const modes = createModes(ws, 'v');
+    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
     const unregister = modes.register(PANORAMA);
     expect(() => modes.switchTo('map')).toThrow('mode "map" is not registered');
     expect(() => modes.register(PANORAMA)).toThrow('mode "panorama" is already registered');

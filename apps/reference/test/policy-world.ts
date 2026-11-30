@@ -4,8 +4,8 @@ import type { InteractionEvent, InteractionRouter, SyntheticInput } from '@swf/i
 import { createInteractionRouter, createSyntheticInput } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import { mat4TransformPoint } from '@swf/math';
-import type { RepresentationPolicy, ScreenRect } from '@swf/presentation';
-import { createPresentationRegistry, viewGeometryOf } from '@swf/presentation';
+import type { CardReading, RepresentationPolicy, ScreenRect } from '@swf/presentation';
+import { createPresentationRegistry, DEFAULT_READING, viewGeometryOf } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
 import { createProjectionRegistry, equirectangular, projectorOf } from '@swf/projections';
 import { expect } from 'vitest';
@@ -56,9 +56,9 @@ export interface PolicyWorld {
 export function policyWorld(
   scene: PresetId | readonly PlannedWindow[] = 'sparse',
   features?: FeatureSettings,
-  options: { readonly now?: () => number; readonly readingDistance?: number } = {},
+  options: { readonly now?: () => number; readonly reading?: CardReading } = {},
 ): PolicyWorld {
-  const readingDistance = options.readingDistance ?? null;
+  const reading = options.reading ?? DEFAULT_READING;
   const ws = createWorkspace({
     id: 'test',
     ...(options.now === undefined ? {} : { now: options.now }),
@@ -97,14 +97,14 @@ export function policyWorld(
           bands: settings.depth,
           focusModeId: FOCUS_ID,
           focus: FOCUS,
-          readingDistance,
+          reading,
         }),
       };
     }
     return depth.policy;
   };
   const router = createInteractionRouter({ workspace: ws, projections, representation });
-  const modes = createModes(ws, VIEWPORT);
+  const modes = createModes(ws, VIEWPORT, reading.fieldOfView);
   modes.register(PANORAMA);
   const policies = createPolicies({
     workspace: ws,
@@ -114,7 +114,7 @@ export function policyWorld(
     modes,
     focusMode: createFocusMode(FOCUS),
     focusOptions: FOCUS,
-    readingDistance,
+    reading,
     mapMode: MAP,
     homeModeId: PANORAMA.id,
     ...(features === undefined ? {} : { features }),

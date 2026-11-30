@@ -115,6 +115,7 @@ export type { FrameInput, ViewProjector } from './stages.js';
 export type {
   CardInput,
   CardPlace,
+  CardReading,
   HandleSizes,
   HoverLookup,
   PointerPrecision,
@@ -125,12 +126,16 @@ export type {
   WindowHover,
 } from './cards.js';
 export {
+  apparentDistance,
   bandEdgeAt,
   bandZones,
   CARD_PIXELS_PER_UNIT,
+  cardReadingIssue,
   cardScale,
   COMPACT_CARD,
+  DEFAULT_READING,
   LABEL_CARD,
+  lensZoom,
   outlineOf,
   TITLE_BAR_HEIGHT,
   titleBarOf,

@@ -66,3 +66,14 @@ continuously, at any field of view and whether semantic depth is on. Before, the
 was divided by theirs at R, so a window kept nearly one size wherever it stood. `cardScale` takes
 the reading distance, null for none, and `windowCard` takes it as `CardInput.readingDistance`;
 `readingScale` is removed: `readingScale(cardScale(…), R, …)` is `cardScale(…, R)`.
+
+The field of view zooms the cards as a lens does (ADR 0022). A host's reading (`CardReading`) is
+the field of view at which cards take their own sizes and, if it gives one, its reading distance;
+`DEFAULT_READING` reads at the whole circle with no reading distance, and `cardReadingIssue` names
+the field of a reading that is not one. A card's scale (`cardScale`) is its size by distance at the
+reading field of view θref times `θref / θ` (`lensZoom`) at a view θ across, the factor by which the
+spacing of the cards' centres grows as the view narrows; a label alone under semantic depth keeps
+its own size. `cardScale` and `windowCard` (`CardInput.reading`) take the reading in place of the
+reading distance, and refuse a view's field of view outside (0, 360]. `apparentDistance` gives the
+distance at which a window would be drawn its present size at θref, `r × θ / θref`, which semantic
+depth's bands read.

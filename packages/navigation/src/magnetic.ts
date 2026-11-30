@@ -5,7 +5,7 @@ import { ROOM_LIMITS, roomPlaceOf } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
-import type { Representation } from '@swf/presentation';
+import type { CardReading, Representation } from '@swf/presentation';
 import { windowCard } from '@swf/presentation';
 import type { DepthBands, SnapSettings } from './features.js';
 import { SNAP_SPACING } from './features.js';
@@ -64,8 +64,8 @@ export interface CardMeasure {
   readonly vertical: number;
   /** Semantic depth's bands, or null when every window is shown in full. */
   readonly depth: DepthBands | null;
-  /** The host's reading distance (as `cardScale` takes it), or null for the card rules' own scale. */
-  readonly readingDistance: number | null;
+  /** The host's reading (as `cardScale` takes it). */
+  readonly reading: CardReading;
 }
 
 /** A snap in force: what the moving window lines up with. */
@@ -284,14 +284,14 @@ export function spacedPlace(
 /**
  * How a viewport draws its cards: its size and the angles its equirectangular projection spans,
  * with semantic depth's `depth` bands when it represents windows by distance, and the host's
- * `readingDistance` (null for none). Throws an Error for a viewport that is not there or not shown
+ * `reading`. Throws an Error for a viewport that is not there or not shown
  * equirectangularly.
  */
 export function cardMeasureOf(
   scene: SceneState,
   viewportId: Id,
   depth: DepthBands | null,
-  readingDistance: number | null,
+  reading: CardReading,
 ): CardMeasure {
   const viewport = scene.viewports.get(viewportId);
   const config = viewport?.projection.config as Readonly<Record<string, unknown>> | undefined;
@@ -306,7 +306,7 @@ export function cardMeasureOf(
     horizontal,
     vertical,
     depth,
-    readingDistance,
+    reading,
   });
 }
 
@@ -343,8 +343,8 @@ export function snapNeighbours(
 
 /**
  * A window as snapping sees it round `eye`: at `place` (where it stands, when not given), its card
- * as `measure` draws it there (represented by semantic depth's bands along the floor, when the
- * view represents windows by distance); null when it has no placement.
+ * as `measure` draws it there (represented by semantic depth's bands by its apparent distance,
+ * when the view represents windows by distance); null when it has no placement.
  */
 export function boxOf(
   scene: SceneState,
@@ -359,9 +359,11 @@ export function boxOf(
     return null;
   }
   const at = place ?? roomPlaceOf(scene, id, eye);
-  // Represented as semantic depth represents it, by its distance along the floor.
+  // Represented as semantic depth represents it, by its apparent distance.
   const representation: Representation =
-    measure.depth === null ? 'full' : representationAt(at.floor, measure.depth);
+    measure.depth === null
+      ? 'full'
+      : representationAt(at.floor, measure.horizontal, measure.depth, measure.reading);
   const semantic = measure.depth !== null;
   const card = windowCard({
     bounds: [node.bounds[0], node.bounds[1]],
@@ -373,8 +375,8 @@ export function boxOf(
     representation,
     fieldOfView: measure.horizontal,
     semantic,
-    // As the view draws it: by the card rules, or by the host's reading distance.
-    readingDistance: measure.readingDistance,
+    // As the view draws it: by the card rules at the host's reading.
+    reading: measure.reading,
   });
   const radians = Math.PI / 180;
   return Object.freeze({

@@ -57,7 +57,9 @@ async function visit(): Promise<Mounted & { readonly app: ReferenceApp }> {
   expect(m.driver.has('page.inspector')).toBe(true);
   // Each gesture's place exactly as the pointer takes it, with no snap at release.
   app.policies.configure({ enabled: { snap: false } });
-  expect(await m.model.run('swf.view.fov', { degrees: 120 })).toBe(true);
+  // Zoomed in by half from the whole circle the application reads at: a pixel a finer step
+  // of a window's place, and every window the tests press still in view and apart.
+  expect(await m.model.run('swf.view.fov', { degrees: 240 })).toBe(true);
   await m.settle();
   return { ...m, app };
 }

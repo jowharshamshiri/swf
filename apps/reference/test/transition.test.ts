@@ -7,6 +7,7 @@ import { planPreset, presetCommands } from '../src/presets.js';
 import type { ViewTransitions } from '@swf/navigation';
 import {
   CAMERA_ID,
+  FIELD_OF_VIEW,
   FOCUS_ID,
   PANORAMA,
   TRANSITION_MS,
@@ -60,7 +61,7 @@ function scene(motion = true) {
       ...presetCommands(planPreset('seam', 1)),
     ]).status,
   ).toBe('committed');
-  const modes = createModes(ws, 'v');
+  const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
   modes.register(PANORAMA);
   modes.register(createFocusMode({ fill: 0.75, maxMagnification: 2.5 }));
   const frames = new Frames();

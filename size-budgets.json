@@ -28,17 +28,17 @@
     }
   },
   "@swf/presentation": {
-    "budget": 15872,
+    "budget": 16128,
     "recorded": {
-      "minified": 49447,
-      "gzip": 15639
+      "minified": 50184,
+      "gzip": 15894
     }
   },
   "@swf/projections": {
     "budget": 5888,
     "recorded": {
-      "minified": 11863,
-      "gzip": 4832
+      "minified": 11870,
+      "gzip": 4838
     }
   },
   "@swf/interaction": {
@@ -86,8 +86,8 @@
   "@swf/navigation": {
     "budget": 29440,
     "recorded": {
-      "minified": 87840,
-      "gzip": 28835
+      "minified": 88763,
+      "gzip": 29243
     }
   },
   "@swf/benchmark": {
@@ -100,8 +100,8 @@
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 145922,
-      "gzip": 37511
+      "minified": 145960,
+      "gzip": 37541
     }
   }
 }

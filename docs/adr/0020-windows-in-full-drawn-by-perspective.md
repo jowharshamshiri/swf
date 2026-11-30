@@ -1,6 +1,8 @@
 # 0020. Under a host's reading distance, a window in full is drawn at its size by perspective
 
-- **Status:** Accepted; amends [0017](0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md)
+- **Status:** Accepted; amends [0017](0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md);
+  amended by [0022](0022-the-field-of-view-zooms-as-a-lens.md): `R / r` holds at the host's reading
+  field of view, and the field of view zooms it
 - **Date:** 2026-11-29
 - **Requirements:** FR-122, FR-125
 

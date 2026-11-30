@@ -98,3 +98,18 @@ as far as the window's outline, title bar included, needs to be in sight (kept w
 view, centred when it fits, its title bar at the top when taller than the view), shows it in focus
 where no pitch brings its title bar into view (refused, as a `ModeRefusal` naming `id`, while focus
 is off), and brings it into view again when the view's size changes while the camera stays there.
+
+The field of view is a lens (ADR 0022). A host gives the field of view it reads at
+(`NavigationOptions.readingFieldOfView`, within `FIELD_OF_VIEW`, the whole circle by default): the
+panorama opens there, and there every card takes its own size; at a field of view θ every card is
+`readingFieldOfView / θ` of that size, its spacing across and down growing by the same factor.
+`Navigation.reading` (a `CardReading`) replaces `Navigation.readingDistance`. The panorama's span
+down follows the field of view, `130° × θ / readingFieldOfView` up to 176.47°
+(`panoramaVertical`, `panoramaAt`; `panoramaProjection` takes its span), and a panorama recorded
+with another span is given its own at once, as view state; `createModes` takes the reading field of
+view. The field of view runs from 24° (`FIELD_OF_VIEW.min`, was 85°) to the whole circle, so a host
+reading at 85° zooms in as well as out. Semantic depth reads each window's apparent distance
+(`r × θ / readingFieldOfView`): zooming in on a far window brings it back to full, zooming out
+reduces a near one; `representationAt` takes the view's field of view and the reading.
+`semanticDepth`, `focusCards` and `cardMeasureOf` (`CardMeasure.reading`) take the reading in place
+of the reading distance.

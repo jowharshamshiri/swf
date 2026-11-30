@@ -1,6 +1,11 @@
 import type { Browser } from 'playwright';
 import { chromium } from 'playwright';
-import { CARD_PIXELS_PER_UNIT, cardScale, TITLE_BAR_HEIGHT } from '@swf/presentation';
+import {
+  CARD_PIXELS_PER_UNIT,
+  cardScale,
+  DEFAULT_READING,
+  TITLE_BAR_HEIGHT,
+} from '@swf/presentation';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from '../browser-host/serve.mjs';
 
@@ -68,8 +73,9 @@ it('draws each window as a flat card in the room, and moves one dragged by its t
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     });
   // A window 3 units out in a view 120° across, drawn in full: its own size at the cards' pixels
-  // a unit, times the scale for that distance and field of view.
-  const scale = cardScale('full', 3, 120, false, null);
+  // a unit, times the scale for that distance, zoomed from the whole circle, the reading of a host
+  // that gives none.
+  const scale = cardScale('full', 3, 120, false, DEFAULT_READING);
   const unit = CARD_PIXELS_PER_UNIT * scale;
   for (const [id, heading] of [
     ['notes', -25],

@@ -474,9 +474,10 @@ describe('the view’s controls', () => {
     await settle();
     expect(fieldOfView(model)).toBe(FIELD_OF_VIEW.min);
     await nextFrame();
-    // Narrower, the cards spread apart by as much; each keeps its size, which its distance sets.
-    expect(offCentre()).toBeCloseTo((wide.off * 360) / FIELD_OF_VIEW.min, -1);
-    expect(box()?.width).toBeCloseTo(wide.width, 0);
+    // Narrower, as a lens: the cards spread apart and each grows by the same factor.
+    const zoom = 360 / FIELD_OF_VIEW.min;
+    expect(offCentre() / wide.off).toBeCloseTo(zoom, 2);
+    expect((box()?.width ?? 0) / wide.width).toBeCloseTo(zoom, 2);
     driver.act('page.view.fov', 'key', 'ArrowRight');
     await settle();
     expect(fieldOfView(model)).toBe(FIELD_OF_VIEW.min + 1);

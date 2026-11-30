@@ -2,7 +2,13 @@ import type { SceneCommand } from '@swf/core';
 import { createWorkspace } from '@swf/core';
 import { quatFromAxisAngle } from '@swf/math';
 import type { RepresentationPolicy } from '@swf/presentation';
-import { cardScale, COMPACT_CARD, createViewOutput, LABEL_CARD } from '@swf/presentation';
+import {
+  cardScale,
+  COMPACT_CARD,
+  createViewOutput,
+  DEFAULT_READING,
+  LABEL_CARD,
+} from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import { equirectangular, projectorOf } from '../src/index.js';
 import type { Placement } from './fixtures.js';
@@ -28,6 +34,26 @@ const project = (
 };
 
 describe('cards at the windows’ projected centres', () => {
+  it('zooms as a lens does: two cards and the gap between their centres magnified alike as the field of view narrows', () => {
+    const windows: readonly Placement[] = [
+      { id: 'near', heading: -0.2, distance: 4, size: [2, 1] },
+      { id: 'far', heading: 0.25, distance: 9, size: [2, 1] },
+    ];
+    const measure = (horizontal: number) => {
+      const { fragments } = project(windows, { config: { horizontal, vertical: 120 } });
+      const card = (id: string) => fragments.find((f) => f.surfaceId === id)?.card ?? [0, 0, 0, 0];
+      const [nx, , nw] = card('near');
+      const [fx, , fw] = card('far');
+      return { near: nw, far: fw, gap: fx + fw / 2 - (nx + nw / 2) };
+    };
+    const wide = measure(150);
+    const narrow = measure(50);
+    // Narrowed from 150° to 50°: every size and the spacing three times as large.
+    expect(narrow.gap / wide.gap).toBeCloseTo(3, 9);
+    expect(narrow.near / wide.near).toBeCloseTo(3, 9);
+    expect(narrow.far / wide.far).toBeCloseTo(3, 9);
+  });
+
   it('draws a window as a flat, upright card centred where its centre projects, its own size', () => {
     const { fragments } = project([{ id: 'a', heading: 0.5, distance: 5, y: 1, size: [2, 1] }]);
     expect(fragments).toHaveLength(1);
@@ -36,7 +62,7 @@ describe('cards at the windows’ projected centres', () => {
     const x = W / 2 + (0.5 / (2 * Math.PI)) * W;
     const y = H / 2 - (Math.atan2(1, 5) / ((120 * Math.PI) / 180)) * H;
     // Every window shown in full: scaled by its distance along the floor and the field of view.
-    const scale = cardScale('full', 5, 360, false, null);
+    const scale = cardScale('full', 5, 360, false, DEFAULT_READING);
     expect(f?.scale).toBeCloseTo(scale, 12);
     const [cx, cy, cw, ch] = f?.card ?? [];
     expect(cw).toBeCloseTo(2 * 80 * scale, 9);
@@ -153,7 +179,10 @@ describe('cards at the windows’ projected centres', () => {
     );
     expect(asked).toEqual(['near', 'mid', 'far']);
     const of = (id: string) => fragments.find((f) => f.surfaceId === id);
-    expect(of('near')?.card[2]).toBeCloseTo(2 * 80 * cardScale('full', 4, 360, true, null), 9);
+    expect(of('near')?.card[2]).toBeCloseTo(
+      2 * 80 * cardScale('full', 4, 360, true, DEFAULT_READING),
+      9,
+    );
     expect(of('mid')?.card[2]).toBeCloseTo(2 * 80 * 0.9 * COMPACT_CARD.width, 9);
     expect(of('far')?.card[2]).toBeCloseTo(LABEL_CARD.width, 9);
     expect(of('mid')?.representation).toBe('compact');
@@ -175,7 +204,7 @@ describe('cards at the windows’ projected centres', () => {
     );
     expect(fragments.find((f) => f.surfaceId === 'a')?.scale).toBe(2);
     expect(fragments.find((f) => f.surfaceId === 'b')?.scale).toBeCloseTo(
-      cardScale('full', 6, 360, true, null),
+      cardScale('full', 6, 360, true, DEFAULT_READING),
       12,
     );
     const broken: RepresentationPolicy = { ...focus, scaleOf: () => Number.NaN };

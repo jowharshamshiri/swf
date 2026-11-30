@@ -314,6 +314,11 @@ describe('the host page', () => {
     await run(host, 'swf.view.fov', { degrees: FIELD_OF_VIEW.max });
     await settle();
     held('widened');
+    // Back at the width it opened with, where each of its windows is shown in full: zoomed out to
+    // the whole circle, semantic depth shows the farther ones as compact previews.
+    await run(host, 'swf.view.fov', { degrees: OPENING_FIELD_OF_VIEW });
+    await settle();
+    held('opened width');
 
     // Backends: handed to the DOM backend and back to the geometry one.
     await run(host, 'swf.backend.switch', { backend: 'dom' });

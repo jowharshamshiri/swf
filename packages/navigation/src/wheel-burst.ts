@@ -49,7 +49,7 @@ export const WHEEL_REST_MS = 300;
 /**
  * How fast the wheel over the background, or a trackpad's pinch, zooms the field of view: by `e` to
  * this times the pixels turned. A mouse's notch of 120 pixels zooms by about a third (e^0.3, 1.35),
- * so five notches go from the panorama's narrowest to its widest; a trackpad's or a pinch's few
+ * so nine notches go from the panorama's narrowest to its widest; a trackpad's or a pinch's few
  * pixels a step zoom by a few in a hundred, continuously.
  */
 export const ZOOM_PACE = 0.0025;

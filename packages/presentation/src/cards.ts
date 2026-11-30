@@ -6,16 +6,26 @@ import type { Representation } from './representation.js';
  * How windows are drawn: each as a card, a flat, upright rectangle at the window's projected centre,
  * never warped by the projection. A card is the window's own size at
  * {@link CARD_PIXELS_PER_UNIT}, times its scale; its surfaces lie on it where they lie on the
- * window, across and up. How a card's scale follows its distance r along the floor:
- * - where the host gives a reading distance R, a window shown in full is scaled `R / r`, by
- *   perspective alone: exactly its own size at R, larger nearer and smaller farther, continuously,
- *   whatever the view's field of view; a compact preview and a label keep the sizes below;
+ * window, across and up. A card's scale is its size by distance (perspective), times the zoom of the
+ * view's field of view (the lens), both read against the host's reading ({@link CardReading}): the
+ * field of view θref at which cards take their own sizes, and the distance R at which a window in
+ * full is drawn at exactly its own size, if the host gives one.
+ * - The lens: at a field of view θ every card is `θref / θ` of its size at θref, as the places of
+ *   their centres are spread `θref / θ` as far apart, so a change of the field of view magnifies or
+ *   shrinks the whole scene alike, as a lens does. A label alone is the exception: it is the
+ *   annotation that stands for a window too small to show, kept at its own size to stay legible, as
+ *   a map keeps its labels whatever its zoom.
+ * - Perspective, by a window's distance r along the floor: where the host gives a reading distance
+ *   R, a window shown in full is `R / r`, exactly its own size at R, larger nearer and smaller
+ *   farther, continuously; a compact preview and a label keep the sizes below;
  * - otherwise, where the viewport chooses how to represent its windows by distance (semantic
  *   depth), a card keeps nearly one size, and distance changes what it shows: a window shown in
- *   full is scaled `0.91 + (6 − r) × 0.012`, kept within 0.75 to 1.08; a compact preview 0.9, the
- *   size {@link COMPACT_CARD} gives; a label alone 1, as {@link LABEL_CARD};
- * - otherwise every window is shown in full, scaled `7.1 / r × 200 / (fov + 50)` (fov the view's
- *   horizontal angle in degrees), kept within 0.36 to 1.5.
+ *   full is `0.91 + (6 − r) × 0.012`, kept within 0.75 to 1.08; a compact preview 0.9, the size
+ *   {@link COMPACT_CARD} gives; a label alone 1, as {@link LABEL_CARD};
+ * - otherwise every window is shown in full, `7.1 / r × 200 / (θref + 50)`, kept within 0.36 to
+ *   1.5.
+ * The view's own size does not enter: a card keeps its size in pixels however large the view is,
+ * so a window at R is pixel-exact at θref in any view, and a small view stays readable.
  */
 export const CARD_PIXELS_PER_UNIT = 80;
 
@@ -45,38 +55,123 @@ export const LABEL_CARD: Readonly<{
 const NEAREST = 0.01;
 
 /**
+ * A host's reading: where its windows are drawn at their own size. Cards take their own sizes at
+ * the field of view `fieldOfView`, and, under a reading distance, a window shown in full `distance`
+ * units out along the floor is drawn at exactly its own size there. See
+ * {@link CARD_PIXELS_PER_UNIT}.
+ */
+export interface CardReading {
+  /**
+   * The distance along the floor, in world units above zero, at which a window shown in full is
+   * drawn at exactly its own size at the reading field of view; null for the card rules' own sizes.
+   */
+  readonly distance: number | null;
+  /**
+   * The field of view across at which cards take their own sizes, in degrees in (0, 360]: the one
+   * the host opens with, typically. A narrower view magnifies every card, a wider one shrinks it.
+   */
+  readonly fieldOfView: number;
+}
+
+/**
+ * The reading of a host that gives none: the card rules' own sizes, seen at the whole circle, the
+ * panorama's default field of view.
+ */
+export const DEFAULT_READING: CardReading = Object.freeze({ distance: null, fieldOfView: 360 });
+
+/** Why a field of view across is not one, or null when it is: degrees in (0, 360]. */
+function fieldOfViewIssue(degrees: number): string | null {
+  return Number.isFinite(degrees) && degrees > 0 && degrees <= 360
+    ? null
+    : `a number of degrees in (0, 360] (got ${String(degrees)})`;
+}
+
+/**
+ * Why a value is not a {@link CardReading}, naming the field, or null when it is: a distance that
+ * is not null or a finite number above zero, or a field of view that is not degrees in (0, 360].
+ * It never throws.
+ */
+export function cardReadingIssue(reading: CardReading): string | null {
+  const { distance, fieldOfView } = reading;
+  if (distance !== null && !(Number.isFinite(distance) && distance > 0)) {
+    return `distance: a reading distance is null or a finite distance above zero (got ${String(distance)})`;
+  }
+  const issue = fieldOfViewIssue(fieldOfView);
+  return issue === null ? null : `fieldOfView: a reading field of view is ${issue}`;
+}
+
+/** Throws an Error with `issue` when there is one. */
+function refuse(issue: string | null): void {
+  if (issue !== null) {
+    throw new Error(issue);
+  }
+}
+
+/**
+ * The lens's zoom at a view `fieldOfView` degrees across, read at `reading`: `θref / θ`, by which
+ * a card's size and the spacing of the cards' centres are both magnified. Throws an Error for a
+ * field of view or a reading that is not one.
+ */
+export function lensZoom(fieldOfView: number, reading: CardReading): number {
+  refuse(cardReadingIssue(reading));
+  const issue = fieldOfViewIssue(fieldOfView);
+  refuse(issue && `a view's field of view is ${issue}`);
+  return reading.fieldOfView / fieldOfView;
+}
+
+/**
+ * How far a window `floor` units out along the floor looks in a view `fieldOfView` degrees across:
+ * the distance at which, seen at the reading field of view, it would be drawn the size it is drawn
+ * now, `floor × θ / θref`. Semantic depth's bands read it, so zooming in on a far window brings it
+ * back to full and zooming out reduces a near one; at the reading field of view it is the distance
+ * along the floor itself. Throws an Error for a field of view or a reading that is not one, or a
+ * distance that is not finite and zero or more.
+ */
+export function apparentDistance(floor: number, fieldOfView: number, reading: CardReading): number {
+  if (!(Number.isFinite(floor) && floor >= 0)) {
+    throw new Error(`a distance along the floor is finite and zero or more (got ${String(floor)})`);
+  }
+  return floor / lensZoom(fieldOfView, reading);
+}
+
+/**
  * A card's scale for a window `floor` units out along the floor, shown as `representation`, in a
  * view `fieldOfView` degrees across; `semantic` when the viewport represents its windows by
- * distance; `readingDistance` the host's reading distance, null for none. See
- * {@link CARD_PIXELS_PER_UNIT}. Throws when `readingDistance` is not a finite distance above zero.
+ * distance; `reading` the host's reading. Its size by distance at the reading field of view, times
+ * the lens's zoom ({@link lensZoom}), a label alone under semantic depth kept at its own size. See
+ * {@link CARD_PIXELS_PER_UNIT}. Throws an Error naming the field for a reading that is not one, and
+ * for a field of view that is not degrees in (0, 360].
  */
 export function cardScale(
   representation: Representation,
   floor: number,
   fieldOfView: number,
   semantic: boolean,
-  readingDistance: number | null,
+  reading: CardReading,
 ): number {
-  const r = Math.max(NEAREST, floor);
-  if (readingDistance !== null) {
-    if (!(readingDistance > 0 && readingDistance < Infinity)) {
-      throw new Error(`a reading distance is above zero (got ${String(readingDistance)})`);
-    }
-    if (!semantic || representation === 'full') {
-      return readingDistance / r;
-    }
+  const zoom = lensZoom(fieldOfView, reading);
+  if (semantic && representation === 'label') {
+    return 1;
+  }
+  return perspective(representation, Math.max(NEAREST, floor), semantic, reading) * zoom;
+}
+
+/** A card's size by its distance `r` along the floor, at the reading field of view. */
+function perspective(
+  representation: Representation,
+  r: number,
+  semantic: boolean,
+  reading: CardReading,
+): number {
+  if (reading.distance !== null && (!semantic || representation === 'full')) {
+    return reading.distance / r;
   }
   if (!semantic) {
-    return Math.min(1.5, Math.max(0.36, (7.1 / r) * (200 / (fieldOfView + 50))));
+    return Math.min(1.5, Math.max(0.36, (7.1 / r) * (200 / (reading.fieldOfView + 50))));
   }
-  switch (representation) {
-    case 'full':
-      return Math.min(1.08, Math.max(0.75, 0.91 + (6 - r) * 0.012));
-    case 'compact':
-      return 0.9;
-    case 'label':
-      return 1;
-  }
+  return representation === 'compact'
+    ? 0.9
+    : Math.min(1.08, Math.max(0.75, 0.91 + (6 - r) * 0.012));
 }
 
 /** What a window's card is made from. */
@@ -93,8 +188,8 @@ export interface CardInput {
   readonly fieldOfView: number;
   /** The viewport represents its windows by distance (semantic depth). */
   readonly semantic: boolean;
-  /** The host's reading distance, as {@link cardScale} takes it; null for none. */
-  readonly readingDistance: number | null;
+  /** The host's reading, as {@link cardScale} takes it. */
+  readonly reading: CardReading;
   /**
    * The card's scale, when something other than the card rules decides it (a representation
    * policy's `scaleOf`); default the rules' {@link cardScale}.
@@ -121,13 +216,7 @@ export interface WindowCard {
 export function windowCard(input: CardInput): WindowCard {
   const scale =
     input.scale ??
-    cardScale(
-      input.representation,
-      input.floor,
-      input.fieldOfView,
-      input.semantic,
-      input.readingDistance,
-    );
+    cardScale(input.representation, input.floor, input.fieldOfView, input.semantic, input.reading);
   const unit = CARD_PIXELS_PER_UNIT * scale;
   const [w, h] = input.bounds;
   const [across, up] = input.worldScale;

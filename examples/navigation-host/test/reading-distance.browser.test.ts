@@ -3,9 +3,11 @@ import type { Navigation } from '@swf/navigation';
 import {
   CAMERA_ID,
   DEFAULT_FEATURES,
+  FIELD_OF_VIEW,
   VIEWPORT_ID,
   createNavigation,
   createNavigationCommands,
+  fieldOfViewOf,
 } from '@swf/navigation';
 import { KIT_CHROME, navigationWords } from '@swf/navigation-ui';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -55,19 +57,30 @@ function hostPage() {
 }
 
 describe("a host's reading distance", () => {
-  it('is the navigation’s as the host gives it, none when it gives none, and refused naming the option when it is not a distance', async () => {
-    const given = await createNavigation({ ...hostOptions(), readingDistance: 3.8 });
-    expect(given.readingDistance).toBe(3.8);
+  it('is the navigation’s as the host gives it with its reading field of view, where the panorama opens, the whole circle and no distance when it gives none, and refused naming the option when it is not one', async () => {
+    const given = await createNavigation({
+      ...hostOptions(),
+      readingDistance: 3.8,
+      readingFieldOfView: 85,
+    });
+    expect(given.reading).toEqual({ distance: 3.8, fieldOfView: 85 });
+    expect(fieldOfViewOf(given.modes.panorama())).toBe(85);
     await given.dispose();
 
     const none = await createNavigation(hostOptions());
-    expect(none.readingDistance).toBeNull();
+    expect(none.reading).toEqual({ distance: null, fieldOfView: FIELD_OF_VIEW.max });
+    expect(fieldOfViewOf(none.modes.panorama())).toBe(FIELD_OF_VIEW.max);
     await none.dispose();
 
     for (const wrong of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       await expect(createNavigation({ ...hostOptions(), readingDistance: wrong })).rejects.toThrow(
         /^readingDistance: /,
       );
+    }
+    for (const wrong of [FIELD_OF_VIEW.min - 1, FIELD_OF_VIEW.max + 1, Number.NaN]) {
+      await expect(
+        createNavigation({ ...hostOptions(), readingFieldOfView: wrong }),
+      ).rejects.toThrow(/^readingFieldOfView: /);
     }
   });
 

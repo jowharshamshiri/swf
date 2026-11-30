@@ -5,20 +5,23 @@ import type { Mat4, Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import type {
+  CardReading,
   Representation,
   RepresentationContext,
   RepresentationPolicy,
   ViewGeometry,
 } from '@swf/presentation';
-import { cardScale } from '@swf/presentation';
+import { apparentDistance, cardScale } from '@swf/presentation';
 import type { DepthBands } from './features.js';
 import type { FocusOptions } from './focus.js';
 import { focusFrame } from './focus.js';
 
 /**
- * Semantic depth: each window is represented by how far it is from the camera, in bands. Nearer
- * than the full band it shows its content; within the compact band, a compact preview stands for
- * it; beyond, its label alone. The representation is the viewport's choice of presentation: the
+ * Semantic depth: each window is represented by how far it looks from the camera, in bands: its
+ * apparent distance, its distance along the floor as the view's field of view zooms it
+ * (`apparentDistance`), so what a window shows follows its size on the screen. Nearer than the full
+ * band it shows its content; within the compact band, a compact preview stands for it; beyond, its
+ * label alone. Zooming in on a far window brings it back to full; zooming out reduces a near one. The representation is the viewport's choice of presentation: the
  * window's content stays bound, attached and running whatever band it is in, and nothing of the
  * window's record changes. The bands are decided by the Lean model `Swf.AppDepth`
  * (models/Swf/AppDepth.lean), where it is proved that farther never shows more; this module
@@ -27,9 +30,17 @@ import { focusFrame } from './focus.js';
 
 export const SEMANTIC_DEPTH_ID = 'swf.navigation.semantic-depth/1';
 
-/** The representation for a distance from the camera along the floor, by the bands. */
-export function representationAt(distance: number, bands: DepthBands): Representation {
-  const [representation] = answer(bands, [distance], null);
+/**
+ * The representation, by the bands, of a window `floor` units out along the floor in a view
+ * `fieldOfView` degrees across, read at the host's `reading`: by its apparent distance.
+ */
+export function representationAt(
+  floor: number,
+  fieldOfView: number,
+  bands: DepthBands,
+  reading: CardReading,
+): Representation {
+  const [representation] = answer(bands, [apparentDistance(floor, fieldOfView, reading)], null);
   if (representation === undefined) {
     throw new Error('semantic depth answered no representation for one distance');
   }
@@ -57,10 +68,11 @@ export interface SemanticDepthOptions {
   /** How focus shows its window: the card of the focused window, in focus, is scaled to it. */
   readonly focus: FocusOptions;
   /**
-   * The host's reading distance R: a window shown in full is drawn at `R / r` (r its distance along
-   * the floor), exactly its own size at R (`cardScale`); null for the card rules' own scale.
+   * The host's reading (`cardScale`): the field of view at which cards take their own sizes and
+   * the bands read distances along the floor as they are, and the reading distance R at which a
+   * window in full is drawn at exactly its own size, `R / r` at r (null for the card rules' sizes).
    */
-  readonly readingDistance: number | null;
+  readonly reading: CardReading;
 }
 
 /** The window a view in focus shows, or null when the view is not in focus. */
@@ -86,14 +98,15 @@ function focusScale(scene: SceneState, view: ViewGeometry, nodeId: Id, focus: Fo
 /**
  * Focus's representation policy for a view that shows every window in full (semantic depth off):
  * every surface is shown in full, the focused window's card, in focus, scaled to read and in front
- * of every other window, and every other card by the card rules' geometric scale (by its distance
- * and the view's field of view), or at `R / r` under a host's reading distance R (`cardScale`).
+ * of every other window, and every other card by the card rules at the host's reading
+ * (`cardScale`): by its distance, `R / r` under a reading distance R, times the zoom of the view's
+ * field of view.
  */
 export function focusCards(options: {
   readonly focusModeId: string;
   readonly focus: FocusOptions;
-  /** As {@link SemanticDepthOptions.readingDistance}. */
-  readonly readingDistance: number | null;
+  /** As {@link SemanticDepthOptions.reading}. */
+  readonly reading: CardReading;
 }): RepresentationPolicy {
   return Object.freeze({
     id: FOCUS_CARDS_ID,
@@ -111,7 +124,7 @@ export function focusCards(options: {
         distanceOf(world, eyeOf(view)),
         horizontalOf(view),
         false,
-        options.readingDistance,
+        options.reading,
       );
     },
     // The window focus shows stands in front of every other, their title bars included.
@@ -130,7 +143,7 @@ export const FOCUS_CARDS_ID = 'swf.navigation.focus-cards/1';
  * long as that scene and view are.
  */
 export function semanticDepth(options: SemanticDepthOptions): RepresentationPolicy {
-  const { bands, focusModeId, focus, readingDistance } = options;
+  const { bands, focusModeId, focus, reading } = options;
   const frames = new WeakMap<SceneState, WeakMap<ViewGeometry, ReadonlyMap<Id, Representation>>>();
   const frameOf = (scene: SceneState, view: ViewGeometry): ReadonlyMap<Id, Representation> => {
     let byView = frames.get(scene);
@@ -140,7 +153,7 @@ export function semanticDepth(options: SemanticDepthOptions): RepresentationPoli
     }
     let frame = byView.get(view);
     if (frame === undefined) {
-      frame = representationsOf(scene, view, bands, focusModeId);
+      frame = representationsOf(scene, view, bands, focusModeId, reading);
       byView.set(view, frame);
     }
     return frame;
@@ -154,12 +167,9 @@ export function semanticDepth(options: SemanticDepthOptions): RepresentationPoli
       }
       return representation;
     },
-    scaleOf({ scene, view, nodeId }: RepresentationContext, natural: number): number {
+    scaleOf({ scene, view, nodeId }: RepresentationContext): number {
       if (focusedIn(scene, view, focusModeId) === nodeId) {
         return focusScale(scene, view, nodeId, focus);
-      }
-      if (readingDistance === null) {
-        return natural;
       }
       const representation = frameOf(scene, view).get(nodeId);
       const world = worldMatrix(scene.nodes, nodeId);
@@ -171,7 +181,7 @@ export function semanticDepth(options: SemanticDepthOptions): RepresentationPoli
         distanceOf(world, eyeOf(view)),
         horizontalOf(view),
         true,
-        readingDistance,
+        reading,
       );
     },
     // The window focus shows stands in front of every other, their title bars included.
@@ -180,21 +190,23 @@ export function semanticDepth(options: SemanticDepthOptions): RepresentationPoli
   });
 }
 
-/** Every placed node of a scene, by ID, as a view represents it. */
+/** Every placed node of a scene, by ID, as a view represents it: by its apparent distance. */
 function representationsOf(
   scene: SceneState,
   view: ViewGeometry,
   bands: DepthBands,
   focusModeId: string,
+  reading: CardReading,
 ): ReadonlyMap<Id, Representation> {
   const eye = eyeOf(view);
+  const fieldOfView = horizontalOf(view);
   const ids: Id[] = [];
   const distances: number[] = [];
   for (const id of scene.nodes.ids()) {
     const world = worldMatrix(scene.nodes, id);
     if (world !== undefined) {
       ids.push(id);
-      distances.push(distanceOf(world, eye));
+      distances.push(apparentDistance(distanceOf(world, eye), fieldOfView, reading));
     }
   }
   const focusing = scene.viewports.get(view.viewportId)?.mode === focusModeId;

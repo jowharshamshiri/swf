@@ -38,3 +38,7 @@ domain's `poles` and `nonInjective` are always true, since some pitch brings a p
 `projectDirection` shows a pole whenever the image's rows reach that pole's band, where every point
 unprojects to the pole, so a point of such a row comes back to itself; before, a view whose top or
 bottom row lay within the band but a hair short of the pole showed no image of it.
+
+The projector draws a card at the card rules' scale read at `DEFAULT_READING` where the viewport has
+no representation policy, so a narrower view magnifies its cards as it spreads their places, as a
+lens does (ADR 0022); a policy's scale carries a host's own reading.

@@ -1,7 +1,7 @@
 import { worldMatrix } from '@swf/core';
 import type { RoomPlace } from '@swf/interaction';
 import { ROOM_LIMITS } from '@swf/interaction';
-import { CARD_PIXELS_PER_UNIT, cardScale } from '@swf/presentation';
+import { CARD_PIXELS_PER_UNIT, cardScale, DEFAULT_READING } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import type { SnapBox, SnapSettings } from '@swf/navigation';
 import {
@@ -239,9 +239,14 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
   const headingOf = (centre: readonly number[]) => Math.atan2(centre[0] ?? 0, -(centre[2] ?? 0));
   /** Half the angle a window's card spans across, as the panorama draws it at 3 out. */
   const halfOf = (w: ReturnType<typeof scene>) => {
-    const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth, null);
+    const measure = cardMeasureOf(
+      w.ws.getState(),
+      VIEWPORT,
+      DEFAULT_FEATURES.depth,
+      DEFAULT_READING,
+    );
     // A 1-unit card shown in full: its scale times 80 pixels, of the view's width for 360°.
-    const scale = cardScale('full', 3, measure.horizontal, true, null);
+    const scale = cardScale('full', 3, measure.horizontal, true, DEFAULT_READING);
     return ((CARD_PIXELS_PER_UNIT * scale) / measure.width) * Math.PI;
   };
   /** Moves b's centre (pressed with the takeover modifier) to a heading, in degrees. */
@@ -307,9 +312,12 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
     const w = policyWorld(
       [note('a', { heading: 0, reach: 3 }), note('b', { heading: 40, reach: 3 })],
       undefined,
-      { readingDistance: 3 },
+      { reading: { distance: 3, fieldOfView: 360 } },
     );
-    const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth, 3);
+    const measure = cardMeasureOf(w.ws.getState(), VIEWPORT, DEFAULT_FEATURES.depth, {
+      distance: 3,
+      fieldOfView: 360,
+    });
     // 3 out, at the reading distance: a 1-unit card is drawn at exactly its own 80 pixels.
     expect(cardOf(w, 'a')[2]).toBeCloseTo(CARD_PIXELS_PER_UNIT, 9);
     const half = (CARD_PIXELS_PER_UNIT / measure.width) * Math.PI;

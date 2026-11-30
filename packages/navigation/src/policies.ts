@@ -11,7 +11,7 @@ import type {
 import type { CommandOutcome, InputAdapter, InteractionRouter, KeyBinding } from '@swf/interaction';
 import { placementOf, turnedAbout } from '@swf/interaction';
 import { models } from '@swf/models';
-import type { PresentedViewport, Representation } from '@swf/presentation';
+import type { CardReading, PresentedViewport, Representation } from '@swf/presentation';
 import type { Modes, ViewMode } from './modes.js';
 import { FIELD_OF_VIEW, fieldOfViewOf } from './modes.js';
 import { viewGeometryOf } from '@swf/presentation';
@@ -182,10 +182,12 @@ export interface PolicyOptions {
   /** How focus shows its window: its card is scaled to it, in focus. */
   readonly focusOptions: FocusOptions;
   /**
-   * The distance along the floor at which a window shown in full is drawn at exactly its own size,
-   * or null for the card rules' own scale (see `NavigationOptions.readingDistance`).
+   * The host's reading: the field of view at which cards take their own sizes, and the distance
+   * along the floor at which a window shown in full is drawn at exactly its own size, or null for
+   * the card rules' own sizes (see `NavigationOptions.readingDistance` and
+   * `NavigationOptions.readingFieldOfView`).
    */
-  readonly readingDistance: number | null;
+  readonly reading: CardReading;
   /** The map mode, registered while the map is on. */
   readonly mapMode: ViewMode;
   /** The mode a viewport goes back to when the mode it shows is turned off. */
@@ -205,7 +207,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   const { workspace, router, projections, viewportId, modes } = options;
   const focusModeId = options.focusMode.id;
   const focusOptions = options.focusOptions;
-  const readingDistance = options.readingDistance;
+  const reading = options.reading;
   /** Each registered mode feature's unregistration. */
   const registered = new Map<string, () => void>();
   /** Registers a feature's mode, or leaves it (for the view it came from) and unregisters it. */
@@ -290,7 +292,7 @@ export function createPolicies(options: PolicyOptions): Policies {
               workspace.getState(),
               viewportId,
               features.enabled.depth ? features.depth : null,
-              readingDistance,
+              reading,
             ),
           report: ({ gestureId, snap }) => {
             if (gesture?.gestureId === gestureId) {
@@ -314,9 +316,9 @@ export function createPolicies(options: PolicyOptions): Policies {
               bands: features.depth,
               focusModeId,
               focus: focusOptions,
-              readingDistance,
+              reading,
             })
-          : focusCards({ focusModeId, focus: focusOptions, readingDistance }),
+          : focusCards({ focusModeId, focus: focusOptions, reading }),
       );
     }
     if (!on.cursor) {
@@ -565,9 +567,9 @@ export function createPolicies(options: PolicyOptions): Policies {
               bands: features.depth,
               focusModeId,
               focus: focusOptions,
-              readingDistance,
+              reading,
             })
-          : focusCards({ focusModeId, focus: focusOptions, readingDistance }),
+          : focusCards({ focusModeId, focus: focusOptions, reading }),
       );
       return () => {
         cursor?.dispose();

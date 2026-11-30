@@ -1,7 +1,7 @@
 import type { JsonValue, Workspace } from '@swf/core';
 import { createOperationTrace } from '@swf/diagnostics';
 import { createMemoryStore, spaceKey } from '@swf/persistence';
-import { viewGeometryOf } from '@swf/presentation';
+import { DEFAULT_READING, viewGeometryOf } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import type { PresetId } from '../src/presets.js';
 import { planPreset, presetCommands } from '../src/presets.js';
@@ -16,6 +16,7 @@ import {
   PANORAMA,
   detachSurface,
   distanceFrom,
+  fieldOfViewOf,
   focusContext,
   mergeWindow,
   moveSurface,
@@ -243,7 +244,12 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
     const tiers: Record<string, string> = {};
     for (const node of state.nodes.values()) {
       if (node.kind === 'window') {
-        tiers[node.id] = representationAt(distanceFrom(state, node.id, view), bands);
+        tiers[node.id] = representationAt(
+          distanceFrom(state, node.id, view),
+          fieldOfViewOf(state.viewports.get(VIEWPORT)?.projection ?? PANORAMA.projection),
+          bands,
+          DEFAULT_READING,
+        );
       }
     }
     const counts = Object.values(tiers).reduce<Record<string, number>>(

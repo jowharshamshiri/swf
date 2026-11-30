@@ -396,7 +396,7 @@ window's title bar, its frame or a picture of its content it moves the window ne
 sideways turns the view, and an upright scroll, or any with Ctrl (a trackpad's pinch included), is
 the host's: the navigation zooms the panorama's field of view by it, as map and 3D viewers zoom by
 the wheel, narrower as the wheel turns up and wider as it turns down (by e^0.0025 a pixel, a third
-a mouse's notch, within 85° to 360°), and the router leaves it to the browser for a host that does
+a mouse's notch, within 24° to 360°), and the router leaves it to the browser for a host that does
 not. No wheel looks up or down: a drag up or down the background, Alt with Up and Down, the pitch
 slider and `swf.view.pitch` do. In workspace navigation a
 scroll sideways turns the workspace round the camera instead, in bursts of one change each. Pressed pointers enter a gesture arena per target;
@@ -613,17 +613,33 @@ same, its old pair released, and the failure is kept in `presenter.getDiagnostic
 
 Every view draws each window as a card: a flat, upright rectangle centred where its projection
 places the window's centre, the window's own size at `CARD_PIXELS_PER_UNIT` (80 CSS pixels a world
-unit) times a scale (`cardScale`). Where the viewport represents windows by distance, a card keeps
-nearly one size and distance changes what it shows (in full `0.91 + (6 − r) × 0.012` within 0.75 to
-1.08, r its distance along the floor; a compact preview 0.9 of 138/176 by 61/126 of the card; a
-label alone 112 by 31 pixels); otherwise every window is in full at `7.1 / r × 200 / (fov + 50)`
-within 0.36 to 1.5. A card's size does not follow the view's size, so a window stays readable in a
-small view ([ADR 0015](docs/adr/0015-one-room-with-windows-drawn-as-flat-cards.md)). A host that
-gives the navigation a reading distance R (`readingDistance`) has every window in full drawn at
-`R / r` instead, by perspective alone: its live content at exactly its own size at R, larger
-nearer and smaller farther, continuously, at any field of view; a compact preview and a label keep
-their sizes ([ADR 0017](docs/adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md),
-[ADR 0020](docs/adr/0020-windows-in-full-drawn-by-perspective.md)). Each live
+unit) times a scale (`cardScale`). A card's scale is its size by distance times the zoom of the
+field of view, both read at the host's reading (`CardReading`): the field of view θref the host
+reads at (`readingFieldOfView`, where the panorama opens; the whole circle by default) and, if it
+gives one, its reading distance R (`readingDistance`).
+
+- **The field of view is a lens.** At a field of view θ every card is `θref / θ` of its size at
+  θref, as the places of their centres spread `θref / θ` as far apart across, and down (the
+  panorama's span down is `130° × θ / θref`, up to 176.47°): narrowing the view magnifies the whole
+  scene, sizes and spacing alike, and widening it shrinks the scene alike. A label alone keeps its
+  own size, to stay legible.
+- **Distance is perspective.** Under a reading distance R a window in full r units out along the
+  floor is `R / r` of its size at θref, exactly its own size at R, larger nearer and smaller
+  farther, continuously. Without one, where the viewport represents windows by distance, a card
+  keeps nearly one size and distance changes what it shows (in full `0.91 + (6 − r) × 0.012` within
+  0.75 to 1.08; a compact preview 0.9 of 138/176 by 61/126 of the card; a label alone 112 by 31
+  pixels); otherwise every window is in full at `7.1 / r × 200 / (θref + 50)` within 0.36 to 1.5.
+  The wheel over a window's title bar moves it nearer or farther, and the two compose: its size on
+  the screen is its size by distance times the zoom.
+- **What a window shows follows its size on the screen.** Semantic depth's bands read a window's
+  apparent distance, `r × θ / θref`, so zooming in on a far window brings it back to full and
+  zooming out reduces a near one.
+
+A card's size does not follow the view's size, so a window at R is pixel-exact at θref in any view
+and stays readable in a small one
+([ADR 0015](docs/adr/0015-one-room-with-windows-drawn-as-flat-cards.md),
+[ADR 0020](docs/adr/0020-windows-in-full-drawn-by-perspective.md),
+[ADR 0022](docs/adr/0022-the-field-of-view-zooms-as-a-lens.md)). Each live
 surface gets a slot of its own in each view, laid out at its size on the card before the card's
 scale and placed by a translation and that scale, inside a clip box at its place on the card;
 the view and every clip box clip what lies past them and are never scrolled, so the page bringing
@@ -1232,8 +1248,8 @@ ID or surface association, and the panorama stays presented in the same element 
 content is attached or detached by a switch.
 
 - **Panorama**: the whole 360° around the camera, or as much of it as the field of view shows.
-  The field of view (85° to 360°, set above the panorama) zooms it, its vertical angle keeping the
-  panorama's proportion; the map and the overview show the panorama at the same field of view, and
+  The field of view (24° to 360°, set above the panorama) zooms it as a lens does, the windows'
+  sizes and their spacing across and down alike; the map and the overview show the panorama at the same field of view, and
   focus, which frames its window with a projection of its own, puts it back when it closes. Under
   the windows the panorama shades what lies behind the camera and names it, and while it shows the
   whole circle it marks both edges as the seam, where they meet: a window carried past one edge

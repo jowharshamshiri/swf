@@ -270,13 +270,20 @@ navigation.workspace.transaction(myOpeningCommands);
 const commands = createNavigationCommands(() => navigation); // every swf.* command
 ```
 
+A host gives the field of view it reads at (`readingFieldOfView`, in degrees within
+`FIELD_OF_VIEW`): the panorama opens there, and there every card takes its own size. The field of
+view is a lens: narrower, every window and the spacing between them are magnified by the same
+factor, `readingFieldOfView / θ`; wider, both shrink alike. A host that gives none reads at the
+whole circle.
+
 A host whose windows hold live content read and worked in where they stand (editors, terminals,
-forms) gives a reading distance: the distance along the floor, in world units, at which a window
-shown in full is drawn at exactly its own size, its content's CSS pixels the screen's. Give the
-distance it opens windows at; a window in full r units out is then drawn at `R / r` of its size,
-smaller and smaller as it moves away and larger as it comes near, and focus frames its window as
-without it ([ADR 0017](../adr/0017-a-hosts-reading-distance-draws-windows-at-their-own-size.md),
-[ADR 0020](../adr/0020-windows-in-full-drawn-by-perspective.md)).
+forms) gives a reading distance too: the distance along the floor, in world units, at which a
+window shown in full is drawn at exactly its own size at the reading field of view, its content's
+CSS pixels the screen's. Give the distance it opens windows at; a window in full r units out is then
+drawn at `R / r` of its size there, smaller and smaller as it moves away and larger as it comes
+near, times the zoom of the field of view, and focus frames its window as without it
+([ADR 0020](../adr/0020-windows-in-full-drawn-by-perspective.md),
+[ADR 0022](../adr/0022-the-field-of-view-zooms-as-a-lens.md)).
 
 A host gives its own settings of the capabilities as a change to `DEFAULT_FEATURES`: navigation
 starts with them, and putting the capabilities back (`swf.feature.reset`) returns to them, not to
@@ -287,6 +294,7 @@ off there; one a capability does not suit turns it off.
 const navigation = await createNavigation({
   ...options,
   readingDistance: 3.8,
+  readingFieldOfView: 85,
   features: { enabled: { depth: false } },
 });
 ```

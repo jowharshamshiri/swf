@@ -39,6 +39,7 @@ import type {
 import { createInteractionRouter, DEFAULT_KEYBOARD_STEPS } from '@swf/interaction';
 import type {
   BackendChoice,
+  CardReading,
   PresentationRegistry,
   PresentedViewport,
   Presenter,
@@ -87,6 +88,7 @@ import {
   ModeRefusal,
   OVERVIEW,
   PANORAMA,
+  panoramaAt,
   PITCH,
 } from './modes.js';
 import { revealLook } from './reveal.js';
@@ -429,13 +431,22 @@ export interface NavigationOptions {
   readonly window?: Window;
   /**
    * The distance R along the floor, in world units, at which a window shown in full is drawn at
-   * exactly its own size, its content's CSS pixels the screen's: a window in full r units out is
-   * drawn at `R / r` of its size, larger nearer and smaller farther, continuously, and focus still
-   * frames its window as it does. For a host whose windows hold live content read and worked in
-   * where they stand. Default: the card rules' own scale (`cardScale`), which draws a window in full
-   * at a little less than its own size at the usual distances.
+   * exactly its own size at the reading field of view, its content's CSS pixels the screen's: a
+   * window in full r units out is drawn at `R / r` of its size there, larger nearer and smaller
+   * farther, continuously, and focus still frames its window as it does. For a host whose windows
+   * hold live content read and worked in where they stand. Default: the card rules' own scale
+   * (`cardScale`), which draws a window in full at a little less than its own size at the usual
+   * distances.
    */
   readonly readingDistance?: number;
+  /**
+   * The field of view across, in degrees within {@link FIELD_OF_VIEW}, that the panorama opens at
+   * and at which cards take their own sizes: a window in full at the reading distance is drawn at
+   * exactly its own size there. A change of the field of view zooms the whole scene from the camera
+   * as a lens does: at θ every card is `readingFieldOfView / θ` of its size here, the spacing of
+   * their places across and down alike. Default: the whole circle, `FIELD_OF_VIEW.max`.
+   */
+  readonly readingFieldOfView?: number;
   /**
    * The host's own settings of the capabilities, as a change to the defaults ({@link
    * DEFAULT_FEATURES}): navigation starts with them, and putting the capabilities back
@@ -481,8 +492,11 @@ export interface Navigation {
   readonly transitions: ViewTransitions;
   /** What the host said of its windows. */
   readonly windows: WindowTraits;
-  /** The host's reading distance ({@link NavigationOptions.readingDistance}), or null for none. */
-  readonly readingDistance: number | null;
+  /**
+   * The host's reading: its reading distance ({@link NavigationOptions.readingDistance}), null for
+   * none, and its reading field of view ({@link NavigationOptions.readingFieldOfView}).
+   */
+  readonly reading: CardReading;
   /** Where navigation stands now. */
   status(): NavigationStatus;
   /** Calls `listener` whenever the status changes; returns what stops it. */
@@ -634,6 +648,20 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       `readingDistance: a distance along the floor above zero, in world units (got ${String(readingDistance)})`,
     );
   }
+  const readingFieldOfView = options.readingFieldOfView ?? FIELD_OF_VIEW.max;
+  if (!(
+    Number.isFinite(readingFieldOfView) &&
+    readingFieldOfView >= FIELD_OF_VIEW.min &&
+    readingFieldOfView <= FIELD_OF_VIEW.max
+  )) {
+    throw new Error(
+      `readingFieldOfView: a field of view from ${String(FIELD_OF_VIEW.min)}° to ${String(FIELD_OF_VIEW.max)}° (got ${String(readingFieldOfView)})`,
+    );
+  }
+  const reading: CardReading = Object.freeze({
+    distance: readingDistance,
+    fieldOfView: readingFieldOfView,
+  });
   const features = hostFeatures(options.features);
   if (!/^(?:host\.|ext\.[^.]+\.)./.test(windows.partOfKey)) {
     throw new Error(
@@ -674,7 +702,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         id: VIEWPORT_ID,
         cameraId: CAMERA_ID,
         mode: PANORAMA.id,
-        projection: PANORAMA.projection,
+        projection: panoramaAt(readingFieldOfView, readingFieldOfView),
         size: sizeOf(box.width, box.height),
       },
     },
@@ -809,7 +837,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   });
   /** The pose the inspector's controls show and have not committed yet, by window. */
   let posePreview: { readonly nodeId: Id; readonly previewId: string } | null = null;
-  const modes = createModes(workspace, VIEWPORT_ID);
+  const modes = createModes(workspace, VIEWPORT_ID, readingFieldOfView);
   modes.register(PANORAMA);
   // Focus and the map are capabilities: the policies register them while they are on, after the
   // panorama and before the overview, which is where a mode switcher lists them.
@@ -821,7 +849,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     modes,
     focusMode: createFocusMode(FOCUS),
     focusOptions: FOCUS,
-    readingDistance,
+    reading,
     mapMode: MAP,
     homeModeId: PANORAMA.id,
     features,
@@ -1117,7 +1145,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     policies,
     transitions,
     windows,
-    readingDistance,
+    reading,
     status,
     subscribe(listener) {
       listeners.add(listener);

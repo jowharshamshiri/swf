@@ -1,4 +1,6 @@
-import type { RenderedFrame, RepresentationPolicy } from '@swf/presentation';
+import { worldMatrix } from '@swf/core';
+import type { RenderedFrame, Representation, RepresentationPolicy } from '@swf/presentation';
+import { cardScale, representationFor } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import {
   GeometryRenderer,
@@ -152,6 +154,33 @@ async function fontSettings<T>(run: () => Promise<T>): Promise<{ settings: numbe
   }
 }
 
+/**
+ * A host reading at its view's own field of view, `horizontal` degrees across: each window as
+ * `shown` represents it (every one in full without it), its card at the card rules' size there,
+ * by its distance along the floor, so a narrow view draws its cards at their own sizes.
+ */
+function readingAtView(horizontal: number, shown?: RepresentationPolicy): RepresentationPolicy {
+  const semantic = shown !== undefined;
+  return {
+    id: shown?.id ?? 'test.reading/1',
+    representationOf: (context): Representation =>
+      shown === undefined ? 'full' : representationFor(shown, context),
+    scaleOf: (context) => {
+      const { scene: state, view, nodeId } = context;
+      const world = worldMatrix(state.nodes, nodeId);
+      if (world === undefined) {
+        throw new Error(`no window "${nodeId}"`);
+      }
+      const floor = Math.hypot(world[12] - view.camera[12], world[14] - view.camera[14]);
+      const representation = shown === undefined ? 'full' : representationFor(shown, context);
+      return cardScale(representation, floor, horizontal, semantic, {
+        distance: null,
+        fieldOfView: horizontal,
+      });
+    },
+  };
+}
+
 async function rendered(
   placed: readonly Placed[],
   horizontal: number,
@@ -166,7 +195,7 @@ async function rendered(
     { id: renderer.id, capabilities: renderer.capabilities() },
     { id: LAYER_COMPOSITOR_ID, capabilities: LAYER_COMPOSITOR_CAPABILITIES },
     false,
-    representation,
+    readingAtView(horizontal, representation),
   );
   const session = await renderer.prepare(frame.scene, frame.view);
   return session.render(frame);

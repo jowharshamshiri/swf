@@ -104,7 +104,9 @@ export {
   PITCH,
   createModes,
   fieldOfViewOf,
+  panoramaAt,
   panoramaProjection,
+  panoramaVertical,
 } from './modes.js';
 export type {
   BackendId,

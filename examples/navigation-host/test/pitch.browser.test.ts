@@ -416,11 +416,11 @@ describe('looking up and down (Chromium)', () => {
     expect(fov()).toBeCloseTo(200, 6);
     expect(pitch(m.host)).toBeCloseTo(20, 9);
     // Turned on, it stops at the narrowest and the widest.
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       await notch(-120);
     }
     expect(fov()).toBe(FIELD_OF_VIEW.min);
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       await notch(120);
     }
     expect(fov()).toBe(FIELD_OF_VIEW.max);

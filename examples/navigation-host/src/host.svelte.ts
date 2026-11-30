@@ -11,7 +11,7 @@ import { createHostViews, openingCommands } from './content.js';
 import type { HostMessageId } from './messages.js';
 import { hostMessages } from './messages.js';
 
-/** The field of view the host opens with, in degrees. */
+/** The field of view the host opens with, in degrees: its reading field of view. */
 export const OPENING_FIELD_OF_VIEW = 160;
 
 /** The navigation controls the host shows, each on or off on its own. */
@@ -93,18 +93,14 @@ export class Host {
         backend: this.#backend,
         chrome: KIT_CHROME,
         words: navigationWords(this.messages),
+        // The host opens on the views round the reader, wide enough to read, where its cards take
+        // their own sizes: the whole circle is a turn of the view's width away.
+        readingFieldOfView: OPENING_FIELD_OF_VIEW,
       });
       const opened = navigation.workspace.transaction(openingCommands(), { source: 'system' });
       if (opened.status !== 'committed') {
         await navigation.dispose();
         throw new Error(`the host's views could not be opened: ${JSON.stringify(opened)}`);
-      }
-      // The host opens on the views round the reader, wide enough to read: the whole circle is
-      // a turn of the view's width away.
-      const widened = navigation.modes.fieldOfView(OPENING_FIELD_OF_VIEW);
-      if (widened.status !== 'committed') {
-        await navigation.dispose();
-        throw new Error(`the host's view could not be set: ${JSON.stringify(widened)}`);
       }
       this.#navigation = navigation;
       this.model.attach(

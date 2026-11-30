@@ -3,6 +3,7 @@ import { createWorkspace } from '@swf/core';
 import {
   CARD_PIXELS_PER_UNIT,
   createPresentationRegistry,
+  DEFAULT_READING,
   TITLE_BAR_HEIGHT,
   viewGeometryOf,
 } from '@swf/presentation';
@@ -18,6 +19,7 @@ import type { FocusOptions } from '@swf/navigation';
 import {
   CAMERA_ID,
   DEFAULT_FEATURES,
+  FIELD_OF_VIEW,
   FOCUS_ID,
   MAP,
   ModeRefusal,
@@ -54,7 +56,7 @@ function scene(preset: 'sparse' | 'seam' = 'sparse') {
     ...presetCommands(planPreset(preset, 1)),
   ]);
   expect(result.status).toBe('committed');
-  const modes = createModes(ws, 'v');
+  const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
   modes.register(PANORAMA);
   modes.register(createFocusMode(OPTIONS));
   modes.register(MAP);
@@ -129,7 +131,7 @@ function drawnFragment(ws: Workspace, id: string) {
     bands: DEFAULT_FEATURES.depth,
     focusModeId: FOCUS_ID,
     focus: OPTIONS,
-    readingDistance: null,
+    reading: DEFAULT_READING,
   });
   const fragment = projectorOf(equirectangular)
     .project(state, viewGeometryOf(state, 'v'), (s) => ws.surfaceGeometry(s), policy)

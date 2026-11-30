@@ -99,11 +99,16 @@ describe('several viewports over one scene (FR-060, FR-069, FR-072, AC-002)', ()
     expect(wide.fragmentsOf('ahead')).toHaveLength(1);
     expect(wide.fragmentsOf('right')).toHaveLength(1);
     expect(wide.fragmentsOf('behind')).toHaveLength(2);
-    // The narrow view looks right with 90°: only the surface on the right, centred.
-    expect(narrow.fragments.map((f) => f.surfaceId)).toEqual(['right']);
-    const [f] = narrow.fragments;
-    expect((f?.bounds[0] ?? 0) + (f?.bounds[2] ?? 0) / 2).toBeCloseTo(150, 9);
+    // The narrow view looks right with 90°: the surface on the right centred, the others' centres
+    // out of it, their cards, zoomed four times, reaching in from its edges.
+    const centre = (f: (typeof narrow.fragments)[number]) => f.bounds[0] + f.bounds[2] / 2;
+    const [f] = narrow.fragmentsOf('right');
+    expect(narrow.fragmentsOf('right')).toHaveLength(1);
+    expect(f === undefined ? null : centre(f)).toBeCloseTo(150, 9);
     expect(f?.viewportId).toBe('narrow');
+    for (const other of narrow.fragments.filter((g) => g.surfaceId !== 'right')) {
+      expect(centre(other) < 0 || centre(other) > 300).toBe(true);
+    }
   });
 
   it('never change the layout or the bindings when cameras, projections or sizes change', async () => {
