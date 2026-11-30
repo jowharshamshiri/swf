@@ -265,14 +265,15 @@ class Equirectangular implements Projection {
     const top = this.#top(frame);
     const bottom = this.#bottom(frame);
     if (singular) {
-      // A pole is a whole row, when the image shows it; its centre stands for it.
-      const pole = latitude > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const shown = pole <= top + EPS && pole >= bottom - EPS;
-      return {
-        images: shown ? [[view.width / 2, this.#y(pole, frame, view)]] : [],
-        singular: true,
-        behind,
-      };
+      // A pole is a whole row, its centre standing for it. The image shows it when its rows reach
+      // the pole's band, where every point unprojects to the pole; its row is kept on the image.
+      const north = latitude > 0;
+      const pole = north ? Math.PI / 2 : -Math.PI / 2;
+      const shown = north
+        ? top >= pole - EQUIRECTANGULAR_POLE_BAND && bottom <= pole
+        : bottom <= pole + EQUIRECTANGULAR_POLE_BAND && top >= pole;
+      const y = Math.min(view.height, Math.max(0, this.#y(pole, frame, view)));
+      return { images: shown ? [[view.width / 2, y]] : [], singular: true, behind };
     }
     if (latitude > top + EPS || latitude < bottom - EPS) {
       return { images: [], singular: false, behind };

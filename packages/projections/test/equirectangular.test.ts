@@ -162,6 +162,16 @@ describe('equirectangular mapping (QA-002)', () => {
       0.2,
       { horizontal: 360, vertical: 120 },
     ];
+    // The top row of a view 180° down looking a hair below level lies within the north pole's band:
+    // the point is the pole, and the image, reaching that band, shows the pole there.
+    const topInPoleBand: [Look, number, number, number, number, EquirectangularConfig] = [
+      { heading: 0, pitch: -1.0001999228848037e-12 },
+      1,
+      1,
+      0,
+      0,
+      { horizontal: 120, vertical: 180 },
+    ];
     fc.assert(
       fc.property(
         look,
@@ -217,7 +227,7 @@ describe('equirectangular mapping (QA-002)', () => {
           return projected.images.some(([px, py]) => Math.hypot(px - x, py - y) <= tolerance);
         },
       ),
-      { numRuns: 500, examples: [nearPole, onSeamNearPole, pastPole] },
+      { numRuns: 500, examples: [nearPole, onSeamNearPole, pastPole, topInPoleBand] },
     );
   });
 

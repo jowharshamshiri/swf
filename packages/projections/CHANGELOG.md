@@ -34,3 +34,7 @@ looks up, a row of latitude for each. Rows past straight up or down unproject to
 turned about its line of sight (rolled) is refused with a RangeError saying by how much. The
 domain's `poles` and `nonInjective` are always true, since some pitch brings a pole into any image.
 `headingPitchOf` reads the pitch exactly to rounding near straight up and down.
+
+`projectDirection` shows a pole whenever the image's rows reach that pole's band, where every point
+unprojects to the pole, so a point of such a row comes back to itself; before, a view whose top or
+bottom row lay within the band but a hair short of the pole showed no image of it.
