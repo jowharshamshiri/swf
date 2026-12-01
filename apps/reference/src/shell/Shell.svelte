@@ -18,7 +18,9 @@
   } from '@wsb/uikit/components';
   import {
     Inspector,
+    chooseInModeSwitcher,
     ModeSwitcher,
+    modeSwitcherEntry,
     NavigationCentre,
     navigationKey,
     Panorama,
@@ -28,7 +30,7 @@
   import { DEFAULT_CONFIG } from '../config.js';
   import { FOCUS_ID } from '@swf/navigation';
   import { handleOf } from '@wsb/uikit/handles';
-  import { Application } from '@wsb/uikit/surfaces/application';
+  import { Application, type CentreAction } from '@wsb/uikit/surfaces/application';
   import type { MessageId } from '../messages.js';
   import { PRESETS } from '../presets.js';
   import type { Component } from 'svelte';
@@ -72,6 +74,36 @@
   let panelOpen = $state(true);
   let panelHeight = $state(190);
   let paletteOpen = $state(false);
+
+  function undo(): void {
+    void model.run('swf.history.undo', {});
+  }
+  function redo(): void {
+    void model.run('swf.history.redo', {});
+  }
+  function openPalette(): void {
+    paletteOpen = true;
+  }
+  function togglePanel(): void {
+    panelOpen = !panelOpen;
+  }
+
+  /**
+   * The editor's actions, in the head's order. Too narrow a head folds the panel's toggle first,
+   * then the command list, redo and undo, and the view's switcher last (the kit's `CentreAction`).
+   */
+  const editorActions = $derived.by((): CentreAction[] => {
+    const switcher = modeSwitcherEntry(model, 'mode');
+    return [
+      ...(switcher === null
+        ? []
+        : [{ value: 'mode', view: modeSwitcher, fold: 4, entry: switcher, onselect: (value: string) => chooseInModeSwitcher(model, value) }]),
+      { value: 'undo', view: undoButton, fold: 3, entry: { value: 'undo', label: t('command.history.undo'), icon: 'undo', shortcut: 'Ctrl+Z', disabled: !model.history.undo }, onselect: undo },
+      { value: 'redo', view: redoButton, fold: 2, entry: { value: 'redo', label: t('command.history.redo'), icon: 'redo', shortcut: 'Ctrl+Shift+Z', disabled: !model.history.redo }, onselect: redo },
+      { value: 'commands', view: commandsButton, fold: 1, entry: { value: 'commands', label: t('palette.open'), icon: 'search', shortcut: 'F1', disabled: model.app === null }, onselect: openPalette },
+      { value: 'toggle-panel', view: panelButton, fold: 0, entry: { value: 'toggle-panel', label: t('panel.toggle'), icon: 'panel-bottom', checked: panelOpen }, onselect: togglePanel },
+    ];
+  });
 
   /**
    * The application's keys, wherever the keyboard is but in a field or a window's own content,
@@ -334,47 +366,51 @@
   </Stack>
 {/snippet}
 
-{#snippet editorActions()}
+{#snippet modeSwitcher()}
   <ModeSwitcher {model} />
+{/snippet}
+
+{#snippet undoButton()}
   <IconButton
     handle={handleOf`editor.actions.undo`}
     icon="undo"
     label={t('command.history.undo')}
     size="small"
     disabled={!model.history.undo}
-    onpress={() => {
-      void model.run('swf.history.undo', {});
-    }}
+    onpress={undo}
   />
+{/snippet}
+
+{#snippet redoButton()}
   <IconButton
     handle={handleOf`editor.actions.redo`}
     icon="redo"
     label={t('command.history.redo')}
     size="small"
     disabled={!model.history.redo}
-    onpress={() => {
-      void model.run('swf.history.redo', {});
-    }}
+    onpress={redo}
   />
+{/snippet}
+
+{#snippet commandsButton()}
   <IconButton
     handle={handleOf`editor.actions.commands`}
     icon="search"
     label={t('palette.open')}
     size="small"
     disabled={model.app === null}
-    onpress={() => {
-      paletteOpen = true;
-    }}
+    onpress={openPalette}
   />
+{/snippet}
+
+{#snippet panelButton()}
   <IconButton
     handle={handleOf`editor.actions.toggle-panel`}
     icon="panel-bottom"
     label={t('panel.toggle')}
     size="small"
     pressed={panelOpen}
-    onpress={() => {
-      panelOpen = !panelOpen;
-    }}
+    onpress={togglePanel}
   />
 {/snippet}
 

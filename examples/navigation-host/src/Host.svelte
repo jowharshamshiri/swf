@@ -6,13 +6,15 @@
   // here or not as the Components view says; the view controls can be the host's own.
   import { Announcer, announce, Checkbox, IconButton, Notice, Panel, Section, Segmented, Stack, StatusItem, Tabs, Text } from '@wsb/uikit/components';
   import { handleOf } from '@wsb/uikit/handles';
-  import { Application } from '@wsb/uikit/surfaces/application';
+  import { Application, type CentreAction } from '@wsb/uikit/surfaces/application';
   import { untrack } from 'svelte';
   import type { BackendId } from '@swf/navigation';
   import {
     ExperimentPanel,
     Inspector,
+    chooseInModeSwitcher,
     ModeSwitcher,
+    modeSwitcherEntry,
     NavigationCentre,
     navigationKey,
     Panorama,
@@ -28,6 +30,28 @@
   let { host }: Props = $props();
   const model = $derived(host.model);
   const t = $derived(host.t);
+
+  function undo(): void {
+    void model.runNavigation('swf.history.undo', {});
+  }
+  function redo(): void {
+    void model.runNavigation('swf.history.redo', {});
+  }
+
+  /**
+   * The centre's actions, in the head's order: the view's switcher where the host shows it, undo and
+   * redo. Too narrow a head folds redo first, then undo, and the switcher last.
+   */
+  const centreActions = $derived.by((): CentreAction[] => {
+    const switcher = on.switcher ? modeSwitcherEntry(model, 'mode') : null;
+    return [
+      ...(switcher === null
+        ? []
+        : [{ value: 'mode', view: modeSwitcher, fold: 2, entry: switcher, onselect: (value: string) => chooseInModeSwitcher(model, value) }]),
+      { value: 'undo', view: undoButton, fold: 1, entry: { value: 'undo', label: t('host.undo'), icon: 'undo', shortcut: 'Ctrl+Z', disabled: !model.history.undo }, onselect: undo },
+      { value: 'redo', view: redoButton, fold: 0, entry: { value: 'redo', label: t('host.redo'), icon: 'redo', shortcut: 'Ctrl+Shift+Z', disabled: !model.history.redo }, onselect: redo },
+    ];
+  });
   const on = $derived(host.components);
 
   let leftView = $state<string | null>('components');
@@ -177,29 +201,29 @@
   />
 {/snippet}
 
-{#snippet centreActions()}
-  {#if on.switcher}
-    <ModeSwitcher {model} />
-  {/if}
+{#snippet modeSwitcher()}
+  <ModeSwitcher {model} />
+{/snippet}
+
+{#snippet undoButton()}
   <IconButton
     handle={handleOf`editor.actions.undo`}
     icon="undo"
     label={t('host.undo')}
     size="small"
     disabled={!model.history.undo}
-    onpress={() => {
-      void model.runNavigation('swf.history.undo', {});
-    }}
+    onpress={undo}
   />
+{/snippet}
+
+{#snippet redoButton()}
   <IconButton
     handle={handleOf`editor.actions.redo`}
     icon="redo"
     label={t('host.redo')}
     size="small"
     disabled={!model.history.redo}
-    onpress={() => {
-      void model.runNavigation('swf.history.redo', {});
-    }}
+    onpress={redo}
   />
 {/snippet}
 

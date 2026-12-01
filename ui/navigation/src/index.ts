@@ -49,6 +49,7 @@ export type { GuideLayout, GuideWord, PanoramaGuidesOptions } from './panorama-g
 export { PanoramaGuides } from './panorama-guides.js';
 export { RADAR_MARGIN } from './map-drawer.js';
 export { default as ModeSwitcher } from './ModeSwitcher.svelte';
+export { chooseInModeSwitcher, modeSwitcherEntry } from './mode-entry.js';
 export type { OfferedMode } from './modes.js';
 export { COMPACT_BELOW, compactView, offeredModes } from './modes.js';
 export type { NavigationKeys } from './keys.js';

@@ -43,3 +43,8 @@ The view's controls have a camera pitch slider beside the heading (`page.view.pi
 beside the field of view and the workspace's turn, while each column has room to be read, and one
 under another where it has not (the kit's `Columns`), where a row squeezed their labels a letter to
 a line. The panorama's keys say a drag on the room and Alt with Up and Down look up and down.
+
+The view's switcher can be listed in a menu, for a host whose head folds it away when it is too
+narrow (the kit's centre actions): `modeSwitcherEntry` gives it as a menu entry, the view modes and,
+while workspace orbit is on, what a background drag turns, each a choice; `chooseInModeSwitcher`
+runs what is chosen there as the switcher does.
