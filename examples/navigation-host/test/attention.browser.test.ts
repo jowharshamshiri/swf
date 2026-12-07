@@ -145,6 +145,7 @@ function onBarAndRadar(app: Navigation, id: string): Shown {
 
 function onOverview(id: string): {
   readonly says: string | null;
+  readonly marks: boolean;
   readonly badge: string;
   readonly row: { readonly says: string | null; readonly icon: string };
 } {
@@ -163,6 +164,8 @@ function onOverview(id: string): {
   }
   return {
     says: unit.querySelector('.wsb-stage__unit-content strong')?.textContent ?? null,
+    // Its group, kind and parts, which a marked card leaves to its row: it holds two lines.
+    marks: unit.querySelector('.wsb-stage__unit-content ul') !== null,
     // The badge's centre: inside the card's top right corner.
     badge: pixel(canvas, box.right - 9, box.top + 9),
     row: {
@@ -211,18 +214,20 @@ describe('a window’s attention mark', () => {
       radar: alertInk,
     });
 
-    // The overview: the card badged and saying the sentence first, its row saying it before the
-    // groups the window is in, beside an icon in the tone.
+    // The overview: the card badged and saying the sentence, then where the window is, in place of
+    // its marks; its row saying it before the groups the window is in, beside an icon in the tone.
     expect(await host.model.runNavigation('swf.mode.switch', { mode: OVERVIEW.id })).toBe(true);
     await settle();
     expect(onOverview(id)).toEqual({
       says: 'The build failed',
+      marks: false,
       badge: alertInk,
       row: { says: 'The build failed · In Desk', icon: alertInk },
     });
     await set({ tone: 'waiting', sentence: 'Waiting for an answer' });
     expect(onOverview(id)).toEqual({
       says: 'Waiting for an answer',
+      marks: false,
       badge: waitingInk,
       row: { says: 'Waiting for an answer · In Desk', icon: waitingInk },
     });
@@ -231,6 +236,7 @@ describe('a window’s attention mark', () => {
     await set(null);
     const cleared = onOverview(id);
     expect(cleared.says).toBeNull();
+    expect(cleared.marks).toBe(true);
     expect(cleared.row.says).toBe('In Desk');
     expect([waitingInk, alertInk]).not.toContain(cleared.row.icon);
     expect([waitingInk, alertInk]).not.toContain(cleared.badge);

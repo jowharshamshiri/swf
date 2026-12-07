@@ -507,8 +507,9 @@ export class OverviewDrawer {
   }
 
   /**
-   * What a card says under its name: its attention mark's sentence, if it has one, then where its
-   * window is, then its group, kind and parts.
+   * What a card says under its name, in the two lines it holds: where its window is, then its
+   * group, kind and parts; or, while the window carries an attention mark, the mark's sentence,
+   * then where it is, its marks left to its row in the list.
    */
   #says(entry: OverviewEntry): string {
     const t = this.#options.messages;
@@ -525,9 +526,10 @@ export class OverviewDrawer {
         ...(entry.parts > 1 ? [t.format('overview.parts', { count: entry.parts })] : []),
       ]),
     ];
-    const attention =
-      entry.attention === null ? '' : `<p><strong>${escape(entry.attention.sentence)}</strong></p>`;
-    const line = `${attention}<p><span>${escape(where)}</span></p>`;
+    const line = `<p><span>${escape(where)}</span></p>`;
+    if (entry.attention !== null) {
+      return `<p><strong>${escape(entry.attention.sentence)}</strong></p>${line}`;
+    }
     return marks.length === 0
       ? line
       : `${line}<ul>${marks.map((mark) => `<li>${escape(mark)}</li>`).join('')}</ul>`;

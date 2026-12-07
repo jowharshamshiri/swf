@@ -1346,8 +1346,8 @@ content is attached or detached by a switch.
   Lean model `Swf.AppOverview`). A card names its window and, large enough, says where it is
   (heading and distance), its group, what it shows and how many parts it is composed of; its strip
   is its group's colour, named beside the board. A window's attention mark badges its card's top
-  right corner in its tone's colour (beside its dot where the board draws no cards), and its
-  sentence is the first thing the card says. It is selected in the selection's colour, ringed
+  right corner in its tone's colour (beside its dot where the board draws no cards), and the card
+  says its sentence, then where the window is, its marks left to its row. It is selected in the selection's colour, ringed
   while focused, and faded while the panorama does not show it or the search leaves it out.
   Pressing a card selects its window, a double press focuses it. Beside the board, the search and
   the windows it finds, as a list, a page at a time with the rest a press away, a marked window's
