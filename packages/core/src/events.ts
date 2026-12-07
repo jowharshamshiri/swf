@@ -1,7 +1,7 @@
 import type { Transform3D } from '@swf/math';
 import type { EventSource, OperationType, SceneCommand } from './commands.js';
 import type { SwfError } from './errors.js';
-import type { Id } from './model.js';
+import type { Attention, Id } from './model.js';
 
 /** Where an operation stands. Previews are never persisted or undoable until committed. */
 export type OperationPhase = 'requested' | 'preview' | 'committed' | 'rejected' | 'cancelled';
@@ -279,6 +279,18 @@ export interface EventPayloads {
     readonly focusedId: Id | null;
     /** The focused node before, or null for none. */
     readonly previous: Id | null;
+  };
+  /**
+   * A node's attention mark was set, changed or cleared: by `attention.set`, or dropped by a
+   * commit that left its node inactive.
+   */
+  'attention.changed': {
+    /** The node. */
+    readonly nodeId: Id;
+    /** Its mark now, or null for none. */
+    readonly attention: Attention | null;
+    /** Its mark before, or null for none. */
+    readonly previous: Attention | null;
   };
   /** A preview's proposed scene changed. Read it with `getPreview(previewId)`. */
   'transform.preview': {

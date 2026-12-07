@@ -1,6 +1,7 @@
 import type { Hue, StageUnit } from '@wsb/uikit/components';
 import { HUES } from '@wsb/uikit/components';
 import { resolvePalette } from '@wsb/uikit/primitives';
+import type { AttentionTone } from '@swf/core';
 import type { Navigation } from '@swf/navigation';
 import type { OverviewEntry, OverviewLayout, OverviewScene } from '@swf/navigation';
 import { CARD, VIEWPORT_ID, inView, layOverview, overviewScene } from '@swf/navigation';
@@ -13,7 +14,9 @@ import type { NavigationMessages } from './messages.js';
  * the horizon across. Each window is a card where the overview model puts it (`layOverview`):
  * across the board exactly at its heading, as near its elevation as the cards beside it allow. A
  * card's strip is the colour of the group it is in; its frame is in the selection's colour while it
- * is selected and ringed while it is focused; a window the panorama does not show now, and one its
+ * is selected and ringed while it is focused; a window that carries an attention mark is badged at
+ * its card's top right corner in its tone's colour, and its card says the mark's sentence first; a
+ * window the panorama does not show now, and one its
  * group hides, are faded, and one the search leaves out is barely there, unnamed. Names and what each card says are the
  * stage's units, real text over the drawing.
  *
@@ -36,6 +39,12 @@ const TITLED = 72;
 const OPEN = 0.7;
 /** A window's mark while the board is too crowded for cards, its radius in CSS pixels. */
 const DOT = 3;
+/**
+ * A window's attention badge, in CSS pixels: a dot in its tone's colour ringed in the ground's,
+ * this far inside its card's top right corner, or right of and above its mark while the board is
+ * crowded.
+ */
+const BADGE = Object.freeze({ inset: 9, radius: 5, ring: 1.5, crowded: 3 });
 
 /** The palette colours the board is drawn in, by their VS Code names. */
 const INKS = Object.freeze({
@@ -46,6 +55,8 @@ const INKS = Object.freeze({
   quiet: 'descriptionForeground',
   accent: 'focusBorder',
   focused: 'editorWarning.foreground',
+  waiting: 'editorWarning.foreground',
+  alert: 'errorForeground',
 });
 type Inks = { readonly [K in keyof typeof INKS]: string };
 
@@ -229,6 +240,8 @@ export class OverviewDrawer {
       quiet: ink(INKS.quiet),
       accent: ink(INKS.accent),
       focused: ink(INKS.focused),
+      waiting: ink(INKS.waiting),
+      alert: ink(INKS.alert),
     };
   }
 
@@ -385,6 +398,15 @@ export class OverviewDrawer {
         g.beginPath();
         g.arc(across(entry.heading), down(entry.elevation), DOT, 0, 2 * Math.PI);
         g.fill();
+        if (entry.attention !== null) {
+          this.#badge(
+            g,
+            entry.attention.tone,
+            across(entry.heading) + DOT + 1,
+            down(entry.elevation) - DOT - 1,
+            BADGE.crowded,
+          );
+        }
         boxes.push({
           id: entry.id,
           x: across(entry.heading) - DOT,
@@ -434,6 +456,10 @@ export class OverviewDrawer {
           g.roundRect(x - 3, y - 3, w + 6, h + 6, radius + 3);
           g.stroke();
         }
+        // A window's attention is never faded, as focus is not.
+        if (entry.attention !== null) {
+          this.#badge(g, entry.attention.tone, x + w - BADGE.inset, y + BADGE.inset, BADGE.radius);
+        }
         boxes.push({ id: entry.id, x, y, width: w, height: h });
         // A card the search leaves out keeps its place, unnamed, so the ones it finds stand out.
         const titled = w >= TITLED && !left(entry);
@@ -462,7 +488,28 @@ export class OverviewDrawer {
     this.#options.onunits(units);
   }
 
-  /** What a card says under its name: where its window is, then its group, kind and parts. */
+  /** An attention badge of `tone` centred at (x, y), `radius` across, ringed in the ground's colour. */
+  #badge(
+    g: CanvasRenderingContext2D,
+    tone: AttentionTone,
+    x: number,
+    y: number,
+    radius: number,
+  ): void {
+    g.globalAlpha = 1;
+    g.fillStyle = this.#inks[tone];
+    g.strokeStyle = this.#inks.ground;
+    g.lineWidth = BADGE.ring;
+    g.beginPath();
+    g.arc(x, y, radius, 0, 2 * Math.PI);
+    g.fill();
+    g.stroke();
+  }
+
+  /**
+   * What a card says under its name: its attention mark's sentence, if it has one, then where its
+   * window is, then its group, kind and parts.
+   */
   #says(entry: OverviewEntry): string {
     const t = this.#options.messages;
     const where = t.format('overview.where', {
@@ -478,7 +525,9 @@ export class OverviewDrawer {
         ...(entry.parts > 1 ? [t.format('overview.parts', { count: entry.parts })] : []),
       ]),
     ];
-    const line = `<p><span>${escape(where)}</span></p>`;
+    const attention =
+      entry.attention === null ? '' : `<p><strong>${escape(entry.attention.sentence)}</strong></p>`;
+    const line = `${attention}<p><span>${escape(where)}</span></p>`;
     return marks.length === 0
       ? line
       : `${line}<ul>${marks.map((mark) => `<li>${escape(mark)}</li>`).join('')}</ul>`;

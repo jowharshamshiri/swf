@@ -109,6 +109,8 @@ exports = [
   "Swf.AppExperiments.experimentOf",
   "Swf.AppExperiments.experimentPlan",
   "Swf.Names.labelsShown",
+  "Swf.Attention.attentionStep",
+  "Swf.Attention.attentionSettle",
 ]
 
 [assurance]

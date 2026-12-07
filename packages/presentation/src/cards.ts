@@ -281,6 +281,29 @@ export const WINDOW_HANDLES: Readonly<Record<PointerPrecision, HandleSizes>> = O
  */
 export const TITLE_BAR_HEIGHT = 24;
 
+/** The widths a title bar gives a window's name and its attention mark, in pixels. */
+export interface TitleBarShares {
+  /** The name's share: its whole width, or less, cut short with an ellipsis. */
+  readonly name: number;
+  /** The mark's share, margins included: its whole width, or less, its sentence cut short. */
+  readonly mark: number;
+}
+
+/**
+ * How a title bar shares its room between the window's name and its attention mark, in pixels:
+ * both whole where the room holds them; otherwise the name keeps its whole width up to half the
+ * room and the mark takes the rest, a mark narrower than that leaving the name the rest. `name` is
+ * the name's whole width and `mark` the mark's (its sentence, its margins and the gap before it);
+ * each share is at most its whole width and they add up to `room` at most.
+ */
+export function titleBarShares(room: number, name: number, mark: number): TitleBarShares {
+  if (name + mark <= room) {
+    return { name, mark };
+  }
+  const kept = Math.max(0, Math.min(name, Math.max(room - mark, room / 2)));
+  return { name: kept, mark: Math.max(0, room - kept) };
+}
+
 /**
  * Where a window's card is drawn on a view, as its handles are laid out by it: its rectangle, how
  * its window is represented, and its scale. A projected fragment (`ProjectedFragment`) is one.

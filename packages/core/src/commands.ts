@@ -2,6 +2,7 @@ import type { Quat, Transform3D, Vec3 } from '@swf/math';
 import type { GeometryDescriptor } from './geometry.js';
 import type { JsonValue, Metadata } from './json.js';
 import type {
+  Attention,
   EntityFlags,
   Id,
   InteractionRegion,
@@ -322,6 +323,22 @@ export interface SetFocusCommand {
   readonly id: Id | null;
 }
 
+/**
+ * Sets or clears a node's attention mark. A mark is set only on an active node, in place of any
+ * mark it has, with a sentence a mark can say ({@link Attention.sentence}); otherwise
+ * `INVALID_INPUT` names the field, and `UNKNOWN_ENTITY` an ID that names no node. Clearing takes
+ * an archived node too, which has none. It is view state, never recorded for undo
+ * (`Swf.Attention.attentionStep`).
+ */
+export interface SetAttentionCommand {
+  /** The discriminant that selects this command. */
+  readonly type: 'attention.set';
+  /** The node. */
+  readonly id: Id;
+  /** Its mark, or null to clear it. */
+  readonly attention: Attention | null;
+}
+
 /** Associates a host presentation endpoint with a place on a node. */
 export interface AttachSurfaceCommand {
   /** The discriminant that selects this command. */
@@ -557,8 +574,8 @@ export interface SetOrbitRootCommand {
  * earlier ones left it; constraints then resolve the placements they proposed. Commands are
  * checked at run time as well as by type: a malformed field fails the transaction with
  * `INVALID_INPUT` and a path such as `commands[1].node.bounds`. Only changes to nodes, surfaces
- * and the root order are recorded for undo; camera, viewport, selection, focus and orbit-root
- * changes are view state and are not.
+ * and the root order are recorded for undo; camera, viewport, selection, focus, attention and
+ * orbit-root changes are view state and are not.
  */
 export type SceneCommand =
   | CreateNodeCommand
@@ -573,6 +590,7 @@ export type SceneCommand =
   | UngroupNodeCommand
   | SetSelectionCommand
   | SetFocusCommand
+  | SetAttentionCommand
   | AttachSurfaceCommand
   | PatchSurfaceCommand
   | MoveSurfaceCommand
@@ -607,6 +625,7 @@ export const SCENE_COMMAND_TYPES: readonly SceneCommandType[] = Object.freeze([
   'node.ungroup',
   'selection.set',
   'focus.set',
+  'attention.set',
   'surface.attach',
   'surface.patch',
   'surface.move',

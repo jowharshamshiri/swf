@@ -1247,6 +1247,76 @@ export type PickOutcome =
 /** The descriptor of Swf.Arbitration.PickOutcome: how its values cross the boundary. */
 export function pickOutcomeType(): L.Type<PickOutcome>;
 
+/** A node's mark. */
+export interface Mark {
+  /** The node it is on. */
+  readonly node: string;
+  /** Lean's Swf.Attention.Mark.tone. */
+  readonly tone: Tone;
+  /** What it says, on one line. */
+  readonly sentence: string;
+}
+/** The descriptor of Swf.Attention.Mark: how its values cross the boundary. */
+export function markType(): L.Type<Mark>;
+
+/** What a host asks of a node's mark. */
+export type AttentionRequest =
+  | {
+      /** Mark `node` with `tone` and `sentence`, in place of any mark it has. */
+      readonly kind: "set";
+      /** The field `node` of Lean's Swf.Attention.AttentionRequest.set. */
+      readonly node: string;
+      /** The field `tone` of Lean's Swf.Attention.AttentionRequest.set. */
+      readonly tone: Tone;
+      /** The field `sentence` of Lean's Swf.Attention.AttentionRequest.set. */
+      readonly sentence: string;
+    }
+  | {
+      /** Clear `node`'s mark, if it has one. */
+      readonly kind: "clear";
+      /** The field `node` of Lean's Swf.Attention.AttentionRequest.clear. */
+      readonly node: string;
+    }
+;
+/** The descriptor of Swf.Attention.AttentionRequest: how its values cross the boundary. */
+export function attentionRequestType(): L.Type<AttentionRequest>;
+
+/** Where the node a request names stands in the scene. */
+export type NodeState =
+  | {
+      /** No node has the ID. */
+      readonly kind: "absent";
+    }
+  | {
+      /** It is archived: no part of the active scene. */
+      readonly kind: "archived";
+    }
+  | {
+      /** It is part of the active scene. */
+      readonly kind: "active";
+    }
+;
+/** The descriptor of Swf.Attention.NodeState: how its values cross the boundary. */
+export function nodeStateType(): L.Type<NodeState>;
+
+/** What a request comes to: refused, or the marks after it. */
+export type AttentionStep =
+  | {
+      /** Lean's Swf.Attention.AttentionStep.refused. */
+      readonly kind: "refused";
+      /** The field `why` of Lean's Swf.Attention.AttentionStep.refused. */
+      readonly why: AttentionRefusal;
+    }
+  | {
+      /** Lean's Swf.Attention.AttentionStep.marked. */
+      readonly kind: "marked";
+      /** The field `marks` of Lean's Swf.Attention.AttentionStep.marked. */
+      readonly marks: Array<Mark>;
+    }
+;
+/** The descriptor of Swf.Attention.AttentionStep: how its values cross the boundary. */
+export function attentionStepType(): L.Type<AttentionStep>;
+
 /**
  * What every fragment of a frame shares: the backends. Whatever the projection, it only places
  * each window's card, a flat, upright rectangle it never bends, so the projection's own shape rules
@@ -3342,6 +3412,40 @@ export interface PickOrder {
 /** The descriptor of Swf.Arbitration.PickOrder: how its values cross the boundary. */
 export function pickOrderType(): L.Type<PickOrder>;
 
+/** What a mark says of its window. */
+export type Tone =
+  | {
+      /** It waits on the person: an answer, a choice, a permission. */
+      readonly kind: "waiting";
+    }
+  | {
+      /** Something happened that the person should see. */
+      readonly kind: "alert";
+    }
+;
+/** The descriptor of Swf.Attention.Tone: how its values cross the boundary. */
+export function toneType(): L.Type<Tone>;
+
+/** Why a request is refused. */
+export type AttentionRefusal =
+  | {
+      /** No node has the ID. */
+      readonly kind: "unknown";
+    }
+  | {
+      /** The node is archived: only an active node is marked. */
+      readonly kind: "archived";
+    }
+  | {
+      /** The sentence cannot be a mark's. */
+      readonly kind: "sentence";
+      /** The field `issue` of Lean's Swf.Attention.AttentionRefusal.sentence. */
+      readonly issue: SentenceIssue;
+    }
+;
+/** The descriptor of Swf.Attention.AttentionRefusal: how its values cross the boundary. */
+export function attentionRefusalType(): L.Type<AttentionRefusal>;
+
 /** What negotiation needs of a renderer's capabilities. */
 export interface RendererCapabilities {
   /** The handle kinds it presents, with the best transform fidelity for each. */
@@ -3885,6 +3989,30 @@ export type WheelAction =
 /** The descriptor of Swf.AppWheel.WheelAction: how its values cross the boundary. */
 export function wheelActionType(): L.Type<WheelAction>;
 
+/** Why a sentence cannot be a mark's. */
+export type SentenceIssue =
+  | {
+      /** There is no sentence: none given, or only spaces. */
+      readonly kind: "missing";
+    }
+  | {
+      /** It starts or ends with spaces. */
+      readonly kind: "padded";
+    }
+  | {
+      /** It holds a control character or a line break: a mark says one line. */
+      readonly kind: "broken";
+    }
+  | {
+      /** It is longer than `max` characters. */
+      readonly kind: "tooLong";
+      /** The field `max` of Lean's Swf.Attention.SentenceIssue.tooLong. */
+      readonly max: bigint;
+    }
+;
+/** The descriptor of Swf.Attention.SentenceIssue: how its values cross the boundary. */
+export function sentenceIssueType(): L.Type<SentenceIssue>;
+
 /** How an endpoint is attached (its attach strategy). */
 export type Strategy =
   | {
@@ -4225,6 +4353,22 @@ export class SwfModels {
    * Lean's Swf.Arbitration.pickOrder : Array Swf.Arbitration.Hit → Float → Swf.Arbitration.PickOutcome
    */
   pickOrder(hits: Array<Hit>, tolerance: number): PickOutcome;
+  /**
+   * The marks a commit keeps: those whose node is active after it, in their order. `active` names
+   * the active nodes, at least every marked one that is.
+   *
+   * Lean's Swf.Attention.attentionSettle : Array Swf.Attention.Mark → Array String → Array Swf.Attention.Mark
+   */
+  attentionSettle(marks: Array<Mark>, active: Array<string>): Array<Mark>;
+  /**
+   * What a request does to the marks, given where its node stands. A request naming no node is
+   * refused; setting a mark needs an active node and a sentence that can be a mark's, and puts it in
+   * place of the node's mark or after the others; clearing takes the node's mark away, and is a request
+   * an archived node takes too, having none.
+   *
+   * Lean's Swf.Attention.attentionStep : Array Swf.Attention.Mark → Swf.Attention.AttentionRequest → Swf.Attention.NodeState → Swf.Attention.AttentionStep
+   */
+  attentionStep(marks: Array<Mark>, r_: AttentionRequest, node: NodeState): AttentionStep;
   /**
    * Every fragment of a frame, negotiated at once.
    *

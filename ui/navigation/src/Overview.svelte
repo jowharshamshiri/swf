@@ -5,8 +5,9 @@
   // shown, and opening either (a double press, or Enter on a row) focuses it. The selected
   // window's actions (focus it, centre the view on it, bring it in front or send it behind, show it
   // in the map, inspect it) stand at the head of the list, and each row says where its window
-  // stands, so the list stands in for the board for whoever cannot see it. The search fades the
-  // cards it leaves out, and never takes a card off the board.
+  // stands and what its attention mark says, its icon in the mark's tone, so the list stands in
+  // for the board for whoever cannot see it. The search fades the cards it leaves out, and never
+  // takes a card off the board.
   import type { StageUnit } from '@wsb/uikit/components';
   import {
     List,
@@ -26,6 +27,7 @@
   import { NO_FILTERS, PAGE_SIZE, VIEWPORT_ID, overviewScene } from '@swf/navigation';
   import type { NavigationMessageId } from './messages.js';
   import type { NavigationModel } from './model.svelte.js';
+  import { KIT_ATTENTION_TONES } from './chrome.js';
   import { groupHue, OverviewDrawer } from './overview-drawer.js';
   import WindowActions from './WindowActions.svelte';
 
@@ -119,6 +121,11 @@
     void model.revision;
     return model.navigation?.workspace.getState().focusedId ?? null;
   });
+  // Each marked window's attention mark, read again at every revision.
+  const attention = $derived.by(() => {
+    void model.revision;
+    return model.navigation?.workspace.getState().attention ?? null;
+  });
 </script>
 
 {#snippet aside()}
@@ -159,14 +166,20 @@
               <Tag label={t('mode.focus')} tone="info" />
             {/if}
           {/snippet}
+          {@const mark = attention?.get(row.id) ?? null}
+          {@const said = [
+            ...(mark === null ? [] : [mark.sentence]),
+            ...(row.groups.length === 0
+              ? []
+              : [t('search.in.groups', { groups: row.groups.join(' / ') })]),
+          ]}
           <ListItem
             handle={keyed('page.overview.tile', row.id)}
             title={row.label}
             detail={[row.id, ...(whereOf(row.id) === null ? [] : [whereOf(row.id)])].join(' · ')}
-            description={row.groups.length === 0
-              ? undefined
-              : t('search.in.groups', { groups: row.groups.join(' / ') })}
+            description={said.length === 0 ? undefined : said.join(' · ')}
             icon="document"
+            iconTone={mark === null ? undefined : KIT_ATTENTION_TONES[mark.tone]}
             {meta}
             selected={selected === row.id}
             onpress={() => {

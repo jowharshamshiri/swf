@@ -15,6 +15,7 @@ import {
 import type { EventSource, KeepMode, OperationType, SceneCommandType } from './commands.js';
 import { SCENE_COMMAND_TYPES } from './commands.js';
 import type { Constraint } from './constraints.js';
+import { expectAttention, setAttention, settleAttention } from './attention.js';
 import { constraintApplies, resolveConstraints } from './constraints.js';
 import { RejectionSignal, thrownText } from './errors.js';
 import type { GeometryDescriptor, GeometryLimits, GeometryRegistry } from './geometry.js';
@@ -22,6 +23,7 @@ import { geometryParamsIssue, RECT_GEOMETRY } from './geometry.js';
 import type { Metadata } from './json.js';
 import { checkMetadataKey, copyJson, copyMetadata, describe } from './json.js';
 import type {
+  Attention,
   CameraRecord,
   Id,
   NavigationTarget,
@@ -41,7 +43,7 @@ import {
   parentWorldMatrix,
   worldMatrix,
 } from './query.js';
-import type { TableDraft } from './table.js';
+import type { Table, TableDraft } from './table.js';
 import {
   expectBindingKey,
   expectBounds,
@@ -85,6 +87,7 @@ export interface ApplyOutcome {
   readonly rootIds: readonly Id[];
   readonly selection: readonly Id[];
   readonly focusedId: Id | null;
+  readonly attention: Table<Attention>;
   readonly commandTypes: readonly OperationType[];
   /** Nodes created, changed or removed, in the order they were first touched. */
   readonly touched: readonly Id[];
@@ -129,6 +132,7 @@ class Draft {
   #rootIds: readonly Id[];
   #selection: readonly Id[];
   #focusedId: Id | null;
+  #attention: Table<Attention>;
   readonly #commandTypes: SceneCommandType[] = [];
   readonly #touched = new Set<Id>();
   readonly #touchedSurfaces = new Set<Id>();
@@ -149,6 +153,7 @@ class Draft {
     this.#rootIds = base.rootIds;
     this.#selection = base.selection;
     this.#focusedId = base.focusedId;
+    this.#attention = base.attention;
   }
 
   apply(raw: unknown, path: string): void {
@@ -209,6 +214,12 @@ class Draft {
           this.#assertSelectable(id, `${path}.id`);
         }
         this.#focusedId = id;
+        return;
+      }
+      case 'attention.set': {
+        const id = expectId(command['id'], `${path}.id`);
+        const attention = expectAttention(command['attention'], `${path}.attention`);
+        this.#attention = setAttention(this.#attention, this.#nodes, id, attention, path);
         return;
       }
       case 'surface.attach':
@@ -282,11 +293,13 @@ class Draft {
 
   finish(): ApplyOutcome {
     this.#resolveConstraints();
-    // Nodes removed, archived or hidden by this transaction leave the selection and focus.
+    // Nodes removed, archived or hidden by this transaction leave the selection and focus, and
+    // nodes no longer active lose their attention marks.
     const stillSelectable = (id: Id) => effectiveState(this.#nodes, id)?.selectable === true;
     const selection = this.#selection.filter(stillSelectable);
     const focusedId =
       this.#focusedId !== null && stillSelectable(this.#focusedId) ? this.#focusedId : null;
+    const attention = settleAttention(this.#attention, this.#nodes);
     return {
       nodes: this.#nodes.freeze(),
       surfaces: this.#surfaces.freeze(),
@@ -299,6 +312,7 @@ class Draft {
       selection:
         selection.length === this.#selection.length ? this.#selection : Object.freeze(selection),
       focusedId,
+      attention,
       commandTypes: Object.freeze([...this.#commandTypes]),
       touched: Object.freeze([...this.#touched]),
       touchedSurfaces: Object.freeze([...this.#touchedSurfaces]),
@@ -1450,6 +1464,7 @@ const COMMAND_FIELDS: Readonly<Record<SceneCommandType, readonly string[]>> = {
   'node.ungroup': ['id'],
   'selection.set': ['ids'],
   'focus.set': ['id'],
+  'attention.set': ['id', 'attention'],
   'surface.attach': ['surface'],
   'surface.patch': [
     'id',

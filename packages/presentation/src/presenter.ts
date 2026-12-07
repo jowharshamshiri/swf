@@ -59,7 +59,7 @@ export type ViewportState =
 
 /** Why a viewport's frame was due. */
 export type DirtyFlag =
-  /** Nodes, surfaces, selection or focus of the presented scene changed. */
+  /** Nodes, surfaces, selection, focus or attention marks of the presented scene changed. */
   | 'scene'
   /** The viewport's own view (size, camera, projection) changed. */
   | 'view'
@@ -2006,7 +2006,8 @@ function viewKey(view: ViewGeometry): string {
 
 /**
  * Whether two scenes agree on everything a view presents: the same node and surface records
- * (records are immutable, so the same object means unchanged), selection and focus.
+ * (records are immutable, so the same object means unchanged), selection, focus and attention
+ * marks (whose table a commit keeps the same while they are).
  */
 function sameContent(a: SceneState, b: SceneState): boolean {
   if (a === b) {
@@ -2016,6 +2017,7 @@ function sameContent(a: SceneState, b: SceneState): boolean {
     a.nodes.size !== b.nodes.size ||
     a.surfaces.size !== b.surfaces.size ||
     a.focusedId !== b.focusedId ||
+    a.attention !== b.attention ||
     a.selection.length !== b.selection.length ||
     a.selection.some((id, i) => b.selection[i] !== id)
   ) {

@@ -54,3 +54,8 @@ The view, each live surface's clip box and each representation clip what lies pa
 never scrolled (`overflow: clip`): the page bringing a part of a window into view, a focus or a find,
 scrolled the view's `overflow: hidden` root and drew every window away from where the camera had it,
 while picking still went by the camera.
+
+A window's attention mark is written on its title bar after its name (`data-swf-title-name`), its
+sentence in the `ground` ink on its tone's (`ChromeInks.waiting`, `ChromeInks.alert`), in an
+element `data-swf-attention` with the tone; where the bar is too narrow for both, each is cut short
+with an ellipsis by `titleBarShares`. A host's `ChromeInks` gives the two new inks.

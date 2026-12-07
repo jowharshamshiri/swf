@@ -106,3 +106,9 @@ when it is in view, centred when it fits, its top at the view's top when taller
 `reveal_tops_a_window_taller_than_the_view`), and `revealLook`, which shows the window in focus
 where that pitch leaves its title bar out of view (`reveal_look_pitches_by_reveal_pitch`,
 `reveal_focuses_only_out_of_reach`, `reveal_in_view_never_focuses`).
+
+`Swf.Attention` decides each window's attention mark: `attentionStep`, what `attention.set` does
+to the marks, setting a mark only on an active node with a sentence a mark can say and in the place
+of any it had (`unknown_refused`, `set_only_valid`, `set_marks`, `clear_clears`,
+`one_mark_each`), and `attentionSettle`, which marks a commit keeps: those of active nodes, in
+order (`settle_keeps_active`, `settle_one_each`).

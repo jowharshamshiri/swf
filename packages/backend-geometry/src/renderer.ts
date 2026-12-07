@@ -27,6 +27,7 @@ import {
   STAND_IN_TEXT,
   standInReason,
   titleBarOf,
+  titleBarShares,
   viewGeometryIssue,
   windowNames,
   windowTitle,
@@ -46,9 +47,10 @@ export const GEOMETRY_RENDERER_ID = 'swf.geometry-renderer/1';
 /**
  * The colours drawn on whatever the view is drawn over, as canvas colours: every window frame
  * (and each mark of a window, in view by its label alone or out of view), the selected and the
- * focused window's frame, the names of windows, and the ground each name is written on. Frames
- * and marks should stand out from the view's ground by 3:1 at least (WCAG 1.4.11), text from its
- * ground by 4.5:1 (WCAG 1.4.3).
+ * focused window's frame, the names of windows, the ground each name is written on, and each
+ * attention tone's mark. Frames and marks should stand out from the view's ground by 3:1 at least
+ * (WCAG 1.4.11), text from its ground by 4.5:1 (WCAG 1.4.3), and the ground from each tone, in
+ * which an attention mark's sentence is written on it.
  */
 export interface GeometryInks {
   /**
@@ -68,6 +70,16 @@ export interface GeometryInks {
    * colour.
    */
   readonly ground: string;
+  /**
+   * The mark of a window whose attention tone is `waiting`: its sentence is written in the `ground`
+   * ink on it. A non-blank canvas colour.
+   */
+  readonly waiting: string;
+  /**
+   * The mark of a window whose attention tone is `alert`: its sentence is written in the `ground`
+   * ink on it. A non-blank canvas colour.
+   */
+  readonly alert: string;
 }
 
 /** Inks that stand out on a light ground by 4.5:1 or more. Frozen. */
@@ -77,6 +89,8 @@ export const DEFAULT_GEOMETRY_INKS: GeometryInks = Object.freeze({
   focused: 'rgb(168, 74, 0)',
   text: 'rgb(30, 30, 30)',
   ground: 'rgb(255, 255, 255)',
+  waiting: 'rgb(146, 64, 14)',
+  alert: 'rgb(185, 28, 28)',
 });
 
 /** How a window's name is written: its size, the height of its line, and its plate's margin. */
@@ -86,6 +100,12 @@ const NAME = Object.freeze({ size: 12, line: 15, margin: 3 });
  * either end. A card writes them at its scale.
  */
 const BAR = Object.freeze({ size: 12, margin: 8 });
+/**
+ * How a title bar writes its window's attention mark on a card of scale 1, after its name: the gap
+ * between them, the mark's own margin at either end and round its text, and its corners' radius. A
+ * card draws them at its scale.
+ */
+const MARK = Object.freeze({ gap: 6, margin: 6, inset: 3, radius: 3 });
 /**
  * A mark at the view's edge, in CSS pixels: how far round it other names keep clear, how far its
  * own name stands off it, and how wide the ring of the ground ink round it is.
@@ -540,8 +560,10 @@ export class GeometryRendererSession implements RendererSession {
    * fragment, so it lies at its window's depth: over every farther window and under every nearer
    * one. Its title bar across the top of its card, `TITLE_BAR_HEIGHT` pixels high at the
    * card's scale, in the host's colours for it or the ground and text inks, its name written on it
-   * at that scale (cut short with an ellipsis where it is too long), edged in the selected or the
-   * focused window's ink for theirs; and its frame round its card and title bar.
+   * at that scale, then its attention mark, if it has one, its sentence in the ground ink on its
+   * tone's (each cut short with an ellipsis to the share `titleBarShares` gives it, where the bar
+   * is too narrow for both), edged in the selected or the focused window's ink for theirs; and its frame
+   * round its card and title bar.
    */
   #chrome(
     frame: RenderFrame,
@@ -560,8 +582,11 @@ export class GeometryRendererSession implements RendererSession {
     // Names are measured in the font of a card of scale 1, the one every bar of the frame shares,
     // and fitted to the bar's width at that scale: a font set once measures every bar's name.
     const unscaled = `${String(BAR.size)}px ${family}`;
+    const markFont = `600 ${String(BAR.size * scale)}px ${family}`;
+    const markUnscaled = `600 ${String(BAR.size)}px ${family}`;
     const margin = BAR.margin * scale;
     const title = windowTitle(frame.scene, nodeId) ?? '';
+    const attention = frame.scene.attention.get(nodeId) ?? null;
     const bar = {
       fill: colours?.fill ?? inks.ground,
       ink: colours?.text ?? inks.text,
@@ -570,8 +595,15 @@ export class GeometryRendererSession implements RendererSession {
         : selected || (hovered !== null && hovered.edge === null)
           ? inks.selected
           : null,
+      mark: attention === null ? null : inks[attention.tone],
       texts: cards.map((card) =>
-        fitted(title, card[2] / scale - 2 * BAR.margin, (t) => measure(t, unscaled)),
+        barTexts(
+          title,
+          attention?.sentence ?? null,
+          card[2] / scale - 2 * BAR.margin,
+          (t) => measure(t, unscaled),
+          (t) => measure(t, markUnscaled),
+        ),
       ),
     };
     const signature = JSON.stringify([
@@ -607,7 +639,25 @@ export class GeometryRendererSession implements RendererSession {
             ctx.textAlign = 'start';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = bar.ink;
-            ctx.fillText(bar.texts[i] ?? '', bx + margin, by + bh / 2);
+            const texts = bar.texts[i];
+            ctx.fillText(texts?.name ?? '', bx + margin, by + bh / 2);
+            if (bar.mark !== null && texts?.mark != null) {
+              const mx = bx + margin + (texts.nameWidth + MARK.gap) * scale;
+              const my = by + MARK.inset * scale;
+              ctx.fillStyle = bar.mark;
+              ctx.beginPath();
+              ctx.roundRect(
+                mx,
+                my,
+                texts.markWidth * scale,
+                bh - 2 * MARK.inset * scale,
+                MARK.radius * scale,
+              );
+              ctx.fill();
+              ctx.font = markFont;
+              ctx.fillStyle = inks.ground;
+              ctx.fillText(texts.mark, mx + MARK.margin * scale, by + bh / 2);
+            }
           });
           for (const card of cards) {
             const box = outlineOf({ card, representation: 'full', scale });
@@ -1094,6 +1144,34 @@ function edgeMark(
 }
 
 /**
+ * What a title bar writes, in the units of a card of scale 1: its name, and its attention mark's
+ * sentence (null for none), the room shared between them as `titleBarShares` shares it and each cut
+ * short to its share, with the widths they are written at (the mark's with its margins), which only
+ * a bar with a mark reads. A bar too narrow for the mark's gap and margins writes the name alone.
+ */
+function barTexts(
+  title: string,
+  sentence: string | null,
+  room: number,
+  measure: (text: string) => number,
+  measureMark: (text: string) => number,
+): { name: string; nameWidth: number; mark: string | null; markWidth: number } {
+  const frame = MARK.gap + 2 * MARK.margin;
+  if (sentence === null || room <= frame) {
+    return { name: fitted(title, room, measure), nameWidth: 0, mark: null, markWidth: 0 };
+  }
+  const shares = titleBarShares(room, measure(title), measureMark(sentence) + frame);
+  const name = fitted(title, shares.name, measure);
+  const mark = fitted(sentence, shares.mark - frame, measureMark);
+  return {
+    name,
+    nameWidth: measure(name),
+    mark,
+    markWidth: measureMark(mark) + 2 * MARK.margin,
+  };
+}
+
+/**
  * A text cut short to fit `width` pixels as `measure` measures it, ending in an ellipsis where it
  * was cut; empty when not even the ellipsis fits.
  */
@@ -1149,7 +1227,15 @@ function clipTo(ctx: CanvasRenderingContext2D, [x, y, w, h]: ScreenRect): void {
 
 /** The inks a host gives, checked: each a non-blank colour. */
 function inksOf(inks: GeometryInks): GeometryInks {
-  for (const name of ['frame', 'selected', 'focused', 'text', 'ground'] as const) {
+  for (const name of [
+    'frame',
+    'selected',
+    'focused',
+    'text',
+    'ground',
+    'waiting',
+    'alert',
+  ] as const) {
     const ink: unknown = inks[name];
     if (typeof ink !== 'string' || ink.trim() === '') {
       throw new RangeError(`inks.${name} must be a canvas colour (got ${String(ink)})`);

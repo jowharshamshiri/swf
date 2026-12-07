@@ -122,6 +122,7 @@ export type {
   ResizeEdge,
   TitleBarColouring,
   TitleBarColours,
+  TitleBarShares,
   WindowCard,
   WindowHover,
 } from './cards.js';
@@ -139,6 +140,7 @@ export {
   outlineOf,
   TITLE_BAR_HEIGHT,
   titleBarOf,
+  titleBarShares,
   WINDOW_HANDLES,
   windowCard,
 } from './cards.js';

@@ -52,3 +52,13 @@ host did on its own account; an undo or redo whose transaction such a change has
 refused with `CONFLICT`. The default, `record`, records a change to the layout as before; any other
 `history` is refused with `INVALID_INPUT` naming `options.history`, and a replayed idempotency key
 must ask for the same.
+
+A window can carry an attention mark (`Attention`: a tone, `waiting` or `alert`, and a one-line
+sentence): the scene command `attention.set` (`SetAttentionCommand`) gives an active node its mark
+in the place of any it had, or clears it with `attention: null`, and `SceneState.attention` holds
+each active node's mark. A mark is view state: never recorded for undo, never in a snapshot, and
+dropped once its node is archived, deleted, restored away or undone away; `attention.changed`
+announces each mark set, changed, cleared or dropped. A mark on a node that is not active, a tone
+other than `ATTENTION_TONES`, and a sentence that is blank, padded with spaces, more than one line
+or longer than 200 UTF-16 code units are refused with `INVALID_INPUT` naming the field, and an ID
+that names no node with `UNKNOWN_ENTITY`.

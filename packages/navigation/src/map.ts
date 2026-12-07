@@ -1,4 +1,5 @@
 import type {
+  Attention,
   Id,
   NodeRecord,
   SceneCommand,
@@ -125,6 +126,8 @@ export interface MapMarker {
   readonly selected: boolean;
   /** Focused. */
   readonly focused: boolean;
+  /** Its attention mark, or null for none. */
+  readonly attention: Attention | null;
   /** The window it is a part of ({@link partOf}), or null for one that is no part. */
   readonly partOf: Id | null;
 }
@@ -183,6 +186,7 @@ export function mapScene(state: SceneState, viewportId: Id, partKey: string): Ma
       visible: effective.visible,
       selected: state.selection.includes(node.id),
       focused: state.focusedId === node.id,
+      attention: state.attention.get(node.id) ?? null,
       partOf: partOf(node, partKey),
     });
   }

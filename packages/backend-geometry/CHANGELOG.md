@@ -34,3 +34,7 @@ live content laid over the canvas into view scrolled it away from where the came
 
 A window's mark at the view's edge stands inside the latitudes the image shows at the camera's
 pitch, measured from the camera's heading and the horizon.
+
+A window's attention mark is drawn on its title bar after its name, its sentence in the ground
+ink on its tone's (`GeometryInks.waiting`, `GeometryInks.alert`), each cut short with an ellipsis
+by `titleBarShares` where the bar is too narrow. A host's `GeometryInks` gives the two new inks.

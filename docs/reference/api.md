@@ -86,6 +86,15 @@ drawn and hiding nothing, so it never takes a press from another window's conten
 picks as the window's card (`chrome`). A host colours each window's bar (`TitleBarColouring`;
 `WindowTraits.titleBar` in `@swf/navigation`).
 
+A window's attention mark (`Attention`: an `AttentionTone` and a sentence) is set and cleared with
+the scene command `SetAttentionCommand` (`attention.set`), held in `SceneState.attention` while its
+node is active, and announced by `attention.changed`
+([ADR 0023](../adr/0023-attention-marks-as-view-state.md)). Both backends write it on the title bar
+after the name, in the tone's ink (`ChromeInks`, `GeometryInks`: `waiting`, `alert`), sharing a
+narrow bar by `titleBarShares`; the DOM backend marks it `data-swf-attention` with the tone. In
+`@swf/navigation` a map or radar marker and an overview entry carry it (`MapMarker.attention`,
+`OverviewEntry.attention`), and `ChromeTokens` names the tones' inks.
+
 A card shows no rotation. A window or surface that carries a rotation of its own (set by a host
 through `node.patch` or `surface.patch`), or a surface whose geometry is not a `rect`, is drawn
 upright as its rectangle, and the framework says so: the fragment's `geometricFidelity` is

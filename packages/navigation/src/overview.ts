@@ -1,4 +1,4 @@
-import type { Id, NodeRecord, SceneState } from '@swf/core';
+import type { Attention, Id, NodeRecord, SceneState } from '@swf/core';
 import { ancestorIds, effectiveState } from '@swf/core';
 import { models } from '@swf/models';
 import { headingPitchOf } from '@swf/projections';
@@ -43,6 +43,8 @@ export interface OverviewEntry {
   readonly selected: boolean;
   /** Focused. */
   readonly focused: boolean;
+  /** Its attention mark, or null for none. */
+  readonly attention: Attention | null;
   /**
    * The innermost group it is in below the scene's top group (the whole workspace), or null when
    * it is in no group of its own.
@@ -113,6 +115,7 @@ export function overviewScene(
       visible: effective.visible,
       selected: state.selection.includes(node.id),
       focused: state.focusedId === node.id,
+      attention: state.attention.get(node.id) ?? null,
       group,
       category: category(node),
       parts: parts.get(node.id) ?? 0,

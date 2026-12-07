@@ -2,6 +2,7 @@ import type { Direction, Ledger } from '@swf/models';
 import { models } from '@swf/models';
 import type { ApplyContext, ApplyOutcome } from './apply.js';
 import { applyCommands } from './apply.js';
+import { NO_ATTENTION, settleAttention } from './attention.js';
 import type { EventSource, OperationType, SceneCommand } from './commands.js';
 import { SCENE_COMMAND_TYPES } from './commands.js';
 import type { Constraint } from './constraints.js';
@@ -737,6 +738,7 @@ class WorkspaceImpl implements Workspace {
       orbitRootId: null,
       selection: Object.freeze([]),
       focusedId: null,
+      attention: NO_ATTENTION,
     });
   }
 
@@ -1279,6 +1281,9 @@ class WorkspaceImpl implements Workspace {
       rootIds: sameRoots ? before.rootIds : scene.rootIds,
       selection: Object.freeze(scene.selection.filter(selectable)),
       focusedId: scene.focusedId !== null && selectable(scene.focusedId) ? scene.focusedId : null,
+      // Marks are live state the host holds, which no snapshot carries: a restore keeps each
+      // whose node is active in the restored scene.
+      attention: settleAttention(before.attention, nodes.table),
       commandTypes: Object.freeze(['scene.restore' as const]),
       touched: nodes.changed,
       touchedSurfaces: surfaces.changed,
@@ -1386,6 +1391,7 @@ class WorkspaceImpl implements Workspace {
       orbitRootId: outcome.orbitRootId,
       selection: outcome.selection,
       focusedId: outcome.focusedId,
+      attention: outcome.attention,
     });
     this.#state = after;
     this.#ledger = decision.next;
@@ -1580,6 +1586,8 @@ class WorkspaceImpl implements Workspace {
         selection:
           selection.length === state.selection.length ? state.selection : Object.freeze(selection),
         focusedId: state.focusedId !== null && selectable(state.focusedId) ? state.focusedId : null,
+        // Attention is view state: undo and redo leave it, but for nodes they leave inactive.
+        attention: settleAttention(state.attention, restored),
         commandTypes: record.entry.commandTypes,
         touched: record.entry.changedNodeIds,
         touchedSurfaces: record.entry.changedSurfaceIds,
@@ -1688,6 +1696,7 @@ class WorkspaceImpl implements Workspace {
       orbitRootId: outcome.orbitRootId,
       selection: outcome.selection,
       focusedId: outcome.focusedId,
+      attention: outcome.attention,
     });
     return {
       state,

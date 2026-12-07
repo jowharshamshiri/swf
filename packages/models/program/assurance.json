@@ -4494,6 +4494,235 @@
       }
     },
     {
+      "name": "Swf.Attention.clear_clears",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks : Array Swf.Attention.Mark) (n : String) (st : Swf.Attention.NodeState),\n  st ≠ Swf.Attention.NodeState.absent →\n    ∃ after,\n      Swf.Attention.attentionStep marks (Swf.Attention.AttentionRequest.clear n) st =\n          Swf.Attention.AttentionStep.marked after ∧\n        Swf.Attention.markOf after.toList n = none ∧\n          ∀ (o : String), o ≠ n → Swf.Attention.markOf after.toList o = Swf.Attention.markOf marks.toList o",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "81848f85138edc96c4bd8f3130b59f5dffb6171125f93a445ffefa188d8414e8",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 265,
+          "column": 1
+        },
+        "end": {
+          "line": 277,
+          "column": 51
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.one_mark_each",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks after : Array Swf.Attention.Mark) (r : Swf.Attention.AttentionRequest) (st : Swf.Attention.NodeState),\n  Swf.Attention.OneEach marks.toList →\n    Swf.Attention.attentionStep marks r st = Swf.Attention.AttentionStep.marked after →\n      Swf.Attention.OneEach after.toList",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "10b1213396380accc9616bbc830fa021622e3c65053f3a57d3a853b0ac2dcd27",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 279,
+          "column": 1
+        },
+        "end": {
+          "line": 301,
+          "column": 50
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.set_marks",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks : Array Swf.Attention.Mark) (n : String) (t : Swf.Attention.Tone) (s : String),\n  Swf.Attention.sentenceIssueOf s.toList = none →\n    ∃ after,\n      Swf.Attention.attentionStep marks (Swf.Attention.AttentionRequest.set n t s) Swf.Attention.NodeState.active =\n          Swf.Attention.AttentionStep.marked after ∧\n        Swf.Attention.markOf after.toList n = some { node := n, tone := t, sentence := s } ∧\n          ∀ (o : String), o ≠ n → Swf.Attention.markOf after.toList o = Swf.Attention.markOf marks.toList o",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "031ace050676f419e57c4a467792ec50e7156e47938437406683594a724bc2ea",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 251,
+          "column": 1
+        },
+        "end": {
+          "line": 263,
+          "column": 57
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.set_only_valid",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks after : Array Swf.Attention.Mark) (n : String) (t : Swf.Attention.Tone) (s : String)\n  (st : Swf.Attention.NodeState),\n  Swf.Attention.attentionStep marks (Swf.Attention.AttentionRequest.set n t s) st =\n      Swf.Attention.AttentionStep.marked after →\n    st = Swf.Attention.NodeState.active ∧ Swf.Attention.sentenceIssueOf s.toList = none",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "1a6ababd15fc2e5e5e7dd19c17bdc33b1ef0d7a1123bef867d9e070c51b30140",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 234,
+          "column": 1
+        },
+        "end": {
+          "line": 249,
+          "column": 17
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.settle_keeps_active",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionSettle"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks : Array Swf.Attention.Mark) (active : Array String) (m : Swf.Attention.Mark),\n  m ∈ (Swf.Attention.attentionSettle marks active).toList ↔ m ∈ marks.toList ∧ m.node ∈ active.toList",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "06213aad290b31f0f80625df45b6e7913963cfc687378b091d3736dadaa956a5",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 303,
+          "column": 1
+        },
+        "end": {
+          "line": 307,
+          "column": 42
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.settle_one_each",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionSettle"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks : Array Swf.Attention.Mark) (active : Array String),\n  Swf.Attention.OneEach marks.toList → Swf.Attention.OneEach (Swf.Attention.attentionSettle marks active).toList",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "b744d5b24a8b67f97641d1e4ea32cd72b2d6b0e05945cd04229cb128eccc17eb",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 309,
+          "column": 1
+        },
+        "end": {
+          "line": 313,
+          "column": 70
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.unknown_refused",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Attention.attentionStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (marks : Array Swf.Attention.Mark) (r : Swf.Attention.AttentionRequest),\n  Swf.Attention.attentionStep marks r Swf.Attention.NodeState.absent =\n    Swf.Attention.AttentionStep.refused Swf.Attention.AttentionRefusal.unknown",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "bc18abf1ed1be753f7324b2d9c6ddfcfd0c0ae597f470b2a8ff3b77db22ba311",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 228,
+          "column": 1
+        },
+        "end": {
+          "line": 232,
+          "column": 18
+        }
+      }
+    },
+    {
       "name": "Swf.Fallback.cards_need_scaling",
       "relation": "lungo.law",
       "subjects": [
@@ -10742,6 +10971,89 @@
         "end": {
           "line": 578,
           "column": 50
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.attentionSettle",
+      "module": "Swf.Attention",
+      "async": false,
+      "trust": {
+        "axioms": [],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_array_mk",
+          "lean_array_to_list",
+          "lean_string_dec_eq"
+        ]
+      },
+      "claims": [
+        "Swf.Attention.settle_keeps_active",
+        "Swf.Attention.settle_one_each"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 120,
+          "column": 1
+        },
+        "end": {
+          "line": 123,
+          "column": 71
+        }
+      }
+    },
+    {
+      "name": "Swf.Attention.attentionStep",
+      "module": "Swf.Attention",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_array_mk",
+          "lean_array_to_list",
+          "lean_nat_add",
+          "lean_nat_dec_lt",
+          "lean_string_data",
+          "lean_string_dec_eq",
+          "lean_uint32_dec_eq",
+          "lean_uint32_dec_le",
+          "lean_uint32_dec_lt"
+        ]
+      },
+      "claims": [
+        "Swf.Attention.clear_clears",
+        "Swf.Attention.one_mark_each",
+        "Swf.Attention.set_marks",
+        "Swf.Attention.set_only_valid",
+        "Swf.Attention.unknown_refused"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Attention.lean",
+        "start": {
+          "line": 106,
+          "column": 1
+        },
+        "end": {
+          "line": 118,
+          "column": 61
         }
       }
     },

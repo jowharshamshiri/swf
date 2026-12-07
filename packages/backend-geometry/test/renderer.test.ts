@@ -1,3 +1,4 @@
+import type { SceneCommand } from '@swf/core';
 import { SwfFailure } from '@swf/core';
 import type {
   CompositionLayer,
@@ -30,8 +31,12 @@ async function render(
   horizontal = 360,
   withProjections = true,
   representation?: RepresentationPolicy,
+  commands: readonly SceneCommand[] = [],
 ): Promise<{ frame: ReturnType<typeof plan>; rendered: RenderedFrame }> {
   const { ws, projections, kinds } = scene(placed, horizontal);
+  if (commands.length > 0 && ws.transaction(commands).status !== 'committed') {
+    throw new Error(`the scene took no ${JSON.stringify(commands)}`);
+  }
   const renderer = new GeometryRenderer({
     drawables: () => drawable,
     ...(withProjections ? { projections } : {}),
@@ -180,6 +185,64 @@ describe('geometry renderer', () => {
     );
   });
 
+  it('says a window’s attention mark on its title bar after its name, its sentence in the ground ink on its tone’s, each cut to its share where the bar is too narrow', async () => {
+    const inks: GeometryInks = {
+      ...DEFAULT_GEOMETRY_INKS,
+      text: 'rgb(4, 4, 4)',
+      ground: 'rgb(5, 5, 5)',
+      waiting: 'rgb(6, 6, 6)',
+      alert: 'rgb(7, 7, 7)',
+    };
+    const placed = [
+      { id: 'a', kind: 'drawn', heading: -1, distance: 3, size: [4, 2], label: 'Agent' },
+      { id: 'b', kind: 'drawn', heading: 0.2, distance: 3, size: [4, 2], label: 'Builds' },
+      { id: 'c', kind: 'drawn', heading: 1.4, distance: 3, size: [4, 2], label: 'Calm' },
+    ] as const;
+    const said = 'Waiting for a permission prompt';
+    const { rendered } = await render(placed, { inks: () => inks }, 360, true, undefined, [
+      { type: 'attention.set', id: 'a', attention: { tone: 'waiting', sentence: said } },
+      { type: 'attention.set', id: 'b', attention: { tone: 'alert', sentence: 'Failed' } },
+    ]);
+    const layer = (id: string) => inked(rendered.layers.find((l) => l.id === id));
+    // The bar, its name, then the mark on its tone's fill, its sentence in the ground ink.
+    expect(layer('chrome:a').slice(0, 4)).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:Agent rgb(4, 4, 4)',
+      'fill rgb(6, 6, 6)',
+      `fillText:${said} rgb(5, 5, 5)`,
+    ]);
+    expect(layer('chrome:b').slice(0, 4)).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:Builds rgb(4, 4, 4)',
+      'fill rgb(7, 7, 7)',
+      'fillText:Failed rgb(5, 5, 5)',
+    ]);
+    // A window without a mark has its name alone.
+    expect(layer('chrome:c').slice(0, 2)).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:Calm rgb(4, 4, 4)',
+    ]);
+    expect(layer('chrome:c').filter((call) => call.startsWith('fillText:'))).toEqual([
+      'fillText:Calm rgb(4, 4, 4)',
+    ]);
+
+    // A sentence too long for the bar: the name kept whole, being under half the bar, and the
+    // sentence cut short to the rest.
+    const long = 'Waiting for you '.repeat(12).trim();
+    const narrow = await render(placed, { inks: () => inks }, 360, true, undefined, [
+      { type: 'attention.set', id: 'a', attention: { tone: 'waiting', sentence: long } },
+    ]);
+    const texts = inked(narrow.rendered.layers.find((l) => l.id === 'chrome:a'))
+      .filter((call) => call.startsWith('fillText:'))
+      .map((call) => call.slice('fillText:'.length, call.lastIndexOf(' rgb(')));
+    expect(texts).toHaveLength(2);
+    const [name = '', mark = ''] = texts;
+    expect(name).toBe('Agent');
+    expect(mark.endsWith('…')).toBe(true);
+    expect(mark.length).toBeLessThan(long.length);
+    expect(mark.length).toBeGreaterThan(name.length);
+  });
+
   it('edges the window hovered where a press would take it in the selection’s ink, or the edge of its band hovered', async () => {
     const inks: GeometryInks = {
       frame: 'rgb(1, 1, 1)',
@@ -187,6 +250,8 @@ describe('geometry renderer', () => {
       focused: 'rgb(3, 3, 3)',
       text: 'rgb(4, 4, 4)',
       ground: 'rgb(5, 5, 5)',
+      waiting: 'rgb(6, 6, 6)',
+      alert: 'rgb(7, 7, 7)',
     };
     const placed = [
       { id: 'a', kind: 'drawn', heading: -0.4, distance: 3, label: 'A' },
@@ -304,6 +369,8 @@ describe('geometry renderer', () => {
       focused: 'rgb(3, 3, 3)',
       text: 'rgb(4, 4, 4)',
       ground: 'rgb(5, 5, 5)',
+      waiting: 'rgb(6, 6, 6)',
+      alert: 'rgb(7, 7, 7)',
     };
     const renderer = new GeometryRenderer({
       drawables: () => drawable,
@@ -371,6 +438,8 @@ describe('geometry renderer', () => {
       focused: 'rgb(168, 74, 0)',
       text: 'rgb(30, 30, 30)',
       ground: 'rgb(255, 255, 255)',
+      waiting: 'rgb(146, 64, 14)',
+      alert: 'rgb(185, 28, 28)',
     });
   });
 

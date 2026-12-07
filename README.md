@@ -170,7 +170,7 @@ Without one, those events carry the transaction's or the preview's own ID.
 
 The node commands are `node.create`, `node.patch`, `node.reparent`, `node.reorder`,
 `node.duplicate`, `node.archive`, `node.restoreArchived`, `node.delete`, `node.group`,
-`node.ungroup`, `selection.set` and `focus.set`. The surface commands are `surface.attach`,
+`node.ungroup`, `selection.set`, `focus.set` and `attention.set`. The surface commands are `surface.attach`,
 `surface.patch`, `surface.move`, `surface.reorder`, `surface.rebind` and `surface.detach`. Each
 is documented on its type in `@swf/core`.
 
@@ -186,6 +186,20 @@ change of its own outside the history with `{ history: 'outside' }`, such as win
 what its own state holds: no undo takes it back, what could be redone still can, and an undo or redo
 it has touched since is refused with `CONFLICT`
 ([ADR 0018](docs/adr/0018-a-hosts-own-changes-outside-the-history.md)).
+
+A window can carry an attention mark: a tone (`waiting` for a window that waits on its reader,
+`alert` for one that needs them now) and a sentence saying why, which the title bar, the radar and
+the overview show. `attention.set` gives an active node its mark, in the place of any it had, or
+clears it with `attention: null`; the scene's `attention` table holds each active node's mark, and
+`attention.changed` announces it as it is set, changed, cleared or dropped. A mark is view state:
+never recorded for undo, never in a snapshot, and gone with its node once the node is archived,
+deleted or undone away, by whatever command. A sentence is one line, with no leading or trailing
+space, at most 200 UTF-16 code units long; a mark on a node that is not active, a tone the kernel
+does not know and a sentence a mark cannot say are refused with `INVALID_INPUT` naming the field,
+and an ID that names no node with `UNKNOWN_ENTITY`. The Lean model `Swf.Attention` decides what
+`attention.set` does to the marks and which marks a commit keeps. A host that marks the windows it
+stands for sets each with `{ history: 'outside' }`, so a mark never touches the reader's undo
+([ADR 0023](docs/adr/0023-attention-marks-as-view-state.md)).
 
 A surface's geometry is a descriptor: the built-in `rect` and `polygon`, or a kind the host
 registers with `registerGeometry`. Descriptors are validated against configurable complexity
@@ -670,6 +684,10 @@ wholly covered, or drawn so far off that its bar is too small to press, is reach
 the overview or the keyboard. Its colours are the host's for that window (`chrome.titleBars`, a
 `TitleBarColouring`: a fill, and text that stands out from it by 4.5:1), else `ground` with its
 name in `text`; the selected window's bar is edged in `selected`, the focused one's in `focused`.
+A window's attention mark is written on its bar after its name (`data-swf-title-name`), its
+sentence in the `ground` ink on its tone's (`waiting` or `alert` of `chrome.inks`), in an element
+`data-swf-attention` with the tone; where the bar is too narrow for both, the name keeps up to half
+of it and each is cut short with an ellipsis (`titleBarShares` of `@swf/presentation`).
 The frame outline round the card and its bar takes no pointer input, so it never intercepts
 content; it is drawn in `chrome.inks` (CSS colours, custom properties included): every frame in
 `frame`, the selected window's thicker in `selected` and the focused one's in `focused`, so the
@@ -744,7 +762,8 @@ each on a ground of its own, saying why they stand in; each window's card ground
 surfaces, stacked right before its first fragment (a drawn layer's `before`); and each window's
 chrome right after its last fragment, at every place the card is drawn: its title bar at the
 card's scale, in the host's colours for the window (`titleBars`) or the inks, its name written on
-it at that scale and cut short with an ellipsis where the bar is too narrow, then its frame round
+it at that scale and then its attention mark, if it has one, its sentence in the ground ink on
+its tone's, each cut short with an ellipsis where the bar is too narrow, then its frame round
 its card and title bar, so a nearer window covers every part of a farther one; the names of windows shown by their
 label alone; and markers at the edge of a narrow view pointing to windows outside it, each ringed
 in the ground ink so it reads over a window reaching that edge, and each with its window's name.
@@ -1299,7 +1318,8 @@ content is attached or detached by a switch.
   zoomed out), their distances written down the line behind the camera every ring or every second,
   fifth or tenth as room allows, and each window as the line it stands on, filled in front and
   hollow and dashed behind, faded while the panorama does not show it, ringed while it is focused,
-  with its name. In front and behind are named where the line through the camera meets the map's
+  badged above its right in its tone's colour while it carries an attention mark (the radar draws
+  it so too), with its name. In front and behind are named where the line through the camera meets the map's
   edges. A name is the size the kit writes it, to the right of its window's mark, or to its left,
   above or below it where that runs off the map or onto another name; it is dropped only where
   every one of those places overlaps a name already written, and the selected and the focused
@@ -1325,10 +1345,13 @@ content is attached or detached by a switch.
   every window, and says so where none does, drawing each window as a dot where it stands (the
   Lean model `Swf.AppOverview`). A card names its window and, large enough, says where it is
   (heading and distance), its group, what it shows and how many parts it is composed of; its strip
-  is its group's colour, named beside the board. It is selected in the selection's colour, ringed
+  is its group's colour, named beside the board. A window's attention mark badges its card's top
+  right corner in its tone's colour (beside its dot where the board draws no cards), and its
+  sentence is the first thing the card says. It is selected in the selection's colour, ringed
   while focused, and faded while the panorama does not show it or the search leaves it out.
   Pressing a card selects its window, a double press focuses it. Beside the board, the search and
-  the windows it finds, as a list, a page at a time with the rest a press away: pressing a row
+  the windows it finds, as a list, a page at a time with the rest a press away, a marked window's
+  row saying its mark's sentence beside its icon in the mark's tone: pressing a row
   selects it, opening it (a double press or Enter) focuses it, and the selected window's actions
   stand at the head. The board and the list are read from the scene each time it changes and keep
   nothing of their own: a card and a row are the window's own ID.
@@ -1627,6 +1650,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.Fallback`       | Each fragment's presentation mode, its fallback report, fidelities and layer, which fragment holds the live handle, and which fallback orders are policies; a whole frame in one call                                                                    |
 | `Swf.Handoff`        | Each backend handoff stage (§13.5), what becomes of every attached surface, what a failed handoff puts back for each, and whether it switched, kept the previous backend or degraded the viewport                                                        |
 | `Swf.Names`          | Which names are written over a drawing, each at the first place offered that overlaps no other owner's frame or mark and no name written before it: the panorama's, its edge marks', the map's and the radar's                                           |
+| `Swf.Attention`      | Each window's attention mark: what `attention.set` does to the marks (a mark on an active node in place of any it had, a sentence a mark can say), which it refuses and why, and which marks a commit keeps, one per active node                         |
 | `Swf.Presenter`      | Which viewport IDs the presenter admits and lists: one viewport per ID, listed once it started, its ID freed when it is disposed or fails to start                                                                                                       |
 | `Swf.Room`           | The room every window stands in: a drag's, the wheel's and a drop's place for a window, kept inside the room's limits, and its readings at them; the camera's pitch, from straight down to straight up, and the pitch that brings a window into view     |
 | `Swf.ViewMode`       | The reference application's view-mode switch and the view a mode returns to                                                                                                                                                                              |

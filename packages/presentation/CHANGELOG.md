@@ -77,3 +77,7 @@ its own size. `cardScale` and `windowCard` (`CardInput.reading`) take the readin
 reading distance, and refuse a view's field of view outside (0, 360]. `apparentDistance` gives the
 distance at which a window would be drawn its present size at θref, `r × θ / θref`, which semantic
 depth's bands read.
+
+A presented scene whose attention marks changed is drawn again (`DirtyFlag` `content`).
+`titleBarShares` shares a title bar between a window's name and its attention mark: both whole
+where they fit, else the name keeps up to half the bar and the mark the rest.

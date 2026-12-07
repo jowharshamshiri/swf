@@ -156,7 +156,8 @@ function backendOf(renderer: string | undefined): BackendId | null {
 /**
  * The colours window chrome is drawn in, each named by a CSS custom property of the host's page
  * (such as `--vscode-focusBorder`): frames, the selected window's frame, the focused window's,
- * names, and the ground names are written on. The DOM backend lays chrome out with the properties
+ * names, the ground names are written on, and each attention tone's mark, on which a mark's
+ * sentence is written in the ground's colour. The DOM backend lays chrome out with the properties
  * themselves; the geometry backend draws with the colours they resolve to, again whenever the
  * page's appearance changes.
  */
@@ -169,8 +170,12 @@ export interface ChromeTokens {
   readonly focused: string;
   /** Windows' names. */
   readonly text: string;
-  /** The ground names are written on. */
+  /** The ground names are written on, and the colour an attention mark's sentence is written in. */
   readonly ground: string;
+  /** The mark of a window whose attention tone is `waiting`. */
+  readonly waiting: string;
+  /** The mark of a window whose attention tone is `alert`. */
+  readonly alert: string;
 }
 
 /** The DOM backend's inks: each token as the browser resolves it. */
@@ -181,6 +186,8 @@ function domInks(tokens: ChromeTokens): ChromeInks {
     focused: `var(${tokens.focused})`,
     text: `var(${tokens.text})`,
     ground: `var(${tokens.ground})`,
+    waiting: `var(${tokens.waiting})`,
+    alert: `var(${tokens.alert})`,
   });
 }
 
@@ -219,6 +226,8 @@ function resolvedInks(document: Document, tokens: ChromeTokens): () => GeometryI
           focused: resolve(tokens.focused, probe),
           text: resolve(tokens.text, probe),
           ground: resolve(tokens.ground, probe),
+          waiting: resolve(tokens.waiting, probe),
+          alert: resolve(tokens.alert, probe),
         });
       } finally {
         probe.remove();

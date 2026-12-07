@@ -27,6 +27,7 @@ import {
   STAND_IN_TEXT,
   standInReason,
   TITLE_BAR_HEIGHT,
+  titleBarShares,
   viewGeometryIssue,
   windowNames,
   windowTitle,
@@ -55,10 +56,11 @@ export const DOM_RENDERER_CAPABILITIES: RendererCapabilities = Object.freeze({
 /**
  * The colours window chrome is drawn in, as CSS colours (a custom property such as
  * `var(--focus)` included): every frame's outline and the mark of a window shown by its label
- * alone, the selected and the focused window's outline and name, every other name, and the ground
- * names are written on. Outlines and marks should stand out from what the view is drawn over by
- * 3:1 at least (WCAG 1.4.11), so the window keys act on is seen (WCAG 2.4.7); names from their
- * ground by 4.5:1 (WCAG 1.4.3).
+ * alone, the selected and the focused window's outline and name, every other name, the ground
+ * names are written on, and each attention tone's mark. Outlines and marks should stand out from
+ * what the view is drawn over by 3:1 at least (WCAG 1.4.11), so the window keys act on is seen
+ * (WCAG 2.4.7); names from their ground by 4.5:1 (WCAG 1.4.3), and the ground from each tone, in
+ * which an attention mark's sentence is written on it.
  */
 export interface ChromeInks {
   /**
@@ -78,7 +80,28 @@ export interface ChromeInks {
    * colour.
    */
   readonly ground: string;
+  /**
+   * The mark of a window whose attention tone is `waiting`: its sentence is written in the `ground`
+   * ink on it. A non-blank CSS colour.
+   */
+  readonly waiting: string;
+  /**
+   * The mark of a window whose attention tone is `alert`: its sentence is written in the `ground`
+   * ink on it. A non-blank CSS colour.
+   */
+  readonly alert: string;
 }
+
+/** The inks of {@link ChromeInks}, in a fixed order. Frozen. */
+const CHROME_INK_NAMES = Object.freeze([
+  'frame',
+  'selected',
+  'focused',
+  'text',
+  'ground',
+  'waiting',
+  'alert',
+] as const);
 
 /** Inks that stand out on a light page by 4.5:1 or more. Frozen. */
 export const DEFAULT_CHROME_INKS: ChromeInks = Object.freeze({
@@ -87,6 +110,8 @@ export const DEFAULT_CHROME_INKS: ChromeInks = Object.freeze({
   focused: 'rgb(168, 74, 0)',
   text: 'rgb(30, 30, 30)',
   ground: 'rgb(255, 255, 255)',
+  waiting: 'rgb(146, 64, 14)',
+  alert: 'rgb(185, 28, 28)',
 });
 
 /** How a window's name is written: its size, the height of its line, and its plate's margin. */
@@ -96,12 +121,18 @@ const NAME = Object.freeze({ size: 12, line: 15, margin: 3 });
  * either end. A card writes them at its scale.
  */
 const BAR = Object.freeze({ size: 12, margin: 8 });
+/**
+ * How a title bar writes its window's attention mark on a card of scale 1, after its name: the gap
+ * between them, the mark's own margin at either end and its corners' radius. A card draws them at
+ * its scale.
+ */
+const MARK = Object.freeze({ gap: 6, margin: 6, radius: 3 });
 
 /**
  * Window chrome: each window's frame, its title bar across the top of its card and its resize
  * handles round its outline (`WINDOW_HANDLES` of `@swf/presentation`), all drawn with the window,
  * at its depth and its card's scale: a nearer window lies over every part of a farther one. The
- * bar takes input. A window shown by its label alone is marked, and its name written flat
+ * bar names the window and says its attention mark, and takes input. A window shown by its label alone is marked, and its name written flat
  * where it can be read: wholly inside the view, over no other window and over no other name
  * (`placeNames` of `@swf/presentation`).
  */
@@ -167,6 +198,13 @@ export const DOM_ATTRIBUTES = Object.freeze({
   label: 'data-swf-label',
   /** On a window's title bar, in its window's chrome: the window's node ID. */
   titleBar: 'data-swf-title-bar',
+  /** On the name a title bar writes, in the bar. */
+  titleName: 'data-swf-title-name',
+  /**
+   * On the attention mark a title bar writes after the name: the mark's tone (`waiting`, `alert`),
+   * or empty while the window has none, when the mark is not shown.
+   */
+  attention: 'data-swf-attention',
   /** On the mark of a window shown by its label alone. */
   mark: 'data-swf-mark',
   /** On {@link showDegraded}'s status line: the error's code. */
@@ -214,7 +252,7 @@ export class DomRenderer implements RendererBackend {
    */
   constructor(options: DomRendererOptions) {
     const inks = options.chrome?.inks ?? DEFAULT_CHROME_INKS;
-    for (const name of ['frame', 'selected', 'focused', 'text', 'ground'] as const) {
+    for (const name of CHROME_INK_NAMES) {
       const ink: unknown = inks[name];
       if (typeof ink !== 'string' || ink.trim() === '') {
         throw new RangeError(`chrome.inks.${name} must be a CSS colour (got ${String(ink)})`);
@@ -234,6 +272,8 @@ export class DomRenderer implements RendererBackend {
                 focused: inks.focused,
                 text: inks.text,
                 ground: inks.ground,
+                waiting: inks.waiting,
+                alert: inks.alert,
               }),
             },
       standIn: options.standIn ?? ((reason) => STAND_IN_TEXT[reason]),
@@ -796,12 +836,32 @@ export class DomRendererSession implements RendererSession {
     style(bar, {
       position: 'absolute',
       left: '0px',
+      display: 'flex',
+      'align-items': 'center',
       'box-sizing': 'border-box',
       'white-space': 'nowrap',
       overflow: 'hidden',
-      'text-overflow': 'ellipsis',
       'pointer-events': 'auto',
     });
+    // The name, then the attention mark; where the bar is too narrow for both, each is cut short to
+    // its share (`titleBarShares`), with an ellipsis. The name alone shrinks to the bar by itself.
+    const name = this.#document.createElement('span');
+    name.setAttribute(DOM_ATTRIBUTES.titleName, '');
+    const mark = this.#document.createElement('span');
+    mark.setAttribute(DOM_ATTRIBUTES.attention, '');
+    for (const [part, flex] of [
+      [name, '0 1 auto'],
+      [mark, '0 0 auto'],
+    ] as const) {
+      style(part, {
+        flex,
+        'min-width': '0',
+        'box-sizing': 'border-box',
+        overflow: 'hidden',
+        'text-overflow': 'ellipsis',
+      });
+    }
+    bar.append(name, mark);
     e.append(outline, bar);
     for (const edge of Object.keys(RESIZE_EDGES)) {
       const handle = this.#document.createElement('div');
@@ -896,7 +956,8 @@ export class DomRendererSession implements RendererSession {
    * outline round its card and title bar (which takes no input, so nothing over content is
    * intercepted); its title bar across the top of its card, {@link TITLE_BAR_HEIGHT} pixels high at
    * the card's scale, its name written on it at that scale, in the host's colours for it or the
-   * ground and text inks, edged in the selected or the focused window's ink for theirs, taking
+   * ground and text inks, then the window's attention mark, if it has one, its sentence in the
+   * ground ink on its tone's, edged in the selected or the focused window's ink for theirs, taking
    * input, so a press on it reaches the framework over a cross-origin frame too; and, for a
    * resizable window, the handles of its resize band (`bandZones`) where the band lies on its card,
    * along the edges that lie inside the view. They take input, so presses on them reach the
@@ -925,7 +986,17 @@ export class DomRendererSession implements RendererSession {
     const element = this.#element(id, () => this.#chromeElement(nodeId));
     const outline = element.firstElementChild as HTMLElement | null;
     const bar = outline?.nextElementSibling as HTMLElement | null | undefined;
-    if (outline === null || bar === null || bar === undefined) {
+    const name = bar?.firstElementChild as HTMLElement | null | undefined;
+    const mark = name?.nextElementSibling as HTMLElement | null | undefined;
+    if (
+      outline === null ||
+      bar === null ||
+      bar === undefined ||
+      name === null ||
+      name === undefined ||
+      mark === null ||
+      mark === undefined
+    ) {
       throw new Error(`the chrome of window "${nodeId}" lost its frame or its title bar`);
     }
     const { card, scale } = place;
@@ -951,8 +1022,40 @@ export class DomRendererSession implements RendererSession {
       : selected || (hover?.nodeId === nodeId && hover.edge === null)
         ? chrome.inks.selected
         : null;
-    // Names are text, never markup.
-    this.#write.text(bar, windowTitle(scene, nodeId) ?? '');
+    // Names and marks are text, never markup.
+    const title = windowTitle(scene, nodeId) ?? '';
+    this.#write.text(name, title);
+    const attention = scene.attention.get(nodeId) ?? null;
+    this.#write.text(mark, attention?.sentence ?? '');
+    this.#write.attribute(mark, DOM_ATTRIBUTES.attention, attention?.tone ?? '');
+    const font = `${String(BAR.size * scale)}px ${this.#fontFamily()}`;
+    const room = Math.max(0, w - 2 * BAR.margin * scale);
+    const around = (MARK.gap + 2 * MARK.margin) * scale;
+    if (attention === null || room <= around) {
+      this.#write.style(name, { 'max-width': 'none' });
+      this.#write.style(mark, { display: 'none' });
+    } else {
+      const measure = this.#measurer();
+      const nameWidth = measure(title, font);
+      const markWidth = measure(attention.sentence, `600 ${font}`) + around;
+      const shares = titleBarShares(room, nameWidth, markWidth);
+      // Written whole, a part is not held to its measure, which the page may write a little wider.
+      const whole = nameWidth + markWidth <= room;
+      this.#write.style(name, {
+        'max-width': whole ? 'none' : `${String(Math.floor(shares.name))}px`,
+      });
+      this.#write.style(mark, {
+        display: '',
+        'max-width': whole ? 'none' : `${String(Math.floor(shares.mark - MARK.gap * scale))}px`,
+        'margin-left': `${String(MARK.gap * scale)}px`,
+        padding: `0 ${String(MARK.margin * scale)}px`,
+        'border-radius': `${String(MARK.radius * scale)}px`,
+        'line-height': `${String(barHeight - 6 * scale)}px`,
+        'font-weight': '600',
+        color: chrome.inks.ground,
+        background: chrome.inks[attention.tone],
+      });
+    }
     this.#write.style(bar, {
       top: `${String(-barHeight)}px`,
       width: `${String(w)}px`,

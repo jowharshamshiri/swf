@@ -37,7 +37,8 @@ import {
  * viewport with all its fields, the hierarchy, the orbit root, the selection and focus. Entities
  * are ordered by ID, record fields in a fixed order and metadata keys sorted, so two snapshots of
  * the same scene are identical. It holds no runtime handle, element, callback or content: those
- * are never part of the scene.
+ * are never part of the scene. Nor does it hold the nodes' attention marks, which are live state the
+ * host holds: a restore keeps the marks of the nodes that are active after it.
  */
 export interface SceneSnapshot {
   /**

@@ -8,6 +8,7 @@ import type {
   WorkspaceEventType,
 } from './events.js';
 import type {
+  Attention,
   CameraRecord,
   EntityFlags,
   Id,
@@ -38,7 +39,7 @@ export interface Touched {
  * The entity events that describe the change from `before` to `after`, derived from the records
  * themselves so a commit, an undo and a redo report the same way. Order: node events, surface
  * events, camera and viewport events, child and surface order changes, the orbit root, selection,
- * focus.
+ * focus, attention marks.
  */
 export function diffScenes(
   before: SceneState,
@@ -126,7 +127,36 @@ export function diffScenes(
       pending('focus.changed', { focusedId: after.focusedId, previous: before.focusedId }),
     );
   }
+  if (before.attention !== after.attention) {
+    events.push(...attentionEvents(before, after));
+  }
   return events;
+}
+
+/**
+ * A node's mark set, changed or cleared from `before` to `after`: the nodes marked after, in the
+ * order of their marks, then the nodes whose marks are gone, in the order they had them.
+ */
+function attentionEvents(before: SceneState, after: SceneState): PendingEvent[] {
+  const events: PendingEvent[] = [];
+  for (const nodeId of after.attention.ids()) {
+    const attention = after.attention.get(nodeId) ?? null;
+    const previous = before.attention.get(nodeId) ?? null;
+    if (!sameAttention(previous, attention)) {
+      events.push(pending('attention.changed', { nodeId, attention, previous }));
+    }
+  }
+  for (const nodeId of before.attention.ids()) {
+    if (!after.attention.has(nodeId)) {
+      const previous = before.attention.get(nodeId) ?? null;
+      events.push(pending('attention.changed', { nodeId, attention: null, previous }));
+    }
+  }
+  return events;
+}
+
+function sameAttention(a: Attention | null, b: Attention | null): boolean {
+  return a === b || (a !== null && b !== null && a.tone === b.tone && a.sentence === b.sentence);
 }
 
 function cameraEvents(

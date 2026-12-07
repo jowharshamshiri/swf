@@ -31,7 +31,8 @@ import type { PointerPrecision } from '@swf/presentation';
  * circle), rings round the camera, the camera with its heading, and each window as the line it
  * stands on from above with a dot at its centre (filled in front, hollow and dashed behind, faded
  * while the panorama does not show it, ringed while it is focused, in the selection's colour while
- * it is selected). Window names are the stage's units, real text over the drawing.
+ * it is selected, and badged above its right in its tone's colour while it carries an attention
+ * mark). Window names are the stage's units, real text over the drawing.
  *
  * A press on a window selects it, and dragging it (past the router's slop) moves the window on
  * the ground as far as the pointer moves, the point it was grabbed by staying under the pointer:
@@ -78,7 +79,14 @@ const INKS = Object.freeze({
   accent: 'focusBorder',
   focused: 'editorWarning.foreground',
   camera: 'button.background',
+  waiting: 'editorWarning.foreground',
+  alert: 'errorForeground',
 });
+/**
+ * A window's attention badge: a dot in its tone's colour, ringed in the ground's, its centre this
+ * far right of and above the window's own dot, in CSS pixels, clear of the focus ring round it.
+ */
+const BADGE = Object.freeze({ offset: 10, radius: 4, ring: 1.5 });
 type Inks = { readonly [K in keyof typeof INKS]: string };
 
 /** A name or a reading as the drawer places it, before the stage is told of it. */
@@ -379,6 +387,8 @@ export class MapDrawer {
       accent: ink(INKS.accent),
       focused: ink(INKS.focused),
       camera: ink(INKS.camera),
+      waiting: ink(INKS.waiting),
+      alert: ink(INKS.alert),
     };
   }
 
@@ -690,13 +700,22 @@ export class MapDrawer {
         g.lineWidth = 2;
         g.stroke();
       }
-      // Focus is never faded: the window keys act on is always seen.
+      // Focus is never faded: the window keys act on is always seen; nor is a window's attention.
       g.globalAlpha = 1;
       if (marker.focused) {
         g.strokeStyle = ink.focused;
         g.lineWidth = 2;
         g.beginPath();
         g.arc(mx, my, 10, 0, 2 * Math.PI);
+        g.stroke();
+      }
+      if (marker.attention !== null) {
+        g.fillStyle = ink[marker.attention.tone];
+        g.strokeStyle = ink.ground;
+        g.lineWidth = BADGE.ring;
+        g.beginPath();
+        g.arc(mx + BADGE.offset, my - BADGE.offset, BADGE.radius, 0, 2 * Math.PI);
+        g.fill();
         g.stroke();
       }
     }

@@ -1,7 +1,7 @@
 /**
  * The Spatial Workspace Framework's scene kernel. It holds the canonical spatial state (nodes,
- * hierarchy, transforms, bounds, flags, surface associations, cameras, viewports, selection and
- * focus) and changes it only through atomic, revisioned transactions. It needs no DOM, renderer or UI framework.
+ * hierarchy, transforms, bounds, flags, surface associations, cameras, viewports, selection,
+ * focus and each window's attention mark) and changes it only through atomic, revisioned transactions. It needs no DOM, renderer or UI framework.
  */
 export type {
   ArchiveNodeCommand,
@@ -34,6 +34,7 @@ export type {
   RestoreArchivedNodeCommand,
   SceneCommand,
   SceneCommandType,
+  SetAttentionCommand,
   SetFocusCommand,
   SetOrbitRootCommand,
   SetSelectionCommand,
@@ -94,6 +95,8 @@ export {
 export type { JsonValue, Metadata } from './json.js';
 export { canonicalJson, jsonValue } from './json.js';
 export type {
+  Attention,
+  AttentionTone,
   CameraRecord,
   EntityFlags,
   Id,
@@ -107,7 +110,7 @@ export type {
   ViewportRecord,
 } from './model.js';
 export type { ProjectionKind } from './projection-kinds.js';
-export { DEFAULT_FLAGS } from './model.js';
+export { ATTENTION_TONES, DEFAULT_FLAGS } from './model.js';
 export type {
   CoarseHit,
   EffectiveState,

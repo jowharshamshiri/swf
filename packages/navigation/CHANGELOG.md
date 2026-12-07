@@ -113,3 +113,7 @@ reading at 85° zooms in as well as out. Semantic depth reads each window's appa
 reduces a near one; `representationAt` takes the view's field of view and the reading.
 `semanticDepth`, `focusCards` and `cardMeasureOf` (`CardMeasure.reading`) take the reading in place
 of the reading distance.
+
+A map or radar marker and an overview entry carry their window's attention mark
+(`MapMarker.attention`, `OverviewEntry.attention`), and `ChromeTokens` names the inks of its tones
+(`waiting`, `alert`), which the window chrome draws it in.

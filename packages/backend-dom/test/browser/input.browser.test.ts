@@ -198,6 +198,8 @@ describe('chrome on its own layers (FR-054, FR-089)', () => {
         focused: 'rgb(200, 0, 0)',
         text: 'rgb(20, 20, 20)',
         ground: 'rgb(250, 250, 250)',
+        waiting: 'rgb(150, 70, 0)',
+        alert: 'rgb(180, 0, 0)',
       },
     });
     const view = current.views.get('v');
@@ -235,6 +237,88 @@ describe('chrome on its own layers (FR-054, FR-089)', () => {
     expect(frame()).toEqual({ colour: 'rgb(0, 120, 0)', width: '1px', line: 'solid' });
   });
 
+  it('says a window’s attention mark on its title bar after its name, its sentence in the ground ink on its tone’s, and clears it', async () => {
+    current = await stage([framed], {
+      inks: { ...DEFAULT_CHROME_INKS, waiting: 'rgb(150, 70, 0)', alert: 'rgb(180, 0, 0)' },
+    });
+    const view = current.views.get('v');
+    if (view === undefined) {
+      throw new Error('no view');
+    }
+    const bar = () => {
+      const element = view.root.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.titleBar}="a"]`);
+      const name = element?.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.titleName}]`);
+      const mark = element?.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.attention}]`);
+      if (element == null || name == null || mark == null) {
+        throw new Error('no title bar, or one without its name or mark');
+      }
+      return { element, name, mark };
+    };
+    const shown = () => {
+      const { element, name, mark } = bar();
+      const box = mark.getBoundingClientRect();
+      const style = getComputedStyle(mark);
+      return {
+        text: element.textContent,
+        name: name.textContent,
+        tone: mark.getAttribute(DOM_ATTRIBUTES.attention),
+        sentence: box.width > 0 && box.height > 0 ? mark.textContent : null,
+        colour: style.color,
+        fill: style.backgroundColor,
+        after: box.left >= name.getBoundingClientRect().right,
+        inside: box.right <= element.getBoundingClientRect().right,
+      };
+    };
+    expect(shown()).toMatchObject({ text: 'Notes', name: 'Notes', tone: '', sentence: null });
+
+    current.ws.dispatch({
+      type: 'attention.set',
+      id: 'a',
+      attention: { tone: 'waiting', sentence: 'Waiting for a permission prompt' },
+    });
+    await view.update();
+    expect(shown()).toEqual({
+      text: 'NotesWaiting for a permission prompt',
+      name: 'Notes',
+      tone: 'waiting',
+      sentence: 'Waiting for a permission prompt',
+      colour: 'rgb(255, 255, 255)',
+      fill: 'rgb(150, 70, 0)',
+      after: true,
+      inside: true,
+    });
+
+    current.ws.dispatch({
+      type: 'attention.set',
+      id: 'a',
+      attention: { tone: 'alert', sentence: 'The build failed' },
+    });
+    await view.update();
+    expect(shown()).toMatchObject({
+      tone: 'alert',
+      sentence: 'The build failed',
+      fill: 'rgb(180, 0, 0)',
+    });
+
+    // A sentence longer than the bar is cut short with the name, each to its share, inside it.
+    current.ws.dispatch({
+      type: 'attention.set',
+      id: 'a',
+      attention: { tone: 'waiting', sentence: 'Waiting for you '.repeat(12).trim() },
+    });
+    await view.update();
+    const { element, name, mark } = bar();
+    expect(mark.scrollWidth).toBeGreaterThan(mark.clientWidth);
+    expect(name.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(mark.getBoundingClientRect().right).toBeLessThanOrEqual(
+      element.getBoundingClientRect().right,
+    );
+
+    current.ws.dispatch({ type: 'attention.set', id: 'a', attention: null });
+    await view.update();
+    expect(shown()).toMatchObject({ text: 'Notes', name: 'Notes', tone: '', sentence: null });
+  });
+
   it('draws in inks that stand out on a light page by default', () => {
     expect(DEFAULT_CHROME_INKS).toEqual({
       frame: 'rgb(118, 118, 118)',
@@ -242,6 +326,8 @@ describe('chrome on its own layers (FR-054, FR-089)', () => {
       focused: 'rgb(168, 74, 0)',
       text: 'rgb(30, 30, 30)',
       ground: 'rgb(255, 255, 255)',
+      waiting: 'rgb(146, 64, 14)',
+      alert: 'rgb(185, 28, 28)',
     });
   });
 

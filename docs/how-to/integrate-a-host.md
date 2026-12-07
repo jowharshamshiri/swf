@@ -330,6 +330,21 @@ to the navigation, and the components it wants, each taking only that model.
 - **Give them the host's words** for its content in `HostContent` (what a surface and a window show,
   and the strip's pictures), its own notices, bars and empty state through `Panorama`'s snippets,
   and navigation's keys through `navigationKey(model, event)` in its page's key handler.
+- **Mark a window that needs its reader** with `attention.set`, kept outside the reader's history,
+  and clear it with `attention: null` once what it said has passed; its title bar, its dot on the
+  radar and the map, and its overview card and row show it, in `ChromeTokens.waiting` or
+  `ChromeTokens.alert`:
+
+  ```ts
+  navigation.workspace.dispatch(
+    {
+      type: 'attention.set',
+      id: 'build',
+      attention: { tone: 'waiting', sentence: 'Waiting for a permission prompt' },
+    },
+    { history: 'outside' },
+  );
+  ```
 
 The content stays the host's: an element is attached where the view shows it and detached into the
 host's keeping when a backend hands the viewport to another, which moves it between backends' slots.

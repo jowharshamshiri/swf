@@ -101,6 +101,29 @@ export interface NodeRecord {
   readonly updatedAt: number;
 }
 
+/** What a window's attention mark says of it: it waits on the person, or it has an alert. */
+export type AttentionTone = 'waiting' | 'alert';
+
+/** Every attention tone, in a fixed order. The array is frozen. */
+export const ATTENTION_TONES: readonly AttentionTone[] = Object.freeze(['waiting', 'alert']);
+
+/**
+ * A node's attention mark: what the host says the window wants of the person while it wants it,
+ * in a tone and a sentence, drawn on the window's title bar, its radar dot and its overview card.
+ * The scene keeps it beside the node's record (in {@link SceneState.attention}), as it keeps the
+ * selection and the focus: no undo or redo takes it back, and a snapshot does not carry it.
+ * Records are frozen.
+ */
+export interface Attention {
+  /** What the mark says of the window. */
+  readonly tone: AttentionTone;
+  /**
+   * What it wants, on one line: not blank, starting and ending with no space, with no control
+   * character or line break, at most 200 UTF-16 code units long.
+   */
+  readonly sentence: string;
+}
+
 /**
  * Whether input over a surface is meant for its content (`content`) or the surface only shows
  * something (`none`). An adapter may narrow it further through its capabilities.
@@ -255,4 +278,10 @@ export interface SceneState {
    * that archives, hides or removes it clears the focus.
    */
   readonly focusedId: Id | null;
+  /**
+   * Each marked node's attention mark, by node ID, in the order the marks were first set. Only an
+   * active node carries one: a commit that archives or removes a node, or undoes it away, drops its
+   * mark, and nothing brings it back but setting it again (`attention.set`).
+   */
+  readonly attention: Table<Attention>;
 }
