@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { withReferenceApp } from './scripts/uikit.mjs';
 import {
   browserInstances,
+  scaledChromium,
   headless,
   emulate,
   heap,
@@ -45,7 +46,7 @@ export default defineConfig({
       viewport: { width: 1280, height: 900 },
       provider: playwright(),
       commands: { mouse, heap, emulate, wheel, touch, pen, coarsePointer },
-      instances: browserInstances(),
+      instances: [...browserInstances(), ...scaledChromium()],
     },
   },
 });

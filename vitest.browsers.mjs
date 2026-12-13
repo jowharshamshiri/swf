@@ -60,6 +60,43 @@ export function browserInstances(env = process.env) {
 }
 
 /**
+ * The suites that also run in a Chromium laid out as a high-density display shows the page, with
+ * the scrollbars that take room: started with `--force-device-scale-factor=2`, as a kiosk on a 4K
+ * screen is, and without the `--hide-scrollbars` Playwright gives a headless Chromium. There a
+ * container that scrolls counts a scene laid out half a pixel past its edge as overflow, and its
+ * scrollbars take room from it, as on a reader's screen; a headless Chromium as Playwright starts it
+ * draws no scrollbars and shows neither.
+ */
+export const SCALED_SUITES = ['packages/navigation/test/browser/view-size.browser.test.ts'];
+
+/**
+ * The scaled Chromium ({@link SCALED_SUITES}) as a Vitest instance, named `chromium-scaled`, or
+ * none when the run's browsers (SWF_BROWSERS) leave Chromium out. It runs the installed stable
+ * browser SWF_CHROMIUM_CHANNEL names, as the other Chromium does.
+ */
+export function scaledChromium(env = process.env) {
+  if (!browserInstances(env).some((instance) => instance.browser === 'chromium')) {
+    return [];
+  }
+  const channel = env.SWF_CHROMIUM_CHANNEL ?? '';
+  return [
+    {
+      browser: 'chromium',
+      name: 'chromium-scaled',
+      include: SCALED_SUITES,
+      provider: playwright({
+        launchOptions: {
+          ...(channel === '' ? {} : { channel }),
+          args: ['--force-device-scale-factor=2'],
+          ignoreDefaultArgs: ['--hide-scrollbars'],
+        },
+      }),
+      provide: { swfEmulatesMedia: emulatesMedia('chromium', env) },
+    },
+  ];
+}
+
+/**
  * Whether a browser's automation can emulate media features (an appearance, reduced motion).
  * Playwright cannot in Firefox driven over WebDriver BiDi (the `moz-firefox` channel): it asks
  * the protocol to emulate them in the test's frame too, which the protocol refuses ("is not

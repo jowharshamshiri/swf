@@ -1782,6 +1782,11 @@ npx playwright install --with-deps chromium firefox webkit && npm run test:brows
 (`chrome` for Google Chrome), and `SWF_FIREFOX_CHANNEL` does the same for Firefox (`moz-firefox`
 for Mozilla Firefox, driven over WebDriver BiDi): for example
 `SWF_BROWSERS=chromium,firefox SWF_CHROMIUM_CHANNEL=chrome SWF_FIREFOX_CHANNEL=moz-firefox npm run test:browser`.
+Where Chromium runs, the suites that hold the view still in a container that scrolls
+(`SCALED_SUITES` in `vitest.browsers.mjs`) also run in a second Chromium, `chromium-scaled`,
+started as a high-density display shows the page (`--force-device-scale-factor=2`) and with the
+scrollbars a headless Chromium otherwise hides, which take room from what they scroll as on a
+reader's screen.
 
 Conformance is recorded per browser: `npm run conformance -- --out <folder>` runs the browser
 suites in each browser in turn and writes each browser's report, `conformance.json` and

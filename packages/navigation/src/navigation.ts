@@ -697,9 +697,14 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   });
   projections.register(equirectangular);
 
+  // The viewport is exactly its element's size, fractions of a pixel included, so the scene laid out
+  // at it ends at the element's edge. A size rounded up would lay it out past that edge, which a
+  // container that scrolls counts as overflow: its scrollbars would come, shrink the element, the
+  // scene would be laid out smaller, the overflow and the scrollbars would go, and it would grow
+  // back, the view flipping between two sizes. An element of no size (hidden) still gives a pixel.
   const sizeOf = (width: number, height: number) => ({
-    width: Math.max(1, Math.round(width)),
-    height: Math.max(1, Math.round(height)),
+    width: Math.max(1, width),
+    height: Math.max(1, height),
     devicePixelRatio: view.devicePixelRatio,
   });
   const box = root.getBoundingClientRect();
