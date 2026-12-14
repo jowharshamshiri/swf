@@ -1,23 +1,26 @@
 import Lungo
 
 /-!
-The reference application's wrapped cursor. In a panorama that shows the whole circle, the view's
-left and right edges are the same place, the seam behind the camera. A pointer the framework took
-(a window being moved, the view being turned) that is carried past one edge comes back in at the
-other, and a virtual cursor shows where it is.
+The reference application's wrapped cursor. The room wraps both ways: round by a whole turn and
+up and down by the world's height. Along an axis whose whole period the view shows (across, a
+panorama of the whole circle, whose left and right edges are the same place, the seam behind the
+camera; down, a view at least as tall as the world's height drawn in its rows), a pointer the
+framework took (a window being moved, the view being turned or moved up and down) that is carried
+past one edge comes back in by whole periods, at the other edge when the period is the view's
+extent, and a virtual cursor shows where it is.
 
 The platform's own pointer cannot be moved by a page and stops at the screen's edge, so a mouse
-drag that reaches the view's edge asks the platform to lock the pointer to the view. While the
-lock holds, the platform reports only the pointer's motion: the drag carries on from where the lock
-took it, round the circle as far as the mouse goes, and the virtual cursor is the only cursor shown.
+drag that reaches an edge of the view along an axis that wraps asks the platform to lock the
+pointer to the view. While the lock holds, the platform reports only the pointer's motion: the drag
+carries on from where the lock took it, round and up and down as far as the mouse goes, and the virtual cursor is the only cursor shown.
 The lock lives exactly as long as the drag that asked for it: it is let go when the drag ends,
 when the framework ends its gesture, and on Escape, which also ends the drag; a lock the platform
 takes away ends the drag as a lost pointer does. Where the platform offers no lock or refuses it,
 the drag wraps for as far as the platform's pointer goes, and stops where it stops.
 
-Pointers the framework did not take, and every pointer while the view does not show the whole
-circle, pass unchanged. A keyboard never asks for the lock: the keys that move a window or turn the
-view cross the seam by themselves. This model decides which pointers are taken, which samples wrap
+Pointers the framework did not take, and every pointer while the view shows neither axis's
+whole period, pass unchanged. A keyboard never asks for the lock: the keys that move a window or
+the view cross the seams by themselves. This model decides which pointers are taken, which samples wrap
 and where, when the lock is asked for and let go, what a lost lock ends, and when the virtual
 cursor is drawn; the application carries the samples and talks to the platform.
 -/
@@ -41,10 +44,30 @@ structure WrapFrame where
   width : Float
   /-- The view's height, in CSS pixels: finite and above zero. -/
   height : Float
-  /-- The view shows the whole circle with its seam at its edges, and the wrapped cursor is on. -/
-  wraps : Bool
+  /-- How many CSS pixels across a whole turn spans in the view: finite and above zero. The view's
+  left and right edges meet when it is the view's width, the whole circle shown. -/
+  across : Float
+  /-- How many CSS pixels down the world's height spans in the view: finite and above zero. -/
+  down : Float
+  /-- The wrapped cursor is on. -/
+  on : Bool
   /-- The platform offers to lock the pointer to the view. -/
   lockable : Bool
+
+/-- The view shows a whole turn across, so a pointer carried past its left or right edge comes back
+in by whole turns. -/
+def WrapFrame.wrapsAcross (f : WrapFrame) : Bool := f.on && decide (f.across ≤ f.width)
+
+/-- The view shows the world's whole height down, so a pointer carried past its top or bottom edge
+comes back in by whole heights. -/
+def WrapFrame.wrapsDown (f : WrapFrame) : Bool := f.on && decide (f.down ≤ f.height)
+
+/-- The view wraps a pointer along either axis. -/
+def WrapFrame.wraps (f : WrapFrame) : Bool := f.wrapsAcross || f.wrapsDown
+
+/-- Whether the wrapped cursor brings a pointer back in along some axis in this view: it is on, and
+the view shows a whole turn across or the world's whole height down. -/
+def frameWraps (f : WrapFrame) : Bool := f.wraps
 
 /-- A pointer sample, as the device reports it. -/
 structure WrapSample where
@@ -145,14 +168,25 @@ meets the screen's edge, the platform's pointer stops on the view's last pixel, 
 pointer beyond the edge; a drag that only comes near the edge keeps the platform's pointer. -/
 def lockBand : Float := 2
 
-/-- Where a horizontal place lands in a view `width` wide whose edges meet: in `[0, width)`. -/
-def wrapAcross (x width : Float) : Float := x - width * (x / width).floor
+/-- Where a place lands along an axis of the view `extent` pixels long whose picture repeats every
+`period` pixels, no more than the extent: where it is within `[0, extent)`, and brought back in by
+whole periods from beyond either edge, so a place a period past one edge of a view showing exactly
+one period lands where it began. -/
+def wrapInto (v extent period : Float) : Float :=
+  if v < 0 then v + period * (-v / period).ceil
+  else if v ≥ extent then v - period * (((v - extent) / period).floor + 1)
+  else v
 
 /-- A place kept within `[0, limit]`. -/
 def keepWithin (v limit : Float) : Float := if v < 0 then 0 else if v > limit then limit else v
 
-/-- A horizontal place at or beyond the view's edge band, where a held mouse asks for the lock. -/
-def nearEdge (x width : Float) : Bool := x < lockBand || x ≥ width - lockBand
+/-- A place along an axis `extent` pixels long at or beyond its edge band, where a held mouse asks
+for the lock. -/
+def nearEdge (v extent : Float) : Bool := v < lockBand || v ≥ extent - lockBand
+
+/-- A sample at or beyond the edge band of an axis the view wraps along. -/
+def atEdge (f : WrapFrame) (s : WrapSample) : Bool :=
+  (f.wrapsAcross && nearEdge s.x f.width) || (f.wrapsDown && nearEdge s.y f.height)
 
 /-- The phase ends the pointer's stroke. -/
 def WrapPhase.ends : WrapPhase → Bool
@@ -162,13 +196,17 @@ def WrapPhase.ends : WrapPhase → Bool
 /-- The cursor taken away when it is drawn. -/
 def hideIf (drawn : Bool) : List CursorAction := if drawn then [.hide] else []
 
-/-- The sample's refusal, if any: the view's width and height first, then its place, then its
-motion. -/
+/-- The sample's refusal, if any: the view's width and height first, then the pixels a turn and the
+world's height span, then its place, then its motion. -/
 def sampleIssue (s : WrapSample) (f : WrapFrame) : Option (String × String) :=
   if !(f.width > 0) || !f.width.isFinite then
     some ("width", "a view's width is finite and above zero")
   else if !(f.height > 0) || !f.height.isFinite then
     some ("height", "a view's height is finite and above zero")
+  else if !(f.across > 0) || !f.across.isFinite then
+    some ("across", "the pixels a whole turn spans are finite and above zero")
+  else if !(f.down > 0) || !f.down.isFinite then
+    some ("down", "the pixels the world's height spans are finite and above zero")
   else if !s.x.isFinite then some ("x", "a pointer's horizontal place is finite")
   else if !s.y.isFinite then some ("y", "a pointer's vertical place is finite")
   else if !s.dx.isFinite || !s.dy.isFinite then some ("movement", "a pointer's motion is finite")
@@ -179,13 +217,15 @@ hold, whose motion is the platform's, and its own after that. -/
 def lockedMotion (st : CursorState) (s : WrapSample) : Float × Float :=
   if st.fresh then (0, 0) else (s.dx, s.dy)
 
-/-- A sample of the locked pointer: carried on from its virtual place by its motion, round the
-circle while the view wraps (kept within the view's width when it no longer does), and within the
-view's height, where the virtual cursor can be seen. Its release or cancellation lets the lock go. -/
+/-- A sample of the locked pointer: carried on from its virtual place by its motion, brought back in
+by whole periods along an axis the view wraps along, and kept within the view along one it does not,
+where the virtual cursor can be seen. Its release or cancellation lets the lock go. -/
 def lockedSample (st : CursorState) (s : WrapSample) (f : WrapFrame) (lx ly : Float) : SampleStep :=
   let (dx, dy) := lockedMotion st s
-  let nx := if f.wraps then wrapAcross (lx + dx) f.width else keepWithin (lx + dx) f.width
-  let ny := keepWithin (ly + dy) f.height
+  let nx := if f.wrapsAcross then wrapInto (lx + dx) f.width f.across
+    else keepWithin (lx + dx) f.width
+  let ny := if f.wrapsDown then wrapInto (ly + dy) f.height f.down
+    else keepWithin (ly + dy) f.height
   if s.phase.ends then
     .next { st with lock := .letting, drawn := false, fresh := false } nx ny
       (.exit :: hideIf st.drawn)
@@ -193,40 +233,44 @@ def lockedSample (st : CursorState) (s : WrapSample) (f : WrapFrame) (lx ly : Fl
     .next { st with lock := .held s.key nx ny, drawn := true, fresh := false } nx ny [.show nx ny]
 
 /-- The lock after a sample of a pointer it does not hold, and whether to ask for it: a held mouse
-moving at the edge of a view that wraps asks, where the platform offers the lock and none is in
-play; the stroke's end lets an asked lock of its pointer go. -/
-def freeLock (st : CursorState) (s : WrapSample) (f : WrapFrame) (x : Float) :
+moving at an edge of the view along an axis it wraps along asks, where the platform offers the lock
+and none is in play; the stroke's end lets an asked lock of its pointer go. -/
+def freeLock (st : CursorState) (s : WrapSample) (f : WrapFrame) (x y : Float) :
     PointerLock × List CursorAction :=
   match st.lock with
   | .free =>
-    if st.taken.contains s.key && f.wraps && f.lockable && s.mouse && s.phase == .move &&
-        nearEdge s.x f.width then
-      (.asked s.key x s.y, [.request])
+    if st.taken.contains s.key && f.lockable && s.mouse && s.phase == .move && atEdge f s then
+      (.asked s.key x y, [.request])
     else (.free, [])
   | .asked k ax ay =>
-    if k == s.key then (if s.phase.ends then (.letting, [.exit]) else (.asked k x s.y, []))
+    if k == s.key then (if s.phase.ends then (.letting, [.exit]) else (.asked k x y, []))
     else (.asked k ax ay, [])
   | other => (other, [])
 
 /-- The virtual cursor after a sample of a pointer the lock does not hold: drawn where a moving
 pointer wraps, taken away otherwise, and left alone while the lock holds another pointer, whose
 cursor it is. -/
-def freeCursor (st : CursorState) (s : WrapSample) (x : Float) : Bool × List CursorAction :=
+def freeCursor (st : CursorState) (s : WrapSample) (x y : Float) : Bool × List CursorAction :=
   match st.lock with
   | .held _ _ _ => (st.drawn, [])
-  | _ => if x != s.x && s.phase == .move then (true, [.show x s.y]) else (false, hideIf st.drawn)
+  | _ => if (x != s.x || y != s.y) && s.phase == .move then (true, [.show x y])
+         else (false, hideIf st.drawn)
 
-/-- Where a pointer the lock does not hold is passed on: wrapped across the seam when the framework
-took it and the view wraps; a press never is, being where the pointer is taken. -/
-def freePlace (st : CursorState) (s : WrapSample) (f : WrapFrame) : Float :=
-  if f.wraps && st.taken.contains s.key && s.phase != .down then wrapAcross s.x f.width else s.x
+/-- Where a pointer the lock does not hold is passed on: brought back in by whole periods along each
+axis the view wraps along when the framework took it; a press never is, being where the pointer is
+taken. -/
+def freePlace (st : CursorState) (s : WrapSample) (f : WrapFrame) : Float × Float :=
+  if st.taken.contains s.key && s.phase != .down then
+    (if f.wrapsAcross then wrapInto s.x f.width f.across else s.x,
+     if f.wrapsDown then wrapInto s.y f.height f.down else s.y)
+  else (s.x, s.y)
 
 /-- A sample of a pointer the lock does not hold. -/
 def freeSample (st : CursorState) (s : WrapSample) (f : WrapFrame) : SampleStep :=
-  let x := freePlace st s f
-  let lock := freeLock st s f x
-  let cursor := freeCursor st s x
-  .next { st with lock := lock.1, drawn := cursor.1 } x s.y (lock.2 ++ cursor.2)
+  let p := freePlace st s f
+  let lock := freeLock st s f p.1 p.2
+  let cursor := freeCursor st s p.1 p.2
+  .next { st with lock := lock.1, drawn := cursor.1 } p.1 p.2 (lock.2 ++ cursor.2)
 
 /-- A pointer sample: where to pass it on, what the lock and the virtual cursor do, and the state
 after it. A view's width or height that is not finite and above zero is refused first, then a
@@ -313,6 +357,14 @@ def cursorEvent (st : CursorState) : CursorEvent → CursorNext
 
 /-! ## Invariants -/
 
+/-- The cursor wraps in a view exactly when it is on and the view shows a whole turn across or the
+world's whole height down. -/
+@[lungo_claim "lungo.law" subject frameWraps]
+theorem frameWraps_iff (f : WrapFrame) :
+    frameWraps f = true ↔ f.on = true ∧ (f.across ≤ f.width ∨ f.down ≤ f.height) := by
+  unfold frameWraps WrapFrame.wraps WrapFrame.wrapsAcross WrapFrame.wrapsDown
+  cases h : f.on <;> simp
+
 /-- The lock is asked for only by a pointer sample: nothing else that happens, a key among them,
 asks for it. -/
 @[lungo_claim "lungo.law" subject cursorEvent]
@@ -321,21 +373,21 @@ theorem only_samples_ask (st : CursorState) (e : CursorEvent) :
   cases e <;> simp only [cursorEvent, lockLetGo, escapeStep, hideIf] <;>
     (repeat' split) <;> simp
 
-theorem freeCursor_never_asks (st : CursorState) (s : WrapSample) (x : Float) :
-    CursorAction.request ∉ (freeCursor st s x).2 := by
+theorem freeCursor_never_asks (st : CursorState) (s : WrapSample) (x y : Float) :
+    CursorAction.request ∉ (freeCursor st s x y).2 := by
   unfold freeCursor hideIf; (repeat' split) <;> simp
 
-theorem freeLock_asks (st : CursorState) (s : WrapSample) (f : WrapFrame) (x : Float)
-    (hr : CursorAction.request ∈ (freeLock st s f x).2) :
-    st.lock = .free ∧ s.key ∈ st.taken ∧ f.wraps = true ∧ f.lockable = true ∧ s.mouse = true ∧
-      s.phase = .move ∧ nearEdge s.x f.width = true := by
+theorem freeLock_asks (st : CursorState) (s : WrapSample) (f : WrapFrame) (x y : Float)
+    (hr : CursorAction.request ∈ (freeLock st s f x y).2) :
+    st.lock = .free ∧ s.key ∈ st.taken ∧ f.lockable = true ∧ s.mouse = true ∧
+      s.phase = .move ∧ atEdge f s = true := by
   unfold freeLock at hr
   split at hr
   · rename_i hl
     split at hr
     · rename_i hc
       simp only [Bool.and_eq_true, List.contains_iff_mem, beq_iff_eq] at hc
-      exact ⟨hl, hc.1.1.1.1.1, hc.1.1.1.1.2, hc.1.1.1.2, hc.1.1.2, hc.1.2, hc.2⟩
+      exact ⟨hl, hc.1.1.1.1, hc.1.1.1.2, hc.1.1.2, hc.1.2, hc.2⟩
     · simp at hr
   · (repeat' split at hr) <;> simp at hr
   · simp at hr
@@ -343,13 +395,13 @@ theorem freeLock_asks (st : CursorState) (s : WrapSample) (f : WrapFrame) (x : F
 theorem freeSample_asks (st st' : CursorState) (s : WrapSample) (f : WrapFrame) (x y : Float)
     (as : List CursorAction) (h : freeSample st s f = .next st' x y as)
     (hr : CursorAction.request ∈ as) :
-    st.lock = .free ∧ s.key ∈ st.taken ∧ f.wraps = true ∧ f.lockable = true ∧ s.mouse = true ∧
-      s.phase = .move ∧ nearEdge s.x f.width = true := by
+    st.lock = .free ∧ s.key ∈ st.taken ∧ f.lockable = true ∧ s.mouse = true ∧
+      s.phase = .move ∧ atEdge f s = true := by
   simp only [freeSample, SampleStep.next.injEq] at h
   obtain ⟨-, -, -, rfl⟩ := h
   rcases List.mem_append.mp hr with hr | hr
-  · exact freeLock_asks st s f _ hr
-  · exact absurd hr (freeCursor_never_asks st s _)
+  · exact freeLock_asks st s f _ _ hr
+  · exact absurd hr (freeCursor_never_asks st s _ _)
 
 theorem lockedSample_actions (st st' : CursorState) (s : WrapSample) (f : WrapFrame)
     (lx ly x y : Float) (as : List CursorAction) (h : lockedSample st s f lx ly = .next st' x y as) :
@@ -367,14 +419,14 @@ theorem lockedSample_never_asks (st st' : CursorState) (s : WrapSample) (f : Wra
   · simp [hideIf]
   · simp
 
-/-- The lock is asked for only by a mouse the framework took, moving at the edge of a view that
-wraps, where the platform offers the lock and no lock is in play. -/
+/-- The lock is asked for only by a mouse the framework took, moving at an edge of the view along an
+axis it wraps along, where the platform offers the lock and no lock is in play. -/
 @[lungo_claim "lungo.law" subject sampleStep]
 theorem asks_only_at_the_edge_of_a_held_drag (st st' : CursorState) (s : WrapSample)
     (f : WrapFrame) (x y : Float) (as : List CursorAction)
     (h : sampleStep st s f = .next st' x y as) (hr : CursorAction.request ∈ as) :
-    st.lock = .free ∧ s.key ∈ st.taken ∧ f.wraps = true ∧ f.lockable = true ∧ s.mouse = true ∧
-      s.phase = .move ∧ nearEdge s.x f.width = true := by
+    st.lock = .free ∧ s.key ∈ st.taken ∧ f.lockable = true ∧ s.mouse = true ∧
+      s.phase = .move ∧ atEdge f s = true := by
   unfold sampleStep at h
   split at h
   · cases h
@@ -391,7 +443,7 @@ theorem no_lock_where_unavailable (st st' : CursorState) (s : WrapSample) (f : W
     (x y : Float) (as : List CursorAction) (hf : f.lockable = false)
     (h : sampleStep st s f = .next st' x y as) : CursorAction.request ∉ as := by
   intro hr
-  have := (asks_only_at_the_edge_of_a_held_drag st st' s f x y as h hr).2.2.2.1
+  have := (asks_only_at_the_edge_of_a_held_drag st st' s f x y as h hr).2.2.1
   simp_all
 
 /-- A refused lock is not asked for again while its refusal holds, until its pointer is let go. -/
@@ -420,7 +472,7 @@ theorem sample_of_free (st st' : CursorState) (s : WrapSample) (f : WrapFrame) (
     · exact h
 
 /-- A pointer the framework did not take, that the lock does not hold, passes at its own place,
-unless the sample is refused; so does every pointer while the view does not wrap. -/
+unless the sample is refused; so does every pointer while the view wraps along neither axis. -/
 @[lungo_claim "lungo.law" subject sampleStep]
 theorem untaken_passes_unchanged (st st' : CursorState) (s : WrapSample) (f : WrapFrame)
     (x y : Float) (as : List CursorAction) (hk : s.key ∉ st.taken ∨ f.wraps = false)
@@ -429,26 +481,33 @@ theorem untaken_passes_unchanged (st st' : CursorState) (s : WrapSample) (f : Wr
   have h := sample_of_free st st' s f x y as hl h
   simp only [freeSample, SampleStep.next.injEq] at h
   obtain ⟨-, rfl, rfl, -⟩ := h
-  refine ⟨?_, rfl⟩
   unfold freePlace
-  rcases hk with hk | hk <;> simp [hk]
+  rcases hk with hk | hk
+  · simp [hk]
+  · simp only [WrapFrame.wraps, Bool.or_eq_false_iff] at hk
+    split <;> simp [hk.1, hk.2]
 
-/-- A pointer the lock does not hold wraps only when the framework took it and the view wraps, and
-never at its press. -/
+/-- A pointer the lock does not hold wraps only when the framework took it and the view wraps along
+an axis, and never at its press; it moves only along an axis the view wraps along. -/
 @[lungo_claim "lungo.law" subject sampleStep]
 theorem wraps_only_held_pointers_in_wrapping_views (st st' : CursorState) (s : WrapSample)
     (f : WrapFrame) (x y : Float) (as : List CursorAction)
     (hl : ∀ lx ly, st.lock ≠ .held s.key lx ly) (h : sampleStep st s f = .next st' x y as)
-    (hx : x ≠ s.x) : f.wraps = true ∧ s.key ∈ st.taken ∧ s.phase ≠ .down := by
+    (hx : x ≠ s.x ∨ y ≠ s.y) :
+    s.key ∈ st.taken ∧ s.phase ≠ .down ∧ (x ≠ s.x → f.wrapsAcross = true) ∧
+      (y ≠ s.y → f.wrapsDown = true) := by
   have h := sample_of_free st st' s f x y as hl h
   simp only [freeSample, SampleStep.next.injEq] at h
-  obtain ⟨-, rfl, -, -⟩ := h
-  unfold freePlace at hx
+  obtain ⟨-, rfl, rfl, -⟩ := h
+  unfold freePlace at hx ⊢
   split at hx
   · rename_i hc
     simp only [Bool.and_eq_true, List.contains_iff_mem, bne_iff_ne, ne_eq] at hc
-    exact ⟨hc.1.1, hc.1.2, hc.2⟩
-  · exact absurd rfl hx
+    simp only [hc.1, hc.2, ne_eq, not_false_eq_true, true_and]
+    refine ⟨fun ha => ?_, fun hd => ?_⟩
+    · cases hw : f.wrapsAcross <;> simp_all
+    · cases hw : f.wrapsDown <;> simp_all
+  · simp at hx
 
 /-- While the lock holds a pointer, every sample of it that does not end its stroke draws the
 virtual cursor where it is passed on, the platform's own pointer being hidden, and the lock goes on
@@ -480,7 +539,7 @@ theorem fresh_lock_takes_no_motion (st : CursorState) (s : WrapSample) (f : Wrap
   split
   · rfl
   · split <;> simp [lockedSample, lockedMotion, hf, freeSample, freeLock, freeCursor, freePlace,
-      nearEdge]
+      atEdge, nearEdge]
 
 /-- The end of a stroke lets the lock of its pointer go, asked or held, and draws no cursor. -/
 @[lungo_claim "lungo.law" subject sampleStep]

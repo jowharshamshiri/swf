@@ -37,6 +37,7 @@ export type {
   SetAttentionCommand,
   SetFocusCommand,
   SetOrbitRootCommand,
+  SetWorldCommand,
   SetSelectionCommand,
   SurfaceSpec,
   UngroupNodeCommand,
@@ -106,11 +107,12 @@ export type {
   NodeStatus,
   ProjectionSetting,
   SceneState,
+  WorldRecord,
   SurfaceRecord,
   ViewportRecord,
 } from './model.js';
 export type { ProjectionKind } from './projection-kinds.js';
-export { ATTENTION_TONES, DEFAULT_FLAGS } from './model.js';
+export { ATTENTION_TONES, DEFAULT_FLAGS, DEFAULT_WORLD } from './model.js';
 export type {
   CoarseHit,
   EffectiveState,

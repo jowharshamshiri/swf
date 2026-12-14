@@ -1,7 +1,7 @@
 import { worldMatrix } from '@swf/core';
 import { createMemoryStore } from '@swf/persistence';
 import { viewGeometryOf } from '@swf/presentation';
-import { equirectangular, headingPitchOf } from '@swf/projections';
+import { headingOf as headingOfRotation, torus } from '@swf/projections';
 import type { Vec3 } from '@swf/math';
 import { resolvePalette } from '@wsb/uikit/primitives';
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ import {
 } from '@swf/navigation';
 import { PART_OF_KEY } from '../../src/presets.js';
 import type { ShellModel } from '../../src/shell/model.svelte.js';
-import { PanoramaGuides, RADAR_MARGIN } from '@swf/navigation-ui';
+import { PanoramaGuides, RADAR_GAUGE, RADAR_MARGIN } from '@swf/navigation-ui';
 import { layout, start } from './shell-harness.js';
 
 declare module 'vitest/browser' {
@@ -74,9 +74,9 @@ function centreOf(model: ShellModel, id: string, presented = false): Vec3 {
 }
 
 const cameraDegrees = (model: ShellModel) =>
-  headingPitchOf(
+  headingOfRotation(
     there(app(model).workspace.getState().cameras.get(CAMERA_ID), 'the camera').rotation,
-  ).heading * DEGREES;
+  ) * DEGREES;
 
 const fieldOfView = (model: ShellModel) => {
   const config = app(model).workspace.getState().viewports.get(VIEWPORT_ID)?.projection.config as
@@ -94,17 +94,30 @@ function radar(root: HTMLElement) {
   return { viewport, canvas };
 }
 
-/** Where a window's dot is on the page, as the radar lays the scene out now. */
-function dotOf(model: ShellModel, root: HTMLElement, id: string): [number, number] {
+/** The radar's layout of the scene now, and its box on the page. */
+function radarLayout(model: ShellModel, root: HTMLElement) {
   const { viewport } = radar(root);
   const box = viewport.getBoundingClientRect();
   const scene = mapScene(app(model).workspace.getState(), VIEWPORT_ID, PART_OF_KEY);
-  const view = radarView(scene, box.width, box.height, RADAR_MARGIN);
+  const view = radarView(scene, box.width, box.height, RADAR_MARGIN, RADAR_GAUGE.room);
+  return { box, scene, view };
+}
+
+/** Where a window's dot is on the page, as the radar lays the scene out now. */
+function dotOf(model: ShellModel, root: HTMLElement, id: string): [number, number] {
+  const { box, scene, view } = radarLayout(model, root);
   const marker = scene.markers.find((m) => m.id === id);
   if (marker === undefined) {
     throw new Error(`no ${id} on the radar`);
   }
   const [x, y] = toMap(view, marker.x, marker.z);
+  return [box.left + x, box.top + y];
+}
+
+/** Where the camera is on the radar, on the page. */
+function cameraOnRadar(model: ShellModel, root: HTMLElement): [number, number] {
+  const { box, scene, view } = radarLayout(model, root);
+  const [x, y] = toMap(view, scene.camera.x, scene.camera.z);
   return [box.left + x, box.top + y];
 }
 
@@ -189,8 +202,11 @@ function chromeOf(root: HTMLElement, id: string): HTMLElement | null {
 /** Where a world point is drawn in the panorama, the image nearest `nearX`, on the page. */
 function panoramaPoint(model: ShellModel, point: Vec3, nearX?: number) {
   const a = app(model);
-  const view = viewGeometryOf(a.workspace.getState(), VIEWPORT_ID);
-  const images = equirectangular.create(view.projectionConfig).projectDirection(point, view).images;
+  const state = a.workspace.getState();
+  const view = viewGeometryOf(state, VIEWPORT_ID);
+  const eye = there(state.cameras.get(CAMERA_ID), 'the camera').position;
+  const offset: Vec3 = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
+  const images = torus.create(view.projectionConfig).projectOffset(offset, view).images;
   const box = a.root.getBoundingClientRect();
   const best = [...images].sort(
     (p, q) =>
@@ -200,7 +216,7 @@ function panoramaPoint(model: ShellModel, point: Vec3, nearX?: number) {
 }
 
 describe('the panorama’s guides', () => {
-  it('draws a grid of headings and heights, the horizon strongest, says where the camera faces, and writes no word over another', async () => {
+  it('draws a grid of headings and heights, the world’s level strongest and its seams dashed, says where the camera faces, and writes no word over another', async () => {
     // An empty room: no window's card keeps a word from being written.
     const { model, settle } = await visit('?preset=empty');
     const a = app(model);
@@ -213,20 +229,24 @@ describe('the panorama’s guides', () => {
         return guides.layout;
       };
       let layout = await drawn();
-      // A line of heading every 15 degrees all the way round, and of height every 15 to 75.
+      // A line of heading every 15 degrees all the way round, and of height every eighth of the
+      // world's height, from its bottom up.
+      const world = a.workspace.getState().world.height;
       expect(layout.headings.map((l) => l.degrees)).toEqual(
         Array.from({ length: 24 }, (_, i) => -165 + i * 15),
       );
-      expect(layout.heights.map((l) => l.degrees)).toEqual([
-        -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75,
-      ]);
+      expect(layout.heights.map((l) => l.height)).toEqual(
+        Array.from({ length: 8 }, (_, i) => ((i - 4) * world) / 8),
+      );
       expect(layout.headings.every((l) => l.runs.length > 0)).toBe(true);
       const view = viewGeometryOf(a.workspace.getState(), VIEWPORT_ID);
+      // A heading's line is a column from the view's top to its bottom: where it stands across.
       const xOf = (degrees: number) => {
         const line = layout.headings.find((l) => l.degrees === degrees);
         return line?.runs
           .flat()
-          .find(([, y]) => Math.abs(y - view.height / 2) < view.height / 4)?.[0];
+          .map(([x]) => x)
+          .find((x) => x >= 0 && x <= view.width);
       };
       // Straight ahead in the middle, where the camera faces; 90° to its right a quarter round.
       expect(layout.facing?.degrees).toBe(0);
@@ -266,19 +286,42 @@ describe('the panorama’s guides', () => {
       layout = await drawn();
       expect(xOf(45)).toBeCloseTo((3 * view.width) / 4, 0);
       expect(overlaps(layout)).toEqual([]);
-      // The horizon is drawn stronger than another line of height.
+      // The rows follow the field of view too: the view shows the share of the world's height
+      // down that it shows of the turn across, so half of it at 180°.
+      const rowOf = (l: typeof layout, height: number) =>
+        l.heights.find((h) => h.height === height)?.runs[0]?.[0]?.[1];
+      expect(rowOf(layout, 0)).toBeCloseTo(view.height / 2, 0);
+      expect(rowOf(layout, world / 8)).toBeCloseTo(view.height / 2 - view.height / 4, 0);
+      // Less than the world's whole height shown: no seam at the top and bottom.
+      expect(layout.seamRows).toEqual([]);
+      // The whole of it shown: the world's top and bottom meet at the view's.
+      await model.run('swf.view.fov', { degrees: 360 });
+      layout = await drawn();
+      expect(layout.seamRows).toEqual([0, view.height]);
+      expect(rowOf(layout, 0)).toBeCloseTo(view.height / 2, 0);
+      // Raised a quarter of the world, the camera sees its level a quarter of the view lower.
+      await model.run('swf.view.height', { height: world / 4 });
+      layout = await drawn();
+      expect(rowOf(layout, 0)).toBeCloseTo((3 * view.height) / 4, 0);
+      // The world's level is drawn stronger than another line of height.
       const canvas = a.root.querySelectorAll<HTMLCanvasElement>(
         '[data-swf-layer="swf-guides"] canvas',
       );
       const ours = there(canvas[0], 'the guides’ canvas');
-      const horizon = layout.heights.find((l) => l.degrees === 0)?.runs[0]?.find(([x]) => x > 20);
-      const fifteen = layout.heights.find((l) => l.degrees === 15)?.runs[0]?.find(([x]) => x > 20);
+      // A line of height runs across the whole view: read it a little right of a quarter across,
+      // between two lines of heading.
+      const across = (height: number) => {
+        const y = layout.heights.find((l) => l.height === height)?.runs[0]?.[0]?.[1];
+        return y === undefined ? undefined : [view.width / 4 + 7, y];
+      };
+      const level = across(0);
+      const eighth = across(world / 8);
       const box = a.root.getBoundingClientRect();
       // The pixel a point of a line lies in: a line at y = 216.5 is drawn in row 216.
       const alphaAt = (p: readonly number[] | undefined) =>
         pixel(ours, box.left + (p?.[0] ?? 0), box.top + Math.floor(p?.[1] ?? 0))[3];
-      expect(alphaAt(horizon)).toBeGreaterThan(alphaAt(fifteen));
-      expect(alphaAt(fifteen)).toBeGreaterThan(0);
+      expect(alphaAt(level)).toBeGreaterThan(alphaAt(eighth));
+      expect(alphaAt(eighth)).toBeGreaterThan(0);
     } finally {
       guides.dispose();
     }
@@ -417,9 +460,7 @@ describe('the radar beside the panorama', () => {
     expect(Math.abs(headingOf(before))).toBeLessThan(90);
     const history = a.workspace.history().length;
     const [x, y] = dotOf(model, root, id);
-    const { viewport } = radar(root);
-    const box = viewport.getBoundingClientRect();
-    const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2];
+    const [cx, cy] = cameraOnRadar(model, root);
     // Straight through the camera's place to the other side of it: behind.
     const to: [number, number] = [2 * cx - x, 2 * cy - y];
     await commands.mouse('move', x, y);

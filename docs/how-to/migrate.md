@@ -5,7 +5,7 @@ extension saves, and the packages a host is built on.
 
 ## Bring older layouts forward
 
-A snapshot names its format (`swf.workspace/2` is the current one). `@swf/persistence` reads every
+A snapshot names its format (`swf.workspace/3` is the current one). `@swf/persistence` reads every
 format it has
 a migration chain from, and writes only the current one. `persistence.restore` and
 `persistence.import` migrate a snapshot on a copy, validate the result, and only then replace
@@ -37,7 +37,10 @@ keep the old text if the host may need to go back
 
 The framework's own steps are in `SNAPSHOT_MIGRATIONS`: from `swf.workspace/1` to
 `swf.workspace/2`, which stands every window and surface upright (the room draws each window as a
-flat card) and names each one it stood upright in a warning. When the framework adds a snapshot
+flat card) and names each one it stood upright in a warning; and from `swf.workspace/2` to
+`swf.workspace/3`, which draws every panorama as the torus (`torus/1`) at its field of view across,
+levels every camera that looked up or down, naming it and how far in a warning, and gives the scene
+the default world (`DEFAULT_WORLD`), every window's position kept. When the framework adds a snapshot
 format, its step joins them, and the fixtures
 of every older format it still reads (`packages/persistence/fixtures/`) must restore and write
 back unchanged; the release's compatibility matrix lists the formats each release reads.

@@ -992,7 +992,6 @@ export class GeometryRendererSession implements RendererSession {
         return owner === undefined ? [] : [owner];
       }),
     );
-    const domain = projection.describeDomain();
     const marks: { nodeId: Id; label: string; at: Vec2; toward: Vec2 }[] = [];
     for (const surface of scene.surfaces.values()) {
       const nodeId = surface.ownerNodeId;
@@ -1005,13 +1004,7 @@ export class GeometryRendererSession implements RendererSession {
         continue;
       }
       const centre: Vec3 = [geometry.world[12], geometry.world[13], geometry.world[14]];
-      const mark = edgeMark(
-        projection,
-        view,
-        centre,
-        domain.horizontalCoverage,
-        domain.verticalCoverage,
-      );
+      const mark = edgeMark(projection, view, centre);
       if (mark !== null) {
         marks.push({ nodeId, label: scene.nodes.get(nodeId)?.label ?? nodeId, ...mark });
       }
@@ -1131,59 +1124,36 @@ function plate(
 }
 
 /**
- * Where an out-of-view point's marker goes: its direction from the camera, measured from the
- * camera's heading and the horizon as the panorama measures it, turned towards the view until it
- * lies just inside the angles the image shows (across, the covered angle about the heading; down,
- * the latitudes of the image's top and bottom rows at the camera's pitch), projected; with the unit
- * screen direction from the marker towards the point. Null when the point is in view.
+ * Where an out-of-view point's marker goes: the point placed on the image's plane as the panorama
+ * places it (its heading and its height each as near the camera's as the room's wraps allow,
+ * carried on past the view's edges), brought just inside the view (3% of its width in from the
+ * left and right, 5% of its height in from the top and bottom); with the unit screen direction
+ * from the marker towards the point. Null when the point is in view, or at the camera.
  */
 function edgeMark(
   projection: Projection,
   view: ViewGeometry,
   point: Vec3,
-  horizontal: number,
-  vertical: number,
 ): { at: Vec2; toward: Vec2 } | null {
   const c = view.camera;
   const d: Vec3 = [point[0] - c[12], point[1] - c[13], point[2] - c[14]];
-  // The camera's right is level, along its heading's right: (cos h, 0, sin h).
-  const heading = Math.atan2(c[2], c[0]);
-  const cos = Math.cos(heading);
-  const sin = Math.sin(heading);
-  const level: Vec3 = [d[0] * cos + d[2] * sin, d[1], d[2] * cos - d[0] * sin];
-  const longitude = Math.atan2(level[0], -level[2]);
-  const latitude = Math.atan2(level[1], Math.hypot(level[0], level[2]));
-  // The latitudes the image's top and bottom rows show, a pole for a row past it.
-  const top = projection.unprojectPoint(view.width / 2, 0, view);
-  const bottom = projection.unprojectPoint(view.width / 2, view.height, view);
-  if (top.kind !== 'ray' || bottom.kind !== 'ray') {
+  if (!(Math.hypot(...d) > 0)) {
     return null;
   }
-  const marginH = horizontal * 0.03;
-  const marginV = vertical * 0.05;
-  const lon = Math.max(-horizontal / 2 + marginH, Math.min(horizontal / 2 - marginH, longitude));
-  const lat = Math.max(bottom.latitude + marginV, Math.min(top.latitude - marginV, latitude));
-  if (lon === longitude && lat === latitude) {
-    return null;
-  }
-  const inside: Vec3 = [
-    Math.cos(lat) * Math.sin(lon),
-    Math.sin(lat),
-    -Math.cos(lat) * Math.cos(lon),
+  const [x, y] = projection.placeOffset(d, view);
+  const marginX = view.width * 0.03;
+  const marginY = view.height * 0.05;
+  const at: Vec2 = [
+    Math.max(marginX, Math.min(view.width - marginX, x)),
+    Math.max(marginY, Math.min(view.height - marginY, y)),
   ];
-  const world: Vec3 = [
-    inside[0] * cos - inside[2] * sin,
-    inside[1],
-    inside[0] * sin + inside[2] * cos,
-  ];
-  const image = projection.projectDirection(world, view).images[0];
-  if (image === undefined) {
+  if (at[0] === x && at[1] === y) {
     return null;
   }
-  const dx = Math.sign(longitude - lon);
-  const dy = -Math.sign(latitude - lat);
+  const dx = Math.sign(x - at[0]);
+  const dy = Math.sign(y - at[1]);
   const length = Math.hypot(dx, dy);
-  return { at: image, toward: [dx / length, dy / length] };
+  return { at, toward: [dx / length, dy / length] };
 }
 
 /**

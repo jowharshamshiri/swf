@@ -359,6 +359,27 @@ export interface CursorNext {
 /** The descriptor of Swf.AppCursor.CursorNext: how its values cross the boundary. */
 export function cursorNextType(): L.Type<CursorNext>;
 
+/** The view a sample lands in. */
+export interface WrapFrame {
+  /** The view's width, in CSS pixels: finite and above zero. */
+  readonly width: number;
+  /** The view's height, in CSS pixels: finite and above zero. */
+  readonly height: number;
+  /**
+   * How many CSS pixels across a whole turn spans in the view: finite and above zero. The view's
+   * left and right edges meet when it is the view's width, the whole circle shown.
+   */
+  readonly across: number;
+  /** How many CSS pixels down the world's height spans in the view: finite and above zero. */
+  readonly down: number;
+  /** The wrapped cursor is on. */
+  readonly on: boolean;
+  /** The platform offers to lock the pointer to the view. */
+  readonly lockable: boolean;
+}
+/** The descriptor of Swf.AppCursor.WrapFrame: how its values cross the boundary. */
+export function wrapFrameType(): L.Type<WrapFrame>;
+
 /** A pointer sample, as the device reports it. */
 export interface WrapSample {
   /** The pointer, by its device and pointer ID. */
@@ -381,20 +402,6 @@ export interface WrapSample {
 }
 /** The descriptor of Swf.AppCursor.WrapSample: how its values cross the boundary. */
 export function wrapSampleType(): L.Type<WrapSample>;
-
-/** The view a sample lands in. */
-export interface WrapFrame {
-  /** The view's width, in CSS pixels: finite and above zero. */
-  readonly width: number;
-  /** The view's height, in CSS pixels: finite and above zero. */
-  readonly height: number;
-  /** The view shows the whole circle with its seam at its edges, and the wrapped cursor is on. */
-  readonly wraps: boolean;
-  /** The platform offers to lock the pointer to the view. */
-  readonly lockable: boolean;
-}
-/** The descriptor of Swf.AppCursor.WrapFrame: how its values cross the boundary. */
-export function wrapFrameType(): L.Type<WrapFrame>;
 
 /** What a pointer sample leads to. */
 export type SampleStep =
@@ -800,11 +807,20 @@ export interface OverviewBoard {
 /** The descriptor of Swf.AppOverview.OverviewBoard: how its values cross the boundary. */
 export function overviewBoardType(): L.Type<OverviewBoard>;
 
-/** A window as the overview places it: where it is round the camera, in tenths of a degree. */
+/**
+ * A window as the overview places it: where it is round the camera and up and down the world from
+ * it, each in 3600ths of a whole period.
+ */
 export interface OverviewWindow {
-  /** How far round from straight behind on the left (−180°) to the right: 0 to 3600. */
+  /**
+   * How far round from straight behind on the left (−180°) to the right, in 3600ths of a turn
+   * (tenths of a degree): 0 to 3600.
+   */
   readonly along: bigint;
-  /** How far down from straight overhead (90° up) to straight underfoot: 0 to 1800. */
+  /**
+   * How far down from half the world's height above the camera's own to half of it below, in
+   * 3600ths of the world's height: 0 to 3600.
+   */
   readonly down: bigint;
 }
 /** The descriptor of Swf.AppOverview.OverviewWindow: how its values cross the boundary. */
@@ -906,19 +922,20 @@ export type GuideAnswer =
 export function guideAnswerType(): L.Type<GuideAnswer>;
 
 /**
- * A window as seen from the camera: its centre's heading (to the right) and elevation, in
- * radians, its distance in world units, and its angular half width and half height.
+ * A window as seen from the camera: its centre's heading (to the right), in radians, and height,
+ * in world units, its distance in world units, its angular half width and its half height in world
+ * units of height.
  */
 export interface SnapSeen {
   /** The centre's heading, in radians, increasing to the right. */
   readonly heading: number;
-  /** The centre's elevation above the horizon, in radians. */
-  readonly elevation: number;
+  /** The centre's height in the world, in world units. */
+  readonly height: number;
   /** The distance from the camera, in world units; a window at no distance does not snap. */
   readonly distance: number;
   /** Half the window's angular width, in radians. */
   readonly halfWidth: number;
-  /** Half the window's angular height, in radians. */
+  /** Half the window's height as the view draws it, in world units of height. */
   readonly halfHeight: number;
 }
 /** The descriptor of Swf.AppSnap.SnapSeen: how its values cross the boundary. */
@@ -2288,24 +2305,23 @@ export type SlotEvent =
 /** The descriptor of Swf.Presenter.SlotEvent: how its values cross the boundary. */
 export function slotEventType(): L.Type<SlotEvent>;
 
-/** How far a window may stand from the centre and how high: inside these, in world units. */
+/**
+ * What the room keeps a window within: how far from the centre line it may stand along the floor,
+ * and the world's height, which heights wrap by.
+ */
 export interface RoomLimits {
   /** The nearest distance along the floor. */
   readonly nearest: number;
   /** The farthest distance along the floor. */
   readonly farthest: number;
-  /** The lowest height. */
-  readonly lowest: number;
-  /** The highest height. */
-  readonly highest: number;
+  /** The world's height, in world units: heights wrap by it, as headings wrap by a turn. */
+  readonly height: number;
 }
 /** The descriptor of Swf.Room.RoomLimits: how its values cross the boundary. */
 export function roomLimitsType(): L.Type<RoomLimits>;
 
-/** How a pointer's motion moves a window: per pixel, and per wheel notch. */
+/** How a pointer's motion moves a window along the floor: per pixel, and per wheel notch. */
 export interface RoomPace {
-  /** World units of height for each pixel up or down. */
-  readonly heightPerPixel: number;
   /** World units along the floor for each pixel up or down, Shift held. */
   readonly floorPerPixel: number;
   /** The wheel's factor on the floor distance for each pixel it scrolls, as an exponent. */
@@ -2316,8 +2332,8 @@ export function roomPaceType(): L.Type<RoomPace>;
 
 /**
  * A pointer's motion over the view since a window was taken: across and down in pixels, the
- * view's width in pixels and its horizontal field of view in radians, and whether Shift moves it
- * along the floor.
+ * view's width in pixels and its horizontal field of view in radians, the rows it draws a world unit
+ * of height in, and whether Shift moves it along the floor.
  */
 export interface RoomDrag {
   /** Where the window stood when it was taken. */
@@ -2330,6 +2346,8 @@ export interface RoomDrag {
   readonly width: number;
   /** The view's horizontal field of view, in radians. */
   readonly fieldOfView: number;
+  /** The view's pixels down for each world unit of height. */
+  readonly perUnit: number;
   /** Shift is held: up and down move it along the floor. */
   readonly alongFloor: boolean;
 }
@@ -2338,19 +2356,19 @@ export function roomDragType(): L.Type<RoomDrag>;
 
 /** A window's place in the room. */
 export interface RoomPlace {
-  /** Its heading round the room's centre, in radians, increasing to the right. */
+  /** Its heading round the room's centre line, in radians, increasing to the right. */
   readonly heading: number;
-  /** Its distance from the centre along the floor, in world units. */
+  /** Its distance from the centre line along the floor, in world units. */
   readonly floor: number;
-  /** Its height above the camera's level, in world units. */
+  /** Its height in the world, in world units. */
   readonly height: number;
 }
 /** The descriptor of Swf.Room.RoomPlace: how its values cross the boundary. */
 export function roomPlaceType(): L.Type<RoomPlace>;
 
 /**
- * A point of the room relative to its centre, in world units: `x` to the right, `y` up, `z`
- * toward the viewer as the room starts (straight ahead is `-z`).
+ * A point of the room relative to its centre line, in world units: `x` to the right, `y` up,
+ * `z` toward the viewer as the room starts (straight ahead is `-z`).
  */
 export interface RoomPoint {
   /** To the right. */
@@ -2364,48 +2382,27 @@ export interface RoomPoint {
 export function roomPointType(): L.Type<RoomPoint>;
 
 /**
- * What bringing a window into view decides the camera's pitch from: the pitch now, where the
- * window's outline (its card with its title bar) stands at that pitch, as rows of the view from its
- * top, the view's height, and how many pixels its picture moves down for each radian the camera
- * looks further up.
+ * What bringing a window into view decides the camera's height from: the height now, where the
+ * window's outline (its card with its title bar) stands at that height, as rows of the view from its
+ * top, the view's height, how many pixels the picture moves down for each world unit the camera moves
+ * up, and the world's height.
  */
 export interface RevealFacts {
-  /** The camera's pitch now, in radians. */
-  readonly pitch: number;
-  /** The outline's top row at that pitch, in pixels from the view's top (negative above it). */
+  /** The camera's height now, in world units. */
+  readonly height: number;
+  /** The outline's top row at that height, in pixels from the view's top (negative above it). */
   readonly top: number;
-  /** The outline's bottom row at that pitch, in pixels from the view's top. */
+  /** The outline's bottom row at that height, in pixels from the view's top. */
   readonly bottom: number;
   /** The view's height, in pixels. */
-  readonly height: number;
-  /** How far the picture moves down for each radian the camera looks further up, in pixels. */
-  readonly perRadian: number;
+  readonly rows: number;
+  /** How far the picture moves down for each world unit the camera moves up, in pixels. */
+  readonly perUnit: number;
+  /** The world's height, in world units, which the camera's height wraps by. */
+  readonly world: number;
 }
 /** The descriptor of Swf.Room.RevealFacts: how its values cross the boundary. */
 export function revealFactsType(): L.Type<RevealFacts>;
-
-/**
- * How a window is brought into view: by looking to a pitch, or, where no pitch from straight down
- * to straight up brings its title bar into view, by showing it in focus, which scales its card to the
- * view.
- */
-export type RevealLook =
-  | {
-      /** The camera looks to this pitch, in radians, as it turns to the window. */
-      readonly kind: "pitch";
-      /** The field `to` of Lean's Swf.Room.RevealLook.pitch. */
-      readonly to: number;
-    }
-  | {
-      /**
-       * The window is shown in focus: its card, taller than any pitch can bring its top into view,
-       * standing high or low, is scaled to the view, its title bar in sight.
-       */
-      readonly kind: "focus";
-    }
-;
-/** The descriptor of Swf.Room.RevealLook: how its values cross the boundary. */
-export function revealLookType(): L.Type<RevealLook>;
 
 /**
  * Where saving is, what the store holds of this workspace (the revision it acknowledged and the
@@ -2861,8 +2858,8 @@ export interface ViewSettings {
   readonly mode: string;
   /** The projection it was shown with. */
   readonly projection: ProjectionSetting;
-  /** The camera's rotation. */
-  readonly camera: Quat;
+  /** The camera's rotation and height. */
+  readonly camera: CameraPose;
 }
 /** The descriptor of Swf.ViewMode.ViewSettings: how its values cross the boundary. */
 export function viewSettingsType(): L.Type<ViewSettings>;
@@ -2872,8 +2869,8 @@ export type ModeTransition =
   | {
       /**
        * The machine after the event, the mode the viewport switches to, the projection to show it
-       * with when it is the one the view was in before (going back), and the camera rotation to put
-       * back.
+       * with when it is the one the view was in before (going back), and the camera's rotation and
+       * height to put back.
        */
       readonly kind: "next";
       /** The field `machine` of Lean's Swf.ViewMode.ModeTransition.next. */
@@ -2883,7 +2880,7 @@ export type ModeTransition =
       /** The field `projection` of Lean's Swf.ViewMode.ModeTransition.next. */
       readonly projection: L.Option<ProjectionSetting>;
       /** The field `camera` of Lean's Swf.ViewMode.ModeTransition.next. */
-      readonly camera: L.Option<Quat>;
+      readonly camera: L.Option<CameraPose>;
     }
   | {
       /**
@@ -3316,8 +3313,9 @@ export function overviewCardType(): L.Type<OverviewCard>;
 /** A snap on one axis: how far to turn or move the window, and why. */
 export interface SnapCandidate {
   /**
-   * How far to turn the window along the axis, in radians, positive to the right across and
-   * upwards down the elevation; or, out, how far to move it away from the camera, in world units.
+   * How far to move the window along the axis: across, a turn in radians, positive to the right;
+   * down, a height in world units, positive upwards; out, how far away from the camera, in world
+   * units.
    */
   readonly delta: number;
   /** What the window lines up with. */
@@ -3925,19 +3923,18 @@ export interface ProjectionSetting {
 /** The descriptor of Swf.ViewMode.ProjectionSetting: how its values cross the boundary. */
 export function projectionSettingType(): L.Type<ProjectionSetting>;
 
-/** A unit quaternion, as the camera's rotation. */
-export interface Quat {
-  /** The x component of the vector part. */
-  readonly x: number;
-  /** The y component of the vector part. */
-  readonly y: number;
-  /** The z component of the vector part. */
-  readonly z: number;
-  /** The scalar part. */
-  readonly w: number;
+/**
+ * Where the camera stands and looks: its rotation, and its height in the world, which the view's
+ * middle row shows.
+ */
+export interface CameraPose {
+  /** The camera's rotation. */
+  readonly rotation: Quat;
+  /** The camera's height in the world, in world units. */
+  readonly height: number;
 }
-/** The descriptor of Swf.ViewMode.Quat: how its values cross the boundary. */
-export function quatType(): L.Type<Quat>;
+/** The descriptor of Swf.ViewMode.CameraPose: how its values cross the boundary. */
+export function cameraPoseType(): L.Type<CameraPose>;
 
 /** What the moving window lines up with; a neighbour is named by its place in the neighbours. */
 export type SnapConstraint =
@@ -3956,10 +3953,6 @@ export type SnapConstraint =
       readonly line: SnapLine;
       /** The field `neighbour` of Lean's Swf.AppSnap.SnapConstraint.align. */
       readonly neighbour: bigint;
-    }
-  | {
-      /** Its centre lines up with the horizon. */
-      readonly kind: "horizon";
     }
   | {
       /** Its centre's heading goes to the nearest spoke round the camera. */
@@ -4109,6 +4102,20 @@ export type Requirement =
 /** The descriptor of Swf.Fallback.Requirement: how its values cross the boundary. */
 export function requirementType(): L.Type<Requirement>;
 
+/** A unit quaternion, as the camera's rotation. */
+export interface Quat {
+  /** The x component of the vector part. */
+  readonly x: number;
+  /** The y component of the vector part. */
+  readonly y: number;
+  /** The z component of the vector part. */
+  readonly z: number;
+  /** The scalar part. */
+  readonly w: number;
+}
+/** The descriptor of Swf.ViewMode.Quat: how its values cross the boundary. */
+export function quatType(): L.Type<Quat>;
+
 /** The moving window's edge. */
 export type SnapSide =
   | {
@@ -4138,8 +4145,8 @@ export type SnapLine =
       readonly kind: "heading";
     }
   | {
-      /** The centres take the same elevation. */
-      readonly kind: "elevation";
+      /** The centres take the same height. */
+      readonly kind: "height";
     }
 ;
 /** The descriptor of Swf.AppSnap.SnapLine: how its values cross the boundary. */
@@ -4202,6 +4209,13 @@ export class SwfModels {
    * Lean's Swf.AppCursor.cursorInitial : Swf.AppCursor.CursorState
    */
   cursorInitial(): CursorState;
+  /**
+   * Whether the wrapped cursor brings a pointer back in along some axis in this view: it is on, and
+   * the view shows a whole turn across or the world's whole height down.
+   *
+   * Lean's Swf.AppCursor.frameWraps : Swf.AppCursor.WrapFrame → Bool
+   */
+  frameWraps(f: WrapFrame): boolean;
   /**
    * A pointer sample: where to pass it on, what the lock and the virtual cursor do, and the state
    * after it. A view's width or height that is not finite and above zero is refused first, then a
@@ -4299,9 +4313,9 @@ export class SwfModels {
    * The snap for the moving window (`movingId`, seen as `m`) among `neighbours` (in a stable
    * order: ties go to the first) and the `rings`. A window seen from no distance does not snap.
    *
-   * Lean's Swf.AppSnap.snapResolve : String →   Swf.AppSnap.SnapSeen →     Array Swf.AppSnap.SnapNeighbour → Swf.AppFeatures.SnapSettings → Array Float → Swf.AppSnap.SnapOutcome
+   * Lean's Swf.AppSnap.snapResolve : String →   Swf.AppSnap.SnapSeen →     Array Swf.AppSnap.SnapNeighbour → Swf.AppFeatures.SnapSettings → Array Float → Float → Swf.AppSnap.SnapOutcome
    */
-  snapResolve(movingId: string, m: SnapSeen, neighbours: Array<SnapNeighbour>, settings: SnapSettings, rings: Array<number>): SnapOutcome;
+  snapResolve(movingId: string, m: SnapSeen, neighbours: Array<SnapNeighbour>, settings: SnapSettings, rings: Array<number>, world: number): SnapOutcome;
   /**
    * Where a window snapped to the spoke at `heading`, `floor` units out, goes to stand clear of
    * `others`: the first of `candidates` nearer than `spacing` to none of them, or `heading`
@@ -4731,20 +4745,12 @@ export class SwfModels {
    */
   slotStep(s: Slot, e: SlotEvent): L.Option<Slot>;
   /**
-   * Where a drag puts a window: turned by the motion across; raised or lowered by the motion down
-   * (a fixed height a pixel), or, Shift held, moved along the floor by it; kept inside the room.
+   * Where a drag puts a window: turned by the motion across; raised or lowered by the motion down,
+   * or, Shift held, moved along the floor by it; kept inside the room.
    *
    * Lean's Swf.Room.dragStep : Swf.Room.RoomLimits → Swf.Room.RoomPace → Swf.Room.RoomDrag → Swf.Room.RoomPlace
    */
   dragStep(l: RoomLimits, pace: RoomPace, d: RoomDrag): RoomPlace;
-  /**
-   * How high a place looks from the camera: its elevation above the horizon, in radians, from its
-   * height and its distance along the floor (a place at the centre looks level with the camera's
-   * up, never through it).
-   *
-   * Lean's Swf.Room.elevationOf : Swf.Room.RoomPlace → Float
-   */
-  elevationOf(p: RoomPlace): number;
   /**
    * Where a window dropped on the floor plan stands: at the point of the floor it was dropped on
    * (`x` to the right, `z` toward the viewer), at its own height, inside the room.
@@ -4753,36 +4759,16 @@ export class SwfModels {
    */
   floorDrop(l: RoomLimits, p: RoomPlace, x: number, z: number): RoomPlace;
   /**
-   * A place kept inside the room: its floor distance and height within the limits, its heading
-   * wrapped.
+   * A place kept inside the room: its floor distance within the limits, its heading wrapped by a
+   * turn and its height by the world's height.
    *
    * Lean's Swf.Room.keepInRoom : Swf.Room.RoomLimits → Swf.Room.RoomPlace → Swf.Room.RoomPlace
    */
   keepInRoom(l: RoomLimits, p: RoomPlace): RoomPlace;
   /**
-   * A pitch kept from straight down to straight up.
-   *
-   * Lean's Swf.Room.keepPitch : Float → Float
-   */
-  keepPitch(pitch: number): number;
-  /**
-   * How steeply the camera may look up or down: straight up, π/2 radians.
-   *
-   * Lean's Swf.Room.pitchLimit : Float
-   */
-  pitchLimit(): number;
-  /**
-   * The camera's pitch once it looks `angle` radians further up than `pitch`, as read
-   * (`readPitch`), or down for a negative angle: a drag on the room or a key, stopping at straight up
-   * or straight down.
-   *
-   * Lean's Swf.Room.pitchedBy : Float → Float → Float
-   */
-  pitchedBy(pitch: number, angle: number): number;
-  /**
    * The place of a point of the room, `x` to the right, `y` up and `z` toward the viewer as the
-   * room starts (straight ahead is `-z`), its distance along the floor and its height read against the
-   * room's limits (`readAt`), kept inside the room.
+   * room starts (straight ahead is `-z`), its distance along the floor read against the floor's limits
+   * (`readAt`), kept inside the room.
    *
    * Lean's Swf.Room.placeOf : Swf.Room.RoomLimits → Float → Float → Float → Swf.Room.RoomPlace
    */
@@ -4794,29 +4780,20 @@ export class SwfModels {
    */
   pointOf(p: RoomPlace): RoomPoint;
   /**
-   * A pitch read back from a camera's rotation, against straight up and straight down: one within
-   * `readTolerance` of either is that limit exactly, so a camera looking straight up reads as doing so
-   * whatever rounding its rotation carries; any other is left as it is.
+   * The camera's height once it moves `amount` world units up from `height` (down for a negative
+   * amount): a drag on the room or a key, wrapping by the world's height.
    *
-   * Lean's Swf.Room.readPitch : Float → Float
+   * Lean's Swf.Room.raisedBy : Swf.Room.RoomLimits → Float → Float → Float
    */
-  readPitch(pitch: number): number;
+  raisedBy(l: RoomLimits, height: number, amount: number): number;
   /**
-   * How a window is brought into view: at `revealPitch` when the window stays wholly in view or its
-   * title bar comes into view there (its outline's top at or below the view's top); in focus otherwise,
-   * a card taller than the reach of the pitch from where it stands.
-   *
-   * Lean's Swf.Room.revealLook : Swf.Room.RevealFacts → Swf.Room.RevealLook
-   */
-  revealLook(f: RevealFacts): RevealLook;
-  /**
-   * The pitch that brings a window into view as the camera turns to it: kept when its outline is
+   * The height the camera moves to as it turns to bring a window into view: kept when its outline is
    * wholly in view already; else the outline centred down the view; else, taller than the view, its top
-   * at the view's top so its title bar is in sight. Kept from straight down to straight up.
+   * at the view's top so its title bar is in sight. Wrapped by the world's height.
    *
-   * Lean's Swf.Room.revealPitch : Swf.Room.RevealFacts → Float
+   * Lean's Swf.Room.revealHeight : Swf.Room.RevealFacts → Float
    */
-  revealPitch(f: RevealFacts): number;
+  revealHeight(f: RevealFacts): number;
   /**
    * Where the wheel puts a window: nearer or farther along the floor by a factor for the pixels it
    * scrolls (down is farther), its heading and height kept, inside the room.
@@ -4824,6 +4801,15 @@ export class SwfModels {
    * Lean's Swf.Room.wheelOnFloor : Swf.Room.RoomLimits → Swf.Room.RoomPace → Swf.Room.RoomPlace → Float → Swf.Room.RoomPlace
    */
   wheelOnFloor(l: RoomLimits, pace: RoomPace, p: RoomPlace, deltaY: number): RoomPlace;
+  /**
+   * `v` brought by whole periods within half a period of 0 (`wrapped`): left as it is when it
+   * lies there already, so wrapping a wrapped value changes nothing. A value whose arithmetic rounds
+   * onto the range's open end is the range's start, the same place a period on. The period is
+   * positive and finite and the value finite; `wrap` is given nothing else.
+   *
+   * Lean's Swf.Room.wrap : Float → Float → Float
+   */
+  wrap(v_: number, period: number): number;
   /**
    * A save asked for at change count `changes`: none when the store already holds what the workspace
    * shows (nothing to do), else the machine saving, which expects the store to hold `savedRevision`.

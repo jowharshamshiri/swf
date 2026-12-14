@@ -12,7 +12,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   core: ['@swf/math', '@swf/models'],
   surfaces: ['@swf/math', '@swf/core', '@swf/models'],
   presentation: ['@swf/math', '@swf/core', '@swf/surfaces', '@swf/models'],
-  projections: ['@swf/math', '@swf/core', '@swf/presentation'],
+  projections: ['@swf/math', '@swf/core', '@swf/presentation', '@swf/models'],
   interaction: ['@swf/math', '@swf/core', '@swf/presentation', '@swf/projections', '@swf/models'],
   'backend-dom': [
     '@swf/math',

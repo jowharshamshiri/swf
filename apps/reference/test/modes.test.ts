@@ -1,10 +1,10 @@
 import { createWorkspace } from '@swf/core';
 import { createPresentationRegistry } from '@swf/presentation';
-import { createProjectionRegistry, equirectangular } from '@swf/projections';
+import { createProjectionRegistry, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands } from '../src/presets.js';
 import type { ViewMode } from '@swf/navigation';
-import { CAMERA_ID, FIELD_OF_VIEW, PANORAMA, createModes } from '@swf/navigation';
+import { CAMERA_ID, PANORAMA, createModes } from '@swf/navigation';
 
 function scene() {
   const ws = createWorkspace({ id: 'test' });
@@ -12,7 +12,7 @@ function scene() {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -36,7 +36,7 @@ function frontMode(log: string[]): ViewMode {
   return {
     id: 'front',
     name: 'mode.panorama',
-    projection: { id: 'equirectangular/1', config: { horizontal: 180, vertical: 90 } },
+    projection: { id: 'torus/1', config: { horizontal: 180 } },
     activate: ({ viewportId }) => {
       log.push(`start front in ${viewportId}`);
       return () => log.push('stop front');
@@ -53,7 +53,7 @@ function layout(ws: ReturnType<typeof scene>) {
 describe('view modes (FR-129, ARCH-022)', () => {
   it('starts in the panorama, the mode the viewport records', () => {
     const ws = scene();
-    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
+    const modes = createModes(ws, 'v');
     modes.register(PANORAMA);
     expect(modes.current()).toBe('panorama');
     expect(modes.list().map((m) => m.id)).toEqual(['panorama']);
@@ -62,7 +62,7 @@ describe('view modes (FR-129, ARCH-022)', () => {
   it('switches at once, changing only the viewport, never a window, a surface or the history', () => {
     const ws = scene();
     const log: string[] = [];
-    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
+    const modes = createModes(ws, 'v');
     modes.register(PANORAMA);
     modes.register(frontMode(log));
     const before = layout(ws);
@@ -71,8 +71,8 @@ describe('view modes (FR-129, ARCH-022)', () => {
     expect(modes.switchTo('front').status).toBe('committed');
     expect(modes.current()).toBe('front');
     expect(ws.getState().viewports.get('v')?.projection).toEqual({
-      id: 'equirectangular/1',
-      config: { horizontal: 180, vertical: 90 },
+      id: 'torus/1',
+      config: { horizontal: 180 },
     });
     expect(layout(ws)).toBe(before);
     expect(log).toEqual(['start front in v']);
@@ -88,7 +88,7 @@ describe('view modes (FR-129, ARCH-022)', () => {
   it('follows the viewport record when something else changes the mode', () => {
     const ws = scene();
     const log: string[] = [];
-    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
+    const modes = createModes(ws, 'v');
     modes.register(PANORAMA);
     modes.register(frontMode(log));
     ws.dispatch({ type: 'viewport.patch', id: 'v', mode: 'front' });
@@ -100,7 +100,7 @@ describe('view modes (FR-129, ARCH-022)', () => {
 
   it('refuses an unknown mode, a second mode of the same ID, and unregistering the active one', () => {
     const ws = scene();
-    const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
+    const modes = createModes(ws, 'v');
     const unregister = modes.register(PANORAMA);
     expect(() => modes.switchTo('map')).toThrow('mode "map" is not registered');
     expect(() => modes.register(PANORAMA)).toThrow('mode "panorama" is already registered');

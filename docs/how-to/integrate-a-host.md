@@ -60,23 +60,23 @@ announced and presented in the same animation frame. The workspace owns the scen
 
 ```ts
 import { createPresentationRegistry } from '@swf/presentation';
-import { cameraRotation, createProjectionRegistry, equirectangular } from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
 
 const presentation = createPresentationRegistry();
 const projections = createProjectionRegistry({
   kinds: workspace.mutator(),
   projectors: presentation.registrar(),
 });
-projections.register(equirectangular);
+projections.register(torus);
 
 workspace.transaction([
-  { type: 'camera.create', camera: { id: 'eye', rotation: cameraRotation(0, 0) } },
+  { type: 'camera.create', camera: { id: 'eye', rotation: cameraRotation(0) } },
   {
     type: 'viewport.create',
     viewport: {
       id: 'main-view',
       cameraId: 'eye',
-      projection: { id: 'equirectangular/1', config: { horizontal: 360, vertical: 120 } },
+      projection: { id: 'torus/1', config: { horizontal: 360 } },
       size: { width: 1600, height: 800, devicePixelRatio: window.devicePixelRatio },
     },
   },
@@ -84,7 +84,9 @@ workspace.transaction([
 ```
 
 A viewport's `size` is its container's size in CSS pixels: when the container resizes, patch the
-viewport (`viewport.patch`) with the new size. Several viewports can show the same scene, each
+viewport (`viewport.patch`) with the new size. The torus shows the share of the world's height down
+that it shows of the turn across; size the world to the host's cards with `world.set` (its height
+in world units, `DEFAULT_WORLD` by default). Several viewports can show the same scene, each
 through its own camera and projection.
 
 ## 3. Bind the host's content

@@ -1,6 +1,6 @@
 import { createWorkspace, worldMatrix } from '@swf/core';
 import { createPresentationRegistry } from '@swf/presentation';
-import { cameraRotation, createProjectionRegistry, equirectangular } from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands } from '../src/presets.js';
 import type { MapView } from '@swf/navigation';
@@ -24,7 +24,7 @@ function scene() {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -69,7 +69,7 @@ describe('the spatial map (FR-124, UX-004, WF-05)', () => {
     // window-07 is straight ahead; window-01 sits on the seam straight behind.
     expect(side('window-07')).toBe('front');
     expect(side('window-01')).toBe('behind');
-    ws.dispatch({ type: 'camera.patch', id: CAMERA_ID, rotation: cameraRotation(Math.PI, 0) });
+    ws.dispatch({ type: 'camera.patch', id: CAMERA_ID, rotation: cameraRotation(Math.PI) });
     const turned = mapScene(ws.getState(), 'v', PART_OF_KEY);
     expect(turned.camera.heading).toBeCloseTo(Math.PI, 9);
     expect(turned.markers.find((m) => m.id === 'window-07')?.side).toBe('behind');

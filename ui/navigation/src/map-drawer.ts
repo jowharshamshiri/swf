@@ -44,7 +44,10 @@ import type { PointerPrecision } from '@swf/presentation';
  * centre and scale are its own view state, never the scene's. Drawn as the radar, it is always
  * centred on the camera and scaled to hold every window inside its rim, with the distance of each
  * ring and the bearing round the rim written on it; the ground takes no press and the wheel scrolls
- * what the radar is in. Its scale holds while a window is dragged, so the pointer keeps its place.
+ * what the radar is in. Beside its disc, at its right, the radar's height gauge shows the world's
+ * height round the camera as the panorama shows it down: the camera's height in the middle, the
+ * world's seam at both ends (dashed, as the panorama marks it), the band the panorama shows
+ * (while it shows less than the whole height) and each window's height, a tick across the gauge. Its scale holds while a window is dragged, so the pointer keeps its place.
  */
 
 /** A map the reader pans and zooms, or a radar that follows the camera. */
@@ -52,6 +55,11 @@ export type MapKind = 'map' | 'radar';
 
 /** Room round the radar's rim for its bearings, in CSS pixels. */
 export const RADAR_MARGIN = 24;
+/**
+ * The radar's height gauge: the room set aside for it at the radar's right, its strip's width, how
+ * far its strip stands in from the right edge, and how far a window's tick reaches either side.
+ */
+export const RADAR_GAUGE = Object.freeze({ room: 32, width: 8, inset: 12, tick: 5 });
 /** A bearing written round the radar's rim, and its tick. */
 const BEARINGS = Object.freeze([0, 90, 180, -90]);
 
@@ -365,7 +373,7 @@ export class MapDrawer {
       return this.#view;
     }
     const { width, height } = this.#view;
-    this.#view = radarView(scene, width, height, RADAR_MARGIN);
+    this.#view = radarView(scene, width, height, RADAR_MARGIN, RADAR_GAUGE.room);
     return this.#view;
   }
 
@@ -720,7 +728,78 @@ export class MapDrawer {
       }
     }
     g.restore();
+    if (this.#kind === 'radar') {
+      this.#gauge(g, scene, fieldOfView, shown);
+    }
     this.#options.onunits(this.#units(scene, view));
+  }
+
+  /**
+   * The radar's height gauge, at its right: the world's height round the camera, top to bottom as
+   * the panorama shows it, the camera's height in the middle and the world's seam at both ends.
+   */
+  #gauge(
+    g: CanvasRenderingContext2D,
+    scene: MapScene,
+    fieldOfView: number,
+    shown: ReadonlySet<string>,
+  ): void {
+    const ink = this.#inks;
+    const { width, height } = this.#view;
+    const top = RADAR_MARGIN;
+    const length = height - 2 * RADAR_MARGIN;
+    if (!(length > 0)) {
+      return;
+    }
+    const left = width - RADAR_GAUGE.inset - RADAR_GAUGE.width;
+    /** Where a height above the camera's is down the gauge. */
+    const down = (above: number) => top + (0.5 - above / scene.world) * length;
+    g.fillStyle = ink.behind;
+    g.fillRect(left, top, RADAR_GAUGE.width, length);
+    // What the panorama shows down: the same share of the world's height as of the turn across.
+    const share = Math.min(1, fieldOfView / 360);
+    if (share < 1) {
+      g.globalAlpha = 0.3;
+      g.fillStyle = ink.accent;
+      g.fillRect(left, top + ((1 - share) / 2) * length, RADAR_GAUGE.width, share * length);
+      g.globalAlpha = 1;
+    }
+    g.strokeStyle = ink.rule;
+    g.lineWidth = 1;
+    g.strokeRect(left + 0.5, top + 0.5, RADAR_GAUGE.width - 1, length - 1);
+    // The world's seam, half its height above and below the camera: the gauge's two ends.
+    g.strokeStyle = ink.quiet;
+    g.lineWidth = 2;
+    g.setLineDash([3, 3]);
+    g.beginPath();
+    for (const y of [top, top + length]) {
+      g.moveTo(left - RADAR_GAUGE.tick, y);
+      g.lineTo(left + RADAR_GAUGE.width + RADAR_GAUGE.tick, y);
+    }
+    g.stroke();
+    g.setLineDash([]);
+    // Each window's height, the selected one last so it is drawn over the rest.
+    const order = [...scene.markers].sort((a, b) => Number(a.selected) - Number(b.selected));
+    for (const marker of order) {
+      g.globalAlpha = marker.visible && shown.has(marker.id) ? 1 : 0.4;
+      g.strokeStyle = marker.selected ? ink.accent : marker.focused ? ink.focused : ink.ink;
+      g.lineWidth = marker.selected ? 3 : 2;
+      const y = Math.round(down(marker.above)) + 0.5;
+      g.beginPath();
+      g.moveTo(left - RADAR_GAUGE.tick, y);
+      g.lineTo(left + RADAR_GAUGE.width + RADAR_GAUGE.tick, y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    // The camera's height: a mark pointing in at the middle, from the disc's side.
+    const y = down(0);
+    g.fillStyle = ink.camera;
+    g.beginPath();
+    g.moveTo(left - 1, y);
+    g.lineTo(left - 1 - RADAR_GAUGE.tick - 3, y - 5);
+    g.lineTo(left - 1 - RADAR_GAUGE.tick - 3, y + 5);
+    g.closePath();
+    g.fill();
   }
 
   /**

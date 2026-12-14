@@ -57,6 +57,7 @@ function frame(placed: 'exact' | 'approximate' = 'exact', bound = true, scale = 
     far: null,
     projectionId: PERSPECTIVE.id,
     projectionConfig: null,
+    worldHeight: 40,
   };
   return planFrame({
     scene,

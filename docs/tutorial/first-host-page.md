@@ -89,7 +89,7 @@ Create `tutorial-page/page.js`:
 import { animationFrames } from '@swf/backend-dom';
 import { createWorkspace } from '@swf/core';
 import { createPresentationRegistry } from '@swf/presentation';
-import { cameraRotation, createProjectionRegistry, equirectangular } from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
 
 const container = document.getElementById('view');
 const frames = animationFrames(window);
@@ -103,20 +103,17 @@ const projections = createProjectionRegistry({
   kinds: workspace.mutator(),
   projectors: presentation.registrar(),
 });
-projections.register(equirectangular);
+projections.register(torus);
 
 const { width, height } = container.getBoundingClientRect();
 const result = workspace.transaction([
-  { type: 'camera.create', camera: { id: 'eye', rotation: cameraRotation(0, 0) } },
+  { type: 'camera.create', camera: { id: 'eye', rotation: cameraRotation(0) } },
   {
     type: 'viewport.create',
     viewport: {
       id: 'main',
       cameraId: 'eye',
-      projection: {
-        id: 'equirectangular/1',
-        config: { horizontal: 120, vertical: (120 * height) / width },
-      },
+      projection: { id: 'torus/1', config: { horizontal: 120 } },
       size: { width, height, devicePixelRatio: devicePixelRatio },
     },
   },

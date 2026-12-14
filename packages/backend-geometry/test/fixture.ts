@@ -14,7 +14,7 @@ import {
   viewGeometryOf,
 } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { createProjectionRegistry, equirectangular, projectorOf } from '@swf/projections';
+import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import type { SurfaceCapabilities } from '@swf/surfaces';
 
 export const W = 800;
@@ -78,9 +78,9 @@ export interface Placed {
 }
 
 /**
- * A workspace with the equirectangular projection, a camera at the origin and a viewport `v`
- * (800×400, `horizontal`×120°), holding one window per placement with one surface `<id>-s` the
- * size of its window less its inset.
+ * A workspace with the torus panorama, a camera at the origin and a viewport `v` (800×400, showing
+ * `horizontal` degrees across and the same share of the world's height down), holding one window
+ * per placement with one surface `<id>-s` the size of its window less its inset.
  */
 export function scene(
   placed: readonly Placed[],
@@ -91,7 +91,7 @@ export function scene(
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const commands: SceneCommand[] = [
     { type: 'camera.create', camera: { id: 'cam' } },
     {
@@ -99,7 +99,7 @@ export function scene(
       viewport: {
         id: 'v',
         cameraId: 'cam',
-        projection: { id: 'equirectangular/1', config: { horizontal, vertical: 120 } },
+        projection: { id: 'torus/1', config: { horizontal } },
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     },

@@ -7,7 +7,7 @@ import { mat4TransformPoint } from '@swf/math';
 import type { CardReading, RepresentationPolicy, ScreenRect } from '@swf/presentation';
 import { createPresentationRegistry, DEFAULT_READING, viewGeometryOf } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { createProjectionRegistry, equirectangular, projectorOf } from '@swf/projections';
+import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import { expect } from 'vitest';
 import type { PlannedWindow, PresetId } from '../src/presets.js';
 import { planPreset, presetCommands } from '../src/presets.js';
@@ -49,7 +49,8 @@ export interface PolicyWorld {
 }
 
 /**
- * A preset's scene in the panorama (800×400, 360°×120°) with the reference application's policies
+ * A preset's scene in the panorama (800×400, the whole circle and the world's whole height) with
+ * the reference application's policies
  * installed on a router through the framework's public API, as the application installs them.
  * `now` fixes the workspace's clock, for scenes compared byte for byte.
  */
@@ -67,7 +68,7 @@ export function policyWorld(
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -104,7 +105,7 @@ export function policyWorld(
     return depth.policy;
   };
   const router = createInteractionRouter({ workspace: ws, projections, representation });
-  const modes = createModes(ws, VIEWPORT, reading.fieldOfView);
+  const modes = createModes(ws, VIEWPORT);
   modes.register(PANORAMA);
   const policies = createPolicies({
     workspace: ws,
@@ -172,9 +173,9 @@ export function pointOn(ws: Workspace, id: string, local: Vec3, presented = fals
 /** Where a world point appears in the viewport: its image nearest the given x, if any. */
 export function screenOf(ws: Workspace, point: Vec3, nearX = W / 2): [number, number] {
   const view = viewGeometryOf(ws.getState(), VIEWPORT);
-  const projection = equirectangular.create(view.projectionConfig);
+  const projection = torus.create(view.projectionConfig);
   const eye: Vec3 = [view.camera[12], view.camera[13], view.camera[14]];
-  const images = projection.projectDirection(
+  const images = projection.projectOffset(
     [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]],
     view,
   ).images;
@@ -214,7 +215,7 @@ export function drag(
  */
 export function cardOf(w: PolicyWorld, id: string, presented = false): ScreenRect {
   const state = presented ? w.ws.getPresented() : w.ws.getState();
-  const own = projectorOf(equirectangular)
+  const own = projectorOf(torus)
     .project(
       state,
       viewGeometryOf(state, VIEWPORT),

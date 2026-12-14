@@ -6,11 +6,11 @@ import type {
   WorkspaceMutator,
   WorkspaceReader,
 } from '@swf/core';
-import type { Quat } from '@swf/math';
+import type { Quat, Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import type { FrameSource } from '@swf/presentation';
-import { cameraRotation, headingPitchOf } from '@swf/projections';
+import { cameraRotation, headingOf } from '@swf/projections';
 
 /**
  * The view's transitions: a change of what the view frames (entering a focus, moving it to another
@@ -28,11 +28,13 @@ export const TRANSITION_PREVIEW = 'swf.view.transition';
 /** How long a transition lasts, in milliseconds. */
 export const TRANSITION_MS = 260;
 
-/** What a viewport shows: its camera's rotation and its projection. */
+/** What a viewport shows: its camera's rotation and position, its projection, and the world's height. */
 interface ViewPose {
   readonly cameraId: Id;
   readonly rotation: Quat;
+  readonly position: Vec3;
   readonly projection: ProjectionSetting;
+  readonly world: number;
 }
 
 type Poses = ReadonlyMap<Id, ViewPose>;
@@ -72,7 +74,9 @@ function posesOf(state: SceneState, viewportIds: readonly Id[]): Poses {
       poses.set(id, {
         cameraId: camera.id,
         rotation: camera.rotation,
+        position: camera.position,
         projection: viewport.projection,
+        world: state.world.height,
       });
     }
   }
@@ -88,6 +92,7 @@ function samePoses(a: Poses, b: Poses): boolean {
     if (
       other?.cameraId !== pose.cameraId ||
       !pose.rotation.every((v, i) => v === other.rotation[i]) ||
+      !pose.position.every((v, i) => v === other.position[i]) ||
       JSON.stringify(other.projection) !== JSON.stringify(pose.projection)
     ) {
       return false;
@@ -96,22 +101,11 @@ function samePoses(a: Poses, b: Poses): boolean {
   return true;
 }
 
-/**
- * An equirectangular projection's coverage and where its horizon lies, or null for any other. A
- * projection that gives no horizon has it in the middle, as the projection itself takes it.
- */
-function coverageOf(
-  projection: ProjectionSetting,
-): { horizontal: number; vertical: number; horizon: number } | null {
+/** A torus panorama's angle across, or null for any other projection. */
+function coverageOf(projection: ProjectionSetting): number | null {
   const config = projection.config as Readonly<Record<string, unknown>> | null;
   const horizontal = config?.['horizontal'];
-  const vertical = config?.['vertical'];
-  const horizon = config?.['horizon'] ?? 0.5;
-  return typeof horizontal === 'number' &&
-    typeof vertical === 'number' &&
-    typeof horizon === 'number'
-    ? { horizontal, vertical, horizon }
-    : null;
+  return typeof horizontal === 'number' ? horizontal : null;
 }
 
 /** Eases out: quick to leave, settling into place. */
@@ -120,16 +114,20 @@ function ease(t: number): number {
 }
 
 /**
- * The pose `t` of the way from one to another: the camera turned the short way round and pitched
- * evenly, level throughout; the coverage zoomed evenly (geometrically) and the horizon moved evenly.
- * A projection of another kind is shown as the target's.
+ * The pose `t` of the way from one to another: the camera turned the short way round and moved up
+ * or down the short way round the world (`Swf.Room.wrap` on both), level throughout; the coverage
+ * zoomed evenly (geometrically). A projection of another kind is shown as the target's.
  */
 function between(from: ViewPose, to: ViewPose, t: number): ViewPose {
-  const a = headingPitchOf(from.rotation);
-  const b = headingPitchOf(to.rotation);
-  let turn = b.heading - a.heading;
-  turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI));
-  const rotation = cameraRotation(a.heading + turn * t, a.pitch + (b.pitch - a.pitch) * t);
+  const a = headingOf(from.rotation);
+  const turn = models.wrap(headingOf(to.rotation) - a, 2 * Math.PI);
+  const rotation = cameraRotation(a + turn * t);
+  const rise = models.wrap(to.position[1] - from.position[1], to.world);
+  const position: Vec3 = [
+    from.position[0] + (to.position[0] - from.position[0]) * t,
+    models.wrap(from.position[1] + rise * t, to.world),
+    from.position[2] + (to.position[2] - from.position[2]) * t,
+  ];
   const ca = coverageOf(from.projection);
   const cb = coverageOf(to.projection);
   const projection =
@@ -137,13 +135,9 @@ function between(from: ViewPose, to: ViewPose, t: number): ViewPose {
       ? to.projection
       : {
           id: to.projection.id,
-          config: {
-            horizontal: ca.horizontal * (cb.horizontal / ca.horizontal) ** t,
-            vertical: ca.vertical * (cb.vertical / ca.vertical) ** t,
-            horizon: ca.horizon + (cb.horizon - ca.horizon) * t,
-          },
+          config: { horizontal: ca * (cb / ca) ** t },
         };
-  return { cameraId: to.cameraId, rotation, projection };
+  return { cameraId: to.cameraId, rotation, position, projection, world: to.world };
 }
 
 /**
@@ -171,7 +165,12 @@ export function createViewTransitions(options: ViewTransitionsOptions): ViewTran
   const show = (poses: Poses) => {
     const commands: SceneCommand[] = [];
     for (const pose of poses.values()) {
-      commands.push({ type: 'camera.patch', id: pose.cameraId, rotation: pose.rotation });
+      commands.push({
+        type: 'camera.patch',
+        id: pose.cameraId,
+        rotation: pose.rotation,
+        position: pose.position,
+      });
     }
     for (const [id, pose] of poses) {
       commands.push({ type: 'viewport.patch', id, projection: pose.projection });

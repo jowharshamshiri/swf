@@ -96,7 +96,10 @@ export interface PolicyStatus {
   readonly features: FeatureSettings;
   /** Workspace orbit's state. */
   readonly orbit: OrbitState;
-  /** The wrapped cursor can wrap in the view as it is (it shows the whole circle). */
+  /**
+   * The wrapped cursor can wrap in the view as it is: it shows the whole circle across or the
+   * world's whole height down.
+   */
   readonly wraps: boolean;
   /** The gesture running, or null. */
   readonly gesture: RunningGesture | null;
@@ -252,12 +255,8 @@ export function createPolicies(options: PolicyOptions): Policies {
     if (module === undefined) {
       throw new Error(`projection "${view.projectionId}" is not registered`);
     }
-    const domain = projectionFor(module, view).describeDomain();
-    return {
-      width: view.width,
-      height: view.height,
-      wraps: domain.fullCircle && domain.seamWrapping,
-    };
+    const { across, down } = projectionFor(module, view).periods(view);
+    return { width: view.width, height: view.height, across, down };
   };
 
   /** The preview a control turning the workspace has open, by its ID. */
@@ -436,7 +435,13 @@ export function createPolicies(options: PolicyOptions): Policies {
 
   return Object.freeze({
     status: () =>
-      Object.freeze({ features, orbit: orbit(), wraps: wrapFrame().wraps, gesture, ended }),
+      Object.freeze({
+        features,
+        orbit: orbit(),
+        wraps: models.frameWraps({ ...wrapFrame(), on: true, lockable: false }),
+        gesture,
+        ended,
+      }),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {

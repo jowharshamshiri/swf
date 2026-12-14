@@ -138,9 +138,10 @@ describe('focus and context in the shell (FR-120, UX-003)', () => {
     expect(app.status().mode).toBe('panorama');
     expect(app.workspace.getState().cameras.get('camera')?.rotation).toEqual(camera);
     expect(app.workspace.getState().viewports.get('main')?.projection).toEqual({
-      id: 'equirectangular/1',
-      config: { horizontal: 360, vertical: 130, horizon: 0.49 },
+      id: 'torus/1',
+      config: { horizontal: 360 },
     });
+    expect(app.workspace.getState().cameras.get('camera')?.position[1]).toBe(0);
     expect(layout(app)).toBe(before);
     expect(driver.has('page.focus.close')).toBe(false);
   });

@@ -100,13 +100,9 @@ export {
   ModeRefusal,
   OVERVIEW,
   PANORAMA,
-  PANORAMA_VERTICAL,
-  PITCH,
   createModes,
   fieldOfViewOf,
-  panoramaAt,
   panoramaProjection,
-  panoramaVertical,
 } from './modes.js';
 export type {
   BackendId,
@@ -138,7 +134,7 @@ export {
 export type { OrbitEvent, OrbitState, OrbitTransition } from './orbit.js';
 export {
   cameraHeading,
-  cameraPitch,
+  cameraHeight,
   nodeHeading,
   orbitHeading,
   orbitKeymap,
@@ -197,5 +193,5 @@ export type { ViewTransitions, ViewTransitionsOptions } from './transition.js';
 export { TRANSITION_MS, TRANSITION_PREVIEW, createViewTransitions } from './transition.js';
 export type { WrapFrame, WrappedInputOptions } from './wrapped-cursor.js';
 export { wrappedInput } from './wrapped-cursor.js';
-export type { ViewSettings } from './mode-machine.js';
+export type { CameraPose, ViewSettings } from './mode-machine.js';
 export type { SemanticDepthOptions } from './semantic-depth.js';

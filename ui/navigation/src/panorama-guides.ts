@@ -1,23 +1,24 @@
 import { resolvePalette } from '@wsb/uikit/primitives';
 import { windowFrames } from '@swf/backend-geometry';
-import type { Vec3 } from '@swf/math';
 import type { NameObstacle, NameRequest, ScreenPoint } from '@swf/presentation';
 import { placeNames, viewGeometryOf, windowNames } from '@swf/presentation';
-import { headingPitchOf, projectionFor } from '@swf/projections';
+import { headingOf, projectionFor } from '@swf/projections';
 import type { Navigation } from '@swf/navigation';
 import type { PartLink } from '@swf/navigation';
-import { VIEWPORT_ID, partLinks, traced } from '@swf/navigation';
+import { VIEWPORT_ID, partLinks } from '@swf/navigation';
 import type { NavigationMessages } from './messages.js';
 
 /**
  * Guides drawn under the panorama's windows, so where things are around the camera is seen in the
  * panorama itself: a grid of headings round the camera every 15 degrees (every 45 stronger, and
- * written at the top as the radar writes its bearings) and of heights every 15 degrees, the
- * horizon the strongest; where the camera faces, a dashed line down the middle with its heading
- * written over it; the parts of the view that lie behind the camera, shaded and named; while the
- * view shows the whole circle, its two edges marked as the seam where they meet, a dashed line on
- * each with its name; and each window made from another window's part linked to that window by a
- * dashed line along the shortest way round between them. Everything is placed by the view's own
+ * written at the top as the radar writes its bearings) and of heights every eighth of the world's
+ * height, the world's level (height 0) the strongest; where the camera faces, a dashed line down
+ * the middle with its heading written over it; the parts of the view that lie behind the camera,
+ * shaded and named; while the view shows the whole circle, its left and right edges marked as the
+ * seam where they meet, and while it shows the world's whole height, its top and bottom edges
+ * marked as the seam where they meet, a dashed line on each with its name; and each window made
+ * from another window's part linked to that window by a dashed line along the shortest way round
+ * and up or down between them. Everything is placed by the view's own
  * projection, so the guides move with the camera, the windows and the field of view, previews
  * included. Every word is written where it overlaps no other (`placeNames`): a heading at the top
  * gives way to where the camera faces, and to the seam's and behind's names.
@@ -34,10 +35,13 @@ const INKS = Object.freeze({
   link: 'focusBorder',
 });
 
-/** Degrees between the grid's lines of heading and of height, and between its stronger lines. */
-const GRID = Object.freeze({ step: 15, major: 45, reach: 75, sample: 5 });
+/**
+ * Degrees between the grid's lines of heading and between its stronger ones, and how many lines of
+ * height the world's height is divided by.
+ */
+const GRID = Object.freeze({ step: 15, major: 45, heights: 8 });
 /** How strongly each kind of grid line is drawn over the ground. */
-const ALPHA = Object.freeze({ minor: 0.14, major: 0.3, horizon: 0.55, facing: 0.8 });
+const ALPHA = Object.freeze({ minor: 0.14, major: 0.3, level: 0.55, facing: 0.8 });
 /** Where the words at the top are written: the seam's, behind's, and the headings' rows. */
 const ROWS = Object.freeze({ seam: 6, behind: 22, heading: 40, line: 15 });
 /** How far inside the view's edges a word is written, in CSS pixels. */
@@ -47,9 +51,15 @@ const NAME_PLATE = Object.freeze({ line: 15, margin: 3 });
 /** The owner of what the windows draw, which the guides' words keep clear of. */
 const WINDOWS = 'swf.guides.windows';
 
-/** One line of the grid: its heading or height in degrees, and the runs it is drawn in. */
+/** A line of heading of the grid: its heading in degrees, and the runs it is drawn in. */
 export interface GridLine {
   readonly degrees: number;
+  readonly runs: readonly (readonly ScreenPoint[])[];
+}
+
+/** A line of height of the grid: its height in the world, in world units, and the runs it is drawn in. */
+export interface HeightLine {
+  readonly height: number;
   readonly runs: readonly (readonly ScreenPoint[])[];
 }
 
@@ -80,14 +90,19 @@ export interface PanoramaGuidesOptions {
 export interface GuideLayout {
   /** The spans of the view that lie behind the camera, each `[left, right]`. */
   readonly behind: readonly (readonly [number, number])[];
-  /** The x of each seam edge marked: both edges of a full-circle view, else none. */
+  /** The x of each seam edge marked across: both edges of a full-circle view, else none. */
   readonly seams: readonly number[];
+  /**
+   * The y of each seam edge marked down: the top and bottom edges of a view showing the world's
+   * whole height, else none.
+   */
+  readonly seamRows: readonly number[];
   /** Each part linked to the window it came from, and the runs of its line drawn. */
   readonly links: readonly PartLink[];
   /** The lines of heading round the camera, every {@link GRID} step, as world headings. */
   readonly headings: readonly GridLine[];
-  /** The lines of height, every {@link GRID} step above and below the horizon (0). */
-  readonly heights: readonly GridLine[];
+  /** The lines of height, every {@link GRID} share of the world's height from its level (0). */
+  readonly heights: readonly HeightLine[];
   /** Where the camera faces: the x of its line, and its heading in degrees to the right. */
   readonly facing: { readonly x: number; readonly degrees: number } | null;
   /** Every word written: the seam's and behind's names, where the camera faces, the headings. */
@@ -103,6 +118,7 @@ export class PanoramaGuides {
   #layout: GuideLayout = {
     behind: [],
     seams: [],
+    seamRows: [],
     links: [],
     headings: [],
     heights: [],
@@ -227,55 +243,58 @@ export class PanoramaGuides {
     if (camera === undefined) {
       throw new Error(`viewport "${VIEWPORT_ID}" has no camera`);
     }
-    const { heading } = headingPitchOf(camera.rotation);
-    /** Where the horizon's direction a quarter turn to one side of the heading is drawn. */
-    const side = (sign: number): number | null => {
-      const a = heading + (sign * Math.PI) / 2;
-      const images = projection.projectDirection([Math.sin(a), 0, -Math.cos(a)], view).images;
-      // A quarter turn lies within half the circle of the centre: its one image left or right.
-      const image = images.find(([x]) => (sign < 0 ? x <= width / 2 : x >= width / 2));
-      return image === undefined ? null : image[0];
+    const heading = headingOf(camera.rotation);
+    const periods = projection.periods(view);
+    /** Where a heading round the camera is drawn across the image's plane, past its edges too. */
+    const across = (a: number): number =>
+      projection.placeOffset([Math.sin(a), 0, -Math.cos(a)], view)[0];
+    /** Every x a heading is drawn at in the view. */
+    const columns = (a: number): number[] => {
+      const x = across(a);
+      return [x - periods.across, x, x + periods.across].filter((c) => c >= 0 && c <= width);
     };
-    const left = side(-1);
-    const right = side(1);
+    const left = across(heading - Math.PI / 2);
+    const right = across(heading + Math.PI / 2);
     const behind: [number, number][] = [];
-    if (left !== null && left > 0) {
+    if (left > 0 && left <= width) {
       behind.push([0, left]);
     }
-    if (right !== null && right < width) {
+    if (right < width && right >= 0) {
       behind.push([right, width]);
     }
-    const domain = projection.describeDomain();
-    const seams = domain.fullCircle && domain.seamWrapping ? [0, width] : [];
+    const seams = periods.across <= width ? [0, width] : [];
+    const seamRows = periods.down <= height ? [0, height] : [];
     const links = partLinks(state, VIEWPORT_ID, app.projections, app.windows.partOfKey);
-    const toward = (a: number, e: number): Vec3 => [
-      Math.sin(a) * Math.cos(e),
-      Math.sin(e),
-      -Math.cos(a) * Math.cos(e),
-    ];
     const radians = Math.PI / 180;
     const headings: GridLine[] = [];
     for (let degrees = -180 + GRID.step; degrees <= 180; degrees += GRID.step) {
-      const along: Vec3[] = [];
-      for (let e = -GRID.reach - GRID.step; e <= GRID.reach + GRID.step; e += GRID.sample) {
-        along.push(toward(degrees * radians, e * radians));
-      }
-      headings.push({ degrees, runs: traced(projection, view, along) });
+      const runs = columns(degrees * radians).map((x): ScreenPoint[] => [
+        [x, 0],
+        [x, height],
+      ]);
+      headings.push({ degrees, runs });
     }
-    const heights: GridLine[] = [];
-    for (let degrees = -GRID.reach; degrees <= GRID.reach; degrees += GRID.step) {
-      const around: Vec3[] = [];
-      for (let a = -180; a <= 180; a += GRID.sample) {
-        around.push(toward(a * radians, degrees * radians));
+    const heights: HeightLine[] = [];
+    const world = state.world.height;
+    for (let k = -GRID.heights / 2; k < GRID.heights / 2; k += 1) {
+      const level = (k * world) / GRID.heights;
+      // The row the height is drawn at, and every row a world's height from it in view.
+      const at = projection.placeOffset([0, level - camera.position[1], -1], view)[1];
+      const first = Math.ceil(-at / periods.down - 1e-9);
+      const last = Math.floor((height - at) / periods.down + 1e-9);
+      const runs: ScreenPoint[][] = [];
+      for (let j = first; j <= last; j += 1) {
+        const y = at + j * periods.down;
+        runs.push([
+          [0, y],
+          [width, y],
+        ]);
       }
-      heights.push({ degrees, runs: traced(projection, view, around) });
+      heights.push({ height: level, runs });
     }
-    const facingImage = projection
-      .projectDirection(toward(heading, 0), view)
-      .images.find(([x]) => x >= 0 && x <= width);
-    const facing =
-      facingImage === undefined ? null : { x: facingImage[0], degrees: bearingOf(heading) };
-    return { behind, seams, links, headings, heights, facing, width, height };
+    const facingX = columns(heading)[0];
+    const facing = facingX === undefined ? null : { x: facingX, degrees: bearingOf(heading) };
+    return { behind, seams, seamRows, links, headings, heights, facing, width, height };
   }
 
   #draw(): void {
@@ -310,6 +329,7 @@ export class PanoramaGuides {
     this.#layout = Object.freeze({
       behind: measured.behind,
       seams: measured.seams,
+      seamRows: measured.seamRows,
       links: measured.links,
       headings: measured.headings,
       heights: measured.heights,
@@ -317,11 +337,11 @@ export class PanoramaGuides {
       words,
     });
 
-    // The grid, under everything else: heights, the horizon strongest, then headings.
+    // The grid, under everything else: heights, the world's level strongest, then headings.
     g.strokeStyle = ink.rule;
     g.lineWidth = 1;
     for (const line of measured.heights) {
-      g.globalAlpha = line.degrees === 0 ? ALPHA.horizon : ALPHA.minor;
+      g.globalAlpha = line.height === 0 ? ALPHA.level : ALPHA.minor;
       stroke(g, line.runs);
     }
     for (const line of measured.headings) {
@@ -360,6 +380,19 @@ export class PanoramaGuides {
         g.beginPath();
         g.moveTo(at, 0);
         g.lineTo(at, height);
+        g.stroke();
+      }
+      g.setLineDash([]);
+    }
+    if (measured.seamRows.length > 0) {
+      g.strokeStyle = ink.rule;
+      g.lineWidth = 2;
+      g.setLineDash([6, 5]);
+      for (const y of measured.seamRows) {
+        const at = y === 0 ? 1 : y - 1;
+        g.beginPath();
+        g.moveTo(0, at);
+        g.lineTo(width, at);
         g.stroke();
       }
       g.setLineDash([]);

@@ -11,14 +11,22 @@ import { fromJson, models, toJson } from '@swf/models';
  * World transforms are never part of it.
  */
 
+/** Where a viewport's camera stands and looks: its rotation, and its height in the world. */
+export interface CameraPose {
+  /** The camera's rotation. */
+  readonly rotation: Quat;
+  /** The camera's height in the world, in world units: what the view's middle row shows. */
+  readonly height: number;
+}
+
 /** A viewport's view settings, as they were when a mode was entered. */
 export interface ViewSettings {
   /** The viewport's mode. */
   readonly mode: string;
   /** The viewport's projection. */
   readonly projection: ProjectionSetting;
-  /** The rotation of the viewport's camera. */
-  readonly camera: Quat;
+  /** The viewport's camera's rotation and height. */
+  readonly camera: CameraPose;
 }
 
 export interface ModeMachine {
@@ -58,8 +66,8 @@ export type ModeTransition =
        * null for the mode's own.
        */
       readonly projection: ProjectionSetting | null;
-      /** The camera rotation to put back, or null to leave the camera as it is. */
-      readonly camera: Quat | null;
+      /** The camera's rotation and height to put back, or null to leave the camera as it is. */
+      readonly camera: CameraPose | null;
     }
   | { readonly kind: 'refused'; readonly reason: string };
 
@@ -103,7 +111,7 @@ export function transition(
     machine: machineOf(next.machine),
     mode: next.mode,
     projection: next.projection === null ? null : projectionOf(next.projection),
-    camera: next.camera === null ? null : quatOf(next.camera),
+    camera: next.camera === null ? null : poseOf(next.camera),
   });
 }
 
@@ -112,14 +120,14 @@ function leanMachine(machine: ModeMachine): Lean.ModeMachine {
 }
 
 function leanView(view: ViewSettings): Lean.ViewSettings {
-  const [x, y, z, w] = view.camera;
+  const [x, y, z, w] = view.camera.rotation;
   return {
     mode: view.mode,
     projection: {
       id: view.projection.id,
       config: toJson(view.projection.config, 'projection.config'),
     },
-    camera: { x, y, z, w },
+    camera: { rotation: { x, y, z, w }, height: view.camera.height },
   };
 }
 
@@ -134,7 +142,7 @@ function viewOf(view: Lean.ViewSettings): ViewSettings {
   return Object.freeze({
     mode: view.mode,
     projection: projectionOf(view.projection),
-    camera: quatOf(view.camera),
+    camera: poseOf(view.camera),
   });
 }
 
@@ -142,6 +150,10 @@ function projectionOf(projection: Lean.ProjectionSetting): ProjectionSetting {
   return Object.freeze({ id: projection.id, config: fromJson(projection.config) });
 }
 
-function quatOf(q: Lean.Quat): Quat {
-  return Object.freeze([q.x, q.y, q.z, q.w] as const);
+function poseOf(pose: Lean.CameraPose): CameraPose {
+  const q = pose.rotation;
+  return Object.freeze({
+    rotation: Object.freeze([q.x, q.y, q.z, q.w] as const),
+    height: pose.height,
+  });
 }

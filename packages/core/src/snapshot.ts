@@ -11,6 +11,7 @@ import type {
   SceneState,
   SurfaceRecord,
   ViewportRecord,
+  WorldRecord,
 } from './model.js';
 import { FLAG_NAMES } from './model.js';
 import {
@@ -60,6 +61,8 @@ export interface SceneSnapshot {
   readonly viewports: readonly ViewportRecord[];
   /** The node that workspace orbit rotates, or null. */
   readonly orbitRootId: Id | null;
+  /** The world the windows stand in: its height, which heights wrap by. */
+  readonly world: WorldRecord;
   /** Selected nodes in selection order. */
   readonly selection: readonly Id[];
   /** The focused node, or null. */
@@ -76,6 +79,7 @@ export const SCENE_SNAPSHOT_FIELDS = Object.freeze([
   'cameras',
   'viewports',
   'orbitRootId',
+  'world',
   'selection',
   'focusedId',
 ] as const);
@@ -157,6 +161,7 @@ export function serializeScene(state: SceneState): SceneSnapshot {
     cameras: [...state.cameras.values()].sort(byId).map(cameraSnapshot),
     viewports: [...state.viewports.values()].sort(byId).map(viewportSnapshot),
     orbitRootId: state.orbitRootId,
+    world: { height: state.world.height },
     selection: [...state.selection],
     focusedId: state.focusedId,
   });
@@ -299,6 +304,7 @@ function checkScene(value: unknown): SceneSnapshot {
     cameras,
     viewports,
     orbitRootId: expectIdOrNull(record['orbitRootId'], 'orbitRootId'),
+    world: checkWorld(record['world'], 'world'),
     selection: expectIdList(record['selection'], 'selection'),
     focusedId: expectIdOrNull(record['focusedId'], 'focusedId'),
   };
@@ -353,6 +359,11 @@ function checkSurface(value: unknown, path: string): SurfaceRecord {
     createdAt: expectTime(r['createdAt'], `${path}.createdAt`),
     updatedAt: expectTime(r['updatedAt'], `${path}.updatedAt`),
   };
+}
+
+function checkWorld(value: unknown, path: string): WorldRecord {
+  const r = expectFields(value, path, ['height']);
+  return { height: expectPositive(r['height'], `${path}.height`) };
 }
 
 function checkCamera(value: unknown, path: string): CameraRecord {

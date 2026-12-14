@@ -1,5 +1,6 @@
-import { createWorkspace } from '@swf/core';
-import { ROOM_LIMITS } from '@swf/interaction';
+import { createWorkspace, DEFAULT_WORLD } from '@swf/core';
+import { ROOM_FLOOR } from '@swf/interaction';
+import { models } from '@swf/models';
 import { describe, expect, it } from 'vitest';
 import { posedPatch, poseOf, wrapDegrees } from '../src/pose.js';
 
@@ -35,23 +36,28 @@ function placed(
 }
 
 describe('a window’s pose, as the operator reads it', () => {
-  it('says where it stands in the room: its heading, floor distance and height, and how high it looks', () => {
+  it('says where it stands in the room: its heading, floor distance and height above the camera', () => {
     const ahead = poseOf(placed(30, 3).getState(), 'w', [0, 0, 0]);
     expect(ahead?.heading).toBeCloseTo(30, 9);
-    expect(ahead?.elevation).toBeCloseTo(0, 9);
+    expect(ahead?.above).toBeCloseTo(0, 9);
     expect(ahead?.distance).toBeCloseTo(3, 9);
     expect(ahead?.reach).toBeCloseTo(3, 9);
     expect(ahead).toMatchObject({ width: 1.6, height: 0.9, locked: true, movable: true });
-    // Left of ahead and above the horizon: its elevation derived from its height and reach.
+    // Left of ahead and above the camera.
     const left = poseOf(placed(-90, 2, 2).getState(), 'w', [0, 0, 0]);
     expect(left?.heading).toBeCloseTo(-90, 9);
-    expect(left?.elevation).toBeCloseTo(45, 9);
     // How far out it stands along the floor, whatever its height; and how high it stands, apart
     // from its frame's own height.
     expect(left?.reach).toBeCloseTo(2, 9);
     expect(left?.above).toBeCloseTo(2, 9);
     expect(left?.height).toBe(0.9);
     expect(poseOf(placed(0, 3, 1).getState(), 'w', [0, 0.25, 0])?.above).toBeCloseTo(0.75, 9);
+    // Above the camera the short way round the world: a window near its top is just under a
+    // camera near its bottom, and its distance the short way too.
+    const world = DEFAULT_WORLD.height;
+    const round = poseOf(placed(0, 3, world / 2 - 1).getState(), 'w', [0, -world / 2 + 1, 0]);
+    expect(round?.above).toBeCloseTo(-2, 9);
+    expect(round?.distance).toBeCloseTo(Math.hypot(3, 2), 9);
     expect(left?.distance).toBeCloseTo(Math.hypot(2, 2), 9);
     // Seen from where the camera stands, not from the world's origin.
     expect(poseOf(placed(0, 3).getState(), 'w', [0, 0, 1])?.distance).toBeCloseTo(4, 9);
@@ -98,14 +104,15 @@ describe('posing a window as the inspector sets it', () => {
     expect(up.pose?.heading).toBeCloseTo(30, 9);
   });
 
-  it('keeps it inside the room', () => {
-    const far = posed({ reach: 40, y: 10 });
-    expect(far.pose?.reach).toBeCloseTo(ROOM_LIMITS.farthest, 9);
-    expect(far.pose?.position[1]).toBeCloseTo(ROOM_LIMITS.highest, 9);
-    expect(posed({ reach: 0.5, y: -10 }).pose).toMatchObject({
-      reach: ROOM_LIMITS.nearest,
-      position: [expect.any(Number), ROOM_LIMITS.lowest, expect.any(Number)],
-    });
+  it('keeps it inside the room: along the floor within its limits, its height round the world', () => {
+    const world = DEFAULT_WORLD.height;
+    const far = posed({ reach: 40, y: world / 2 + 5 });
+    expect(far.pose?.reach).toBeCloseTo(ROOM_FLOOR.farthest, 9);
+    expect(far.pose?.position[1]).toBeCloseTo(-world / 2 + 5, 9);
+    const near = posed({ reach: 0.5, y: -world / 2 - 3 });
+    expect(near.pose?.reach).toBeCloseTo(ROOM_FLOOR.nearest, 9);
+    expect(near.pose?.position[1]).toBeCloseTo(world / 2 - 3, 9);
+    expect(posed({ y: 7 * world + 1.5 }).pose?.position[1]).toBeCloseTo(models.wrap(1.5, world), 9);
   });
 
   it('sizes it keeping its centre, leaving the rest as it was, and does everything at once as one change', () => {

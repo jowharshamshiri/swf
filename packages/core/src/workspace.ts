@@ -22,7 +22,9 @@ import type {
   SceneState,
   SurfaceRecord,
   ViewportRecord,
+  WorldRecord,
 } from './model.js';
+import { DEFAULT_WORLD } from './model.js';
 import type { ProjectionKind } from './projection-kinds.js';
 import { projectionConfigIssue, ProjectionKindRegistry } from './projection-kinds.js';
 import type { SceneSnapshot } from './snapshot.js';
@@ -616,6 +618,8 @@ interface UndoRecord {
   readonly surfacesAfter: ReadonlyMap<Id, SurfaceRecord | undefined>;
   readonly rootsBefore: readonly Id[];
   readonly rootsAfter: readonly Id[];
+  readonly worldBefore: WorldRecord;
+  readonly worldAfter: WorldRecord;
 }
 
 interface PreviewRecord {
@@ -736,6 +740,7 @@ class WorkspaceImpl implements Workspace {
       cameras: Table.empty<CameraRecord>(),
       viewports: Table.empty<ViewportRecord>(),
       orbitRootId: null,
+      world: DEFAULT_WORLD,
       selection: Object.freeze([]),
       focusedId: null,
       attention: NO_ATTENTION,
@@ -1278,6 +1283,10 @@ class WorkspaceImpl implements Workspace {
       cameras: cameras.table,
       viewports: viewports.table,
       orbitRootId: scene.orbitRootId,
+      world:
+        before.world.height === scene.world.height
+          ? before.world
+          : Object.freeze({ ...scene.world }),
       rootIds: sameRoots ? before.rootIds : scene.rootIds,
       selection: Object.freeze(scene.selection.filter(selectable)),
       focusedId: scene.focusedId !== null && selectable(scene.focusedId) ? scene.focusedId : null,
@@ -1389,6 +1398,7 @@ class WorkspaceImpl implements Workspace {
       cameras: outcome.cameras,
       viewports: outcome.viewports,
       orbitRootId: outcome.orbitRootId,
+      world: outcome.world,
       selection: outcome.selection,
       focusedId: outcome.focusedId,
       attention: outcome.attention,
@@ -1471,6 +1481,8 @@ class WorkspaceImpl implements Workspace {
       surfacesAfter: snapshotOf(after.surfaces, outcome.touchedSurfaces),
       rootsBefore: before.rootIds,
       rootsAfter: after.rootIds,
+      worldBefore: before.world,
+      worldAfter: after.world,
     });
   }
 
@@ -1525,6 +1537,12 @@ class WorkspaceImpl implements Workspace {
         stale = { what: `surface "${staleSurface[0]}"`, entityId: staleSurface[0] };
       } else if (rootsExpected !== rootsTarget && state.rootIds !== rootsExpected) {
         stale = { what: 'the root order', entityId: undefined };
+      } else {
+        const worldExpected = undoing ? record.worldAfter : record.worldBefore;
+        const worldTarget = undoing ? record.worldBefore : record.worldAfter;
+        if (worldExpected !== worldTarget && state.world !== worldExpected) {
+          stale = { what: "the world's size", entityId: undefined };
+        }
       }
     }
     const travel = models.travel(this.#ledger, undoing ? UNDO : REDO, stale !== null);
@@ -1582,6 +1600,7 @@ class WorkspaceImpl implements Workspace {
         viewports: state.viewports,
         orbitRootId:
           state.orbitRootId !== null && restored.has(state.orbitRootId) ? state.orbitRootId : null,
+        world: undoing ? record.worldBefore : record.worldAfter,
         rootIds: rootsTarget,
         selection:
           selection.length === state.selection.length ? state.selection : Object.freeze(selection),
@@ -1694,6 +1713,7 @@ class WorkspaceImpl implements Workspace {
       cameras: outcome.cameras,
       viewports: outcome.viewports,
       orbitRootId: outcome.orbitRootId,
+      world: outcome.world,
       selection: outcome.selection,
       focusedId: outcome.focusedId,
       attention: outcome.attention,
@@ -2119,13 +2139,14 @@ function asError(thrown: unknown): Error {
 const UNDO: Direction = Object.freeze({ kind: 'undo' });
 const REDO: Direction = Object.freeze({ kind: 'redo' });
 
-/** Whether an outcome changes the layout: any node, any surface or the root order. Only such a
- * commit is recorded for undo. */
+/** Whether an outcome changes the layout: any node, any surface, the root order or the world's
+ * size. Only such a commit is recorded for undo. */
 function layoutChanged(before: SceneState, outcome: ApplyOutcome): boolean {
   return (
     outcome.touched.length > 0 ||
     outcome.touchedSurfaces.length > 0 ||
-    before.rootIds !== outcome.rootIds
+    before.rootIds !== outcome.rootIds ||
+    before.world.height !== outcome.world.height
   );
 }
 

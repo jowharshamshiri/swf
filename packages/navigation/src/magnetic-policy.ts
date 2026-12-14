@@ -15,6 +15,7 @@ import {
   eyeOf,
   INTERACTION_API_VERSION,
   RoomMotion,
+  roomLimitsOf,
   roomPlaceOf,
   standingInRoom,
   wheelTurn,
@@ -89,7 +90,11 @@ class MagneticMove implements GestureHandler {
     this.#nodeId = target.nodeId;
     const scene = session.scene();
     this.#eye = eyeOf(session.view());
-    this.#motion = new RoomMotion(roomPlaceOf(scene, target.nodeId, this.#eye), down);
+    this.#motion = new RoomMotion(
+      roomPlaceOf(scene, target.nodeId, this.#eye),
+      down,
+      roomLimitsOf(scene),
+    );
     this.#neighbours = snapNeighbours(scene, target.nodeId, this.#eye, options.measure());
   }
 
@@ -98,8 +103,16 @@ class MagneticMove implements GestureHandler {
     if (pointer === undefined) {
       return;
     }
-    const fieldOfView = this.#session.projection().describeDomain().horizontalCoverage;
-    this.#propose(this.#motion.moved(pointer, this.#session.view().width, fieldOfView));
+    const projection = this.#session.projection();
+    const view = this.#session.view();
+    this.#propose(
+      this.#motion.moved(
+        pointer,
+        view.width,
+        projection.describeDomain().horizontalCoverage,
+        projection.periods(view).heightScale,
+      ),
+    );
   }
 
   wheel(intent: WheelIntent): boolean {
@@ -119,6 +132,7 @@ class MagneticMove implements GestureHandler {
       this.#shown.snap,
       this.#neighbours,
       this.#options.settings(),
+      roomLimitsOf(this.#session.scene()),
     );
     if (spaced.place !== this.#shown.place) {
       const transform = standingInRoom(
@@ -150,10 +164,12 @@ class MagneticMove implements GestureHandler {
     const scene = this.#session.scene();
     const box = boxOf(scene, this.#nodeId, this.#eye, this.#options.measure(), place);
     const settings = this.#options.settings();
-    const resolved =
-      box === null ? NO_SNAP : resolveSnap(box, this.#neighbours, settings, this.#options.rings());
-    const snap = resolved;
-    const shown = snap.constraints.length === 0 ? place : snappedPlace(place, snap);
+    const limits = roomLimitsOf(scene);
+    const snap =
+      box === null
+        ? NO_SNAP
+        : resolveSnap(box, this.#neighbours, settings, this.#options.rings(), limits.height);
+    const shown = snap.constraints.length === 0 ? place : snappedPlace(place, snap, limits);
     const transform = standingInRoom(scene, this.#nodeId, this.#eye, shown);
     if (transform === null) {
       return;

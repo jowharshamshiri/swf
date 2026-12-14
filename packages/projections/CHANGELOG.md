@@ -42,3 +42,19 @@ bottom row lay within the band but a hair short of the pole showed no image of i
 The projector draws a card at the card rules' scale read at `DEFAULT_READING` where the viewport has
 no representation policy, so a narrower view magnifies its cards as it spreads their places, as a
 lens does (ADR 0022); a policy's scale carries a host's own reading.
+
+The world wraps up and down as it does round
+([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). The
+equirectangular projection is gone, its pole band (`EQUIRECTANGULAR_POLE_BAND`) with it: the
+reference projection is `torus` (`torus/1`, `TorusConfig` `{ horizontal }`,
+`DEFAULT_TORUS_CONFIG`), which shows the share of the world's height down that it shows of the turn
+across, rows linear in height, and at 360° meets its own top and bottom as its sides. The contract
+is version 2: a projection maps places by their offset from the camera (`projectOffset` giving a
+`ProjectedOffset` with every image, `placeOffset`), unprojects a point to a place (`unprojectPoint`
+and `interactionPlace` giving a `PlaceResult` of a longitude and a rise), and says the pixels a
+whole period spans (`periods`, `ProjectionPeriods`: `across`, `down`, `heightScale`); `RayResult`,
+`ProjectedDirection` and `RayInfo` are gone, and a module of contract version 1 is refused, naming
+both versions. The projector draws a card across the world's top or bottom on both, and one across
+a corner four times, each copy at its own depth. The camera looks level: `cameraRotation(heading)`
+takes a heading alone and `headingOf` reads it, in place of `headingPitchOf`; a tilted or rolled
+camera is refused, naming it.

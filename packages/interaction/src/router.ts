@@ -20,13 +20,13 @@ import type {
   ViewGeometry,
 } from '@swf/presentation';
 import { viewGeometryOf } from '@swf/presentation';
-import type { Continuity, Projection, ProjectionModule, RayResult } from '@swf/projections';
+import type { Continuity, PlaceResult, Projection, ProjectionModule } from '@swf/projections';
 import { projectionFor, projectorOf } from '@swf/projections';
 import type { GestureEvent, GesturePhase, HoverShows, PressFacts, Region, Tap } from '@swf/models';
 import { models } from '@swf/models';
 import type { CommandContext, CommandOutcome, InteractionCommand, NodeChange } from './commands.js';
 import { BUILT_IN_COMMANDS, commandIssue, eyeOf, heldChange } from './commands.js';
-import { ROOM_LIMITS, ROOM_PACE, roomPlaceOf } from './room.js';
+import { ROOM_PACE, roomLimitsOf, roomPlaceOf } from './room.js';
 import type {
   CommandIntent,
   InputIntent,
@@ -1204,11 +1204,11 @@ export class InteractionRouter {
       scene: () => workspace.getState(),
       view,
       projection: () => projection(view()),
-      ray: (pointer: PointerIntent): RayResult => {
+      place: (pointer: PointerIntent): PlaceResult => {
         const pressed = arena.pointers.get(pointerKey(pointer));
         const v = view();
-        const result = projection(v).interactionRay(pointer.x, pointer.y, v, pressed?.continuity);
-        if (result.kind === 'ray' && pressed !== undefined) {
+        const result = projection(v).interactionPlace(pointer.x, pointer.y, v, pressed?.continuity);
+        if (result.kind === 'place' && pressed !== undefined) {
           pressed.continuity = { previousLongitude: result.longitude };
         }
         return result;
@@ -1433,7 +1433,7 @@ export class InteractionRouter {
     // Along the floor by the room's wheel pace: turning down moves the window farther.
     const eye = eyeOf(viewGeometryOf(scene, intent.viewportId));
     const at = roomPlaceOf(scene, result.target.nodeId, eye);
-    const next = models.wheelOnFloor(ROOM_LIMITS, ROOM_PACE, at, wheelTurn(intent));
+    const next = models.wheelOnFloor(roomLimitsOf(scene), ROOM_PACE, at, wheelTurn(intent));
     const outcome = this.#run('node.move', {
       nodeId: result.target.nodeId,
       viewportId: intent.viewportId,
@@ -1539,11 +1539,11 @@ export class InteractionRouter {
     }
     const projection = this.#projection(view);
     const [cx, cy] = [view.width / 2, view.height / 2];
-    const from = projection.interactionRay(cx, cy, view);
-    const to = projection.interactionRay(cx + intent.deltaX, cy, view, {
-      previousLongitude: from.kind === 'ray' ? from.longitude : 0,
+    const from = projection.interactionPlace(cx, cy, view);
+    const to = projection.interactionPlace(cx + intent.deltaX, cy, view, {
+      previousLongitude: from.kind === 'place' ? from.longitude : 0,
     });
-    if (from.kind !== 'ray' || to.kind !== 'ray') {
+    if (from.kind !== 'place' || to.kind !== 'place') {
       return NOT_HANDLED('the view gives no angle to turn by', { region: 'background' });
     }
     const outcome = this.#run('camera.turn', {
@@ -1917,7 +1917,7 @@ const isSign = (key: string) => key.length === 1 && !/[\p{L}\p{N}\s]/u.test(key)
 const VIEWPORT_COMMANDS = new Set([
   'node.move',
   'camera.turn',
-  'camera.pitch',
+  'camera.raise',
   'orbit.turn',
   'gesture.grab',
 ]);

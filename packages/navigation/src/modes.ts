@@ -6,7 +6,6 @@ import type {
   WorkspaceMutator,
   WorkspaceReader,
 } from '@swf/core';
-import { models } from '@swf/models';
 import type { ModeMachine, ModeTraits, ViewSettings } from './mode-machine.js';
 import { initialMode, observedMode, transition } from './mode-machine.js';
 
@@ -114,8 +113,8 @@ export interface Modes {
   panorama(): ProjectionSetting;
   /**
    * Sets the panorama's horizontal field of view, in degrees from {@link FIELD_OF_VIEW}'s `min` to
-   * its `max`, as one view-state commit: the panorama zooms as a lens does, its vertical angle
-   * following by the same factor ({@link panoramaVertical}). Throws {@link ModeRefusal} naming `degrees` for a value out of range,
+   * its `max`, as one view-state commit: the panorama zooms as a lens does, across and down
+   * alike, showing that share of the turn and of the world's height. Throws {@link ModeRefusal} naming `degrees` for a value out of range,
    * or `mode` while the active mode frames its own view.
    */
   fieldOfView(degrees: number): TxResult;
@@ -137,109 +136,33 @@ export const FIELD_OF_VIEW: {
 } = Object.freeze({ min: 24, max: 360 });
 
 /**
- * How far the camera looks up and down, in degrees above the horizon: from straight down to
- * straight up (`Swf.Room.pitchLimit`). The room's every height lies between, so some pitch brings
- * any window, its title bar and its bottom edge, into view.
+ * The projection the panorama is shown with: the torus panorama (`torus/1`) at a horizontal field
+ * of view, in degrees, showing the same share of the world's height down as of the turn across.
  */
-export const PITCH: {
-  /** Straight down. */
-  readonly min: number;
-  /** Straight up. */
-  readonly max: number;
-} = Object.freeze({
-  min: (-models.pitchLimit() * 180) / Math.PI,
-  max: (models.pitchLimit() * 180) / Math.PI,
-});
-
-/**
- * The panorama's vertical angle and its horizon at the host's reading field of view: 130° from the
- * top row to the bottom, the horizon a little above the middle (0.49 of the height from the top).
- * At another field of view the span follows it by the same factor ({@link panoramaVertical}), so a
- * change of the field of view zooms heights as it zooms headings and the cards' sizes.
- */
-export const PANORAMA_VERTICAL: Readonly<{
-  /** The angle from the top row to the bottom, in degrees. */
-  span: number;
-  /** Where the horizon is, as a share of the height from the top. */
-  horizon: number;
-}> = Object.freeze({ span: 130, horizon: 0.49 });
-
-/**
- * How far short of a pole the widest vertical span keeps the image of a level camera, in degrees:
- * a millionth, so rounding never carries it past the pole the projection checks.
- */
-const POLE_MARGIN = 1e-6;
-
-/**
- * The panorama's vertical angle and horizon at a horizontal field of view `horizontal`, in degrees,
- * for a host reading at `readingFieldOfView`: {@link PANORAMA_VERTICAL}'s span times `horizontal /
- * readingFieldOfView`, as a lens zooms, up to the widest the projection shows with that horizon
- * (its level image reaching no further than a pole either way, 176.5°); the horizon is kept. Throws
- * a RangeError for a field of view that is not degrees in (0, 360].
- */
-export function panoramaVertical(
-  horizontal: number,
-  readingFieldOfView: number,
-): Readonly<{
-  /** The angle from the top row to the bottom, in degrees. */
-  span: number;
-  /** Where the horizon is, as a share of the height from the top. */
-  horizon: number;
-}> {
-  for (const [name, degrees] of [
-    ['horizontal', horizontal],
-    ['readingFieldOfView', readingFieldOfView],
-  ] as const) {
-    if (!(Number.isFinite(degrees) && degrees > 0 && degrees <= 360)) {
-      throw new RangeError(
-        `${name}: a field of view is degrees in (0, 360] (got ${String(degrees)})`,
-      );
-    }
-  }
-  const { span, horizon } = PANORAMA_VERTICAL;
-  const widest = 90 / Math.max(horizon, 1 - horizon) - POLE_MARGIN;
-  return Object.freeze({
-    span: Math.min(widest, (span * horizontal) / readingFieldOfView),
-    horizon,
-  });
-}
-
-/**
- * The projection the panorama is shown with at a horizontal field of view, in degrees, spanning
- * `vertical.span` degrees down with its horizon `vertical.horizon` of its height from the top: the
- * panorama's own ({@link panoramaVertical}), or as focus stands the window it shows.
- */
-export function panoramaProjection(
-  horizontal: number,
-  vertical: { readonly span: number; readonly horizon: number },
-): ProjectionSetting {
-  return Object.freeze({
-    id: 'equirectangular/1',
-    config: Object.freeze({ horizontal, vertical: vertical.span, horizon: vertical.horizon }),
-  });
+export function panoramaProjection(horizontal: number): ProjectionSetting {
+  return Object.freeze({ id: 'torus/1', config: Object.freeze({ horizontal }) });
 }
 
 /** The horizontal field of view a panorama projection shows, in degrees. */
 export function fieldOfViewOf(projection: ProjectionSetting): number {
   const config = projection.config as Readonly<Record<string, unknown>> | null;
   const horizontal = config?.['horizontal'];
-  if (projection.id !== 'equirectangular/1' || typeof horizontal !== 'number') {
+  if (projection.id !== 'torus/1' || typeof horizontal !== 'number') {
     throw new Error(
-      `the panorama is shown with an equirectangular projection (got ${JSON.stringify(projection)})`,
+      `the panorama is shown with the torus panorama (got ${JSON.stringify(projection)})`,
     );
   }
   return horizontal;
 }
 
 /**
- * The panorama: the whole circle round the camera, at the field of view the reader sets. Its
- * projection is the whole circle as a host reading there shows it; the modes of a viewport show the
- * panorama at the host's own reading ({@link createModes}).
+ * The panorama: the whole circle round the camera, and the whole world's height, at the field of
+ * view the reader sets. Its projection is the whole circle.
  */
 export const PANORAMA: ViewMode = Object.freeze({
   id: 'panorama',
   name: 'mode.panorama',
-  projection: panoramaProjection(FIELD_OF_VIEW.max, PANORAMA_VERTICAL),
+  projection: panoramaProjection(FIELD_OF_VIEW.max),
   panoramic: true,
 });
 
@@ -260,34 +183,10 @@ export const OVERVIEW: ViewMode = Object.freeze({
 });
 
 /**
- * The panorama's projection at a horizontal field of view `horizontal`, in degrees, for a host
- * reading at `readingFieldOfView`: its vertical span following the zoom ({@link panoramaVertical}).
- */
-export function panoramaAt(horizontal: number, readingFieldOfView: number): ProjectionSetting {
-  return panoramaProjection(horizontal, panoramaVertical(horizontal, readingFieldOfView));
-}
-
-/** Whether two panorama projections are the same: the same projection, angles and horizon. */
-function sameProjection(a: ProjectionSetting, b: ProjectionSetting): boolean {
-  const ca = a.config as Readonly<Record<string, unknown>> | null;
-  const cb = b.config as Readonly<Record<string, unknown>> | null;
-  return (
-    a.id === b.id && ['horizontal', 'vertical', 'horizon'].every((key) => ca?.[key] === cb?.[key])
-  );
-}
-
-/**
  * The view modes of one viewport of a workspace, none registered yet: the viewport's record says
- * which is shown. The panorama is shown at the field of view the reader sets, its vertical span
- * following it for a host reading at `readingFieldOfView` ({@link panoramaVertical}); a panorama
- * recorded with another span (a workspace restored from another host's reading) is given its own
- * at once, as view state.
+ * which is shown. The panorama is shown at the field of view the reader sets.
  */
-export function createModes(
-  workspace: WorkspaceReader & WorkspaceMutator,
-  viewportId: Id,
-  readingFieldOfView: number,
-): Modes {
+export function createModes(workspace: WorkspaceReader & WorkspaceMutator, viewportId: Id): Modes {
   const modes = new Map<string, ViewMode>();
   /** Every mode ID in the order it was first registered. */
   const order: string[] = [];
@@ -306,32 +205,11 @@ export function createModes(
    * The projection panoramic modes show: the viewport's own whenever it shows one of them (the
    * reader's field of view, or a restored workspace's), kept while another mode frames its own.
    */
-  let panorama: ProjectionSetting = panoramaAt(FIELD_OF_VIEW.max, readingFieldOfView);
-  /** Whether a correction of the recorded panorama's span is queued. */
-  let correcting = false;
+  let panorama: ProjectionSetting = PANORAMA.projection;
   const keepPanorama = () => {
     const record = viewport();
-    if (modes.get(record.mode)?.panoramic !== true) {
-      return;
-    }
-    panorama = panoramaAt(fieldOfViewOf(record.projection), readingFieldOfView);
-    if (!sameProjection(panorama, record.projection) && !correcting) {
-      // After the change that recorded it has been told to everyone.
-      correcting = true;
-      queueMicrotask(() => {
-        correcting = false;
-        const now = viewport();
-        if (modes.get(now.mode)?.panoramic !== true) {
-          return;
-        }
-        const own = panoramaAt(fieldOfViewOf(now.projection), readingFieldOfView);
-        if (!sameProjection(own, now.projection)) {
-          workspace.dispatch(
-            { type: 'viewport.patch', id: viewportId, projection: own },
-            { source: 'system' },
-          );
-        }
-      });
+    if (modes.get(record.mode)?.panoramic === true) {
+      panorama = panoramaProjection(fieldOfViewOf(record.projection));
     }
   };
 
@@ -341,7 +219,11 @@ export function createModes(
     if (camera === undefined) {
       throw new Error(`viewport "${viewportId}" has no camera "${record.cameraId}"`);
     }
-    return { mode: record.mode, projection: record.projection, camera: camera.rotation };
+    return {
+      mode: record.mode,
+      projection: record.projection,
+      camera: { rotation: camera.rotation, height: camera.position[1] },
+    };
   };
   const traits = (id: string): ModeTraits => ({
     restoresView: modes.get(id)?.restoresView === true,
@@ -395,7 +277,17 @@ export function createModes(
     const { cameraId } = viewport();
     const commands: SceneCommand[] = [];
     if (next.camera !== null) {
-      commands.push({ type: 'camera.patch', id: cameraId, rotation: next.camera });
+      const camera = workspace.getState().cameras.get(cameraId);
+      if (camera === undefined) {
+        throw new Error(`viewport "${viewportId}" has no camera "${cameraId}"`);
+      }
+      const [x, , z] = camera.position;
+      commands.push({
+        type: 'camera.patch',
+        id: cameraId,
+        rotation: next.camera.rotation,
+        position: [x, next.camera.height, z],
+      });
     }
     commands.push({
       type: 'viewport.patch',
@@ -476,7 +368,7 @@ export function createModes(
           {
             type: 'viewport.patch',
             id: viewportId,
-            projection: panoramaAt(degrees, readingFieldOfView),
+            projection: panoramaProjection(degrees),
           },
         ],
         { source: 'user' },

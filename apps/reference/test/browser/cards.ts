@@ -1,14 +1,14 @@
 import type { Workspace } from '@swf/core';
 import type { PresentedViewport } from '@swf/presentation';
 import { TITLE_BAR_HEIGHT, titleButtonsOf, viewGeometryOf } from '@swf/presentation';
-import { equirectangular, projectorOf } from '@swf/projections';
+import { projectorOf, torus } from '@swf/projections';
 
 /**
  * Where a point of a window's card lies in the application's view, in the view's own pixels:
  * `local` in the window's own units from its centre (x right, y up), on the card the view draws for
- * it with the representation policy it draws by. Where the view shows the whole circle and a card
- * is drawn at both edges, the copy nearest `nearX` when it is given, else the copy that shows the
- * point. With `presented`, as every view presents the scene now, a preview included. Null when the
+ * it with the representation policy it draws by. Where the view shows a whole period of the world
+ * and a card is drawn at both edges, across or down, the copy nearest `nearX` across when it is
+ * given, else the copy that shows the point. With `presented`, as every view presents the scene now, a preview included. Null when the
  * view draws no card for the window.
  */
 export function cardPoint(
@@ -21,7 +21,7 @@ export function cardPoint(
   const state = presented ? app.workspace.getPresented() : app.workspace.getState();
   const node = state.nodes.get(id);
   const view = viewGeometryOf(state, app.viewport.viewportId);
-  const own = projectorOf(equirectangular)
+  const own = projectorOf(torus)
     .project(
       state,
       view,
@@ -35,13 +35,17 @@ export function cardPoint(
   const [x, y, w, h] = own.card;
   const px = x + w / 2 + (lx * w) / node.bounds[0];
   const py = y + h / 2 - (ly * h) / node.bounds[1];
-  const config = view.projectionConfig as { readonly horizontal?: number } | null;
-  const copies = config?.horizontal === 360 ? [px, px - view.width, px + view.width] : [px];
+  // Its copies a whole period away across and down, as the projector draws them where a period
+  // fits the view.
+  const { across, down } = torus.create(view.projectionConfig).periods(view);
+  const xs = across <= view.width ? [px, px - across, px + across] : [px];
+  const ys = down <= view.height ? [py, py - down, py + down] : [py];
+  const shownY = ys.find((c) => c >= 0 && c < view.height) ?? py;
   if (nearX !== undefined) {
-    const nearest = [...copies].sort((a, b) => Math.abs(a - nearX) - Math.abs(b - nearX))[0];
-    return [nearest ?? px, py];
+    const nearest = [...xs].sort((a, b) => Math.abs(a - nearX) - Math.abs(b - nearX))[0];
+    return [nearest ?? px, shownY];
   }
-  return [copies.find((c) => c >= 0 && c < view.width) ?? px, py];
+  return [xs.find((c) => c >= 0 && c < view.width) ?? px, shownY];
 }
 
 /**
@@ -76,7 +80,7 @@ export function titleButtonPoint(
 ): [number, number] {
   const state = app.workspace.getState();
   const view = viewGeometryOf(state, app.viewport.viewportId);
-  const own = projectorOf(equirectangular)
+  const own = projectorOf(torus)
     .project(
       state,
       view,

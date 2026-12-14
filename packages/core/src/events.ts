@@ -266,6 +266,13 @@ export interface EventPayloads {
     /** The orbit root before, or null for none. */
     readonly previous: Id | null;
   };
+  /** The world's size changed: its height, which heights wrap by. */
+  'world.changed': {
+    /** The world's height now, in world units. */
+    readonly height: number;
+    /** The world's height before, in world units. */
+    readonly previous: number;
+  };
   /** The selection changed, in membership or order. */
   'selection.changed': {
     /** The selected nodes now, in selection order. */

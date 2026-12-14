@@ -1,7 +1,7 @@
 {
   "name": "@swf/projections",
   "version": "0.1.0",
-  "description": "Projections for the Spatial Workspace Framework: the projection contract and registry, the equirectangular reference projection with seam-continuous inverse mapping, and viewport view and picking helpers.",
+  "description": "Projections for the Spatial Workspace Framework: the projection contract and registry, the torus panorama with seam-continuous inverse mapping, and the card projector.",
   "license": "Apache-2.0",
   "private": true,
   "repository": {
@@ -30,6 +30,7 @@
   "dependencies": {
     "@swf/core": "0.1.0",
     "@swf/math": "0.1.0",
+    "@swf/models": "0.1.0",
     "@swf/presentation": "0.1.0"
   },
   "engines": {

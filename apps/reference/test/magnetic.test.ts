@@ -1,6 +1,6 @@
 import { worldMatrix } from '@swf/core';
 import type { RoomPlace } from '@swf/interaction';
-import { ROOM_LIMITS } from '@swf/interaction';
+import { ROOM_FLOOR } from '@swf/interaction';
 import { CARD_PIXELS_PER_UNIT, cardScale, DEFAULT_READING } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import type { SnapBox, SnapSettings } from '@swf/navigation';
@@ -18,29 +18,33 @@ import { cardOf, centreOf, note, policyWorld, screenOf, VIEWPORT } from './polic
 
 const RAD = Math.PI / 180;
 const SETTINGS: SnapSettings = { linear: 0.08, angular: 2, padding: 0.04, spoke: 0, ring: 0 };
+/** The world's height these snaps are weighed in, in world units. */
+const WORLD = 12;
+/** The room these snaps keep a window inside. */
+const LIMITS = { ...ROOM_FLOOR, height: WORLD };
 
 /** The snap among neighbours alone: no rings, as `SETTINGS` sets no spokes. */
 const snapAmong = (moving: SnapBox, neighbours: readonly SnapBox[], settings: SnapSettings) =>
-  resolveSnap(moving, neighbours, settings, []);
+  resolveSnap(moving, neighbours, settings, [], WORLD);
 
 /** Half the angle a card spans across: as a 1-unit-wide window's would at 3 units. */
 const HALF = Math.atan2(0.5, 3);
 
 /**
- * A window standing at a heading (radians) and a distance along the floor, at the height that
- * makes it look `elevation` (radians) above the horizon, its card spanning `half` either way.
+ * A window standing at a heading (radians), a distance along the floor and a height in the world,
+ * its card spanning `half` either way: an angle across, world units of height up and down.
  */
 function box(
   id: string,
   heading: number,
   floor: number,
-  elevation = 0,
-  half: readonly [number, number] = [HALF, Math.atan2(0.3, 3)],
+  height = 0,
+  half: readonly [number, number] = [HALF, 0.3],
 ): SnapBox {
   return {
     id,
     label: id.toUpperCase(),
-    place: { heading, floor, height: floor * Math.tan(elevation) },
+    place: { heading, floor, height },
     halfWidth: half[0],
     halfHeight: half[1],
   };
@@ -69,35 +73,63 @@ describe('magnetic positioning, resolved (FR-125)', () => {
   });
 
   it('leaves alone what lies beyond the thresholds, and windows that lie behind', () => {
-    const far = snapAmong(
-      box('m', 0, 3, 10 * RAD),
-      [box('n', 2 * HALF + 0.2 / 3, 3, 30 * RAD)],
-      SETTINGS,
-    );
+    const far = snapAmong(box('m', 0, 3, 0.5), [box('n', 2 * HALF + 0.2 / 3, 3, 1.6)], SETTINGS);
     expect(far).toEqual(NO_SNAP);
     // Edge to edge, but twice as far out along the floor: behind it, not beside it.
-    const behind = snapAmong(box('m', 0, 3, 10 * RAD), [box('n', 2 * HALF, 6, 10 * RAD)], SETTINGS);
+    const behind = snapAmong(box('m', 0, 3, 0.5), [box('n', 2 * HALF, 6, 0.5)], SETTINGS);
     expect(behind).toEqual(NO_SNAP);
     // A snap distance of zero snaps no edges.
-    const none = snapAmong(box('m', 0, 3, 10 * RAD), [box('n', 2 * HALF + 0.01, 3, 20 * RAD)], {
+    const none = snapAmong(box('m', 0, 3, 0.5), [box('n', 2 * HALF + 0.01, 3, 1)], {
       ...SETTINGS,
       linear: 0,
     });
     expect(none.constraints.filter((c) => c.kind === 'edge')).toEqual([]);
   });
 
-  it('lines a centre up with a neighbour’s, and with the horizon, within the angle', () => {
+  it('lines a centre up with a neighbour’s column or row, within the angle, and the world has no horizon to line up with', () => {
     // Above the neighbour, 1.5° to its right: the columns line up.
-    const column = snapAmong(box('m', 1.5 * RAD, 3, 40 * RAD), [box('n', 0, 3, 0)], SETTINGS);
+    const column = snapAmong(box('m', 1.5 * RAD, 3, 2.1), [box('n', 0, 3, 0)], SETTINGS);
     expect(column.heading).toBeCloseTo(-1.5 * RAD, 12);
-    expect(column.elevation).toBe(0);
+    expect(column.height).toBe(0);
     expect(column.constraints).toEqual([
       { kind: 'align', axis: 'heading', neighbourId: 'n', neighbourLabel: 'N' },
     ]);
-    const level = snapAmong(box('m', 0, 3, 1.5 * RAD), [], SETTINGS);
-    expect(level.elevation).toBeCloseTo(-1.5 * RAD, 12);
-    expect(level.constraints).toEqual([{ kind: 'horizon' }]);
-    expect(snapAmong(box('m', 0, 3, 2.5 * RAD), [], SETTINGS)).toEqual(NO_SNAP);
+    // Well to its right, 0.08 higher (inside the 2° the height spans at 3 out): the rows line up.
+    const row = snapAmong(box('m', 40 * RAD, 3, 0.08), [box('n', 0, 3, 0)], SETTINGS);
+    expect(row.height).toBeCloseTo(-0.08, 12);
+    expect(row.constraints).toEqual([
+      { kind: 'align', axis: 'height', neighbourId: 'n', neighbourLabel: 'N' },
+    ]);
+    // On its own, just off the world's level: nothing to line up with.
+    expect(snapAmong(box('m', 0, 3, 0.05), [], SETTINGS)).toEqual(NO_SNAP);
+  });
+
+  it('lines rows up across the world’s seam, the short way round', () => {
+    // Just under the world's top, the neighbour just over its bottom: 0.06 apart through the seam.
+    const across = snapAmong(
+      box('m', 40 * RAD, 3, WORLD / 2 - 0.03),
+      [box('n', 0, 3, -WORLD / 2 + 0.03)],
+      SETTINGS,
+    );
+    expect(across.height).toBeCloseTo(0.06, 12);
+    expect(across.constraints).toEqual([
+      { kind: 'align', axis: 'height', neighbourId: 'n', neighbourLabel: 'N' },
+    ]);
+    // Snapped, it stands on the neighbour's row, over the seam.
+    const place = snappedPlace(
+      { heading: 40 * RAD, floor: 3, height: WORLD / 2 - 0.03 },
+      across,
+      LIMITS,
+    );
+    expect(place.height).toBeCloseTo(-WORLD / 2 + 0.03, 12);
+    // And edge to edge through the seam: its bottom (0.03 over the world's bottom) 0.03 from the
+    // neighbour's top (the world's top), moved up to leave the padding (0.04) between them.
+    const stacked = snapAmong(
+      box('m', 0, 3, -WORLD / 2 + 0.33),
+      [box('n', 0, 3, WORLD / 2 - 0.3)],
+      SETTINGS,
+    );
+    expect(stacked.height).toBeCloseTo(0.04 - 0.03, 9);
   });
 
   it('takes the nearest snap on each axis, edges before line-ups at the same distance', () => {
@@ -106,18 +138,18 @@ describe('magnetic positioning, resolved (FR-125)', () => {
     const snap = snapAmong(box('m', 0, 3), [near, nearer], { ...SETTINGS, padding: 0 });
     expect(snap.heading).toBeCloseTo(-0.005 / 3, 12);
     expect(snap.constraints[0]).toMatchObject({ kind: 'edge', neighbourId: 'nearer' });
-    // On the horizon already, level with both neighbours: the line-up with the first one wins.
+    // Level with both neighbours: the line-up with the first one wins.
     expect(snap.constraints[1]).toMatchObject({
       kind: 'align',
-      axis: 'elevation',
+      axis: 'height',
       neighbourId: 'near',
     });
   });
 
   it('snaps a heading to the nearest spoke within the angle, and a distance to the nearest ring within reach', () => {
     const spokes = { ...SETTINGS, spoke: 15 };
-    // 1° short of the spoke at 15°, well off the horizon.
-    const spoke = snapAmong(box('m', 14 * RAD, 3, 10 * RAD), [], spokes);
+    // 1° short of the spoke at 15°.
+    const spoke = snapAmong(box('m', 14 * RAD, 3, 0.5), [], spokes);
     expect(spoke.heading).toBeCloseTo(1 * RAD, 12);
     expect(spoke.constraints).toHaveLength(1);
     expect(spoke.constraints[0]).toMatchObject({ kind: 'spoke' });
@@ -126,64 +158,63 @@ describe('magnetic positioning, resolved (FR-125)', () => {
       9,
     );
     // Left of ahead too, and across the seam behind the camera.
-    expect(snapAmong(box('m', -31 * RAD, 3, 10 * RAD), [], spokes).heading).toBeCloseTo(
-      1 * RAD,
-      12,
-    );
-    expect(snapAmong(box('m', 179 * RAD, 3, 10 * RAD), [], spokes).heading).toBeCloseTo(
-      1 * RAD,
-      12,
-    );
+    expect(snapAmong(box('m', -31 * RAD, 3, 0.5), [], spokes).heading).toBeCloseTo(1 * RAD, 12);
+    expect(snapAmong(box('m', 179 * RAD, 3, 0.5), [], spokes).heading).toBeCloseTo(1 * RAD, 12);
     // Midway between spokes, beyond the line-up angle: no spoke.
-    expect(snapAmong(box('m', 7 * RAD, 3, 10 * RAD), [], spokes)).toEqual(NO_SNAP);
+    expect(snapAmong(box('m', 7 * RAD, 3, 0.5), [], spokes)).toEqual(NO_SNAP);
     // Rings: within 0.3 of the ring at 4.75 its distance along the floor goes to it; 0.45 off, it
     // stays.
     const rings = [3, 4.75, 6.3];
     const ringed = resolveSnap(
-      box('m', 7 * RAD, 4.9, 10 * RAD),
+      box('m', 7 * RAD, 4.9, 0.5),
       [],
       { ...SETTINGS, ring: 0.3 },
       rings,
+      WORLD,
     );
     expect(ringed.distance).toBeCloseTo(-0.15, 12);
     expect(ringed.constraints).toEqual([{ kind: 'ring', distance: 4.75 }]);
     expect(
-      resolveSnap(box('m', 7 * RAD, 5.2, 10 * RAD), [], { ...SETTINGS, ring: 0.3 }, rings),
+      resolveSnap(box('m', 7 * RAD, 5.2, 0.5), [], { ...SETTINGS, ring: 0.3 }, rings, WORLD),
     ).toEqual(NO_SNAP);
     // A ring threshold of zero snaps to no ring.
-    expect(resolveSnap(box('m', 7 * RAD, 4.9, 10 * RAD), [], SETTINGS, rings)).toEqual(NO_SNAP);
+    expect(resolveSnap(box('m', 7 * RAD, 4.9, 0.5), [], SETTINGS, rings, WORLD)).toEqual(NO_SNAP);
   });
 
-  it('moves a window snapped to a ring out along the floor, keeping its heading and how high it looks', () => {
+  it('moves a window snapped to a ring out along the floor, keeping its heading and its height', () => {
     const place: RoomPlace = { heading: 20 * RAD, floor: 3, height: 0.6 };
-    const moved = snappedPlace(place, {
-      heading: 0,
-      elevation: 0,
-      distance: 1.5,
-      constraints: [{ kind: 'ring', distance: 4.5 }],
-    });
+    const moved = snappedPlace(
+      place,
+      { heading: 0, height: 0, distance: 1.5, constraints: [{ kind: 'ring', distance: 4.5 }] },
+      LIMITS,
+    );
     expect(moved.heading).toBeCloseTo(20 * RAD, 12);
     expect(moved.floor).toBeCloseTo(4.5, 12);
-    expect(moved.height / moved.floor).toBeCloseTo(0.6 / 3, 12);
+    expect(moved.height).toBe(0.6);
   });
 
-  it('turns a snapped window round the camera and onto the horizon, keeping its distance, inside the room', () => {
+  it('turns a snapped window round the camera and onto a neighbour’s row, keeping its distance, inside the room', () => {
     const place: RoomPlace = { heading: 20 * RAD, floor: 3, height: 0.05 };
-    const turned = snappedPlace(place, {
-      heading: 5 * RAD,
-      elevation: -Math.atan2(0.05, 3),
-      distance: 0,
-      constraints: [{ kind: 'horizon' }],
-    });
+    const turned = snappedPlace(
+      place,
+      {
+        heading: 5 * RAD,
+        height: -0.05,
+        distance: 0,
+        constraints: [{ kind: 'align', axis: 'height', neighbourId: 'n', neighbourLabel: 'N' }],
+      },
+      LIMITS,
+    );
     expect(turned.heading).toBeCloseTo(25 * RAD, 12);
     expect(turned.floor).toBeCloseTo(3, 12);
     expect(turned.height).toBeCloseTo(0, 12);
     // A ring past the room's far wall stands it at the wall.
     const out = snappedPlace(
       { heading: 0, floor: 13, height: 0 },
-      { heading: 0, elevation: 0, distance: 2, constraints: [{ kind: 'ring', distance: 15 }] },
+      { heading: 0, height: 0, distance: 2, constraints: [{ kind: 'ring', distance: 15 }] },
+      LIMITS,
     );
-    expect(out.floor).toBe(ROOM_LIMITS.farthest);
+    expect(out.floor).toBe(ROOM_FLOOR.farthest);
   });
 });
 
@@ -196,12 +227,18 @@ describe('spacing a window dropped on a spoke', () => {
     expect(SNAP_SPACING).toBe(1.8);
     // 14° out at 3 units snaps to the spoke at 15°; a neighbour stands 0.3 from that place.
     const moving = at('m', 14, 3);
-    const snap = resolveSnap(moving, [], spokes, []);
+    const snap = resolveSnap(moving, [], spokes, [], WORLD);
     const spokeOf = (constraints: readonly { kind: string; degrees?: number }[]) =>
       constraints.find((c) => c.kind === 'spoke')?.degrees ?? NaN;
     expect(spokeOf(snap.constraints)).toBeCloseTo(15, 9);
     const crowd = at('n', 15, 3.3);
-    const spaced = spacedPlace(snappedPlace(moving.place, snap), snap, [crowd], spokes);
+    const spaced = spacedPlace(
+      snappedPlace(moving.place, snap, LIMITS),
+      snap,
+      [crowd],
+      spokes,
+      LIMITS,
+    );
     // Tried in turn: 0° and 30° (0.88 from the neighbour along the floor), -15° and 45° (1.66),
     // all nearer than 1.8; three spokes left, at -30°, is the first clear.
     expect((spaced.place.heading * 180) / Math.PI).toBeCloseTo(-30, 9);
@@ -212,23 +249,23 @@ describe('spacing a window dropped on a spoke', () => {
 
   it('leaves a window clear of the others, or one not on a spoke, where its snap put it', () => {
     const moving = at('m', 14, 3);
-    const snap = resolveSnap(moving, [], spokes, []);
-    const snapped = snappedPlace(moving.place, snap);
-    const clear = spacedPlace(snapped, snap, [at('far', 90, 3)], spokes);
+    const snap = resolveSnap(moving, [], spokes, [], WORLD);
+    const snapped = snappedPlace(moving.place, snap, LIMITS);
+    const clear = spacedPlace(snapped, snap, [at('far', 90, 3)], spokes, LIMITS);
     expect(clear.place).toBe(snapped);
     expect(clear.snap).toBe(snap);
     // Off every spoke (no spokes at all): a crowded place is left as it is.
-    const free = spacedPlace(moving.place, NO_SNAP, [at('n', 14, 3.2)], SETTINGS);
+    const free = spacedPlace(moving.place, NO_SNAP, [at('n', 14, 3.2)], SETTINGS, LIMITS);
     expect(free).toEqual({ place: moving.place, snap: NO_SNAP });
   });
 
   it('keeps the snapped place where no tried spoke is clear', () => {
     const moving = at('m', 14, 3);
-    const snap = resolveSnap(moving, [], spokes, []);
+    const snap = resolveSnap(moving, [], spokes, [], WORLD);
     // A ring of windows all the way round, every 15°: nowhere is clear.
     const ring = Array.from({ length: 24 }, (_, i) => at(`r${String(i)}`, i * 15, 3));
-    const snapped = snappedPlace(moving.place, snap);
-    expect(spacedPlace(snapped, snap, ring, spokes).place).toBe(snapped);
+    const snapped = snappedPlace(moving.place, snap, LIMITS);
+    expect(spacedPlace(snapped, snap, ring, spokes, LIMITS).place).toBe(snapped);
   });
 });
 

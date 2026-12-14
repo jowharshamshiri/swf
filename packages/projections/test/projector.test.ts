@@ -10,11 +10,11 @@ import {
   LABEL_CARD,
 } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
-import { equirectangular, projectorOf } from '../src/index.js';
+import { projectorOf, torus } from '../src/index.js';
 import type { Placement } from './fixtures.js';
-import { H, placed, setup, W } from './fixtures.js';
+import { H, placed, setup, W, WORLD } from './fixtures.js';
 
-const projector = projectorOf(equirectangular);
+const projector = projectorOf(torus);
 const project = (
   placements: readonly Placement[],
   options: Parameters<typeof setup>[0] = {},
@@ -40,7 +40,7 @@ describe('cards at the windows’ projected centres', () => {
       { id: 'far', heading: 0.25, distance: 9, size: [2, 1] },
     ];
     const measure = (horizontal: number) => {
-      const { fragments } = project(windows, { config: { horizontal, vertical: 120 } });
+      const { fragments } = project(windows, { config: { horizontal } });
       const card = (id: string) => fragments.find((f) => f.surfaceId === id)?.card ?? [0, 0, 0, 0];
       const [nx, , nw] = card('near');
       const [fx, , fw] = card('far');
@@ -60,7 +60,7 @@ describe('cards at the windows’ projected centres', () => {
     const [f] = fragments;
     // Centred on the image of its centre: 0.5 radians right, 1 up at 5 out.
     const x = W / 2 + (0.5 / (2 * Math.PI)) * W;
-    const y = H / 2 - (Math.atan2(1, 5) / ((120 * Math.PI) / 180)) * H;
+    const y = H / 2 - 1 * (H / WORLD);
     // Every window shown in full: scaled by its distance along the floor and the field of view.
     const scale = cardScale('full', 5, 360, false, DEFAULT_READING);
     expect(f?.scale).toBeCloseTo(scale, 12);
@@ -134,8 +134,55 @@ describe('cards at the windows’ projected centres', () => {
     expect(inside(own?.bounds ?? [])).toBeGreaterThan(inside(copy?.bounds ?? []));
   });
 
+  it('draws a card across the world’s top and bottom on both, each copy as far as it is drawn', () => {
+    // Its centre 0.3 units under the world's top, half a unit above the eye's: its card reaches
+    // past the top of the view, and comes in again at the bottom.
+    const { fragments } = project([
+      { id: 'a', heading: 0.2, distance: 3, y: WORLD / 2 - 0.3, size: [2, 1] },
+    ]);
+    expect(fragments.map((f) => f.ordinal)).toEqual([0, 1]);
+    const [own, copy] = fragments;
+    expect(own?.nativeOwner).toBe(true);
+    expect(copy?.nativeOwner).toBe(false);
+    // The same card, a whole view apart down: one reaching past the top edge, one past the bottom.
+    expect(Math.abs((own?.card[1] ?? 0) - (copy?.card[1] ?? 0))).toBeCloseTo(H, 9);
+    expect(own?.card[0]).toBeCloseTo(copy?.card[0] ?? Number.NaN, 9);
+    const tops = fragments.map((f) => f.card[1]).sort((p, q) => p - q);
+    expect(tops[0]).toBeLessThan(0);
+    expect((tops[1] ?? 0) + (own?.card[3] ?? 0)).toBeGreaterThan(H);
+    const inside = (b: readonly number[]) =>
+      Math.min(H, (b[1] ?? 0) + (b[3] ?? 0)) - Math.max(0, b[1] ?? 0);
+    expect(inside(own?.bounds ?? [])).toBeGreaterThanOrEqual(inside(copy?.bounds ?? []));
+    // Each copy is as far from the eye as the height it is drawn at: half a unit under the
+    // world's top, or half a unit over its bottom, the same way round.
+    for (const f of fragments) {
+      const up = (H / 2 - (f.card[1] + f.card[3] / 2)) / (H / WORLD);
+      expect(f.depth).toBeCloseTo(Math.hypot(3, up), 9);
+    }
+  });
+
+  it('draws a card at a corner of the view’s seams four times, once in each corner', () => {
+    const { fragments } = project([
+      { id: 'a', heading: Math.PI, distance: 3, y: WORLD / 2, size: [2, 1] },
+    ]);
+    expect(fragments).toHaveLength(4);
+    const at = fragments.map((f) => [f.card[0] + f.card[2] / 2, f.card[1] + f.card[3] / 2]);
+    expect(at.map(([x]) => Math.round(x ?? Number.NaN)).sort((p, q) => p - q)).toEqual([
+      0,
+      0,
+      W,
+      W,
+    ]);
+    expect(at.map(([, y]) => Math.round(y ?? Number.NaN)).sort((p, q) => p - q)).toEqual([
+      0,
+      0,
+      H,
+      H,
+    ]);
+  });
+
   it('shows the part of a card whose centre is past a narrow view’s edge, and nothing of one wholly out', () => {
-    const narrow = { config: { horizontal: 90, vertical: 60 } };
+    const narrow = { config: { horizontal: 90 } };
     // 46° right in a 90° view: the centre a little past the right edge, the card reaching in.
     const { fragments } = project(
       [

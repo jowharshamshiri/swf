@@ -178,16 +178,16 @@ describe('the keyboard alone (§33.2 scenario 10, AC-014, UX-012, FR-109)', () =
     // Picked up again and put down with Enter: one change, which one undo takes back.
     await keys(' {ArrowUp}{ArrowUp}{Enter}');
     expect(history()).toBe(count + 1);
-    expect(pose(first.id).elevation).toBeGreaterThan(before.elevation);
+    expect(pose(first.id).above).toBeGreaterThan(before.above);
     expect(said()).toContain(`${first.label} put down`);
 
     // Undo from anywhere but a field: the inspector's controls have the keyboard.
     await tabTo('page.inspector.lock');
     await keys('{Control>}z{/Control}');
-    expect(pose(first.id).elevation).toBeCloseTo(before.elevation, 6);
+    expect(pose(first.id).above).toBeCloseTo(before.above, 6);
     expect(said()).toContain('Undone');
     await keys('{Control>}y{/Control}');
-    expect(pose(first.id).elevation).toBeGreaterThan(before.elevation);
+    expect(pose(first.id).above).toBeGreaterThan(before.above);
 
     // Lock: the window refuses every key that would move it, saying why, until unlocked.
     await keys(' ');

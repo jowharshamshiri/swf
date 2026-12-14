@@ -6,52 +6,64 @@ import { models } from '@swf/models';
 import { placementOf, worldOrigin } from './placement.js';
 
 /**
- * The room every window stands in, decided by the Lean model `Swf.Room`. The camera stands at the
- * room's centre: a window's place is its heading round the centre (radians, to the right of
- * straight ahead), its distance from the centre along the floor and its height above the camera's
- * level, in world units. Every window shares the one floor, height scale and horizon; how high a
- * window looks (its elevation) is only derived from its height and its floor distance.
+ * The room every window stands in, decided by the Lean model `Swf.Room`: a torus. The camera stands
+ * on the room's centre line: a window's place is its heading round that line (radians, to the
+ * right of straight ahead), its distance from it along the floor and its height in the world, in
+ * world units. Headings wrap by a turn and heights by the world's height (the scene's `world`), by
+ * one rule (`models.wrap`). Every window shares the one floor and height scale.
  */
 export type RoomPlace = Lean.RoomPlace;
 
-/** How near and far along the floor, and how low and high, a window may stand, in world units. */
+/** How near and far along the floor a window may stand, and the world's height, in world units. */
 export type RoomLimits = Lean.RoomLimits;
 
-/** How a pointer's motion moves a window: height and floor distance a pixel, and the wheel's pace. */
+/** How a pointer's motion moves a window along the floor: a pixel's distance and the wheel's pace. */
 export type RoomPace = Lean.RoomPace;
 
-/** The room's limits: 2 to 13.5 units out along the floor, 3 units below the camera to 4 above. */
-export const ROOM_LIMITS: RoomLimits = Object.freeze({
+/** How near and far along the floor a window may stand: 2 to 13.5 units out. */
+export const ROOM_FLOOR: Readonly<Pick<RoomLimits, 'nearest' | 'farthest'>> = Object.freeze({
   nearest: 2,
   farthest: 13.5,
-  lowest: -3,
-  highest: 4,
 });
 
+/** The room of a scene: its floor's limits (`ROOM_FLOOR`) and its world's height. Frozen. */
+export function roomLimitsOf(scene: SceneState): RoomLimits {
+  return Object.freeze({ ...ROOM_FLOOR, height: scene.world.height });
+}
+
 /**
- * How a pointer moves a window in the room: a pixel up or down is 1/68 of a unit of height, or,
- * Shift held, 1/27 of a unit along the floor; the wheel moves it along the floor by a factor of
- * e^(0.0012) a pixel it scrolls.
+ * How a pointer moves a window along the floor in the room: Shift held, a pixel up or down is
+ * 1/27 of a unit along the floor; the wheel moves it along the floor by a factor of e^(0.0012) a
+ * pixel it scrolls. Up and down without Shift, it moves with the pointer, at the view's rows a unit
+ * of height.
  */
 export const ROOM_PACE: RoomPace = Object.freeze({
-  heightPerPixel: 1 / 68,
   floorPerPixel: 1 / 27,
   floorPerWheel: 0.0012,
 });
 
 /**
- * Where a window stands in the room around `eye` (the room's centre, where the camera is), kept
- * inside the room. Throws {@link @swf/core!SwfFailure} (`UNKNOWN_ENTITY`) when there is no such node.
+ * Where a window stands in the room round the centre line through `eye` (where the camera is),
+ * kept inside the room: its height is its own in the world, whatever the camera's. Throws
+ * {@link @swf/core!SwfFailure} (`UNKNOWN_ENTITY`) when there is no such node.
  */
 export function roomPlaceOf(scene: SceneState, nodeId: Id, eye: Vec3): RoomPlace {
   const [x, y, z] = worldOrigin(placementOf(scene, nodeId));
-  return models.placeOf(ROOM_LIMITS, x - eye[0], y - eye[1], z - eye[2]);
+  return models.placeOf(roomLimitsOf(scene), x - eye[0], y, z - eye[2]);
 }
 
 /**
- * The local transform that stands a window at `place` in the room around `eye`, its own rotation
- * and scale kept; null when its parent's placement cannot be inverted. Throws
- * {@link @swf/core!SwfFailure} (`UNKNOWN_ENTITY`) when there is no such node.
+ * The camera's height in the world of `scene`, as its position says, wrapped by the world's
+ * height: the height its view's middle row shows.
+ */
+export function cameraHeightOf(scene: SceneState, position: Vec3): number {
+  return models.wrap(position[1], scene.world.height);
+}
+
+/**
+ * The local transform that stands a window at `place` in the room round the centre line through
+ * `eye`, its own rotation and scale kept; null when its parent's placement cannot be inverted.
+ * Throws {@link @swf/core!SwfFailure} (`UNKNOWN_ENTITY`) when there is no such node.
  */
 export function standingInRoom(
   scene: SceneState,
@@ -65,7 +77,7 @@ export function standingInRoom(
     return null;
   }
   const { x, y, z } = models.pointOf(place);
-  const position = mat4TransformPoint(toParent, [eye[0] + x, eye[1] + y, eye[2] + z]);
+  const position = mat4TransformPoint(toParent, [eye[0] + x, y, eye[2] + z]);
   return { ...placement.local, position };
 }
 
@@ -91,14 +103,16 @@ export interface RoomPointer {
  * {@link RoomMotion.accept}: a place it refused leaves the window where it stood.
  */
 export class RoomMotion {
+  readonly #limits: RoomLimits;
   #start: RoomPlace;
   #from: readonly [number, number];
   #at: readonly [number, number];
   #alongFloor: boolean;
   #place: RoomPlace;
 
-  /** A motion of a window standing at `place`, the pointer pressed at `down`. */
-  constructor(place: RoomPlace, down: RoomPointer) {
+  /** A motion of a window standing at `place` in a room `limits`, the pointer pressed at `down`. */
+  constructor(place: RoomPlace, down: RoomPointer, limits: RoomLimits) {
+    this.#limits = limits;
     this.#start = place;
     this.#place = place;
     this.#from = [down.x, down.y];
@@ -113,21 +127,22 @@ export class RoomMotion {
 
   /**
    * Where the pointer at `pointer` puts the window, in a view `width` CSS pixels across showing
-   * `fieldOfView` radians.
+   * `fieldOfView` radians, and `perUnit` CSS pixels down for each world unit of height.
    */
-  moved(pointer: RoomPointer, width: number, fieldOfView: number): RoomPlace {
+  moved(pointer: RoomPointer, width: number, fieldOfView: number, perUnit: number): RoomPlace {
     if (pointer.modifiers.shift !== this.#alongFloor) {
       // Shift pressed or let go: the motion since the pointer was last seen is the other kind.
       this.#restart();
       this.#alongFloor = pointer.modifiers.shift;
     }
     this.#at = [pointer.x, pointer.y];
-    return models.dragStep(ROOM_LIMITS, ROOM_PACE, {
+    return models.dragStep(this.#limits, ROOM_PACE, {
       start: this.#start,
       dx: pointer.x - this.#from[0],
       dy: pointer.y - this.#from[1],
       width,
       fieldOfView,
+      perUnit,
       alongFloor: this.#alongFloor,
     });
   }
@@ -137,7 +152,7 @@ export class RoomMotion {
    * there, once the place is accepted, and from where the pointer was.
    */
   wheeled(deltaY: number): RoomPlace {
-    return models.wheelOnFloor(ROOM_LIMITS, ROOM_PACE, this.#place, deltaY);
+    return models.wheelOnFloor(this.#limits, ROOM_PACE, this.#place, deltaY);
   }
 
   /** The window now stands at `place`, which the motion proposed. */

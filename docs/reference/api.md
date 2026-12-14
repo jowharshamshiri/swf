@@ -42,8 +42,8 @@ Each package has one entry point, its name; nothing is imported from a package's
 | `@swf/core`             | `createWorkspace`, `Workspace`, `SceneCommand`, `TxResult`, `SwfError`, `SwfErrorCode`                   |
 | `@swf/surfaces`         | `createSurfaceRuntime`, `SurfaceAdapter`, `SurfaceCapabilities`                                          |
 | `@swf/presentation`     | `createPresenter`, `createPresentationRegistry`, `planFrame`, `windowCard`, `CARD_PIXELS_PER_UNIT`       |
-| `@swf/projections`      | `createProjectionRegistry`, `equirectangular`, `ProjectionModule`, `projectorOf`                         |
-| `@swf/interaction`      | `createInteractionRouter`, `InputIntent`, `InteractionPolicy`, `roomPlaceOf`, `ROOM_LIMITS`              |
+| `@swf/projections`      | `createProjectionRegistry`, `torus`, `ProjectionModule`, `projectorOf`, `cameraRotation`                 |
+| `@swf/interaction`      | `createInteractionRouter`, `InputIntent`, `InteractionPolicy`, `roomPlaceOf`, `ROOM_FLOOR`               |
 | `@swf/backend-dom`      | `DomRenderer`, `DomCompositor`, `createDomInput`, `animationFrames`                                      |
 | `@swf/backend-geometry` | `GeometryRenderer`, `LayeredRenderer`, `LayerCompositor`                                                 |
 | `@swf/persistence`      | `createPersistence`, `createSaver`, `createMemoryStore`, `createWebStorageStore`, `createIndexedDbStore` |
@@ -55,9 +55,11 @@ Each package has one entry point, its name; nothing is imported from a package's
 
 ## How windows are placed and drawn
 
-A window stands in one room round the viewport's camera: its heading, its distance along the
-floor and its height (`RoomPlace`, kept within `ROOM_LIMITS`), as
-[ADR 0015](../adr/0015-one-room-with-windows-drawn-as-flat-cards.md) decides. Each view draws every
+A window stands in one world round the viewport's camera: its heading, its distance along the
+floor and its height (`RoomPlace`), the heading wrapping by a turn and the height by the world's
+height (`SceneState.world.height`, set by `world.set`), the distance kept within `ROOM_FLOOR`, as
+[ADR 0015](../adr/0015-one-room-with-windows-drawn-as-flat-cards.md) and
+[ADR 0025](../adr/0025-the-world-wraps-up-and-down-as-it-does-round.md) decide. Each view draws every
 window as a card: a flat, upright rectangle centred where its projection places the window's
 centre, the window's own size at `CARD_PIXELS_PER_UNIT` times a scale that follows its distance
 along the floor and the view's field of view (`cardScale`, `windowCard`), read at the host's
@@ -115,4 +117,6 @@ upright as its rectangle, and the framework says so: the fragment's `geometricFi
 `approximate`, its negotiation is `approximated`, and the DOM backend writes it on the element
 (`data-swf-anchor`, `data-swf-shape`). A group's rotation moves the windows in it round the
 camera. Snapshots of format `swf.workspace/1` are migrated to `swf.workspace/2`, which stands every
-window and surface upright and names each in a warning.
+window and surface upright and names each in a warning, and those to `swf.workspace/3`, which draws
+every panorama as the torus, levels every camera that looked up or down and gives the scene the
+default world.

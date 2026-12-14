@@ -1,5 +1,4 @@
 import type { Framing } from '@swf/models';
-import { models } from '@swf/models';
 import type { ChromeInks } from '@swf/backend-dom';
 import {
   animationFrames,
@@ -37,7 +36,7 @@ import type {
   InputIntent,
   InteractionRouter,
 } from '@swf/interaction';
-import { createInteractionRouter, DEFAULT_KEYBOARD_STEPS } from '@swf/interaction';
+import { cameraHeightOf, createInteractionRouter, DEFAULT_KEYBOARD_STEPS } from '@swf/interaction';
 import type {
   BackendChoice,
   CardReading,
@@ -52,12 +51,7 @@ import type {
 } from '@swf/presentation';
 import { createPresentationRegistry, createPresenter, iconDrawingIssue } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import {
-  cameraRotation,
-  createProjectionRegistry,
-  equirectangular,
-  headingPitchOf,
-} from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceRuntime } from '@swf/surfaces';
 import { createSurfaceRuntime } from '@swf/surfaces';
 import type { CompositionPlan, GroupTarget } from './composition.js';
@@ -97,8 +91,7 @@ import {
   ModeRefusal,
   OVERVIEW,
   PANORAMA,
-  panoramaAt,
-  PITCH,
+  panoramaProjection,
 } from './modes.js';
 import { revealLook } from './reveal.js';
 import type { Policies } from './policies.js';
@@ -513,7 +506,7 @@ export interface Navigation {
   readonly workspace: Workspace;
   /** The surfaces' runtime, with the host's adapters registered. */
   readonly runtime: SurfaceRuntime;
-  /** The projections, the equirectangular one registered. */
+  /** The projections, the torus panorama registered. */
   readonly projections: ProjectionRegistry;
   /** The renderers and compositors of both backends. */
   readonly presentation: PresentationRegistry;
@@ -547,16 +540,13 @@ export interface Navigation {
   /** Presents the viewport with another backend, handing its live content over. */
   switchBackend(backend: BackendId): Promise<SwitchOutcome>;
   /**
-   * Selects and focuses a window and turns the camera to face it, showing the panorama, looking up
-   * or down as far as the window's outline, title bar included, needs to be in sight: kept when it
-   * is wholly in view already, else centred down the view, or, taller than the view, its title bar
-   * at the top (`revealLook`); a window so tall, standing so high or low, that no pitch brings its
-   * title bar into view is shown in focus instead, which scales it to the view (a
-   * {@link ModeRefusal} naming `id` while focus is off). While the camera stays where this leaves
-   * it, the window is brought
-   * into view again whenever the view's size changes (the panorama growing back as the overview or
-   * the map gives way to it). The window itself does not move. Throws an Error naming an ID that is
-   * no window.
+   * Selects and focuses a window and turns the camera to face it, showing the panorama, moving the
+   * camera up or down the world as far as the window's outline, title bar included, needs to be in
+   * sight: kept when it is wholly in view already, else centred down the view, or, taller than the
+   * view, its title bar at the top (`revealLook`). While the camera stays where this leaves it, the
+   * window is brought into view again whenever the view's size changes (the panorama growing back
+   * as the overview or the map gives way to it). The window itself does not move. Throws an Error
+   * naming an ID that is no window.
    */
   revealWindow(id: string): TxResult;
   /** Selects a window and shows the map. */
@@ -599,16 +589,16 @@ export interface Navigation {
    */
   arrangeWindows(): TxResult | null;
   /**
-   * Turns the camera to a heading, in degrees to the right of straight ahead, keeping its pitch:
+   * Turns the camera to a heading, in degrees to the right of straight ahead, keeping its height:
    * view state, never undone.
    */
   turnCamera(degrees: number): TxResult;
   /**
-   * Looks the camera up or down to a pitch, in degrees above the horizon from {@link PITCH}'s `min`
-   * (straight down) to its `max` (straight up), keeping its heading: view state, never undone.
-   * Throws {@link ModeRefusal} naming `degrees` for a pitch out of that range.
+   * Moves the camera to a height in the world, in world units, wrapped by the world's height,
+   * keeping its heading: view state, never undone. Throws {@link ModeRefusal} naming `height` for
+   * one that is not a finite number.
    */
-  pitchCamera(degrees: number): TxResult;
+  raiseCamera(height: number): TxResult;
   /** The windows around the focused one while focus is shown; null otherwise. */
   focusNeighbours(): FocusContext | null;
   /** How a window stands as the panorama shows it now (a held window where it is held). */
@@ -671,7 +661,7 @@ interface Mount {
 }
 
 /**
- * Starts navigation in a host's element: a workspace with the equirectangular projection, the
+ * Starts navigation in a host's element: a workspace with the torus panorama, the
  * host's adapters, the DOM and geometry backends, the presenter, input with the panorama's direct
  * manipulation, the view modes, the capabilities' policies, the view's transitions and search,
  * every one registered through the framework's public API. The workspace starts empty but for
@@ -732,7 +722,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     kinds: workspace.mutator(),
     projectors: presentation.registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
 
   // The viewport is exactly its element's size, fractions of a pixel included, so the scene laid out
   // at it ends at the element's edge. A size rounded up would lay it out past that edge, which a
@@ -753,7 +743,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         id: VIEWPORT_ID,
         cameraId: CAMERA_ID,
         mode: PANORAMA.id,
-        projection: panoramaAt(readingFieldOfView, readingFieldOfView),
+        projection: panoramaProjection(readingFieldOfView),
         size: sizeOf(box.width, box.height),
       },
     },
@@ -972,7 +962,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   });
   /** The pose the inspector's controls show and have not committed yet, by window. */
   let posePreview: { readonly nodeId: Id; readonly previewId: string } | null = null;
-  const modes = createModes(workspace, VIEWPORT_ID, readingFieldOfView);
+  const modes = createModes(workspace, VIEWPORT_ID);
   modes.register(PANORAMA);
   // Focus and the map are capabilities: the policies register them while they are on, after the
   // panorama and before the overview, which is where a mode switcher lists them.
@@ -1149,13 +1139,17 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     }
   };
   /**
-   * The window last brought into view (`revealWindow`) and the camera's rotation that left: while
-   * the camera stays so, a change of the view's size (the panorama growing back as the overview or
-   * the map gives way to it, the host's page resized) brings the window into view again at the new
-   * size, as focus fits its window again. Moving the camera, another mode shown, or the window
-   * going, ends it.
+   * The window last brought into view (`revealWindow`) and the camera's rotation and position that
+   * left: while the camera stays so, a change of the view's size (the panorama growing back as the
+   * overview or the map gives way to it, the host's page resized) brings the window into view again
+   * at the new size, as focus fits its window again. Moving the camera, another mode shown, or the
+   * window going, ends it.
    */
-  let revealed: { readonly id: Id; readonly rotation: readonly number[] } | null = null;
+  let revealed: {
+    readonly id: Id;
+    readonly rotation: readonly number[];
+    readonly position: readonly number[];
+  } | null = null;
   const lookAt = (id: Id) =>
     revealLook(
       workspace.getState(),
@@ -1165,11 +1159,14 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       (surfaceId) => workspace.presentedGeometry(surfaceId),
       mount.viewport.representation(),
     );
-  /** Keeps the window revealed as the camera's rotation committed now leaves it, once committed. */
+  /** Keeps the window revealed as the camera committed now leaves it, once committed. */
   const keepRevealed = (id: Id, result: TxResult) => {
     const keep = (status: string) => {
-      const rotation = workspace.getState().cameras.get(CAMERA_ID)?.rotation;
-      revealed = status === 'committed' && rotation !== undefined ? { id, rotation } : null;
+      const camera = workspace.getState().cameras.get(CAMERA_ID);
+      revealed =
+        status === 'committed' && camera !== undefined
+          ? { id, rotation: camera.rotation, position: camera.position }
+          : null;
     };
     if (result.status === 'queued') {
       revealed = null;
@@ -1186,11 +1183,12 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return;
     }
     const state = workspace.getState();
-    const rotation = state.cameras.get(CAMERA_ID)?.rotation;
+    const camera = state.cameras.get(CAMERA_ID);
     const mode = state.viewports.get(VIEWPORT_ID)?.mode;
     if (
-      rotation === undefined ||
-      rotation.some((v, i) => v !== kept.rotation[i]) ||
+      camera === undefined ||
+      camera.rotation.some((v, i) => v !== kept.rotation[i]) ||
+      camera.position.some((v, i) => v !== kept.position[i]) ||
       state.nodes.get(kept.id)?.kind !== 'window' ||
       mode !== PANORAMA.id
     ) {
@@ -1198,19 +1196,18 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return;
     }
     const look = lookAt(kept.id);
-    if (look.focus && modes.list().some((m) => m.id === FOCUS_ID)) {
-      // Grown or shrunk so no pitch brings its title bar into view: it is shown in focus.
-      revealed = null;
-      modes.switchTo(FOCUS_ID, { target: kept.id });
-      return;
-    }
-    const next = cameraRotation(look.heading, look.pitch);
-    if (next.every((v, i) => v === rotation[i])) {
+    const rotation = cameraRotation(look.heading);
+    const [x, , z] = camera.position;
+    const position = [x, look.height, z] as const;
+    if (
+      rotation.every((v, i) => v === camera.rotation[i]) &&
+      position.every((v, i) => v === camera.position[i])
+    ) {
       return;
     }
     keepRevealed(
       kept.id,
-      workspace.transaction([{ type: 'camera.patch', id: CAMERA_ID, rotation: next }], {
+      workspace.transaction([{ type: 'camera.patch', id: CAMERA_ID, rotation, position }], {
         source: 'system',
       }),
     );
@@ -1306,21 +1303,12 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         throw new Error(`no window "${id}"`);
       }
       // From the map or the overview, the panorama grows back once it is shown alone: the window
-      // is fitted again at that size (`refitRevealed`), in focus if it must be.
-      const switching = modes.current() !== PANORAMA.id;
-      if (switching) {
+      // is fitted again at that size (`refitRevealed`).
+      if (modes.current() !== PANORAMA.id) {
         modes.switchTo(PANORAMA.id);
       }
       const look = lookAt(id);
-      if (look.focus && !switching) {
-        if (!modes.list().some((m) => m.id === FOCUS_ID)) {
-          throw new ModeRefusal(
-            'id',
-            `window "${id}" stands too high or too low, and is too tall, for any pitch to bring its title bar into view, and focus is off: turn focus on, or move the window farther`,
-          );
-        }
-        return modes.switchTo(FOCUS_ID, { target: id });
-      }
+      const [x, , z] = camera().position;
       const result = workspace.transaction(
         [
           { type: 'selection.set', ids: [id] },
@@ -1328,7 +1316,8 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           {
             type: 'camera.patch',
             id: CAMERA_ID,
-            rotation: cameraRotation(look.heading, look.pitch),
+            rotation: cameraRotation(look.heading),
+            position: [x, look.height, z],
           },
         ],
         { source: 'user' },
@@ -1394,34 +1383,29 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return commands.length === 0 ? null : workspace.transaction(commands, { source: 'user' });
     },
     turnCamera(degrees) {
-      const { pitch } = headingPitchOf(camera().rotation);
       return workspace.dispatch(
         {
           type: 'camera.patch',
           id: CAMERA_ID,
-          rotation: cameraRotation((degrees * Math.PI) / 180, pitch),
+          rotation: cameraRotation((degrees * Math.PI) / 180),
         },
         { source: 'user' },
       );
     },
-    pitchCamera(degrees) {
-      if (
-        typeof degrees !== 'number' ||
-        !Number.isFinite(degrees) ||
-        degrees < PITCH.min ||
-        degrees > PITCH.max
-      ) {
+    raiseCamera(height) {
+      if (typeof height !== 'number' || !Number.isFinite(height)) {
         throw new ModeRefusal(
-          'degrees',
-          `the pitch is a number of degrees from ${String(PITCH.min)} (straight down) to ${String(PITCH.max)} (straight up) (got ${String(degrees)})`,
+          'height',
+          `the camera's height is a finite number of world units (got ${String(height)})`,
         );
       }
-      const { heading } = headingPitchOf(camera().rotation);
+      const state = workspace.getState();
+      const [x, , z] = camera().position;
       return workspace.dispatch(
         {
           type: 'camera.patch',
           id: CAMERA_ID,
-          rotation: cameraRotation(heading, models.keepPitch((degrees * Math.PI) / 180)),
+          position: [x, cameraHeightOf(state, [x, height, z]), z],
         },
         { source: 'user' },
       );

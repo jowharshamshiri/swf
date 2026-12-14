@@ -6,7 +6,7 @@ import { mount, unmount } from 'svelte';
 import type { Attention } from '@swf/core';
 import type { Navigation } from '@swf/navigation';
 import { mapScene, OVERVIEW, PANORAMA, radarView, toMap, VIEWPORT_ID } from '@swf/navigation';
-import { RADAR_MARGIN } from '@swf/navigation-ui';
+import { RADAR_GAUGE, RADAR_MARGIN } from '@swf/navigation-ui';
 import { afterEach, describe, expect, it } from 'vitest';
 import Host from '../src/Host.svelte';
 import { Host as HostState } from '../src/host.svelte.js';
@@ -102,7 +102,8 @@ function radarDot(
   }
   const box = canvas.getBoundingClientRect();
   const scene = mapScene(app.workspace.getPresented(), VIEWPORT_ID, app.windows.partOfKey);
-  const [x, y] = toMap(radarView(scene, box.width, box.height, RADAR_MARGIN), ...ground(scene, id));
+  const view = radarView(scene, box.width, box.height, RADAR_MARGIN, RADAR_GAUGE.room);
+  const [x, y] = toMap(view, ...ground(scene, id));
   return { canvas, x: box.left + x, y: box.top + y };
 }
 

@@ -1,7 +1,7 @@
 # 0021. The camera looks up and down, the panorama keeping the room upright
 
-- **Status:** Accepted; supersedes the level camera of
-  [0015](0015-one-room-with-windows-drawn-as-flat-cards.md)
+- **Status:** Superseded by [0025](0025-the-world-wraps-up-and-down-as-it-does-round.md); it
+  superseded the level camera of [0015](0015-one-room-with-windows-drawn-as-flat-cards.md)
 - **Date:** 2026-11-29
 - **Requirements:** FR-106, FR-109, FR-122
 

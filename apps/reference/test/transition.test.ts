@@ -1,13 +1,13 @@
 import type { Workspace } from '@swf/core';
 import { createWorkspace } from '@swf/core';
 import { createPresentationRegistry } from '@swf/presentation';
-import { createProjectionRegistry, equirectangular, headingPitchOf } from '@swf/projections';
+import { models } from '@swf/models';
+import { createProjectionRegistry, headingOf, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands } from '../src/presets.js';
 import type { ViewTransitions } from '@swf/navigation';
 import {
   CAMERA_ID,
-  FIELD_OF_VIEW,
   FOCUS_ID,
   PANORAMA,
   TRANSITION_MS,
@@ -44,7 +44,7 @@ function scene(motion = true) {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   expect(
     ws.transaction([
       { type: 'camera.create', camera: { id: CAMERA_ID } },
@@ -61,7 +61,7 @@ function scene(motion = true) {
       ...presetCommands(planPreset('seam', 1)),
     ]).status,
   ).toBe('committed');
-  const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
+  const modes = createModes(ws, 'v');
   modes.register(PANORAMA);
   modes.register(createFocusMode({ fill: 0.75, maxMagnification: 2.5 }));
   const frames = new Frames();
@@ -84,13 +84,13 @@ function scene(motion = true) {
 function shownHeading(ws: Workspace): number {
   const rotation = ws.getPresented().cameras.get(CAMERA_ID)?.rotation;
   if (rotation === undefined) throw new Error('no camera');
-  return (headingPitchOf(rotation).heading * 180) / Math.PI;
+  return (headingOf(rotation) * 180) / Math.PI;
 }
 
 function committedHeading(ws: Workspace): number {
   const rotation = ws.getState().cameras.get(CAMERA_ID)?.rotation;
   if (rotation === undefined) throw new Error('no camera');
-  return (headingPitchOf(rotation).heading * 180) / Math.PI;
+  return (headingOf(rotation) * 180) / Math.PI;
 }
 
 function shownHorizontal(ws: Workspace): number {
@@ -135,34 +135,73 @@ describe('the view moving into a focus, between focused windows and out of it', 
     expect(frames.pending).toBe(0);
   });
 
-  it('moves the panorama’s horizon evenly to where focus stands its window, never dropping it', () => {
+  it('moves the camera evenly up or down the world to where focus stands its window, the short way round', () => {
     const { ws, modes, frames, clock } = scene();
-    // Raised, the window is stood in the middle of the view by a lower horizon.
+    const world = ws.getState().world.height;
+    /** The camera's height shown or committed, the short way from 0. */
+    const heightOf = (state: ReturnType<Workspace['getState']>) =>
+      models.wrap(state.cameras.get(CAMERA_ID)?.position[1] ?? Number.NaN, world);
+    // The window stands just over the world's bottom, the camera at 0: focus moves the camera
+    // down to it, the short way, never up through the world's top.
     const node = ws.getState().nodes.get('window-03');
     const [x, , z] = node?.transform.position ?? [0, 0, 0];
     expect(
       ws.dispatch({
         type: 'node.patch',
         id: 'window-03',
-        transform: { ...(node?.transform ?? {}), position: [x, 1, z] },
+        transform: { ...(node?.transform ?? {}), position: [x, -world / 2 + 1, z] },
       } as never).status,
     ).toBe('committed');
-    const horizonOf = (state: ReturnType<Workspace['getState']>) =>
-      (state.viewports.get('v')?.projection.config as { horizon?: number }).horizon;
-    const panorama = horizonOf(ws.getState());
     modes.switchTo(FOCUS_ID, { target: 'window-03' });
-    const focused = horizonOf(ws.getState());
-    expect(focused).toBeGreaterThan(panorama ?? 1);
+    const focused = heightOf(ws.getState());
+    expect(focused).toBeLessThan(-world / 4);
     frames.run();
-    expect(horizonOf(ws.getPresented())).toBeCloseTo(panorama ?? 0, 9);
-    clock.now += TRANSITION_MS / 2;
-    frames.run();
-    const midway = horizonOf(ws.getPresented());
-    expect(midway).toBeGreaterThan(panorama ?? 1);
-    expect(midway).toBeLessThan(focused ?? 0);
+    expect(heightOf(ws.getPresented())).toBeCloseTo(0, 9);
+    // Every frame on its way lies between the two, below 0: never round the other way.
+    for (let i = 0; i < 8; i += 1) {
+      clock.now += TRANSITION_MS / 8;
+      frames.run();
+      const shown = heightOf(ws.getPresented());
+      expect(shown).toBeLessThanOrEqual(1e-9);
+      expect(shown).toBeGreaterThanOrEqual(focused - 1e-9);
+    }
     clock.now += TRANSITION_MS;
     frames.run();
-    expect(horizonOf(ws.getPresented())).toBe(focused);
+    expect(heightOf(ws.getPresented())).toBe(focused);
+  });
+
+  it('moves across the world’s seam the short way: from near its top to near its bottom by going up', () => {
+    const { ws, modes, frames, clock } = scene();
+    const world = ws.getState().world.height;
+    const heightOf = (state: ReturnType<Workspace['getState']>) =>
+      state.cameras.get(CAMERA_ID)?.position[1] ?? Number.NaN;
+    // The camera near the world's top, the window just over its bottom: up through the seam.
+    expect(
+      ws.dispatch({ type: 'camera.patch', id: CAMERA_ID, position: [0, world / 2 - 1, 0] }).status,
+    ).toBe('committed');
+    const node = ws.getState().nodes.get('window-03');
+    const [x, , z] = node?.transform.position ?? [0, 0, 0];
+    ws.dispatch({
+      type: 'node.patch',
+      id: 'window-03',
+      transform: { ...(node?.transform ?? {}), position: [x, -world / 2 + 1, z] },
+    } as never);
+    modes.switchTo(FOCUS_ID, { target: 'window-03' });
+    frames.run();
+    let previous = world / 2 - 1;
+    // Unwrapped, the shown height only climbs, past the top and on into the bottom.
+    let climbed = 0;
+    for (let i = 0; i < 8; i += 1) {
+      clock.now += TRANSITION_MS / 8;
+      frames.run();
+      const shown = heightOf(ws.getPresented());
+      const step = models.wrap(shown - previous, world);
+      expect(step).toBeGreaterThanOrEqual(-1e-9);
+      climbed += step;
+      previous = shown;
+    }
+    expect(climbed).toBeGreaterThan(0);
+    expect(climbed).toBeLessThan(world / 2);
   });
 
   it('moves out of a focus the same way, back to the view it came from', () => {

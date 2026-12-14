@@ -270,7 +270,9 @@ describe('names over a drawn view', () => {
 
   it('keeps every name beside a mark clear of every other window’s frame as drawn, in a narrow view', async () => {
     // Near windows in a narrow view, each surface smaller than its window, the middle row shown by
-    // its label alone: each other window's frame is drawn round its card and title bar.
+    // its label alone: each other window's frame is drawn round its card and title bar. The rows
+    // stand 1.8 units apart, the view's height a share of the world's like its width of the turn,
+    // so a name has room beside its mark between them.
     const placed: Placed[] = [];
     for (let i = 0; i < 4; i++) {
       for (let j = 0; j < 3; j++) {
@@ -279,7 +281,7 @@ describe('names over a drawn view', () => {
           kind: 'drawn',
           heading: -0.45 + i * 0.3,
           distance: 2.2 + ((i + j) % 3) * 0.6,
-          y: -0.9 + j * 0.9,
+          y: -1.8 + j * 1.8,
           size: [1.6, 0.7],
           inset: 0.3,
           label: `Window ${String(i)}${String(j)}`,

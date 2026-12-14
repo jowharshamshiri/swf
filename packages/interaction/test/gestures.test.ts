@@ -1,16 +1,20 @@
 import type { CancelReason, Constraint, Workspace } from '@swf/core';
 import { SwfFailure } from '@swf/core';
-import { headingPitchOf } from '@swf/projections';
+import { models } from '@swf/models';
+import { headingOf } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import type { InteractionEvent, InteractionPolicy, PointerType } from '../src/index.js';
 import {
   createSyntheticInput,
   INTERACTION_API_VERSION,
-  ROOM_LIMITS,
+  ROOM_FLOOR,
   roomPlaceOf,
 } from '../src/index.js';
 import type { World } from './fixtures.js';
-import { barOf, cardOf, contentOf, H, onCard, titleBar, W, world } from './fixtures.js';
+import { barOf, cardOf, contentOf, H, onCard, titleBar, W, world, WORLD } from './fixtures.js';
+
+/** Pixels down the view for each unit of height: the whole world's height is the view's. */
+const PER_UNIT = H / WORLD;
 
 const ahead = { id: 'a', heading: 0, distance: 3 } as const;
 
@@ -79,11 +83,11 @@ describe('window drags (§13.3, FR-105, BR-004)', () => {
     expect(up.operation).toMatchObject({ name: 'node.move', outcome: { outcome: 'committed' } });
     expect(ws.history()).toHaveLength(history + 1);
     expect(ws.getPreview(`interaction:${gestureId}`)).toBeUndefined();
-    // Across in heading by the view's angle a pixel, down in height by a 68th of a unit a pixel,
+    // Across in heading by the view's angle a pixel, down in height by the view's rows a unit,
     // as far out along the floor as it was.
     const place = placeOf(ws, 'a');
     expect(place.heading).toBeCloseTo(60 * PER_PIXEL, 12);
-    expect(place.height).toBeCloseTo(-15 / 68, 12);
+    expect(place.height).toBeCloseTo(-15 / PER_UNIT, 12);
     expect(place.floor).toBeCloseTo(3, 12);
     expect(story(events)).toEqual(['start node.move', 'end committed']);
     expect(events.filter((e) => e.type === 'capture.released')).toHaveLength(1);
@@ -97,8 +101,8 @@ describe('window drags (§13.3, FR-105, BR-004)', () => {
     const raised = (distance: number) => {
       const w = world([{ id: 'a', heading: 0.4, distance }]);
       const rotation = transformOf(w.ws, 'a')?.rotation;
-      const { x, y } = drag(w, -20, -34);
-      w.input.pointer('up', 'v', x - 20, y - 34);
+      const { x, y } = drag(w, -20, -10);
+      w.input.pointer('up', 'v', x - 20, y - 10);
       expect(transformOf(w.ws, 'a')?.rotation).toEqual(rotation);
       return placeOf(w.ws, 'a');
     };
@@ -120,19 +124,33 @@ describe('window drags (§13.3, FR-105, BR-004)', () => {
     w.input.pointer('up', 'v', x, y + 20);
     const place = placeOf(w.ws, 'a');
     expect(place.floor).toBeCloseTo(5, 12);
-    expect(place.height).toBeCloseTo(34 / 68, 12);
+    expect(place.height).toBeCloseTo(34 / PER_UNIT, 12);
     expect(place.heading).toBeCloseTo(0, 12);
   });
 
-  it('keep a window inside the room however far it is dragged', () => {
+  it('bring a window dragged past the world’s bottom in at its top, and past its top in at its bottom', () => {
     const w = world([ahead]);
-    const { x, y } = drag(w, 0, 1000);
-    w.input.pointer('up', 'v', x, y + 1000);
-    expect(placeOf(w.ws, 'a')).toMatchObject({ height: ROOM_LIMITS.lowest });
+    // 300 px down, 15 units: past the bottom, 10 under the camera, by 5.
+    const { x, y } = drag(w, 0, 300);
+    w.input.pointer('up', 'v', x, y + 300);
+    expect(placeOf(w.ws, 'a').height).toBeCloseTo(5, 9);
+    expect(placeOf(w.ws, 'a').floor).toBeCloseTo(3, 12);
+    const up = world([ahead]);
+    const at = drag(up, 0, -260);
+    up.input.pointer('up', 'v', at.x, at.y - 260);
+    expect(placeOf(up.ws, 'a').height).toBeCloseTo(-7, 9);
+    // However far: round the world.
+    const far = world([ahead]);
+    const from = drag(far, 0, 1010);
+    far.input.pointer('up', 'v', from.x, from.y + 1010);
+    expect(placeOf(far.ws, 'a').height).toBeCloseTo(models.wrap(-1010 / PER_UNIT, WORLD), 9);
+  });
+
+  it('keep a window inside the room along the floor however far it is dragged', () => {
     const near = world([ahead]);
     const at = drag(near, 0, -1000, { shift: true });
     near.input.pointer('up', 'v', at.x, at.y - 1000, { modifiers: { shift: true } });
-    expect(placeOf(near.ws, 'a')).toMatchObject({ floor: ROOM_LIMITS.nearest, height: 0 });
+    expect(placeOf(near.ws, 'a')).toMatchObject({ floor: ROOM_FLOOR.nearest, height: 0 });
   });
 
   it('move a window along the floor by the wheel mid-drag, the drag carrying on from there', () => {
@@ -530,7 +548,7 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     const history = w.ws.history().length;
     const heading = () => {
       const rotation = w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1];
-      return headingPitchOf(rotation).heading;
+      return headingOf(rotation);
     };
     // 80 px across in an 800 px view of the whole circle: 36°, to the right.
     expect(w.input.wheel('v', 2, H / 2, 0, { deltaX: 80 })).toMatchObject({
@@ -548,7 +566,7 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     expect(heading()).toBeCloseTo((80 / W) * 2 * Math.PI, 9);
   });
 
-  it('leaves an upright scroll over the background to the host that zooms the field of view, the camera neither pitched nor turned, in either navigation', () => {
+  it('leaves an upright scroll over the background to the host that zooms the field of view, the camera neither raised nor turned, in either navigation', () => {
     const w = world([ahead], {
       extra: [
         { type: 'node.create', node: { id: 'root', kind: 'group', bounds: [1, 1, 1] } },
@@ -901,41 +919,45 @@ describe('background navigation (FR-106)', () => {
     w.input.pointer('down', 'v', W / 2, H / 2);
     w.input.pointer('move', 'v', W / 2 + 100, H / 2);
     w.input.pointer('up', 'v', W / 2 + 100, H / 2);
-    const { heading } = headingPitchOf(
-      w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1],
-    );
+    const heading = headingOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
     // Dragging right by 100 of 800 px pulls the view left by 45°.
     expect(heading).toBeCloseTo(-Math.PI / 4, 9);
     expect(w.ws.history()).toHaveLength(history);
   });
 
-  it('looks up and down by the drag up and down, the room following the pointer, as view state', () => {
+  it('moves the camera up and down the world by the drag up and down, the room following the pointer, as view state', () => {
     const w = world([]);
     const history = w.ws.history().length;
-    const look = () => headingPitchOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    const camera = () => w.ws.getState().cameras.get('cam');
+    const height = () => camera()?.position[1] ?? Number.NaN;
+    const heading = () => headingOf(camera()?.rotation ?? [0, 0, 0, 1]);
     w.input.pointer('down', 'v', W / 2, H / 2);
-    // 100 px down of a 400 px view 120° high: the camera looks 30° up as the room comes down.
+    // 100 px down, the room coming down with the pointer: the camera rises 5 units.
     w.input.pointer('move', 'v', W / 2 + 100, H / 2 + 100);
-    expect(look().pitch).toBeCloseTo(Math.PI / 6, 9);
-    expect(look().heading).toBeCloseTo(-Math.PI / 4, 9);
-    // Past straight up the camera stops there.
-    w.input.pointer('move', 'v', W / 2 + 100, H / 2 + 1000);
-    expect(look().pitch).toBeCloseTo(Math.PI / 2, 9);
-    w.input.pointer('move', 'v', W / 2 + 100, H / 2 - 200);
-    expect(look().pitch).toBeCloseTo(-Math.PI / 3, 9);
-    w.input.pointer('up', 'v', W / 2 + 100, H / 2 - 200);
-    expect(look().pitch).toBeCloseTo(-Math.PI / 3, 9);
+    expect(height()).toBeCloseTo(100 / PER_UNIT, 9);
+    expect(heading()).toBeCloseTo(-Math.PI / 4, 9);
+    // The camera looks level all the while.
+    expect(camera()?.rotation[0]).toBeCloseTo(0, 12);
+    expect(camera()?.rotation[2]).toBeCloseTo(0, 12);
+    // Past the world's top the camera comes in at its bottom, and never stops.
+    w.input.pointer('move', 'v', W / 2 + 100, H / 2 + 1010);
+    expect(height()).toBeCloseTo(models.wrap(1010 / PER_UNIT, WORLD), 9);
+    w.input.pointer('move', 'v', W / 2 + 100, H / 2 - 260);
+    expect(height()).toBeCloseTo(-260 / PER_UNIT + WORLD, 9);
+    w.input.pointer('up', 'v', W / 2 + 100, H / 2 - 260);
+    expect(height()).toBeCloseTo(7, 9);
     expect(w.ws.history()).toHaveLength(history);
     // Escape puts the camera back as the drag found it.
-    const before = w.ws.getState().cameras.get('cam')?.rotation;
+    const before = camera();
     w.input.pointer('down', 'v', W / 2, H / 2);
     w.input.pointer('move', 'v', W / 2 + 30, H / 2 + 50);
-    expect(w.ws.getState().cameras.get('cam')?.rotation).not.toEqual(before);
+    expect(camera()?.position).not.toEqual(before?.position);
     w.input.key('Escape', { viewportId: 'v' });
-    expect(w.ws.getState().cameras.get('cam')?.rotation).toEqual(before);
+    expect(camera()?.rotation).toEqual(before?.rotation);
+    expect(camera()?.position).toEqual(before?.position);
   });
 
-  it('looks up and down by the drag up and down in orbit navigation too, the turn previewed and committed once', () => {
+  it('moves the camera up and down by the drag up and down in orbit navigation too, the turn previewed and committed once', () => {
     const w = world([ahead], {
       extra: [
         { type: 'node.create', node: { id: 'root', kind: 'group', bounds: [1, 1, 1] } },
@@ -944,25 +966,26 @@ describe('background navigation (FR-106)', () => {
       ],
     });
     const history = w.ws.history().length;
-    const look = () => headingPitchOf(w.ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    const camera = () => w.ws.getState().cameras.get('cam');
+    const height = () => camera()?.position[1] ?? Number.NaN;
     w.input.pointer('down', 'v', 2, H / 2);
     w.input.pointer('move', 'v', 2 + 100, H / 2 - 50);
-    expect(look().heading).toBeCloseTo(0, 9);
-    expect(look().pitch).toBeCloseTo(-Math.PI / 12, 9);
+    expect(headingOf(camera()?.rotation ?? [0, 0, 0, 1])).toBeCloseTo(0, 9);
+    expect(height()).toBeCloseTo(-50 / PER_UNIT, 9);
     expect(w.ws.history()).toHaveLength(history);
     w.input.pointer('up', 'v', 2 + 100, H / 2 - 50);
-    // One undoable change, the workspace's turn; the pitch is the camera's view state.
+    // One undoable change, the workspace's turn; the height is the camera's view state.
     expect(w.ws.history()).toHaveLength(history + 1);
     expect(
-      headingPitchOf(w.ws.getState().nodes.get('root')?.transform.rotation ?? [0, 0, 0, 1]).heading,
+      headingOf(w.ws.getState().nodes.get('root')?.transform.rotation ?? [0, 0, 0, 1]),
     ).toBeCloseTo(Math.PI / 4, 9);
     expect(w.ws.undo().status).toBe('committed');
-    expect(look().pitch).toBeCloseTo(-Math.PI / 12, 9);
-    // Escape puts back both the turn and the look.
+    expect(height()).toBeCloseTo(-50 / PER_UNIT, 9);
+    // Escape puts back both the turn and the height.
     w.input.pointer('down', 'v', 2, H / 2);
     w.input.pointer('move', 'v', 2 + 100, H / 2 + 50);
     w.input.key('Escape', { viewportId: 'v' });
-    expect(look().pitch).toBeCloseTo(-Math.PI / 12, 9);
+    expect(height()).toBeCloseTo(-50 / PER_UNIT, 9);
   });
 
   it('turns the orbit root in orbit navigation, previewed and committed once', () => {
@@ -979,7 +1002,7 @@ describe('background navigation (FR-106)', () => {
     expect(w.ws.history()).toHaveLength(history);
     w.input.pointer('up', 'v', 2 + 100, H / 2);
     expect(w.ws.history()).toHaveLength(history + 1);
-    const { heading } = headingPitchOf(
+    const heading = headingOf(
       w.ws.getState().nodes.get('root')?.transform.rotation ?? [0, 0, 0, 1],
     );
     expect(heading).toBeCloseTo(Math.PI / 4, 9);

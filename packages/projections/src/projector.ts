@@ -78,9 +78,12 @@ function axisScale(m: Mat4, i: 0 | 1): number {
  * reading `DEFAULT_READING`), or the one the viewport's representation policy gives it (`scaleOf`,
  * which carries a host's own reading); its surfaces lie on it where they lie on the window, across
  * and up.
- * Short of the full circle, a card whose centre is past the view's edge still shows the part of it
- * inside; at the full circle, a card across the seam is drawn at both edges, its widest part the
- * native owner. A card drawn upright and facing the camera shows no rotation, and draws a surface
+ * A card whose centre is past the view's edge still shows the part of it inside, and the room
+ * wraps both ways by one rule: a card is drawn again a whole period away along each axis
+ * (`Projection.periods`: a turn across, the world's height down) wherever that copy shows, so a
+ * card across the seam behind the camera at the full circle, or across the world's top and bottom
+ * in a view that shows them, is drawn on both sides, its widest part the native owner. Each copy
+ * is as far from the eye as it is drawn. A card drawn upright and facing the camera shows no rotation, and draws a surface
  * as its rectangle: a window or surface carrying a rotation of its own, or a surface of another
  * shape than `rect`, is placed `approximate`, so a host is told. A surface the scene
  * shows but that has no resolved geometry is an inconsistency, reported as {@link SwfFailure}
@@ -110,15 +113,14 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
           continue;
         }
         const placed = resolved(scene, geometry, surfaceId);
-        const direction = [world[12] - eye[0], world[13] - eye[1], world[14] - eye[2]] as const;
-        const depth = Math.hypot(...direction);
-        if (!(depth > 0) || depth < view.near || (view.far !== null && depth > view.far)) {
+        const offset = [world[12] - eye[0], world[13] - eye[1], world[14] - eye[2]] as const;
+        if (!(Math.hypot(...offset) > 0)) {
           continue;
         }
         const context = { scene, view, surfaceId, nodeId: node.id };
         const shown: Representation =
           representation === null ? 'full' : representationFor(representation, context);
-        const floor = Math.hypot(direction[0], direction[2]);
+        const floor = Math.hypot(offset[0], offset[2]);
         const semantic = representation !== null;
         // The card rules' own scale, at the default reading: a host's own reading is its
         // representation policy's.
@@ -135,7 +137,8 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
         });
         const { scale } = card;
         const front = representation === null ? false : frontFor(representation, context);
-        const [cx, cy] = projection.placeDirection(direction, view);
+        const [cx, cy] = projection.placeOffset(offset, view);
+        const periods = projection.periods(view);
         // The window's own units to the card's pixels, across and up.
         const [toX, toY] = card.perUnit;
         const cardWidth = card.width;
@@ -150,25 +153,31 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
           placed.fidelity === 'exact'
             ? 'exact'
             : 'approximate';
-        // Each place the card is drawn at: its own, and across the seam at the full circle.
-        const centres = domain.seamWrapping ? [cx, cx - view.width, cx + view.width] : [cx];
-        const copies = centres
-          .map((x) => {
-            const card: ScreenRect = [
-              x - cardWidth / 2,
-              cy - cardHeight / 2,
-              cardWidth,
-              cardHeight,
-            ];
+        // Each place the card is drawn at: its own, and every copy a whole period away along
+        // either axis that shows. Its height above the eye is the one its row is drawn at.
+        const rise = (view.height / 2 - cy) / periods.heightScale;
+        const copies = copiesOf(cx, periods.across, cardWidth, view.width)
+          .flatMap((x) =>
+            copiesOf(cy, periods.down, cardHeight, view.height).map((y) => ({ x, y })),
+          )
+          .map(({ x, y }) => {
+            const card: ScreenRect = [x - cardWidth / 2, y - cardHeight / 2, cardWidth, cardHeight];
             const bounds: ScreenRect = [
               x + sx * toX - surfaceWidth / 2,
-              cy - sy * toY - surfaceHeight / 2,
+              y - sy * toY - surfaceHeight / 2,
               surfaceWidth,
               surfaceHeight,
             ];
-            return { card, bounds, shown: visibleArea(bounds, view) };
+            const up = rise + (cy - y) / periods.heightScale;
+            return { card, bounds, shown: visibleArea(bounds, view), depth: Math.hypot(floor, up) };
           })
-          .filter((c) => c.shown > 0)
+          .filter(
+            (c) =>
+              c.shown > 0 &&
+              c.depth > 0 &&
+              c.depth >= view.near &&
+              (view.far === null || c.depth <= view.far),
+          )
           // The widest part first: it is the native owner.
           .sort((a, b) => b.shown - a.shown);
         copies.forEach((c, ordinal) => {
@@ -181,7 +190,7 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
             card: c.card,
             scale,
             representation: shown,
-            depth,
+            depth: c.depth,
             geometricFidelity: fidelity,
             nativeOwner: ordinal === 0,
             front,
@@ -191,6 +200,23 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
       return fragments;
     },
   });
+}
+
+/**
+ * The centres along one axis a card of `size` pixels centred at `at` is drawn at in a view
+ * `extent` pixels long whose picture repeats every `period` pixels: its own, and each a whole
+ * period away whose card reaches into the view.
+ */
+function copiesOf(at: number, period: number, size: number, extent: number): number[] {
+  const first = Math.ceil((-size / 2 - at) / period);
+  const last = Math.floor((extent + size / 2 - at) / period);
+  const centres = [at];
+  for (let k = first; k <= last; k += 1) {
+    if (k !== 0) {
+      centres.push(at + k * period);
+    }
+  }
+  return centres;
 }
 
 /** The area of a rect inside the view. */

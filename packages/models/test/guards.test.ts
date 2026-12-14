@@ -23,7 +23,7 @@ const NON_FINITE = [NaN, Infinity, -Infinity];
 
 describe('the wrapped cursor', () => {
   const taken = { taken: ['p'], lock: { kind: 'free' as const }, drawn: false, fresh: false };
-  const frame = { width: 100, height: 50, wraps: true, lockable: true };
+  const frame = { width: 100, height: 50, across: 100, down: 50, on: true, lockable: true };
   const sample = (patch: Record<string, unknown> = {}) => ({
     key: 'p',
     phase: { kind: 'move' as const },
@@ -50,20 +50,18 @@ describe('the wrapped cursor', () => {
     }
   });
 
-  it('refuses a view whose width, then height, is not finite and above zero, first', () => {
+  it('refuses a view whose width, height, turn or world’s height is not finite and above zero, first', () => {
     for (const v of [...NON_FINITE, 0, -1]) {
-      expect(models.sampleStep(taken, sample({ x: NaN }), { ...frame, width: v })).toMatchObject({
-        kind: 'invalid',
-        field: 'width',
-      });
-      expect(models.sampleStep(taken, sample({ x: NaN }), { ...frame, height: v })).toMatchObject({
-        kind: 'invalid',
-        field: 'height',
-      });
+      for (const field of ['width', 'height', 'across', 'down'] as const) {
+        expect(
+          models.sampleStep(taken, sample({ x: NaN }), { ...frame, [field]: v }),
+          field,
+        ).toMatchObject({ kind: 'invalid', field });
+      }
     }
   });
 
-  it('still wraps a finite place, drawing its cursor', () => {
+  it('still wraps a finite place, drawing its cursor, across and down alike', () => {
     expect(models.sampleStep(taken, sample({ x: 130 }), frame)).toEqual({
       kind: 'next',
       state: { ...taken, lock: { kind: 'asked', key: 'p', x: 30, y: 20 }, drawn: true },
@@ -71,6 +69,24 @@ describe('the wrapped cursor', () => {
       y: 20,
       actions: [{ kind: 'request' }, { kind: 'show', x: 30, y: 20 }],
     });
+    expect(models.sampleStep(taken, sample({ y: 65 }), frame)).toEqual({
+      kind: 'next',
+      state: { ...taken, lock: { kind: 'asked', key: 'p', x: 50, y: 15 }, drawn: true },
+      x: 50,
+      y: 15,
+      actions: [{ kind: 'request' }, { kind: 'show', x: 50, y: 15 }],
+    });
+  });
+
+  it('wraps along an axis only where a whole period fits in the view', () => {
+    // A view showing less than the world's height down wraps across alone: a place past its
+    // bottom is passed on as it is, and one past its side comes in at the other.
+    const across = { ...frame, down: 200 };
+    expect(models.frameWraps(across)).toBe(true);
+    expect(models.sampleStep(taken, sample({ y: 65 }), across)).toMatchObject({ x: 50, y: 65 });
+    expect(models.sampleStep(taken, sample({ x: 130 }), across)).toMatchObject({ x: 30, y: 20 });
+    expect(models.frameWraps({ ...frame, across: 400, down: 200 })).toBe(false);
+    expect(models.frameWraps({ ...frame, on: false })).toBe(false);
   });
 });
 

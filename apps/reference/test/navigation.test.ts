@@ -1,6 +1,6 @@
 import type { Workspace } from '@swf/core';
 import { DEFAULT_READING } from '@swf/presentation';
-import { cameraRotation, headingPitchOf } from '@swf/projections';
+import { cameraRotation, headingOf as headingOfRotation } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import {
   CAMERA_ID,
@@ -12,14 +12,13 @@ import {
   MarkerDrag,
   ModeRefusal,
   OVERVIEW,
-  PANORAMA_VERTICAL,
   PolicyRefusal,
   aroundCamera,
   arrangedAround,
   cardMeasureOf,
   mapScene,
   orbitHeading,
-  panoramaAt,
+  panoramaProjection,
   radarView,
   ringStep,
 } from '@swf/navigation';
@@ -48,52 +47,46 @@ function layout(ws: Workspace): string {
 
 const turnCamera = (ws: Workspace, degrees: number) => {
   const result = ws.dispatch(
-    { type: 'camera.patch', id: CAMERA_ID, rotation: cameraRotation(degrees / DEGREES, 0) },
+    { type: 'camera.patch', id: CAMERA_ID, rotation: cameraRotation(degrees / DEGREES) },
     { source: 'user' },
   );
   expect(result.status).toBe('committed');
 };
 
 describe('the panorama’s field of view', () => {
-  it('zooms the panorama as a lens does, its span down following the span across, its horizon kept, and changes nothing but the view', () => {
+  it('zooms the panorama as a lens does, the share of the world down following the share of the turn across, and changes nothing but the view', () => {
     const { ws, modes } = policyWorld('sparse');
     const before = layout(ws);
     const history = ws.history().length;
-    // At the reading field of view, the whole circle here, the span down is the panorama's own.
-    expect(PANORAMA_VERTICAL).toEqual({ span: 130, horizon: 0.49 });
     expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual({
-      id: 'equirectangular/1',
-      config: { horizontal: 360, vertical: 130, horizon: 0.49 },
+      id: 'torus/1',
+      config: { horizontal: 360 },
     });
     expect(modes.fieldOfView(150).status).toBe('committed');
-    // Zoomed in 360 / 150 times: heights spread as headings do.
+    // Zoomed in 360 / 150 times: heights spread as headings do, the torus panorama showing the
+    // same share of the world's height down as of the turn across.
     expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual({
-      id: 'equirectangular/1',
-      config: { horizontal: 150, vertical: (130 * 150) / 360, horizon: 0.49 },
+      id: 'torus/1',
+      config: { horizontal: 150 },
     });
-    expect(modes.panorama()).toEqual(panoramaAt(150, FIELD_OF_VIEW.max));
+    expect(modes.panorama()).toEqual(panoramaProjection(150));
     expect(layout(ws)).toBe(before);
     // View state: nothing to undo.
     expect(ws.history()).toHaveLength(history);
   });
 
-  it('gives a panorama recorded with another span down, as a workspace from another reading restores it, its own span at once, as view state', async () => {
+  it('keeps a panorama restored at another field of view as the panorama, as view state', async () => {
     const { ws, modes } = policyWorld('sparse');
     const history = ws.history().length;
     const restored = ws.dispatch({
       type: 'viewport.patch',
       id: VIEWPORT,
-      projection: {
-        id: 'equirectangular/1',
-        config: { horizontal: 200, vertical: 130, horizon: 0.49 },
-      },
+      projection: panoramaProjection(200),
     });
     expect(restored.status).toBe('committed');
     await Promise.resolve();
-    expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual(
-      panoramaAt(200, FIELD_OF_VIEW.max),
-    );
-    expect(modes.panorama()).toEqual(panoramaAt(200, FIELD_OF_VIEW.max));
+    expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual(panoramaProjection(200));
+    expect(modes.panorama()).toEqual(panoramaProjection(200));
     // View state, as the restore was: nothing to undo.
     expect(ws.history().length).toBe(history);
   });
@@ -104,22 +97,22 @@ describe('the panorama’s field of view', () => {
     expect(modes.fieldOfView(120).status).toBe('committed');
     const projection = () => ws.getState().viewports.get(VIEWPORT)?.projection;
     expect(modes.switchTo(MAP.id).status).toBe('committed');
-    expect(projection()).toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
+    expect(projection()).toEqual(panoramaProjection(120));
     expect(modes.switchTo(OVERVIEW.id).status).toBe('committed');
-    expect(projection()).toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
+    expect(projection()).toEqual(panoramaProjection(120));
     expect(modes.switchTo('panorama').status).toBe('committed');
-    expect(projection()).toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
+    expect(projection()).toEqual(panoramaProjection(120));
     // Focus frames its window with a projection of its own; leaving it, the panorama's comes back.
     expect(policies.status().features.enabled.focus).toBe(true);
     expect(modes.switchTo(FOCUS_ID, { target: 'window-01' }).status).toBe('committed');
-    expect(projection()).not.toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
-    expect(modes.panorama()).toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
+    expect(projection()).not.toEqual(panoramaProjection(120));
+    expect(modes.panorama()).toEqual(panoramaProjection(120));
     expect(modes.back().status).toBe('committed');
-    expect(projection()).toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
+    expect(projection()).toEqual(panoramaProjection(120));
     // Focus left for another view by a switch shows that view at the panorama's field of view.
     expect(modes.switchTo(FOCUS_ID, { target: 'window-01' }).status).toBe('committed');
     expect(modes.switchTo(MAP.id).status).toBe('committed');
-    expect(projection()).toEqual(panoramaAt(120, FIELD_OF_VIEW.max));
+    expect(projection()).toEqual(panoramaProjection(120));
   });
 
   it('refuses a field of view out of range, or while focus frames its own view', () => {
@@ -156,7 +149,7 @@ describe('turning the camera or the workspace', () => {
     if (camera === undefined) {
       throw new Error('no camera');
     }
-    expect(headingPitchOf(camera.rotation).heading).toBeCloseTo(40 / DEGREES, 12);
+    expect(headingOfRotation(camera.rotation)).toBeCloseTo(40 / DEGREES, 12);
     expect(ws.history()).toHaveLength(history);
   });
 
@@ -285,9 +278,17 @@ describe('the radar', () => {
     const scene = mapScene(ws.getState(), VIEWPORT, PART_OF_KEY);
     // The whole room, 13.5 out, whatever stands in it.
     expect(MAP_REACH).toBe(14);
-    const view = radarView(scene, 300, 200, 20);
+    const view = radarView(scene, 300, 200, 20, 0);
     expect(view.centre).toEqual([0, 0]);
     expect(view.scale).toBeCloseTo((100 - 20) / 14, 12);
+    // Room set aside at its right for its height gauge: the disc fits what is left, the camera at
+    // its middle.
+    const beside = radarView(scene, 300, 200, 20, 140);
+    expect(beside.scale).toBeCloseTo((80 - 20) / 14, 12);
+    expect(beside.centre[0] * beside.scale).toBeCloseTo(70, 12);
+    // Every window's height above the camera's, the short way round the world, for the gauge.
+    expect(scene.world).toBe(ws.getState().world.height);
+    expect(scene.markers.map((m) => m.above)).toEqual(scene.markers.map((m) => m.y));
   });
 
   it('snaps a window dragged on it to the windows beside it while magnetic positioning is on', () => {

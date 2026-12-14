@@ -3,7 +3,7 @@ import { createWorkspace, nodeFrameGeometry, surfaceWorldMatrix, worldMatrix } f
 import { mat4ApproxEquals, mat4InvertAffine, mat4TransformPoint } from '@swf/math';
 import { createPersistence } from '@swf/persistence';
 import { createPresentationRegistry } from '@swf/presentation';
-import { cameraRotation, createProjectionRegistry, equirectangular } from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands, WORKSPACE_GROUP_ID } from '../src/presets.js';
 import type { CompositionPlan } from '@swf/navigation';
@@ -30,7 +30,7 @@ function composed(): Workspace {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -372,7 +372,7 @@ describe('multi-surface composition (FR-126, WF-06, AC-016)', () => {
     expect(right('window-02')).toBeGreaterThan(right('board'));
     expect(right('window-03')).toBeGreaterThan(right('window-02'));
     // Each part is linked to the board in the panorama, its line in one run straight ahead.
-    const links = partLinks(state, 'main', { get: () => equirectangular }, PART_OF_KEY);
+    const links = partLinks(state, 'main', { get: () => torus }, PART_OF_KEY);
     expect(links.map((link) => [link.part, link.origin])).toEqual([
       ['window-02', 'board'],
       ['window-03', 'board'],
@@ -392,12 +392,12 @@ describe('multi-surface composition (FR-126, WF-06, AC-016)', () => {
           type: 'camera.patch',
           id: CAMERA_ID,
           // The seam, behind the camera, between the board and its first part.
-          rotation: cameraRotation(Math.PI + (headingOf('board') + headingOf('window-02')) / 2, 0),
+          rotation: cameraRotation(Math.PI + (headingOf('board') + headingOf('window-02')) / 2),
         },
       ]).status,
     ).toBe('committed');
     const width = state.viewports.get('main')?.size.width ?? 0;
-    const across = partLinks(ws.getState(), 'main', { get: () => equirectangular }, PART_OF_KEY);
+    const across = partLinks(ws.getState(), 'main', { get: () => torus }, PART_OF_KEY);
     expect(across.some((link) => link.runs.length === 2)).toBe(true);
     for (const run of across.flatMap((link) => link.runs)) {
       for (let i = 1; i < run.length; i += 1) {

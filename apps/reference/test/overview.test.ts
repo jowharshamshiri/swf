@@ -27,7 +27,7 @@ const laid = (layout: OverviewLayout) => {
 /** The overview of a workspace as it is now: what the overview reads, and where its cards stand. */
 function overviewOf(ws: Workspace, board = BOARD) {
   const scene = overviewScene(ws.getPresented(), VIEWPORT, categoryOf);
-  return { scene, layout: layOverview(scene.entries, board.width, board.height) };
+  return { scene, layout: layOverview(scene.entries, board.width, board.height, scene.world) };
 }
 
 const entry = (entries: readonly OverviewEntry[], id: string) => {
@@ -59,7 +59,7 @@ describe('the spatial overview (a dense, spatially meaningful overview of every 
     ws.dispatch({
       type: 'camera.patch',
       id: CAMERA_ID,
-      rotation: cameraRotation(Math.PI / 2, 0),
+      rotation: cameraRotation(Math.PI / 2),
     });
     expect(entry(overviewOf(ws).scene.entries, 'board').heading).toBeCloseTo(-90, 6);
   });
@@ -118,11 +118,43 @@ describe('the spatial overview (a dense, spatially meaningful overview of every 
         if (!side) continue;
         expect(a.y + height <= b.y || b.y + height <= a.y, `${a.id} and ${b.id}`).toBe(true);
         const [ea, eb] = [entry(scene.entries, a.id), entry(scene.entries, b.id)];
-        if (Math.round(ea.elevation * 10) < Math.round(eb.elevation * 10)) {
+        if (Math.round(ea.above * 10) < Math.round(eb.above * 10)) {
           expect(a.y, `${a.id} is lower than ${b.id}`).toBeGreaterThan(b.y);
         }
       }
     }
+  });
+
+  it('unrolls the world round the camera: down the board by height above the camera’s, wrapping at the board’s top and bottom', () => {
+    const { ws } = policyWorld('studio');
+    const world = ws.getState().world.height;
+    const { scene } = overviewOf(ws);
+    expect(scene.world).toBe(world);
+    // Every window's height above the camera's, the short way round the world.
+    for (const e of scene.entries) {
+      expect(e.above).toBeGreaterThanOrEqual(-world / 2);
+      expect(e.above).toBeLessThan(world / 2);
+    }
+    const board = entry(scene.entries, 'board');
+    const boardY = (ws2: Workspace) => {
+      const { layout } = overviewOf(ws2);
+      const card = laid(layout).cards.find((c) => c.id === 'board');
+      if (card === undefined) throw new Error('no card for the board');
+      return card.y;
+    };
+    const level = boardY(ws);
+    // The camera raised to just under half the world above the board: the board is near the
+    // world's bottom as the camera sees it, at the board's foot.
+    const raise = (height: number) =>
+      ws.dispatch({ type: 'camera.patch', id: CAMERA_ID, position: [0, height, 0] });
+    expect(raise(board.above + world / 2 - 0.5).status).toBe('committed');
+    expect(entry(overviewOf(ws).scene.entries, 'board').above).toBeCloseTo(-world / 2 + 0.5, 9);
+    const low = boardY(ws);
+    expect(low).toBeGreaterThan(level);
+    // Raised a unit more, past the board's seam: the board comes in at the top.
+    expect(raise(board.above + world / 2 + 0.5).status).toBe('committed');
+    expect(entry(overviewOf(ws).scene.entries, 'board').above).toBeCloseTo(world / 2 - 0.5, 9);
+    expect(boardY(ws)).toBeLessThan(level);
   });
 
   it('takes the largest card size that holds every card, and is crowded only where none does', () => {

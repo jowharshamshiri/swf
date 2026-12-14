@@ -4,7 +4,7 @@ import { createSyntheticInput } from '@swf/interaction';
 import type { Navigation, WindowAction, WindowsRemoved } from '@swf/navigation';
 import { CLOSE_BUTTON_ID, PRESS_COMMAND_ID, VIEWPORT_ID, createNavigation } from '@swf/navigation';
 import { titleButtonsOf, viewGeometryOf } from '@swf/presentation';
-import { equirectangular, projectorOf } from '@swf/projections';
+import { projectorOf, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities } from '@swf/surfaces';
 import { ADAPTER_API_VERSION } from '@swf/surfaces';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -165,7 +165,7 @@ function buttonPoint(
 ): [number, number] {
   const state = navigation.workspace.getState();
   const view = viewGeometryOf(state, VIEWPORT_ID);
-  const own = projectorOf(equirectangular)
+  const own = projectorOf(torus)
     .project(
       state,
       view,

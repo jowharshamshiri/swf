@@ -200,7 +200,7 @@ export function openingCommands(): SceneCommand[] {
             view.height,
             -view.distance * Math.cos(radians),
           ],
-          rotation: cameraRotation(radians, 0),
+          rotation: cameraRotation(radians),
           scale: [1, 1, 1],
         },
       },

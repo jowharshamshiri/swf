@@ -32,6 +32,7 @@
         ],
         "commandTypes": [
           "node.delete",
+          "world.set",
           "node.create",
           "node.create",
           "surface.attach",
@@ -54,6 +55,10 @@
             "id": "workspace",
             "mode": "subtree",
             "type": "node.delete"
+          },
+          {
+            "height": 12,
+            "type": "world.set"
           },
           {
             "node": {
@@ -616,6 +621,7 @@
         ],
         "commandTypes": [
           "node.delete",
+          "world.set",
           "node.create",
           "node.create",
           "surface.attach",
@@ -636,6 +642,10 @@
             "id": "workspace",
             "mode": "subtree",
             "type": "node.delete"
+          },
+          {
+            "height": 12,
+            "type": "world.set"
           },
           {
             "node": {
@@ -1912,11 +1922,9 @@
         "id": "main",
         "cameraId": "camera",
         "projection": {
-          "id": "equirectangular/1",
+          "id": "torus/1",
           "config": {
-            "horizon": 0.49,
-            "horizontal": 360,
-            "vertical": 130
+            "horizontal": 360
           }
         },
         "mode": "panorama",
@@ -1935,11 +1943,14 @@
       }
     ],
     "orbitRootId": "workspace",
+    "world": {
+      "height": 12
+    },
     "selection": [],
     "focusedId": null
   },
   "stored": {
-    "schema": "swf.workspace/2",
+    "schema": "swf.workspace/3",
     "engine": "swf.persistence/1",
     "createdAt": 0,
     "workspaceId": "test",
@@ -2732,11 +2743,9 @@
         "id": "main",
         "cameraId": "camera",
         "projection": {
-          "id": "equirectangular/1",
+          "id": "torus/1",
           "config": {
-            "horizon": 0.49,
-            "horizontal": 360,
-            "vertical": 130
+            "horizontal": 360
           }
         },
         "mode": "panorama",
@@ -2755,6 +2764,9 @@
       }
     ],
     "orbitRootId": "workspace",
+    "world": {
+      "height": 12
+    },
     "selection": [],
     "focusedId": null,
     "policies": {},

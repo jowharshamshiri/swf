@@ -208,13 +208,11 @@ describe('the field of view as a lens', () => {
       await zoom(degrees);
       const now = measure();
       const factor = READING / degrees;
-      for (const key of ['notes', 'tasks', 'tall', 'across'] as const) {
+      // Down as across: the view shows the share of the world's height that it shows of the
+      // turn, so heights spread with the zoom as widths do, at every field of view.
+      for (const key of ['notes', 'tasks', 'tall', 'across', 'down'] as const) {
         expect(now[key] / atReading[key], `${key} at ${String(degrees)}°`).toBeCloseTo(factor, 3);
       }
-      // Down, the span follows the zoom as far as the projection shows: past about 115°, read
-      // at 85°, it is the widest the panorama's horizon allows, and heights stop spreading.
-      const span = Math.min((130 * degrees) / READING, 90 / 0.51);
-      expect(now.down / atReading.down, `down at ${String(degrees)}°`).toBeCloseTo(130 / span, 3);
     }
   });
 

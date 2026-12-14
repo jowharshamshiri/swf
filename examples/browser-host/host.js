@@ -22,7 +22,7 @@ import {
 import { createWorkspace } from '@swf/core';
 import { createInteractionRouter } from '@swf/interaction';
 import { createPresentationRegistry, createPresenter } from '@swf/presentation';
-import { cameraRotation, createProjectionRegistry, equirectangular } from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
 import { ADAPTER_API_VERSION, createSurfaceRuntime } from '@swf/surfaces';
 
 /** @typedef {import('@swf/surfaces').SurfaceAdapter<HTMLElement>} ElementAdapter */
@@ -145,21 +145,19 @@ export async function start(container) {
     kinds: workspace.mutator(),
     projectors: presentation.registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
 
   const { width, height } = container.getBoundingClientRect();
   const made = workspace.transaction([
-    { type: 'camera.create', camera: { id: 'eye', rotation: cameraRotation(0, 0) } },
+    { type: 'camera.create', camera: { id: 'eye', rotation: cameraRotation(0) } },
     {
       type: 'viewport.create',
       viewport: {
         id: 'main',
         cameraId: 'eye',
-        // 120° across, the same degrees per pixel down; drag the background to turn all the way round.
-        projection: {
-          id: 'equirectangular/1',
-          config: { horizontal: 120, vertical: (120 * height) / width },
-        },
+        // 120° across, and a third of the world's height down; drag the background to turn all the
+        // way round.
+        projection: { id: 'torus/1', config: { horizontal: 120 } },
         size: { width, height, devicePixelRatio: view.devicePixelRatio },
       },
     },

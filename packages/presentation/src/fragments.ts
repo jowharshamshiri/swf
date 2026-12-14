@@ -39,6 +39,11 @@ export interface ViewGeometry {
   readonly projectionId: string;
   /** The projection's configuration, as the viewport's projection setting holds it. */
   readonly projectionConfig: JsonValue;
+  /**
+   * The world's height, in world units, positive and finite: heights wrap by it, so what stands
+   * a world's height above or below another stands in the same place.
+   */
+  readonly worldHeight: number;
 }
 
 /**
@@ -303,12 +308,15 @@ export function viewGeometryIssue(view: ViewGeometry): string | null {
   if (view.far !== null && !(view.far > view.near && Number.isFinite(view.far))) {
     return 'far must be null or a finite number greater than near';
   }
+  if (!(view.worldHeight > 0 && Number.isFinite(view.worldHeight))) {
+    return 'worldHeight must be a positive finite number';
+  }
   return null;
 }
 
 /**
- * The view a viewport shows in a scene: its size, its camera's placement and depth range, and its
- * projection setting. Throws {@link SwfFailure} (`UNKNOWN_ENTITY`) when the viewport, or its
+ * The view a viewport shows in a scene: its size, its camera's placement and depth range, its
+ * projection setting and the world's height. Throws {@link SwfFailure} (`UNKNOWN_ENTITY`) when the viewport, or its
  * camera, is not in the scene. The view is a new frozen value built from the scene's records; its
  * camera matrix has no scale.
  */
@@ -340,5 +348,6 @@ export function viewGeometryOf(scene: SceneState, viewportId: Id): ViewGeometry 
     far: camera.far,
     projectionId: viewport.projection.id,
     projectionConfig: viewport.projection.config,
+    worldHeight: scene.world.height,
   });
 }

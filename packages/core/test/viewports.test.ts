@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonValue, ProjectionKind, SceneCommand, ViewportSpec } from '../src/index.js';
-import { SwfFailure } from '../src/index.js';
+import { DEFAULT_WORLD, SwfFailure } from '../src/index.js';
 import { committed, makeWorkspace, record, rejected, window } from './helpers.js';
 
 /** A projection kind taking `{ fov }` in degrees, in (0, 360]. */
@@ -217,6 +217,40 @@ describe('workspace orbit root', () => {
     committed(ws.undo());
     expect(ws.getState().nodes.has('a')).toBe(true);
     expect(ws.getState().orbitRootId).toBeNull();
+  });
+});
+
+describe('the world', () => {
+  it('starts at the default height, changes as one undoable change, and is reported with the previous height', () => {
+    const ws = workspace();
+    expect(ws.getState().world).toEqual(DEFAULT_WORLD);
+    expect(DEFAULT_WORLD).toEqual({ height: 40 });
+    const events = record(ws);
+    const history = ws.history().length;
+    committed(ws.dispatch({ type: 'world.set', height: 24 }));
+    expect(ws.getState().world).toEqual({ height: 24 });
+    expect(ws.history()).toHaveLength(history + 1);
+    expect(events.filter((e) => e.type === 'world.changed').map((e) => e.payload)).toEqual([
+      { height: 24, previous: 40 },
+    ]);
+    committed(ws.undo());
+    expect(ws.getState().world).toEqual(DEFAULT_WORLD);
+    committed(ws.redo());
+    expect(ws.getState().world).toEqual({ height: 24 });
+    // The height it has already: no change, nothing to undo.
+    const unchanged = ws.history().length;
+    ws.dispatch({ type: 'world.set', height: 24 });
+    expect(ws.history()).toHaveLength(unchanged);
+  });
+
+  it('refuses a height that is no positive number, naming it', () => {
+    const ws = workspace();
+    for (const height of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '40', null]) {
+      expect(
+        rejected(ws.dispatch({ type: 'world.set', height } as unknown as SceneCommand)).error,
+      ).toMatchObject({ code: 'INVALID_INPUT', path: 'commands[0].height' });
+    }
+    expect(ws.getState().world).toEqual(DEFAULT_WORLD);
   });
 });
 

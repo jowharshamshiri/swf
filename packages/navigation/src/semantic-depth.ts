@@ -80,12 +80,12 @@ function focusedIn(scene: SceneState, view: ViewGeometry, focusModeId: string): 
   return scene.viewports.get(view.viewportId)?.mode === focusModeId ? scene.focusedId : null;
 }
 
-/** The angle a view spans across, in degrees, as its equirectangular projection says. */
+/** The angle a view spans across, in degrees, as its torus panorama says. */
 function horizontalOf(view: ViewGeometry): number {
   const config = view.projectionConfig as Readonly<Record<string, unknown>> | null;
   const horizontal = config?.['horizontal'];
   if (typeof horizontal !== 'number') {
-    throw new Error(`viewport "${view.viewportId}" is not shown by an equirectangular projection`);
+    throw new Error(`viewport "${view.viewportId}" is not shown by the torus panorama (torus/1)`);
   }
   return horizontal;
 }

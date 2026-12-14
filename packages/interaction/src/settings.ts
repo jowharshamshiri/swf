@@ -56,10 +56,15 @@ export interface KeyboardSteps {
   /** How much `+` and `-` change its width and height. Default 0.05. */
   readonly resize: number;
   /**
-   * How far Alt with the left and right arrows turns the camera (or orbits it with Shift), and Alt
-   * with the up and down arrows looks up and down. Default π/36 (5°).
+   * How far Alt with the left and right arrows turns the camera (or orbits it with Shift), in
+   * radians. Default π/36 (5°).
    */
   readonly turn: number;
+  /**
+   * How far Alt with the up and down arrows moves the camera up and down the world, in world units.
+   * Default 1.
+   */
+  readonly raise: number;
 }
 
 /** The step sizes {@link defaultKeymap} uses for those it is not given; frozen. */
@@ -69,6 +74,7 @@ export const DEFAULT_KEYBOARD_STEPS: KeyboardSteps = Object.freeze({
   floor: 0.25,
   resize: 0.05,
   turn: Math.PI / 36,
+  raise: 1,
 });
 
 /**
@@ -127,7 +133,8 @@ export type SettingsPatch = Partial<Omit<InteractionSettings, 'slopPx' | 'double
  * The default keyboard bindings for the given steps: the left and right arrows turn the selected
  * window round the room and the up and down arrows raise and lower it (Shift coarser), Page Up/Down
  * move it out and in along the floor, `+`/`-` resize it, Alt with the left and right arrows turns
- * the camera and with the up and down arrows looks up and down, N and P select the next and previous window, Enter focuses, Space picks the selected
+ * the camera and with the up and down arrows moves it up and down the world, N and P select the
+ * next and previous window, Enter focuses, Space picks the selected
  * window up, and Ctrl or Cmd with Z/Y undo and redo. Tab is left to the page, so keyboard focus can
  * always leave the view. While a window is held its moves and resizes preview, and Enter or
  * Space puts it down as one change; Escape cancels gestures and holds. Those need no binding.
@@ -168,8 +175,8 @@ export function defaultKeymap(given: Partial<KeyboardSteps> = {}): KeyBinding[] 
     b('-', [], 'node.resize', { width: -steps.resize, height: -steps.resize }),
     b('ArrowLeft', ['alt'], 'camera.turn', { heading: -steps.turn }),
     b('ArrowRight', ['alt'], 'camera.turn', { heading: steps.turn }),
-    b('ArrowUp', ['alt'], 'camera.pitch', { pitch: steps.turn }),
-    b('ArrowDown', ['alt'], 'camera.pitch', { pitch: -steps.turn }),
+    b('ArrowUp', ['alt'], 'camera.raise', { height: steps.raise }),
+    b('ArrowDown', ['alt'], 'camera.raise', { height: -steps.raise }),
     b('ArrowLeft', ['alt', 'shift'], 'orbit.turn', { angle: steps.turn }),
     b('ArrowRight', ['alt', 'shift'], 'orbit.turn', { angle: -steps.turn }),
     b('n', [], 'selection.next', {}),

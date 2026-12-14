@@ -26,7 +26,7 @@ import {
 } from '@swf/navigation';
 import { createWorkspaces } from '../src/workspaces.js';
 import type { PolicyWorld } from './policy-world.js';
-import { centreOf, drag, onCard, policyWorld, VIEWPORT, W } from './policy-world.js';
+import { centreOf, drag, H, onCard, policyWorld, VIEWPORT, W } from './policy-world.js';
 
 /**
  * Golden scenes and scripted interaction traces (QA-012): each of the four view modes and each of
@@ -223,11 +223,13 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
   it('magnetic positioning: a window moved near a neighbour snaps beside it', async () => {
     const { world, trace } = scripted('sparse', only({ snap: true }));
     const node = world.ws.getState().nodes.get('window-02');
-    // Its centre lowered to 0.05 above the camera's level, a 68th of a unit a pixel: within a
-    // degree of the horizon, so the move snaps level, with the nearer of the horizon and a
-    // neighbour's centre.
+    // Its centre moved to 0.05 above window-06's, the view showing the world's whole height down
+    // its height (H / world pixels a unit): within the line-up angle, so the move snaps onto
+    // window-06's row.
+    const perUnit = H / world.ws.getState().world.height;
     const height = centreOf(world.ws, 'window-02')[1];
-    takeAndMove(world, 'window-02', 40, (height - 0.05) * 68);
+    const row = centreOf(world.ws, 'window-06')[1];
+    takeAndMove(world, 'window-02', 40, (height - (row + 0.05)) * perUnit);
     expect(world.ws.getState().nodes.get('window-02')?.bounds).toEqual(node?.bounds);
     await expect(
       record(world, trace, {

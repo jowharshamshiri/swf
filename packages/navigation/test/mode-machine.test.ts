@@ -1,15 +1,15 @@
-import type { Quat } from '@swf/math';
 import { describe, expect, it } from 'vitest';
-import type { ModeTraits, ViewSettings } from '../src/mode-machine.js';
+import type { CameraPose, ModeTraits, ViewSettings } from '../src/mode-machine.js';
 import { initialMode, observedMode, transition } from '../src/mode-machine.js';
 
-const WIDE = { id: 'equirectangular/1', config: { horizontal: 360, vertical: 120 } };
-const NARROW = { id: 'equirectangular/1', config: { horizontal: 40, vertical: 25 } };
-const AHEAD: Quat = [0, 0, 0, 1];
-const TURNED: Quat = [0, 0.5, 0, Math.sqrt(0.75)];
+const WIDE = { id: 'torus/1', config: { horizontal: 360 } };
+const NARROW = { id: 'torus/1', config: { horizontal: 40 } };
+const AHEAD: CameraPose = { rotation: [0, 0, 0, 1], height: 0 };
+/** Turned and raised, as focus leaves the camera facing a window at its height. */
+const TURNED: CameraPose = { rotation: [0, 0.5, 0, Math.sqrt(0.75)], height: 6.5 };
 
 const traits = (mode: string): ModeTraits => ({ restoresView: mode === 'focus' });
-const view = (mode: string, projection = WIDE, camera: Quat = AHEAD): ViewSettings => ({
+const view = (mode: string, projection = WIDE, camera: CameraPose = AHEAD): ViewSettings => ({
   mode,
   projection,
   camera,

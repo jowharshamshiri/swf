@@ -14,10 +14,10 @@ import type {
 import { effectiveState, makeError, SwfFailure } from '@swf/core';
 import type { Transform3D, Vec3 } from '@swf/math';
 import type { ViewGeometry } from '@swf/presentation';
-import { cameraRotation, headingPitchOf } from '@swf/projections';
+import { cameraRotation, headingOf } from '@swf/projections';
 import { placementOf, turnedAbout } from './placement.js';
 import { models } from '@swf/models';
-import { ROOM_LIMITS, roomPlaceOf, standingInRoom } from './room.js';
+import { cameraHeightOf, roomLimitsOf, roomPlaceOf, standingInRoom } from './room.js';
 import type { InteractionSettings } from './settings.js';
 
 /**
@@ -328,7 +328,7 @@ const NODE_OPERATIONS = {
       }
       const eye = eyeOf(ctx.view(p.viewportId));
       const at = roomPlaceOf(scene, node.id, eye);
-      const place = models.keepInRoom(ROOM_LIMITS, {
+      const place = models.keepInRoom(roomLimitsOf(scene), {
         heading: at.heading + p.heading,
         height: at.height + p.height,
         floor: at.floor + p.floor,
@@ -412,12 +412,14 @@ export function heldChange(
  * - `focus.set` `{ nodeId }` (an ID or null); `focus.selected` `{}`;
  * - `node.move` `{ nodeId?, viewportId, heading?, height?, floor? }`, round the room centred on
  *   the viewport's camera: `heading` radians to the right, `height` world units up and `floor`
- *   world units out along the floor, kept inside the room (`ROOM_LIMITS`);
+ *   world units out along the floor, kept inside the room (`roomLimitsOf`): headings and heights
+ *   wrap, the floor stops at its limits;
  * - `node.resize` `{ nodeId?, width?, height? }`, changes in world units, never below `minSize`;
- * - `camera.turn` `{ viewportId, heading? }`, radians to the right, the camera's pitch kept (view
- *   state, not undoable); `camera.pitch` `{ viewportId, pitch? }`, radians further up, its heading
- *   kept, stopping at straight up or down (view state, not undoable); `orbit.turn` `{ viewportId, angle? }`, radians, the orbit root about the
- *   vertical through the camera (undoable);
+ * - `camera.turn` `{ viewportId, heading? }`, radians to the right, the camera's height kept (view
+ *   state, not undoable); `camera.raise` `{ viewportId, height? }`, world units up the world, its
+ *   heading kept, wrapping by the world's height (view state, not undoable); `orbit.turn`
+ *   `{ viewportId, angle? }`, radians, the orbit root about the vertical through the camera
+ *   (undoable);
  * - `history.undo` and `history.redo` `{}`;
  * - `gesture.grab` `{ viewportId, nodeId? }`, picking a node up from the keyboard;
  *   `gesture.drop` `{}`, putting it down; `gesture.cancel` `{}`, cancelling every gesture
@@ -457,20 +459,20 @@ export const BUILT_IN_COMMANDS: readonly InteractionCommand[] = Object.freeze([
   nodeCommand('node.move'),
   nodeCommand('node.resize'),
   {
-    // Turns a viewport's camera by `heading` radians to the right, keeping its pitch: what a
+    // Turns a viewport's camera by `heading` radians to the right, keeping its height: what a
     // background drag across does in camera navigation.
     id: 'camera.turn',
     run(args, ctx) {
       const a = new Args(this.id, args, ['viewportId', 'heading']);
       const camera = viewportCamera(a, ctx.workspace.getState());
-      const { heading, pitch } = headingPitchOf(camera.rotation);
+      const heading = headingOf(camera.rotation);
       return settle(
         ctx.workspace.transaction(
           [
             {
               type: 'camera.patch',
               id: camera.id,
-              rotation: cameraRotation(heading + a.number('heading', 0), pitch),
+              rotation: cameraRotation(heading + a.number('heading', 0)),
             },
           ],
           user,
@@ -479,28 +481,27 @@ export const BUILT_IN_COMMANDS: readonly InteractionCommand[] = Object.freeze([
     },
   },
   {
-    // Looks a viewport's camera `pitch` radians further up (down for a negative angle), keeping
-    // its heading and stopping at straight up or down (`Swf.Room.pitchedBy`): what a background
-    // drag up or down and Alt with Up and Down do.
-    id: 'camera.pitch',
+    // Moves a viewport's camera `height` world units up the world (down for a negative one),
+    // keeping its heading and wrapping by the world's height (`Swf.Room.raisedBy`): what a
+    // background drag up or down and Alt with Up and Down do.
+    id: 'camera.raise',
     run(args, ctx) {
-      const a = new Args(this.id, args, ['viewportId', 'pitch']);
-      const camera = viewportCamera(a, ctx.workspace.getState());
-      const { heading, pitch } = headingPitchOf(camera.rotation);
-      const angle = a.number('pitch', 0);
-      const looked = models.pitchedBy(pitch, angle);
-      if (looked === models.readPitch(pitch)) {
-        return {
-          status: 'unchanged',
-          reason:
-            angle === 0
-              ? 'a pitch of 0 looks no further up or down'
-              : `the camera looks straight ${angle > 0 ? 'up' : 'down'} already`,
-        };
+      const a = new Args(this.id, args, ['viewportId', 'height']);
+      const scene = ctx.workspace.getState();
+      const camera = viewportCamera(a, scene);
+      const amount = a.number('height', 0);
+      if (amount === 0) {
+        return { status: 'unchanged', reason: 'a height of 0 moves the camera nowhere' };
       }
+      const [x, , z] = camera.position;
+      const height = models.raisedBy(
+        roomLimitsOf(scene),
+        cameraHeightOf(scene, camera.position),
+        amount,
+      );
       return settle(
         ctx.workspace.transaction(
-          [{ type: 'camera.patch', id: camera.id, rotation: cameraRotation(heading, looked) }],
+          [{ type: 'camera.patch', id: camera.id, position: [x, height, z] }],
           user,
         ),
       );

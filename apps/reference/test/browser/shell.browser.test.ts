@@ -6,11 +6,12 @@ import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
 import { mount, unmount } from 'svelte';
 import { worldMatrix } from '@swf/core';
 import { viewGeometryOf } from '@swf/presentation';
-import { equirectangular } from '@swf/projections';
+import { torus } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
 import {
   ALL_ENABLED,
+  CAMERA_ID,
   DEFAULT_FEATURES,
   FEATURE_IDS,
   MAGNETIC_POLICY_ID,
@@ -139,7 +140,7 @@ describe('the shell (UX-001, UX-015)', () => {
     const { model, root, settle } = await start('?preset=studio');
     // Words a reader of the workspace is never asked to learn: the framework's own terms.
     const TERMS =
-      /\b(surfaces?|fragments?|prox(y|ies)|placeholders?|backends?|DOM|viewports?|projections?|equirectangular|representations?|renderers?|compositors?|fallbacks?|native|raster|nodes?|bindings?|bound|unbound|adapters?|world units?|polic(y|ies)|modules?|stand-ins?|drawables?|kernel)\b/i;
+      /\b(surfaces?|fragments?|prox(y|ies)|placeholders?|backends?|DOM|viewports?|projections?|torus|representations?|renderers?|compositors?|fallbacks?|native|raster|nodes?|bindings?|bound|unbound|adapters?|world units?|polic(y|ies)|modules?|stand-ins?|drawables?|kernel)\b/i;
     const labelsOf = (element: Element): string[] => {
       const found: string[] = [];
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -460,9 +461,11 @@ describe('the optional policies (FR-130, UX-006, UX-007, UX-010, §33.2 scenario
     const state = app.workspace.getState();
     const m = worldMatrix(state.nodes, 'window-07');
     const view = viewGeometryOf(state, VIEWPORT_ID);
-    const image = equirectangular
+    const [ex, ey, ez] = state.cameras.get(CAMERA_ID)?.position ?? [0, 0, 0];
+    const image = torus
       .create(view.projectionConfig)
-      .projectDirection([m?.[12] ?? 0, m?.[13] ?? 0, m?.[14] ?? 0], view).images[0];
+      .projectOffset([(m?.[12] ?? 0) - ex, (m?.[13] ?? 0) - ey, (m?.[14] ?? 0) - ez], view)
+      .images[0];
     const box = root.querySelector('[data-swf-viewport]')?.getBoundingClientRect();
     if (image === undefined || box === undefined) {
       throw new Error('window-07 is not in view');

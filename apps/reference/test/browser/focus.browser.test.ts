@@ -1,7 +1,7 @@
 import { createMemoryStore } from '@swf/persistence';
 import type { ViewportFrame } from '@swf/presentation';
 import { TITLE_BAR_HEIGHT } from '@swf/presentation';
-import { headingPitchOf } from '@swf/projections';
+import { headingOf } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
 import type { ReferenceApp } from '../../src/app.js';
@@ -103,7 +103,7 @@ function viewRecords(a: ReferenceApp): string {
 const shownHeading = (a: ReferenceApp) => {
   const rotation = a.workspace.getPresented().cameras.get(CAMERA_ID)?.rotation;
   if (rotation === undefined) throw new Error('no camera');
-  return headingPitchOf(rotation).heading * DEGREES;
+  return headingOf(rotation) * DEGREES;
 };
 
 /** The centre of a surface's widest piece in a frame, in the viewport's pixels. */
@@ -336,9 +336,9 @@ describe('focus with the strip of every window (section 3)', () => {
     await m.settle();
     m.driver.act('editor.actions.mode#focus', 'press');
     // The focus is committed at once, and shown arriving over frames.
-    const target = headingPitchOf(
+    const target = headingOf(
       a.workspace.getState().cameras.get(CAMERA_ID)?.rotation ?? [0, 0, 0, 1],
-    ).heading;
+    );
     expect(a.transitions.running()).toBe(true);
     const seen: number[] = [];
     while (a.transitions.running()) {

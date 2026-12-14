@@ -8,11 +8,13 @@ import { CARD, VIEWPORT_ID, inView, layOverview, overviewScene } from '@swf/navi
 import type { NavigationMessages } from './messages.js';
 
 /**
- * Draws the spatial overview on the kit's stage and works it. The board is the whole sphere round
- * the camera unrolled, as the panorama unrolls it: straight ahead in the middle, left and right a
- * quarter of the way to each edge, behind at both edges (shaded, as the panorama shades it), and
- * the horizon across. Each window is a card where the overview model puts it (`layOverview`):
- * across the board exactly at its heading, as near its elevation as the cards beside it allow. A
+ * Draws the spatial overview on the kit's stage and works it. The board is the whole world, a
+ * torus, unrolled round the camera as the panorama unrolls it: straight ahead in the middle, left
+ * and right a quarter of the way to each edge, behind at both edges (shaded, as the panorama shades
+ * it), the camera's own height across the middle, and half the world's height above and below it
+ * at the top and bottom edges, where the world wraps (dashed, as the panorama marks its seams).
+ * Each window is a card where the overview model puts it (`layOverview`): across the board exactly
+ * at its heading, as near its height as the cards beside it allow. A
  * card's strip is the colour of the group it is in; its frame is in the selection's colour while it
  * is selected and ringed while it is focused; a window that carries an attention mark is badged at
  * its card's top right corner in its tone's colour, and its card says the mark's sentence first; a
@@ -301,7 +303,7 @@ export class OverviewDrawer {
     const presented = app.workspace.getPresented();
     const scene = overviewScene(presented, VIEWPORT_ID, app.windows.category);
     const board = { width, height: Math.max(0, height - OVERVIEW_HEAD) };
-    const layout = layOverview(scene.entries, board.width, board.height);
+    const layout = layOverview(scene.entries, board.width, board.height, scene.world);
     const shown = new Set(
       scene.entries
         .filter((entry) =>
@@ -317,15 +319,15 @@ export class OverviewDrawer {
     );
     const byId = new Map(scene.entries.map((entry) => [entry.id, entry]));
     const hueOf = new Map(scene.groups.map((group, i) => [group.id, i]));
-    // Where a heading's card centre is across the board, and an elevation's down it.
+    // Where a heading's card centre is across the board, and a height above the camera's down it.
     const cardWidth = layout.kind === 'laid' ? layout.width : 0;
     const cardHeight = layout.kind === 'laid' ? layout.height : 0;
     const across = (heading: number) =>
       cardWidth / 2 + ((heading + 180) / 360) * Math.max(0, board.width - cardWidth);
-    const down = (elevation: number) =>
+    const down = (above: number) =>
       OVERVIEW_HEAD +
       cardHeight / 2 +
-      ((90 - elevation) / 180) * Math.max(0, board.height - cardHeight);
+      (0.5 - above / scene.world) * Math.max(0, board.height - cardHeight);
 
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = ink.ground;
@@ -334,7 +336,7 @@ export class OverviewDrawer {
     g.fillStyle = ink.behind;
     g.fillRect(0, OVERVIEW_HEAD, across(-90), board.height);
     g.fillRect(across(90), OVERVIEW_HEAD, width - across(90), board.height);
-    // Left, ahead and right, and the horizon.
+    // Left, ahead and right, and the camera's height.
     g.strokeStyle = ink.rule;
     g.lineWidth = 1;
     g.beginPath();
@@ -348,10 +350,20 @@ export class OverviewDrawer {
     g.stroke();
     g.setLineDash([4, 4]);
     g.beginPath();
-    const horizon = Math.round(down(0)) + 0.5;
-    g.moveTo(0, horizon);
-    g.lineTo(width, horizon);
+    const level = Math.round(down(0)) + 0.5;
+    g.moveTo(0, level);
+    g.lineTo(width, level);
     g.stroke();
+    // The world's seam, half its height above and below the camera: the board's top and bottom.
+    g.setLineDash([6, 5]);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, OVERVIEW_HEAD + 2);
+    g.lineTo(width, OVERVIEW_HEAD + 2);
+    g.moveTo(0, height - 1);
+    g.lineTo(width, height - 1);
+    g.stroke();
+    g.lineWidth = 1;
     g.setLineDash([]);
 
     // Left out by the search: barely there. Not shown in the panorama now, or hidden by its
@@ -396,21 +408,21 @@ export class OverviewDrawer {
         g.globalAlpha = alpha(entry);
         g.fillStyle = entry.selected ? ink.accent : ink.quiet;
         g.beginPath();
-        g.arc(across(entry.heading), down(entry.elevation), DOT, 0, 2 * Math.PI);
+        g.arc(across(entry.heading), down(entry.above), DOT, 0, 2 * Math.PI);
         g.fill();
         if (entry.attention !== null) {
           this.#badge(
             g,
             entry.attention.tone,
             across(entry.heading) + DOT + 1,
-            down(entry.elevation) - DOT - 1,
+            down(entry.above) - DOT - 1,
             BADGE.crowded,
           );
         }
         boxes.push({
           id: entry.id,
           x: across(entry.heading) - DOT,
-          y: down(entry.elevation) - DOT,
+          y: down(entry.above) - DOT,
           width: 2 * DOT,
           height: 2 * DOT,
         });

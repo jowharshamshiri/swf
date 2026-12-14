@@ -803,11 +803,9 @@
         "id": "main",
         "cameraId": "camera",
         "projection": {
-          "id": "equirectangular/1",
+          "id": "torus/1",
           "config": {
-            "horizon": 0.49,
-            "horizontal": 360,
-            "vertical": 130
+            "horizontal": 360
           }
         },
         "mode": "panorama",
@@ -826,6 +824,9 @@
       }
     ],
     "orbitRootId": "workspace",
+    "world": {
+      "height": 12
+    },
     "selection": [],
     "focusedId": null
   }

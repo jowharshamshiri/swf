@@ -3,11 +3,13 @@ import Lungo
 /-!
 The reference application's spatial overview.
 
-The overview shows every window as a card on a board that is the whole sphere round the camera
-unrolled: straight ahead in the middle, behind at both edges, overhead at the top and underfoot at
-the bottom, as the panorama shows them. A card stands across the board where its window's heading
-puts it, and never moves from there; down the board it stands as near its window's elevation as
-the cards it would cover allow. Of two cards side by side that would come nearer than the gap, the
+The overview shows every window as a card on a board that is the whole room unrolled, a torus cut
+open at its two seams opposite the camera: straight ahead in the middle, behind at both edges, the
+camera's own height down the middle and half the world's height above and below it at the top and
+bottom edges, which meet, as the panorama shows them. Both axes are measured alike, as a share of a
+whole period: across, of a turn; down, of the world's height. A card stands across the board where
+its window's heading puts it, and never moves from there; down the board it stands as near its
+window's height as the cards it would cover allow. Of two cards side by side that would come nearer than the gap, the
 one whose window is higher stands above the other. The board tries each card size it is offered,
 largest first, and takes the first at which every card stands on the board; when none does, it is
 crowded. The application measures where each window is (the geometry); this model decides where
@@ -17,11 +19,14 @@ The names on the map are placed by `Swf.Names`.
 -/
 namespace Swf.AppOverview
 
-/-- A window as the overview places it: where it is round the camera, in tenths of a degree. -/
+/-- A window as the overview places it: where it is round the camera and up and down the world from
+it, each in 3600ths of a whole period. -/
 structure OverviewWindow where
-  /-- How far round from straight behind on the left (−180°) to the right: 0 to 3600. -/
+  /-- How far round from straight behind on the left (−180°) to the right, in 3600ths of a turn
+  (tenths of a degree): 0 to 3600. -/
   along : Nat
-  /-- How far down from straight overhead (90° up) to straight underfoot: 0 to 1800. -/
+  /-- How far down from half the world's height above the camera's own to half of it below, in
+  3600ths of the world's height: 0 to 3600. -/
   down : Nat
 deriving Inhabited, DecidableEq
 
@@ -59,8 +64,9 @@ inductive OverviewAnswer where
 /-- A whole turn, in tenths of a degree. -/
 def turn : Nat := 3600
 
-/-- From straight overhead to straight underfoot, in tenths of a degree. -/
-def span : Nat := 1800
+/-- The world's whole height, top edge to bottom edge, in 3600ths of it: a whole period, as a turn
+is across. -/
+def span : Nat := 3600
 
 /-- Where a card's left edge stands: the share of the board's width (less a card's) that the
 window's heading is of a whole turn. -/
@@ -68,7 +74,7 @@ def acrossAt (board : OverviewBoard) (s : OverviewSize) (w : OverviewWindow) : I
   ((w.along * (board.width - s.width) / turn : Nat) : Int)
 
 /-- Where a card's top edge would stand were it alone: the share of the board's height (less a
-card's) that the window's elevation is of the span. -/
+card's) that the window's height down from the top edge is of the world's height. -/
 def idealAt (board : OverviewBoard) (s : OverviewSize) (w : OverviewWindow) : Int :=
   ((w.down * (board.height - s.height) / span : Nat) : Int)
 
@@ -469,7 +475,7 @@ theorem crowded_only_when_none_holds (board : OverviewBoard) (windows : Array Ov
     · rename_i hf
       exact firstSize_none board windows sizes.toList 0 hf
 
-/-- A heading or elevation out of range, or no size to try, is refused, naming it. -/
+/-- A heading or height out of range, or no size to try, is refused, naming it. -/
 @[lungo_claim "lungo.law" subject overviewLayout]
 theorem out_of_range_refused (board : OverviewBoard) (windows : Array OverviewWindow)
     (sizes : Array OverviewSize) (field : String) (h : overviewInvalid windows sizes = some field) :

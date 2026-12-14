@@ -1,19 +1,18 @@
 <script lang="ts">
   // THE VIEW'S OWN CONTROLS, across the top of the panorama: which way the camera faces (its
-  // heading) and how far it looks up or down (its pitch), side by side, then how wide it looks (its
-  // field of view, which zooms it) and how far the workspace is turned about the camera. Each is the
-  // kit's slider with a number to type, and a row too narrow for them all goes on to the next line;
-  // the camera's heading and pitch and the field of view are view state, never undone, while
-  // turning the workspace changes the scene: it previews as the slider moves and is one undoable
-  // change when let go.
+  // heading) and how high it stands in the world (its height, which wraps round the world's
+  // height), side by side, then how wide it looks (its field of view, which zooms it) and how far
+  // the workspace is turned about the camera. Each is the kit's slider with a number to type, and a
+  // row too narrow for them all goes on to the next line; the camera's heading and height and the
+  // field of view are view state, never undone, while turning the workspace changes the scene: it
+  // previews as the slider moves and is one undoable change when let go.
   import { Button, Columns, Notice, Slider, Stack, Text, Toolbar } from '@wsb/uikit/components';
   import { handleOf } from '@wsb/uikit/handles';
   import {
     FIELD_OF_VIEW,
-    PITCH,
     VIEWPORT_ID,
     cameraHeading,
-    cameraPitch,
+    cameraHeight,
     fieldOfViewOf,
     orbitHeading,
   } from '@swf/navigation';
@@ -27,6 +26,8 @@
   let { model }: Props = $props();
   const t = (id: NavigationMessageId) => model.messages.format(id);
   const DEGREES = 180 / Math.PI;
+  /** The camera's height slider's steps over the world's height, whatever its height. */
+  const HEIGHT_STEPS = 400;
 
   /** The view as the controls show it: read again on every commit. */
   const view = $derived.by(() => {
@@ -46,7 +47,8 @@
       panoramic,
       fov: fieldOfViewOf(panoramic ? record.projection : app.modes.panorama()),
       heading: cameraHeading(state, VIEWPORT_ID) * DEGREES,
-      pitch: cameraPitch(state, VIEWPORT_ID) * DEGREES,
+      height: cameraHeight(state, VIEWPORT_ID),
+      world: state.world.height,
       turned: turned === null ? null : turned * DEGREES,
     };
   });
@@ -82,16 +84,18 @@
         />
       </Stack>
       <Stack gap="small">
+        <!-- Half the world's height either way: the top and the bottom are the same place. -->
         <Slider
-          handle={handleOf`page.view.pitch`}
-          label={t('view.pitch')}
-          value={view.pitch}
-          min={PITCH.min}
-          max={PITCH.max}
-          unit="°"
+          handle={handleOf`page.view.height`}
+          label={t('view.height')}
+          value={view.height}
+          min={-view.world / 2}
+          max={view.world / 2}
+          step={view.world / HEIGHT_STEPS}
+          unit={t('view.height.units')}
           field
-          oninput={(degrees) => {
-            void model.run('swf.view.pitch', { degrees });
+          oninput={(height) => {
+            void model.run('swf.view.height', { height });
           }}
         />
       </Stack>

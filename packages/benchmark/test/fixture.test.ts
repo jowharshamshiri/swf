@@ -1,16 +1,12 @@
 import type { Workspace } from '@swf/core';
 import { createWorkspace, worldMatrix } from '@swf/core';
 import { createPresentationRegistry, viewGeometryOf } from '@swf/presentation';
-import {
-  cameraRotation,
-  createProjectionRegistry,
-  equirectangular,
-  projectorOf,
-} from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import type { Fixture, FixtureSize } from '../src/index.js';
 import {
   DRAWN_ADAPTER,
+  FIXTURE_WORLD_HEIGHT,
   LIVE_ADAPTER,
   PAGE,
   planFixture,
@@ -24,7 +20,7 @@ function made(fixture: Fixture): Workspace {
   const ws = createWorkspace({ id: 'bench', now: () => 0 });
   const presentation = createPresentationRegistry();
   createProjectionRegistry({ kinds: ws.mutator(), projectors: presentation.registrar() }).register(
-    equirectangular,
+    torus,
   );
   const result = ws.transaction(fixture.commands);
   if (result.status !== 'committed') {
@@ -42,19 +38,14 @@ function visibleIn(ws: Workspace, viewportId: string, headingDegrees: number): n
   const turned = ws.dispatch({
     type: 'camera.patch',
     id: viewport.cameraId,
-    rotation: cameraRotation((headingDegrees * Math.PI) / 180, 0),
+    rotation: cameraRotation((headingDegrees * Math.PI) / 180),
   });
   if (turned.status !== 'committed') {
     throw new Error('the camera could not be turned');
   }
   const state = ws.getState();
   const view = viewGeometryOf(state, viewportId);
-  const fragments = projectorOf(equirectangular).project(
-    state,
-    view,
-    (id) => ws.surfaceGeometry(id),
-    null,
-  );
+  const fragments = projectorOf(torus).project(state, view, (id) => ws.surfaceGeometry(id), null);
   return new Set(fragments.map((f) => f.surfaceId)).size;
 }
 
@@ -119,7 +110,8 @@ describe('the standard benchmark fixture (§26.1)', () => {
     }
   });
 
-  it('lays two viewports side by side on the 1920×1080 page, at the same degrees per pixel each way', () => {
+  it('lays two viewports side by side on the 1920×1080 page, each on the torus panorama of the fixture’s world', () => {
+    expect(state.world.height).toBe(FIXTURE_WORLD_HEIGHT);
     expect(fixture.viewports).toHaveLength(2);
     const [a, b] = fixture.viewports;
     expect(a?.left).toBe(0);
@@ -127,7 +119,10 @@ describe('the standard benchmark fixture (§26.1)', () => {
     for (const v of fixture.viewports) {
       expect(v.top).toBe(0);
       expect(v.height).toBe(PAGE.height);
-      expect(v.horizontal / v.width).toBeCloseTo(v.vertical / v.height, 12);
+      expect(state.viewports.get(v.id)?.projection).toEqual({
+        id: 'torus/1',
+        config: { horizontal: v.horizontal },
+      });
       expect(state.viewports.get(v.id)?.cameraId).toBe(v.cameraId);
     }
   });

@@ -9,15 +9,15 @@
   "@swf/models": {
     "budget": 72192,
     "recorded": {
-      "minified": 444332,
-      "gzip": 71933
+      "minified": 438408,
+      "gzip": 71255
     }
   },
   "@swf/core": {
     "budget": 24576,
     "recorded": {
-      "minified": 86018,
-      "gzip": 24094
+      "minified": 86864,
+      "gzip": 24356
     }
   },
   "@swf/surfaces": {
@@ -30,22 +30,22 @@
   "@swf/presentation": {
     "budget": 16896,
     "recorded": {
-      "minified": 52211,
-      "gzip": 16648
+      "minified": 52333,
+      "gzip": 16701
     }
   },
   "@swf/projections": {
     "budget": 5888,
     "recorded": {
-      "minified": 11926,
-      "gzip": 4858
+      "minified": 11021,
+      "gzip": 4613
     }
   },
   "@swf/interaction": {
     "budget": 17408,
     "recorded": {
-      "minified": 50384,
-      "gzip": 15984
+      "minified": 50648,
+      "gzip": 16075
     }
   },
   "@swf/backend-dom": {
@@ -58,15 +58,15 @@
   "@swf/backend-geometry": {
     "budget": 9216,
     "recorded": {
-      "minified": 24758,
-      "gzip": 9043
+      "minified": 24320,
+      "gzip": 8835
     }
   },
   "@swf/conformance": {
     "budget": 10752,
     "recorded": {
-      "minified": 33034,
-      "gzip": 10004
+      "minified": 33049,
+      "gzip": 10015
     }
   },
   "@swf/diagnostics": {
@@ -77,31 +77,31 @@
     }
   },
   "@swf/persistence": {
-    "budget": 13568,
+    "budget": 14080,
     "recorded": {
-      "minified": 45287,
-      "gzip": 13513
+      "minified": 46648,
+      "gzip": 14051
     }
   },
   "@swf/navigation": {
     "budget": 30464,
     "recorded": {
-      "minified": 92130,
-      "gzip": 30405
+      "minified": 91127,
+      "gzip": 29901
     }
   },
   "@swf/benchmark": {
     "budget": 6912,
     "recorded": {
-      "minified": 16468,
-      "gzip": 6422
+      "minified": 16464,
+      "gzip": 6431
     }
   },
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 149603,
-      "gzip": 38922
+      "minified": 151183,
+      "gzip": 39400
     }
   }
 }

@@ -1,7 +1,7 @@
 import type { Id, SceneState } from '@swf/core';
 import { createWorkspace } from '@swf/core';
 import { createPresentationRegistry } from '@swf/presentation';
-import { createProjectionRegistry, equirectangular } from '@swf/projections';
+import { createProjectionRegistry, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { colourName, planPreset, SEARCHABLE_METADATA, presetCommands } from '../src/presets.js';
 import type { Attachment, Coverage, Timers } from '@swf/navigation';
@@ -37,7 +37,7 @@ function scene(preset: 'sparse' | 'dense' | 'seam') {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {

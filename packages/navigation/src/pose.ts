@@ -1,6 +1,6 @@
 import type { Id, SceneCommand, SceneState } from '@swf/core';
 import { worldMatrix } from '@swf/core';
-import { ROOM_LIMITS, roomPlaceOf, standingInRoom } from '@swf/interaction';
+import { roomLimitsOf, roomPlaceOf, standingInRoom } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import { models } from '@swf/models';
 
@@ -14,16 +14,17 @@ import { models } from '@swf/models';
 export interface Pose {
   /** Degrees to the right of straight ahead, from −180 to 180. */
   readonly heading: number;
-  /** Degrees above the horizon, derived from its height and its distance along the floor. */
-  readonly elevation: number;
-  /** World units from the camera. */
+  /** World units from the camera, the short way round the world. */
   readonly distance: number;
   /**
    * World units from the camera along the floor: how far out it stands, whatever its height. With
    * its heading and its height it says where the window is in the room, each set on its own.
    */
   readonly reach: number;
-  /** World units its centre stands above the camera's level (below it, negative). */
+  /**
+   * World units its centre stands above the camera's height (below it, negative), the short way
+   * round the world: within half the world's height.
+   */
   readonly above: number;
   /** Its world position. */
   readonly position: Vec3;
@@ -56,13 +57,12 @@ export function poseOf(scene: SceneState, id: Id, eye: Vec3): Pose | null {
   }
   const position: Vec3 = [world[12], world[13], world[14]];
   const place = roomPlaceOf(scene, id, eye);
+  const above = models.wrap(place.height - eye[1], scene.world.height);
   return Object.freeze({
     heading: wrapDegrees(place.heading * DEGREES),
-    // Derived from its height and its distance along the floor, as the room derives it.
-    elevation: models.elevationOf(place) * DEGREES,
-    distance: Math.hypot(place.floor, place.height),
+    distance: Math.hypot(place.floor, above),
     reach: place.floor,
-    above: place.height,
+    above,
     position,
     width: node.bounds[0],
     height: node.bounds[1],
@@ -78,7 +78,7 @@ export interface PoseTarget {
   readonly heading?: number | undefined;
   /** World units from the camera across the ground. */
   readonly reach?: number | undefined;
-  /** The world height of its centre. */
+  /** The world height of its centre: any, wrapped by the world's height. */
   readonly y?: number | undefined;
   /** Its frame's width, in world units. */
   readonly width?: number | undefined;
@@ -89,7 +89,7 @@ export interface PoseTarget {
 /**
  * The one change that poses a window as `target` says, seen from `eye`: a `node.patch` of its
  * transform, its bounds, or both. Moved round the camera, out along the floor or up, it stays
- * inside the room (`Swf.Room`); resized, it keeps its centre. Null when its group's placement
+ * inside the room (`Swf.Room`), its heading and height wrapping; resized, it keeps its centre. Null when its group's placement
  * cannot be inverted. Throws an Error when there is no such window; the values are the caller's
  * to check.
  */
@@ -109,10 +109,10 @@ export function posedPatch(
   let transform = null;
   if (placed) {
     const now = roomPlaceOf(scene, id, eye);
-    const place = models.keepInRoom(ROOM_LIMITS, {
+    const place = models.keepInRoom(roomLimitsOf(scene), {
       heading: target.heading === undefined ? now.heading : target.heading / DEGREES,
       floor: target.reach ?? now.floor,
-      height: target.y === undefined ? now.height : target.y - eye[1],
+      height: target.y ?? now.height,
     });
     transform = standingInRoom(scene, id, eye, place);
     if (transform === null) {

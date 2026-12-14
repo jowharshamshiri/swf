@@ -9,7 +9,7 @@ import { VERSIONED_ID } from './validate.js';
  * the scene kernel.
  */
 export interface ProjectionKind {
-  /** A versioned ID, `<name>/<version>`, such as `equirectangular/1`. */
+  /** A versioned ID, `<name>/<version>`, such as `torus/1`. */
   readonly id: string;
   /**
    * Why `config` is invalid for this projection, or null when it is valid. It must be

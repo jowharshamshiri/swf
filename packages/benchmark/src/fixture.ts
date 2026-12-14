@@ -53,6 +53,12 @@ export const DRAWN_ADAPTER = 'swf.bench.drawn/1';
  */
 const ROWS = Object.freeze([-2.8, -1.4, 0, 1.4, 2.8]);
 
+/**
+ * The world's height, in world units: a viewport 64° across shows 64/360 of it down, 4.3 units,
+ * which holds the middle three rows and leaves the outer two out.
+ */
+export const FIXTURE_WORLD_HEIGHT = 24;
+
 /** How far each nested group is turned within its parent, about the vertical, in degrees. */
 const GROUP_TURN = 3;
 
@@ -74,10 +80,11 @@ export interface FixtureViewport {
   readonly height: number;
   /** Degrees to the right of straight ahead (-Z) its camera starts turned. */
   readonly heading: number;
-  /** The equirectangular angle it shows across, in degrees: the same degrees per pixel each way. */
+  /**
+   * The angle the torus panorama shows across, in degrees; it shows the same share of the world's
+   * height down ({@link FIXTURE_WORLD_HEIGHT}).
+   */
   readonly horizontal: number;
-  /** The equirectangular angle it shows down, in degrees. */
-  readonly vertical: number;
 }
 
 /** A surface of a planned window. Frozen. */
@@ -136,7 +143,7 @@ export interface Fixture {
 
 /**
  * The fixture's two viewports, side by side on the 1920×1080 page: one looking ahead, the other
- * behind, each 64° across and 72° down (1/15° per pixel), which shows the middle three rows.
+ * behind, each 64° across and 64/360 of the world's height down, which shows the middle three rows.
  */
 const VIEWPORTS: readonly FixtureViewport[] = Object.freeze([
   Object.freeze({
@@ -148,7 +155,6 @@ const VIEWPORTS: readonly FixtureViewport[] = Object.freeze([
     height: 1080,
     heading: 0,
     horizontal: 64,
-    vertical: 72,
   }),
   Object.freeze({
     id: 'behind',
@@ -159,7 +165,6 @@ const VIEWPORTS: readonly FixtureViewport[] = Object.freeze([
     height: 1080,
     heading: 180,
     horizontal: 64,
-    vertical: 72,
   }),
 ]);
 
@@ -312,17 +317,14 @@ function fixtureCommands(
   const cameras = VIEWPORTS.flatMap((v): SceneCommand[] => [
     {
       type: 'camera.create',
-      camera: { id: v.cameraId, rotation: cameraRotation(v.heading * RADIANS, 0) },
+      camera: { id: v.cameraId, rotation: cameraRotation(v.heading * RADIANS) },
     },
     {
       type: 'viewport.create',
       viewport: {
         id: v.id,
         cameraId: v.cameraId,
-        projection: {
-          id: 'equirectangular/1',
-          config: { horizontal: v.horizontal, vertical: v.vertical },
-        },
+        projection: { id: 'torus/1', config: { horizontal: v.horizontal } },
         size: { width: v.width, height: v.height, devicePixelRatio: 1 },
       },
     },
@@ -366,5 +368,5 @@ function fixtureCommands(
       })),
     ];
   });
-  return [...groups, ...placed, ...cameras];
+  return [{ type: 'world.set', height: FIXTURE_WORLD_HEIGHT }, ...groups, ...placed, ...cameras];
 }

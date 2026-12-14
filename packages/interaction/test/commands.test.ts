@@ -1,6 +1,7 @@
 import type { JsonValue, Workspace } from '@swf/core';
 import { SwfFailure } from '@swf/core';
-import { cameraRotation, headingPitchOf } from '@swf/projections';
+import { models } from '@swf/models';
+import { cameraRotation, headingOf } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import type { InputAdapter, InteractionCommand, InteractionPolicy } from '../src/index.js';
 import {
@@ -11,10 +12,10 @@ import {
   DEFAULT_SETTINGS,
   defaultKeymap,
   INTERACTION_API_VERSION,
-  ROOM_LIMITS,
+  ROOM_FLOOR,
   roomPlaceOf,
 } from '../src/index.js';
-import { titleBar, world } from './fixtures.js';
+import { titleBar, world, WORLD } from './fixtures.js';
 
 /** Where a window stands in the room, seen from the camera at the centre. */
 const placeOf = (ws: Workspace, id: string) => roomPlaceOf(ws.getState(), id, [0, 0, 0]);
@@ -74,7 +75,9 @@ describe('command equivalents (FR-109)', () => {
   it('move a window round the room: in heading, height and along the floor, kept inside it', () => {
     const { ws, input } = world(two, {
       // Where the camera looks does not change where the room's places are.
-      extra: [{ type: 'camera.patch', id: 'cam', rotation: cameraRotation(0.7, 0) }],
+      extra: [
+        { type: 'camera.patch', id: 'cam', rotation: cameraRotation(0.7), position: [0, 3, 0] },
+      ],
     });
     const rotation = ws.getState().nodes.get('a')?.transform.rotation;
     input.command('node.move', { nodeId: 'a', viewportId: 'v', heading: 0.3, height: -0.2 });
@@ -86,12 +89,10 @@ describe('command equivalents (FR-109)', () => {
     expect(placeOf(ws, 'a').heading).toBeCloseTo(0.3, 12);
     // Upright as it stood: a move changes only where it stands.
     expect(ws.getState().nodes.get('a')?.transform.rotation).toEqual(rotation);
-    // Never nearer than the room's nearest, nor higher than its highest.
-    input.command('node.move', { nodeId: 'a', viewportId: 'v', floor: -100, height: 100 });
-    expect(placeOf(ws, 'a')).toMatchObject({
-      floor: ROOM_LIMITS.nearest,
-      height: ROOM_LIMITS.highest,
-    });
+    // Never nearer than the room's nearest; raised past the world's top, in from its bottom.
+    input.command('node.move', { nodeId: 'a', viewportId: 'v', floor: -100, height: 100.5 });
+    expect(placeOf(ws, 'a').floor).toBe(ROOM_FLOOR.nearest);
+    expect(placeOf(ws, 'a').height).toBeCloseTo(models.wrap(-0.2 + 100.5, WORLD), 9);
   });
 
   it('resize, select, focus, undo and redo without a pointer', () => {
@@ -125,10 +126,12 @@ describe('command equivalents (FR-109)', () => {
     });
     const history = ws.history().length;
     input.command('camera.turn', { viewportId: 'v', heading: 0.4 });
-    const turned = headingPitchOf(ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
-    expect(turned.heading).toBeCloseTo(0.4, 9);
-    // The camera stays level.
-    expect(turned.pitch).toBe(0);
+    const camera = () => ws.getState().cameras.get('cam');
+    expect(headingOf(camera()?.rotation ?? [0, 0, 0, 1])).toBeCloseTo(0.4, 9);
+    // The camera stays level, and where it was.
+    expect(camera()?.rotation[0]).toBeCloseTo(0, 12);
+    expect(camera()?.rotation[2]).toBeCloseTo(0, 12);
+    expect(camera()?.position).toEqual([0, 0, 0]);
     expect(ws.history()).toHaveLength(history);
     expect(input.command('orbit.turn', { viewportId: 'v', angle: 0.3 }).operation?.outcome).toEqual(
       {
@@ -139,70 +142,60 @@ describe('command equivalents (FR-109)', () => {
     expect(ws.dispatch({ type: 'orbitRoot.set', nodeId: 'root' }).status).toBe('committed');
     input.command('orbit.turn', { viewportId: 'v', angle: 0.3 });
     expect(
-      headingPitchOf(ws.getState().nodes.get('root')?.transform.rotation ?? [0, 0, 0, 1]).heading,
+      headingOf(ws.getState().nodes.get('root')?.transform.rotation ?? [0, 0, 0, 1]),
     ).toBeCloseTo(0.3, 12);
     expect(ws.history()).toHaveLength(history + 1);
   });
 
-  it('look the camera up and down as view state, keeping its heading, never past straight up or down', () => {
+  it('move the camera up and down the world as view state, keeping its heading, round and round', () => {
     const { ws, input } = world([]);
     const history = ws.history().length;
-    const look = () => headingPitchOf(ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]);
+    const camera = () => ws.getState().cameras.get('cam');
+    const height = () => camera()?.position[1] ?? Number.NaN;
     input.command('camera.turn', { viewportId: 'v', heading: 0.4 });
     expect(
-      input.command('camera.pitch', { viewportId: 'v', pitch: 0.5 }).operation?.outcome,
+      input.command('camera.raise', { viewportId: 'v', height: 3 }).operation?.outcome,
     ).toMatchObject({ status: 'committed' });
-    expect(look().heading).toBeCloseTo(0.4, 9);
-    expect(look().pitch).toBeCloseTo(0.5, 9);
-    // Turning keeps the pitch.
+    expect(height()).toBeCloseTo(3, 12);
+    expect(headingOf(camera()?.rotation ?? [0, 0, 0, 1])).toBeCloseTo(0.4, 9);
+    // Turning keeps the height.
     input.command('camera.turn', { viewportId: 'v', heading: -0.1 });
-    expect(look().heading).toBeCloseTo(0.3, 9);
-    expect(look().pitch).toBeCloseTo(0.5, 9);
-    // Past straight up it stops there, and asked further says so.
-    input.command('camera.pitch', { viewportId: 'v', pitch: 3 });
-    expect(look().pitch).toBeCloseTo(Math.PI / 2, 9);
-    expect(look().heading).toBeCloseTo(0.3, 9);
+    expect(height()).toBeCloseTo(3, 12);
+    // Past the world's top it comes in at its bottom, and never stops.
+    input.command('camera.raise', { viewportId: 'v', height: WORLD / 2 });
+    expect(height()).toBeCloseTo(3 - WORLD / 2, 12);
+    for (let i = 0; i < 7; i += 1) {
+      input.command('camera.raise', { viewportId: 'v', height: -WORLD / 4 });
+    }
+    expect(height()).toBeCloseTo(models.wrap(3 - WORLD / 2 - (7 * WORLD) / 4, WORLD), 9);
+    expect(height()).toBeGreaterThanOrEqual(-WORLD / 2);
+    expect(height()).toBeLessThan(WORLD / 2);
     expect(
-      input.command('camera.pitch', { viewportId: 'v', pitch: 0.1 }).operation?.outcome,
+      input.command('camera.raise', { viewportId: 'v', height: 0 }).operation?.outcome,
     ).toEqual({
       status: 'unchanged',
-      reason: 'the camera looks straight up already',
+      reason: 'a height of 0 moves the camera nowhere',
     });
-    input.command('camera.pitch', { viewportId: 'v', pitch: -10 });
-    expect(look().pitch).toBeCloseTo(-Math.PI / 2, 9);
-    expect(
-      input.command('camera.pitch', { viewportId: 'v', pitch: -1 }).operation?.outcome,
-    ).toEqual({
-      status: 'unchanged',
-      reason: 'the camera looks straight down already',
-    });
-    expect(input.command('camera.pitch', { viewportId: 'v', pitch: 0 }).operation?.outcome).toEqual(
-      {
-        status: 'unchanged',
-        reason: 'a pitch of 0 looks no further up or down',
-      },
-    );
     // View state: nothing to undo.
     expect(ws.history()).toHaveLength(history);
-    const bad = (args: JsonValue) => codeOf(() => input.command('camera.pitch', args));
-    expect(bad({ viewportId: 'v', pitch: 'up' })).toMatch(/pitch must be a finite number/);
-    expect(bad({ viewportId: 'v', heading: 1 })).toMatch(/heading is not an argument/);
-    expect(bad({ viewportId: 'nowhere', pitch: 1 })).toMatch(
+    const bad = (args: JsonValue) => codeOf(() => input.command('camera.raise', args));
+    expect(bad({ viewportId: 'v', height: 'up' })).toMatch(/height must be a finite number/);
+    expect(bad({ viewportId: 'v', pitch: 1 })).toMatch(/pitch is not an argument/);
+    expect(bad({ viewportId: 'nowhere', height: 1 })).toMatch(
       /^UNKNOWN_ENTITY: no viewport "nowhere"/,
     );
   });
 
-  it('look up and down with Alt and the up and down arrows, by the turning step', () => {
+  it('move the camera up and down with Alt and the up and down arrows, by the raising step', () => {
     const { ws, input } = world([]);
-    const pitch = () =>
-      headingPitchOf(ws.getState().cameras.get('cam')?.rotation ?? [0, 0, 0, 1]).pitch;
+    const height = () => ws.getState().cameras.get('cam')?.position[1] ?? Number.NaN;
     expect(
       input.key('ArrowUp', { viewportId: 'v', modifiers: { alt: true } }).operation?.name,
-    ).toBe('camera.pitch');
-    expect(pitch()).toBeCloseTo(DEFAULT_KEYBOARD_STEPS.turn, 9);
+    ).toBe('camera.raise');
+    expect(height()).toBeCloseTo(DEFAULT_KEYBOARD_STEPS.raise, 9);
     input.key('ArrowDown', { viewportId: 'v', modifiers: { alt: true } });
     input.key('ArrowDown', { viewportId: 'v', modifiers: { alt: true } });
-    expect(pitch()).toBeCloseTo(-DEFAULT_KEYBOARD_STEPS.turn, 9);
+    expect(height()).toBeCloseTo(-DEFAULT_KEYBOARD_STEPS.raise, 9);
   });
 
   it('cancel a running gesture by command', () => {
@@ -228,7 +221,7 @@ describe('command equivalents (FR-109)', () => {
       /^INVALID_INPUT: .*heading must be a finite number/,
     );
     expect(bad('node.move', { heading: 1, nodeId: 'a' })).toMatch(/viewportId is required/);
-    // A window no longer turns on its own; the camera looks up and down by camera.pitch alone.
+    // A window no longer turns on its own, and the camera looks level, moving up and down instead.
     expect(bad('node.move', { nodeId: 'a', viewportId: 'v', right: 1 })).toMatch(
       /right is not an argument/,
     );

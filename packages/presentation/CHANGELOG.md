@@ -88,3 +88,6 @@ A title bar's buttons: `TitleBarButton` (an ID, a label and an `IconDrawing`, SV
 `TITLE_BUTTON_ICON`, `TITLE_BUTTON_RADIUS`, `TITLE_BUTTON_HOVER` and `ICON_STROKE` for how they
 are drawn. `WindowHover`
 gains `button`, the button hovered.
+
+A view knows the world's height (`ViewGeometry.worldHeight`, from the scene's world), which a
+projection wraps heights by; a view without a positive, finite one is refused, naming it.

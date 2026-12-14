@@ -104,3 +104,16 @@ A press on a button of a window's title bar is the region `title-button`, with t
 (`PickCandidate.button`), picked ahead of the resize band's corner it lies in; the router learns
 each window's buttons from `InteractionRouterOptions.titleButtons`. Hovering one says `press` and
 the button (`pointer.hovered`'s `button`), and a tap on one never pairs into a double press.
+
+The world wraps up and down
+([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). `ROOM_LIMITS` is
+gone: the floor's nearest and farthest are `ROOM_FLOOR`, and a scene's limits, with the world's
+height, are `roomLimitsOf`. A window's height wraps by the world's height wherever it is moved (a
+drag, the wheel, a drop, a command): `node.move` past the world's top comes in at its bottom, and a
+drag raises or lowers a window by the pointer's motion at the view's `heightScale`, the grabbed
+point under the pointer (`RoomMotion.moved` takes the pixels a unit of height spans). The camera
+moves up and down the world in place of looking up and down: `camera.raise` `{ viewportId, height? }`
+moves it up the world by world units, `camera.pitch` is gone, Alt with Up and Down bind
+`camera.raise` by the new `raise` step (`KeyboardSteps.raise`, a world unit), and a background drag
+up or down moves the camera, a drag down moving it up; `cameraHeightOf` reads its height, wrapped.
+`swf.background-navigation/1`'s operations include `camera.raise`.

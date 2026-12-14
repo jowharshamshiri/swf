@@ -13,6 +13,7 @@ export type {
 } from './fixture.js';
 export {
   DRAWN_ADAPTER,
+  FIXTURE_WORLD_HEIGHT,
   LIVE_ADAPTER,
   PAGE,
   planFixture,

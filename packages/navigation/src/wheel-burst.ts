@@ -11,8 +11,8 @@ import {
   eyeOf,
   INTERACTION_API_VERSION,
   placementOf,
-  ROOM_LIMITS,
   ROOM_PACE,
+  roomLimitsOf,
   roomPlaceOf,
   standingInRoom,
   turnedAbout,
@@ -141,7 +141,7 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
       throw new Error(`viewport "${viewportId}" has no camera`);
     }
     const place = models.wheelOnFloor(
-      ROOM_LIMITS,
+      roomLimitsOf(state),
       ROOM_PACE,
       roomPlaceOf(state, nodeId, eye),
       turned,

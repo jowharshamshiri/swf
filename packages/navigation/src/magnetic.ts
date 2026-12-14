@@ -1,7 +1,7 @@
 import type { Id, SceneState } from '@swf/core';
 import { effectiveState, worldMatrix } from '@swf/core';
-import type { RoomPlace } from '@swf/interaction';
-import { ROOM_LIMITS, roomPlaceOf } from '@swf/interaction';
+import type { RoomLimits, RoomPlace } from '@swf/interaction';
+import { roomPlaceOf } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
@@ -13,17 +13,18 @@ import { representationAt } from './semantic-depth.js';
 
 /**
  * Magnetic positioning, worked out around the camera. Windows in a panorama stand around the
- * viewer, so where a window is means its heading and elevation seen from the camera, and how far
- * away it is. A window being moved snaps, within the thresholds, to the windows beside it:
+ * viewer, so where a window is means its heading seen from the camera, its height in the world and
+ * how far away it is; headings wrap by a turn and heights by the world's height. A window being moved snaps, within the thresholds, to the windows beside it:
  * - an edge within the snap distance of a neighbour's facing edge (short of it or over it) goes
  *   to that edge, leaving the padding between them, so windows that nearly touch or slightly
  *   overlap end side by side with the gap: the linear threshold, in world units at the moving
  *   window's distance;
- * - its centre's heading or elevation to a neighbour's, its elevation to the horizon, or its
- *   heading to a spoke round the camera (every so many degrees): the angular threshold, in degrees;
+ * - its centre's heading or height to a neighbour's, or its heading to a spoke round the camera
+ *   (every so many degrees): the angular threshold, in degrees (for heights, the angle at the
+ *   window's distance);
  * - its distance from the camera along the floor to a ring ({@link SNAP_RINGS}): the ring threshold, in world units.
  * Each axis (across, down, out) takes the nearest snap on it; at the same distance edges win over
- * line-ups, line-ups over the horizon, the spokes and the rings, and then the first neighbour. Only neighbours side by side with the window
+ * line-ups, line-ups over the spokes and the rings, and then the first neighbour. Only neighbours side by side with the window
  * snap: those whose distance from the camera is within a quarter of its own; farther ones lie
  * behind it. The snap is decided by the Lean model `Swf.AppSnap` (models/Swf/AppSnap.lean),
  * where it is proved to be the nearest within reach; this module measures where the windows stand
@@ -44,14 +45,14 @@ export interface SnapBox {
   readonly place: RoomPlace;
   /** Half the angle its card spans across, in radians, as the view draws it. */
   readonly halfWidth: number;
-  /** Half the angle its card spans up and down, in radians, as the view draws it. */
+  /** Half the height its card spans up and down, in world units of height, as the view draws it. */
   readonly halfHeight: number;
 }
 
 /**
- * How the view a window is snapped in draws its cards: its size in CSS pixels, the angles it spans
- * across and down in degrees, and semantic depth's bands when the view represents windows by
- * distance (null when it shows every window in full).
+ * How the view a window is snapped in draws its cards: its size in CSS pixels, the angle it spans
+ * across in degrees and the pixels it draws down a world unit of height, and semantic depth's
+ * bands when the view represents windows by distance (null when it shows every window in full).
  */
 export interface CardMeasure {
   /** The view's width, in CSS pixels. */
@@ -60,8 +61,8 @@ export interface CardMeasure {
   readonly height: number;
   /** The angle the view spans across, in degrees. */
   readonly horizontal: number;
-  /** The angle the view spans down, in degrees. */
-  readonly vertical: number;
+  /** The CSS pixels the view draws down a world unit of height. */
+  readonly heightScale: number;
   /** Semantic depth's bands, or null when every window is shown in full. */
   readonly depth: DepthBands | null;
   /** The host's reading (as `cardScale` takes it). */
@@ -83,16 +84,12 @@ export type SnapConstraint =
   | {
       /** Its centre lined up with a neighbour's. */
       readonly kind: 'align';
-      /** Which way: in heading or in elevation. */
-      readonly axis: 'heading' | 'elevation';
+      /** Which way: in heading or in height. */
+      readonly axis: 'heading' | 'height';
       /** The neighbour's ID. */
       readonly neighbourId: Id;
       /** The neighbour's name. */
       readonly neighbourLabel: string;
-    }
-  | {
-      /** Its centre on the horizon. */
-      readonly kind: 'horizon';
     }
   | {
       /** Its heading on a spoke round the camera. */
@@ -111,8 +108,8 @@ export type SnapConstraint =
 export interface Snap {
   /** To the right about the camera's vertical. */
   readonly heading: number;
-  /** Up about the camera. */
-  readonly elevation: number;
+  /** Up the world, in world units. */
+  readonly height: number;
   /** Away from the camera, in world units. */
   readonly distance: number;
   /** What it lines up with. */
@@ -122,16 +119,16 @@ export interface Snap {
 /** No snap: nothing moves, nothing lines up. */
 export const NO_SNAP: Snap = Object.freeze({
   heading: 0,
-  elevation: 0,
+  height: 0,
   distance: 0,
   constraints: Object.freeze([]),
 });
 
-/** A box as the snap model sees it: its heading, elevation and floor distance, and its card's angles. */
+/** A box as the snap model sees it: its heading, height and floor distance, and its card's extent. */
 function seen(box: SnapBox): Lean.SnapSeen {
   return {
     heading: box.place.heading,
-    elevation: models.elevationOf(box.place),
+    height: box.place.height,
     distance: box.place.floor,
     halfWidth: box.halfWidth,
     halfHeight: box.halfHeight,
@@ -140,14 +137,15 @@ function seen(box: SnapBox): Lean.SnapSeen {
 
 /**
  * The snap for a window proposed at `moving`, among `neighbours` (in a stable order: ties go to
- * the first) and the `rings` (distances along the floor, in world units). Throws a RangeError when
- * a number it weighs is not finite.
+ * the first) and the `rings` (distances along the floor, in world units), in a world `world` units
+ * high. Throws a RangeError when a number it weighs is not finite.
  */
 export function resolveSnap(
   moving: SnapBox,
   neighbours: readonly SnapBox[],
   settings: SnapSettings,
   rings: readonly number[],
+  world: number,
 ): Snap {
   const m = seen(moving);
   const outcome = models.snapResolve(
@@ -162,6 +160,7 @@ export function resolveSnap(
       ring: settings.ring,
     },
     [...rings],
+    world,
   );
   switch (outcome.kind) {
     case 'invalid':
@@ -171,9 +170,6 @@ export function resolveSnap(
     case 'snapped': {
       const constraintOf = (candidate: Lean.SnapCandidate): SnapConstraint => {
         const c = candidate.constraint;
-        if (c.kind === 'horizon') {
-          return Object.freeze({ kind: 'horizon' });
-        }
         if (c.kind === 'spoke') {
           return Object.freeze({
             kind: 'spoke',
@@ -203,7 +199,7 @@ export function resolveSnap(
       );
       return Object.freeze({
         heading: outcome.across?.delta ?? 0,
-        elevation: outcome.down?.delta ?? 0,
+        height: outcome.down?.delta ?? 0,
         distance: outcome.out?.delta ?? 0,
         constraints: Object.freeze(chosen.map(constraintOf)),
       });
@@ -213,16 +209,14 @@ export function resolveSnap(
 
 /**
  * Where a window proposed at `place` stands once a snap has turned it round the camera, raised or
- * lowered it to the elevation the snap gives (at its floor distance), and moved it along the floor
- * by the snap's distance; inside the room.
+ * lowered it by the snap's height, and moved it along the floor by the snap's distance; inside the
+ * room `limits`.
  */
-export function snappedPlace(place: RoomPlace, snap: Snap): RoomPlace {
-  const floor = place.floor + snap.distance;
-  const elevation = models.elevationOf(place) + snap.elevation;
-  return models.keepInRoom(ROOM_LIMITS, {
+export function snappedPlace(place: RoomPlace, snap: Snap, limits: RoomLimits): RoomPlace {
+  return models.keepInRoom(limits, {
     heading: place.heading + snap.heading,
-    floor,
-    height: floor * Math.tan(elevation),
+    floor: place.floor + snap.distance,
+    height: place.height + snap.height,
   });
 }
 
@@ -247,6 +241,7 @@ export function spacedPlace(
   snap: Snap,
   others: readonly SnapBox[],
   settings: SnapSettings,
+  limits: RoomLimits,
 ): SnappedPlace {
   if (!(settings.spoke > 0) || !snap.constraints.some((c) => c.kind === 'spoke')) {
     return { place: snapped, snap };
@@ -266,7 +261,7 @@ export function spacedPlace(
   }
   const turned = heading - snapped.heading;
   return {
-    place: models.keepInRoom(ROOM_LIMITS, { ...snapped, heading }),
+    place: models.keepInRoom(limits, { ...snapped, heading }),
     snap: Object.freeze({
       ...snap,
       heading: snap.heading + turned,
@@ -282,10 +277,10 @@ export function spacedPlace(
 }
 
 /**
- * How a viewport draws its cards: its size and the angles its equirectangular projection spans,
- * with semantic depth's `depth` bands when it represents windows by distance, and the host's
- * `reading`. Throws an Error for a viewport that is not there or not shown
- * equirectangularly.
+ * How a viewport draws its cards: its size, the angle its torus panorama spans across and the
+ * pixels it draws a unit of height (the same share of the world's height as of the turn), with semantic depth's `depth` bands when it represents windows
+ * by distance, and the host's `reading`. Throws an Error for a viewport that is not there or not
+ * shown by the torus panorama.
  */
 export function cardMeasureOf(
   scene: SceneState,
@@ -296,15 +291,15 @@ export function cardMeasureOf(
   const viewport = scene.viewports.get(viewportId);
   const config = viewport?.projection.config as Readonly<Record<string, unknown>> | undefined;
   const horizontal = config?.['horizontal'];
-  const vertical = config?.['vertical'];
-  if (viewport === undefined || typeof horizontal !== 'number' || typeof vertical !== 'number') {
-    throw new Error(`viewport "${viewportId}" is not shown by an equirectangular projection`);
+  if (viewport?.projection.id !== 'torus/1' || typeof horizontal !== 'number') {
+    throw new Error(`viewport "${viewportId}" is not shown by the torus panorama`);
   }
   return Object.freeze({
     width: viewport.size.width,
     height: viewport.size.height,
     horizontal,
-    vertical,
+    // The same share of the world's height down as of the turn across.
+    heightScale: (viewport.size.height * 360) / (horizontal * scene.world.height),
     depth,
     reading,
   });
@@ -384,7 +379,7 @@ export function boxOf(
     label: node.label ?? id,
     place: at,
     halfWidth: ((card.width / 2) * measure.horizontal * radians) / measure.width,
-    halfHeight: ((card.height / 2) * measure.vertical * radians) / measure.height,
+    halfHeight: card.height / 2 / measure.heightScale,
   });
 }
 

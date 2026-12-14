@@ -1,25 +1,19 @@
 import type { Id, SceneCommand, SceneState } from '@swf/core';
 import { effectiveState, worldTransform } from '@swf/core';
 import type { Vec3 } from '@swf/math';
+import { models } from '@swf/models';
 import { cameraRotation } from '@swf/projections';
 import { CARD_PIXELS_PER_UNIT, TITLE_BAR_HEIGHT } from '@swf/presentation';
 import type { ViewMode } from './modes.js';
-import {
-  fieldOfViewOf,
-  ModeRefusal,
-  PANORAMA,
-  PANORAMA_VERTICAL,
-  panoramaProjection,
-} from './modes.js';
+import { fieldOfViewOf, ModeRefusal, PANORAMA } from './modes.js';
 
 /**
  * Focus and context: one window shown large enough to read, centred, its title bar in view, with
  * the windows around it still in view and reachable. It is a view of the panorama, not a placement:
- * entering it turns the viewport's camera to face the window, sets the panorama's horizon so the
- * window stands in the middle of the view, narrowing its span down only as far as a window standing
- * high or low needs (its image never reaching past a pole), and draws its card large (the
- * viewport's representation policy scales it, `focusScale`); no window moves. Leaving it puts the
- * camera and the panorama back.
+ * entering it turns the viewport's camera to face the window and moves it up or down the world to
+ * the window's height, so the window stands in the middle of the view, and draws its card large
+ * (the viewport's representation policy scales it, `focusScale`); no window moves. Leaving it puts
+ * the camera and the panorama back.
  */
 
 /** The focus mode's ID. */
@@ -41,25 +35,15 @@ export interface FocusFrame {
   /** The camera's heading to face the window, in radians; the camera looks level. */
   readonly heading: number;
   /**
-   * The panorama's span down and where its horizon lies (a share of the view's height from its
-   * top), standing the window's card, with its title bar, in the middle of the view: the panorama's
-   * own span, narrowed as far as a window standing high or low needs for its image to reach no
-   * further than a pole.
+   * The camera's height in the world, wrapped by the world's height, standing the window's card,
+   * with its title bar, in the middle of the view as focus draws it (`PANORAMA`'s projection).
    */
-  readonly vertical: {
-    /** The panorama's span down, in degrees. */
-    readonly span: number;
-    /** Where its horizon lies, as a share of the view's height from its top. */
-    readonly horizon: number;
-  };
+  readonly height: number;
   /** The scale of the window's card. */
   readonly scale: number;
 }
 
 const DEGREES = 180 / Math.PI;
-
-/** How far short of a pole, in degrees, focus keeps the panorama's image when it narrows it. */
-const POLE_MARGIN = 1e-6;
 
 /** The window's world centre, size and distance from an eye; throws for anything else. */
 function placed(state: SceneState, windowId: Id, eye: Vec3) {
@@ -79,6 +63,7 @@ function placed(state: SceneState, windowId: Id, eye: Vec3) {
   }
   return {
     offset,
+    centre: position[1],
     distance,
     width: node.bounds[0] * scale[0],
     height: node.bounds[1] * scale[1],
@@ -87,11 +72,11 @@ function placed(state: SceneState, windowId: Id, eye: Vec3) {
 
 /**
  * The frame that shows a window readably in a viewport of a size, seen from an eye: the camera
- * facing it; the panorama's span down and horizon standing the window's outline (its card with its
- * title bar above it) in the middle of the view (`FocusFrame.vertical`); and its card scaled to fill
- * `fill` of the viewport's width, and its outline (its title bar drawn at the card's scale, as the
- * rest of it) as much of its height, no more than `maxMagnification`. Throws a
- * {@link ModeRefusal} for a view with no height to show it in.
+ * facing it, at the height that stands the window's outline (its card with its title bar above it)
+ * in the middle of the view (`FocusFrame.height`); and its card scaled to fill `fill` of the
+ * viewport's width, and its outline (its title bar drawn at the card's scale, as the rest of it) as
+ * much of its height, no more than `maxMagnification`. Throws a {@link ModeRefusal} for a view with
+ * no height to show it in.
  */
 export function focusFrame(
   state: SceneState,
@@ -100,7 +85,7 @@ export function focusFrame(
   size: { readonly width: number; readonly height: number },
   options: FocusOptions,
 ): FocusFrame {
-  const { offset, width, height } = placed(state, windowId, eye);
+  const { offset, centre, width, height } = placed(state, windowId, eye);
   const unit = CARD_PIXELS_PER_UNIT;
   const room = options.fill * size.height;
   if (!(room > 0)) {
@@ -111,20 +96,15 @@ export function focusFrame(
     room / (height * unit + TITLE_BAR_HEIGHT),
     options.maxMagnification,
   );
-  // How high the window stands, in degrees, and how far above the view's middle its card's middle
-  // stands for the outline (half a bar higher) to be in the middle, as a share of the height.
-  const elevation = Math.atan2(offset[1], Math.hypot(offset[0], offset[2])) * DEGREES;
-  const lift = (TITLE_BAR_HEIGHT * scale) / 2 / size.height;
-  // The panorama's span, narrowed so the horizon that centres the window keeps the image within a
-  // pole either way: `max(horizon, 1 - horizon) × span ≤ 90`, with a millionth of a degree in hand
-  // so rounding never carries it past the pole the projection checks.
-  const span = Math.min(
-    PANORAMA_VERTICAL.span,
-    (90 - Math.abs(elevation)) / (0.5 + lift) - POLE_MARGIN,
-  );
+  // How far below the view's middle its card's middle stands for the outline (the card with its
+  // title bar above it) to be in the middle: half a bar, in world units of height as focus draws
+  // them, the camera standing that much above the window's centre. The panorama shows the share of
+  // the world's height down that it shows of the turn across.
+  const share = fieldOfViewOf(PANORAMA.projection) / 360;
+  const lift = (TITLE_BAR_HEIGHT * scale) / 2 / (size.height / (share * state.world.height));
   return {
     heading: Math.atan2(offset[0], -offset[2]),
-    vertical: { span, horizon: 0.5 + lift + elevation / span },
+    height: models.wrap(centre + lift, state.world.height),
     scale,
   };
 }
@@ -200,27 +180,27 @@ function eyeOf(state: SceneState, viewportId: Id): { cameraId: Id; eye: Vec3 } {
   return { cameraId: camera.id, eye: camera.position };
 }
 
-/** The view commands that frame a window in a viewport as focus shows it. */
-export function focusCommands(
+/**
+ * The view command that frames a window in a viewport as focus shows it: the camera moved to its
+ * height and, when `turn`, turned to face it.
+ */
+function focusCommand(
   state: SceneState,
   viewportId: Id,
   windowId: Id,
   options: FocusOptions,
-): SceneCommand[] {
+  turn: boolean,
+): SceneCommand {
   const { cameraId, eye } = eyeOf(state, viewportId);
   const viewport = state.viewports.get(viewportId);
   if (viewport === undefined) {
     throw new Error(`viewport "${viewportId}" does not exist`);
   }
   const frame = focusFrame(state, windowId, eye, viewport.size, options);
-  return [
-    { type: 'camera.patch', id: cameraId, rotation: cameraRotation(frame.heading, 0) },
-    {
-      type: 'viewport.patch',
-      id: viewportId,
-      projection: panoramaProjection(fieldOfViewOf(PANORAMA.projection), frame.vertical),
-    },
-  ];
+  const position: Vec3 = [eye[0], frame.height, eye[2]];
+  return turn
+    ? { type: 'camera.patch', id: cameraId, rotation: cameraRotation(frame.heading), position }
+    : { type: 'camera.patch', id: cameraId, position };
 }
 
 /**
@@ -245,7 +225,7 @@ export function createFocusMode(options: FocusOptions): ViewMode {
       return [
         { type: 'selection.set', ids: [id] },
         { type: 'focus.set', id },
-        ...focusCommands(state, viewportId, id, options),
+        focusCommand(state, viewportId, id, options, true),
       ];
     },
     activate({ viewportId, workspace, back }) {
@@ -277,9 +257,10 @@ export function createFocusMode(options: FocusOptions): ViewMode {
         }
         framed = focused;
         size = viewport.size;
-        const commands = focusCommands(state, viewportId, focused, options);
         // Only resized, the camera keeps facing where the reader turned it: the frame is fitted.
-        workspace.transaction(refocused ? commands : commands.slice(1), { source: 'system' });
+        workspace.transaction([focusCommand(state, viewportId, focused, options, refocused)], {
+          source: 'system',
+        });
       });
     },
   };

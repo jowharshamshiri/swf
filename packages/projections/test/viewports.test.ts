@@ -5,7 +5,7 @@ import {
 } from '@swf/conformance';
 import type { SceneCommand, ViewportSpec, Workspace } from '@swf/core';
 import { createWorkspace, SwfFailure } from '@swf/core';
-import { quatFromAxisAngle, quatRotate, quatSameRotation } from '@swf/math';
+import { quatFromAxisAngle, quatMultiply, quatRotate, quatSameRotation } from '@swf/math';
 import type { ViewGeometry } from '@swf/presentation';
 import {
   conditionFor,
@@ -20,8 +20,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cameraRotation,
   createProjectionRegistry,
-  equirectangular,
-  headingPitchOf,
+  torus,
+  headingOf,
   projectionFor,
 } from '../src/index.js';
 import { placedCommands } from './fixtures.js';
@@ -35,18 +35,18 @@ const viewport = (
   viewport: {
     id,
     cameraId,
-    projection: { id: 'equirectangular/1', config: { horizontal: 360, vertical: 120 } },
+    projection: { id: 'torus/1', config: { horizontal: 360 } },
     size: { width: 800, height: 400, devicePixelRatio: 2 },
     ...extra,
   },
 });
 
-/** A workspace with the equirectangular projection registered, three surfaces and two viewports. */
+/** A workspace with the torus panorama registered, three surfaces and two viewports. */
 function world() {
   const ws = createWorkspace({ id: 'ws' });
   const presentation = createPresentationRegistry();
   createProjectionRegistry({ kinds: ws.mutator(), projectors: presentation.registrar() }).register(
-    equirectangular,
+    torus,
   );
   const result = ws.transaction([
     ...placedCommands([
@@ -55,17 +55,17 @@ function world() {
       { id: 'behind', heading: Math.PI - 0.05, distance: 2 },
     ]),
     { type: 'camera.create', camera: { id: 'main' } },
-    { type: 'camera.create', camera: { id: 'side', rotation: cameraRotation(Math.PI / 2, 0) } },
+    { type: 'camera.create', camera: { id: 'side', rotation: cameraRotation(Math.PI / 2) } },
     viewport('wide', 'main'),
     viewport('narrow', 'side', {
-      projection: { id: 'equirectangular/1', config: { horizontal: 90, vertical: 60 } },
+      projection: { id: 'torus/1', config: { horizontal: 90 } },
       size: { width: 300, height: 200, devicePixelRatio: 1 },
     }),
   ]);
   if (result.status !== 'committed') {
     throw new Error(JSON.stringify(result));
   }
-  const projector = presentation.projector('equirectangular/1')?.module;
+  const projector = presentation.projector('torus/1')?.module;
   if (projector === undefined) {
     throw new Error('projector not registered');
   }
@@ -125,11 +125,11 @@ describe('several viewports over one scene (FR-060, FR-069, FR-072, AC-002)', ()
     const bindings = runtime.list();
     const fragmentsBefore = project('wide').fragments;
     const changes: SceneCommand[] = [
-      { type: 'camera.patch', id: 'main', rotation: cameraRotation(1, 0.2), position: [0.5, 0, 0] },
+      { type: 'camera.patch', id: 'main', rotation: cameraRotation(1), position: [0.5, 3, 0] },
       {
         type: 'viewport.patch',
         id: 'wide',
-        projection: { id: 'equirectangular/1', config: { horizontal: 200, vertical: 180 } },
+        projection: { id: 'torus/1', config: { horizontal: 200 } },
         size: { width: 1200, height: 300, devicePixelRatio: 1 },
       },
       { type: 'viewport.patch', id: 'narrow', cameraId: 'main' },
@@ -161,7 +161,7 @@ describe('several viewports over one scene (FR-060, FR-069, FR-072, AC-002)', ()
       output,
       renderer: { id: 'r/1', capabilities: MOCK_RENDERER_CAPABILITIES },
       compositor: { id: 'c/1', capabilities: MOCK_COMPOSITOR_CAPABILITIES },
-      projection: equirectangular.profile,
+      projection: torus.profile,
       condition: () => conditionFor(null),
       viewportOwns: () => true,
       geometry: (id) => ws.surfaceGeometry(id),
@@ -178,7 +178,7 @@ describe('several viewports over one scene (FR-060, FR-069, FR-072, AC-002)', ()
     const view = viewGeometryOf(ws.getState(), 'wide');
     const fails = (v: ViewGeometry) => {
       try {
-        projectionFor(equirectangular, v);
+        projectionFor(torus, v);
       } catch (error) {
         return error instanceof SwfFailure ? error.error.message : String(error);
       }
@@ -186,9 +186,7 @@ describe('several viewports over one scene (FR-060, FR-069, FR-072, AC-002)', ()
     };
     expect(fails(view)).toBe('accepted');
     expect(fails({ ...view, projectionId: 'other/1' })).toMatch(/uses projection "other\/1"/);
-    expect(fails({ ...view, projectionConfig: { horizontal: 0, vertical: 1 } })).toMatch(
-      /horizontal must be/,
-    );
+    expect(fails({ ...view, projectionConfig: { horizontal: 0 } })).toMatch(/horizontal must be/);
     expect(fails({ ...view, width: 0 })).toMatch(/width and height/);
   });
 });
@@ -205,32 +203,36 @@ describe('viewport views', () => {
       devicePixelRatio: 1,
       near: 0.05,
       far: null,
-      projectionId: 'equirectangular/1',
-      projectionConfig: { horizontal: 90, vertical: 60 },
+      projectionId: 'torus/1',
+      projectionConfig: { horizontal: 90 },
+      worldHeight: 40,
     });
     // The side camera looks along +X.
     expect(view.camera[8]).toBeCloseTo(-1, 12);
     expect(() => viewGeometryOf(state, 'none')).toThrow(SwfFailure);
   });
 
-  it('turn heading and pitch into a camera rotation and back', () => {
+  it('turn a heading into a level camera rotation and back', () => {
     fc.assert(
-      fc.property(
-        fc.double({ min: -Math.PI + 1e-6, max: Math.PI, noNaN: true }),
-        fc.double({ min: -Math.PI / 2 + 1e-6, max: Math.PI / 2 - 1e-6, noNaN: true }),
-        (heading, pitch) => {
-          const back = headingPitchOf(cameraRotation(heading, pitch));
-          expect(back.heading).toBeCloseTo(heading, 9);
-          expect(back.pitch).toBeCloseTo(pitch, 9);
-        },
-      ),
+      fc.property(fc.double({ min: -Math.PI + 1e-6, max: Math.PI, noNaN: true }), (heading) => {
+        const rotation = cameraRotation(heading);
+        expect(headingOf(rotation)).toBeCloseTo(heading, 9);
+        // Level: its up is straight up.
+        const up = quatRotate(rotation, [0, 1, 0]);
+        expect(up[1]).toBeCloseTo(1, 12);
+      }),
     );
-    const forward = quatRotate(cameraRotation(Math.PI / 2, 0), [0, 0, -1]);
+    const forward = quatRotate(cameraRotation(Math.PI / 2), [0, 0, -1]);
     expect(forward[0]).toBeCloseTo(1, 12);
-    // Straight up, the heading is still the one turned to.
-    expect(headingPitchOf(cameraRotation(0.7, Math.PI / 2)).heading).toBeCloseTo(0.7, 9);
-    expect(headingPitchOf(cameraRotation(-2, -Math.PI / 2)).heading).toBeCloseTo(-2, 9);
-    expect(quatSameRotation(cameraRotation(0, 0), quatFromAxisAngle([0, 1, 0], 0))).toBe(true);
-    expect(() => cameraRotation(NaN, 0)).toThrow(RangeError);
+    expect(quatSameRotation(cameraRotation(0), quatFromAxisAngle([0, 1, 0], 0))).toBe(true);
+    expect(() => cameraRotation(NaN)).toThrow(RangeError);
+  });
+
+  it('read the heading of a rotation that does not look level from where it faces across', () => {
+    const tilted = quatMultiply(cameraRotation(0.7), quatFromAxisAngle([1, 0, 0], 0.4));
+    expect(headingOf(tilted)).toBeCloseTo(0.7, 9);
+    // Straight up, the heading is still the one turned to, read from its up.
+    const up = quatMultiply(cameraRotation(-2), quatFromAxisAngle([1, 0, 0], Math.PI / 2));
+    expect(headingOf(up)).toBeCloseTo(-2, 9);
   });
 });

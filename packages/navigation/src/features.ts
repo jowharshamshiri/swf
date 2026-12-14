@@ -35,7 +35,7 @@ export type FeatureId = (typeof FEATURE_IDS)[number];
 export interface SnapSettings {
   /** World units within which an edge snaps to a neighbour's (§29's snap distance). */
   readonly linear: number;
-  /** Degrees within which a window's centre lines up with a neighbour's, or the horizon. */
+  /** Degrees within which a window's centre lines up with a neighbour's. */
   readonly angular: number;
   /** World units of gap kept between snapped edges; windows closer than it are pushed apart. */
   readonly padding: number;

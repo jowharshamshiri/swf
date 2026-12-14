@@ -3,7 +3,8 @@ import { worldMatrix } from '@swf/core';
 import type { KeyBinding } from '@swf/interaction';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
-import { headingPitchOf } from '@swf/projections';
+import { cameraHeightOf } from '@swf/interaction';
+import { headingOf } from '@swf/projections';
 
 /**
  * Workspace orbit, as plain data with explicit transitions. A drag on the panorama's background
@@ -154,16 +155,16 @@ export function nodeHeading(scene: SceneState, nodeId: string): number | null {
 }
 
 /**
- * How far the camera of a viewport looks up, in radians above the horizon (negative looking down),
- * read against straight up and down (`Swf.Room.readPitch`).
+ * The height in the world the camera of a viewport stands at, in world units, wrapped by the
+ * world's height: the height its view's middle row shows.
  */
-export function cameraPitch(scene: SceneState, viewportId: Id): number {
+export function cameraHeight(scene: SceneState, viewportId: Id): number {
   const viewport = scene.viewports.get(viewportId);
   const camera = viewport === undefined ? undefined : scene.cameras.get(viewport.cameraId);
   if (camera === undefined) {
     throw new Error(`viewport "${viewportId}" has no camera`);
   }
-  return models.readPitch(headingPitchOf(camera.rotation).pitch);
+  return cameraHeightOf(scene, camera.position);
 }
 
 /** How far the camera of a viewport is turned, in radians to the right of straight ahead. */
@@ -173,7 +174,7 @@ export function cameraHeading(scene: SceneState, viewportId: Id): number {
   if (camera === undefined) {
     throw new Error(`viewport "${viewportId}" has no camera`);
   }
-  return headingPitchOf(camera.rotation).heading;
+  return headingOf(camera.rotation);
 }
 
 /** A node of the scene as designating it weighs it, by ID. */

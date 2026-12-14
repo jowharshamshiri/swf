@@ -11,3 +11,5 @@ The first release. Suites that check an adapter, a renderer or a compositor agai
 The backend suite's projection profiles no longer declare a mapping.
 
 The mock adapter's capabilities leave the takeover on (`takeover: true`).
+
+The backend suite's view carries the world's height.

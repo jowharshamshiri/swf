@@ -1,6 +1,6 @@
 import type { Id, ResolvedGeometry, SceneState } from '@swf/core';
 import { ancestorIds, effectiveState, surfaceEffectiveState, worldMatrix } from '@swf/core';
-import type { Ray, Vec3 } from '@swf/math';
+import type { Vec3 } from '@swf/math';
 import { mat4TransformPoint } from '@swf/math';
 import type { HitRegion } from '@swf/models';
 import { models } from '@swf/models';
@@ -44,7 +44,7 @@ export type InputRegion =
 export type { ResizeEdge } from '@swf/presentation';
 
 /**
- * One thing a pointer ray hits. Only entities that are visible, take pointer input (they and every
+ * One thing a pointer hits. Only entities that are visible, take pointer input (they and every
  * ancestor) and lie within the camera's depth range are candidates.
  */
 export interface PickCandidate {
@@ -65,9 +65,9 @@ export interface PickCandidate {
    * a surface, the frame's interior, or a node that is not resizable.
    */
   readonly edge: ResizeEdge | null;
-  /** Distance from the camera along the ray, in world units. */
+  /** Distance from the camera to the card, in world units, as it is drawn. */
   readonly distance: number;
-  /** Where the ray meets the entity, in world space. */
+  /** Where the pointer meets the entity, in world space. */
   readonly worldPoint: Vec3;
   /** The point in the hit entity's own frame: surface-local for a surface, node-local otherwise. */
   readonly localPoint: Vec3;
@@ -102,32 +102,30 @@ export interface PickCandidate {
 }
 
 /**
- * The world ray a viewport point picked along, as the projection's inverse gave it. Part of every
- * {@link PickResult} that has a ray.
+ * The place a viewport point shows, as the projection's inverse gave it. Part of every
+ * {@link PickResult} that has a place.
  */
-export interface RayInfo {
-  /** In world space, from the camera's position, with a unit direction. */
-  readonly ray: Ray;
+export interface PlaceInfo {
   /**
    * Angle right of the camera's heading, in radians; unwrapped across a seam when continuity was
    * given, so it may lie outside (-π, π].
    */
   readonly longitude: number;
-  /** Angle above the camera's horizon, in radians. */
-  readonly latitude: number;
+  /** World units above the camera's height, as the point's row says; never wrapped. */
+  readonly rise: number;
   /** `exact` when the projection's inverse is exact, `approximate` within `error` radians. */
   readonly confidence: 'exact' | 'approximate';
-  /** Bound on the angle between the ray and the true one, in radians; 0 when exact. */
+  /** Bound on the error of the longitude, in radians; 0 when exact. */
   readonly error: number;
 }
 
 /**
- * What lies under a viewport point: a hit, the background, or no ray at all (`outside` the view,
+ * What lies under a viewport point: a hit, the background, or no place at all (`outside` the view,
  * or `unpickable` where the projection has no inverse), never a guess.
  */
 export type PickResult =
-  | (RayInfo & {
-      /** The ray hit something. */
+  | (PlaceInfo & {
+      /** The point is on something. */
       readonly kind: 'hit';
       /** The best candidate: the first of `candidates`. */
       readonly target: PickCandidate;
@@ -143,8 +141,8 @@ export type PickResult =
       /** What the operator can do instead of direct input, for a proxy target. */
       readonly actions: readonly ('focus' | 'activate')[];
     })
-  | (RayInfo & {
-      /** The ray hit nothing that takes pointer input. */
+  | (PlaceInfo & {
+      /** The point is on nothing that takes pointer input. */
       readonly kind: 'background';
       /** `modal-overlay` while a modal is active, which the background is outside of. */
       readonly region: 'background' | 'modal-overlay';
@@ -212,7 +210,7 @@ export interface PickContext {
   readonly scene: SceneState;
   /** The viewport's view of `scene`: its size, camera, depth range and projection. */
   readonly view: ViewGeometry;
-  /** The projection of `view`, whose inverse gives the world ray. */
+  /** The projection of `view`, whose inverse gives the place a point shows. */
   readonly projection: Projection;
   /**
    * The view's fragments of `scene`, each surface on its window's card, as the view draws them
@@ -243,13 +241,13 @@ const HIT_REGIONS: Readonly<Record<PickCandidate['region'], HitRegion['kind']>> 
  * brings in front before the rest, occlusion and depth (the card's distance): a title bar lies at
  * its window's depth, hidden by a nearer card as the rest of its window is. A card drawn at both
  * edges of a seam is one window, so it is picked as one Surface ID at either. The projection's
- * inverse gives the ray the point looks along; where it has none the point is reported
- * unpickable, never guessed.
+ * inverse gives the place the point shows; where it has none the point is reported unpickable,
+ * never guessed.
  *
  * @param x Horizontal position in the viewport's CSS pixels, from its left edge.
  * @param y Vertical position in the viewport's CSS pixels, from its top edge.
- * @param continuity The previous longitude of a drag in progress, so a ray across a panorama's
- *   seam is unwrapped rather than jumping.
+ * @param continuity The previous longitude of a drag in progress, so a place across a
+ *   panorama's seam is unwrapped rather than jumping.
  * @throws RangeError when `options.depthTolerance` is not finite and at least zero, or a hit's
  *   distance or presentation priority is not finite: the arbitration model orders only finite
  *   numbers.
@@ -261,14 +259,13 @@ export function pick(
   continuity?: Continuity,
 ): PickResult {
   const { scene, view, projection, options } = context;
-  const result = projection.interactionRay(x, y, view, continuity);
-  if (result.kind !== 'ray') {
+  const result = projection.interactionPlace(x, y, view, continuity);
+  if (result.kind !== 'place') {
     return result;
   }
-  const info: RayInfo = {
-    ray: result.ray,
+  const info: PlaceInfo = {
     longitude: result.longitude,
-    latitude: result.latitude,
+    rise: result.rise,
     confidence: result.error === 0 ? 'exact' : 'approximate',
     error: result.error,
   };

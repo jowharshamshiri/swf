@@ -1,6 +1,6 @@
 import type { ProjectionKind, SwfErrorCode } from '@swf/core';
 import { makeError, SwfFailure, VERSIONED_ID } from '@swf/core';
-import { IDENTITY_MAT4, length } from '@swf/math';
+import { IDENTITY_MAT4 } from '@swf/math';
 import type { ViewGeometry, ViewProjector } from '@swf/presentation';
 import { projectionProfileIssue } from '@swf/presentation';
 import type { Projection, ProjectionDomain, ProjectionModule } from './contract.js';
@@ -9,10 +9,11 @@ import { projectorOf } from './projector.js';
 
 const PROJECTION_METHODS = [
   'describeDomain',
-  'projectDirection',
-  'placeDirection',
+  'periods',
+  'projectOffset',
+  'placeOffset',
   'unprojectPoint',
-  'interactionRay',
+  'interactionPlace',
 ] as const;
 
 /**
@@ -65,7 +66,7 @@ export interface ProjectionRegistry {
  * @example
  * ```ts
  * const projections = createProjectionRegistry({ kinds: workspace, projectors: registry });
- * const withdraw = projections.register(equirectangular);
+ * const withdraw = projections.register(torus);
  * ```
  */
 export function createProjectionRegistry(targets: ProjectionTargets): ProjectionRegistry {
@@ -204,26 +205,33 @@ export function validateProjectionModule(module: ProjectionModule): void {
       far: null,
       projectionId: module.id,
       projectionConfig: module.defaultConfig,
+      worldHeight: 40,
     };
-    const ray = created.unprojectPoint(200, 100, view);
-    if (ray.kind !== 'ray') {
-      throw new Error(`the centre is ${ray.kind}: ${ray.reason}`);
+    const place = created.unprojectPoint(200, 100, view);
+    if (place.kind !== 'place') {
+      throw new Error(`the centre is ${place.kind}: ${place.reason}`);
     }
-    if (!(length(ray.ray.direction) > 0)) {
-      throw new Error('the centre has no ray direction');
-    }
-    const images = created.projectDirection(ray.ray.direction, view).images;
+    // The place a unit out along the floor, at the point's heading and rise.
+    const offset = [Math.sin(place.longitude), place.rise, -Math.cos(place.longitude)] as const;
+    const images = created.projectOffset(offset, view).images;
     const tolerance = 1e-6 * view.width + created.describeDomain().maxInverseError * view.width;
     if (!images.some(([x, y]) => Math.hypot(x - 200, y - 100) <= tolerance)) {
       throw new Error(
-        `the centre's ray projects to ${JSON.stringify(images)}, not back to (200, 100)`,
+        `the centre's place projects to ${JSON.stringify(images)}, not back to (200, 100)`,
       );
     }
-    const placed = created.placeDirection(ray.ray.direction, view);
+    const placed = created.placeOffset(offset, view);
     if (Math.hypot(placed[0] - 200, placed[1] - 100) > tolerance) {
       throw new Error(
-        `the centre's ray places a card for it at ${JSON.stringify(placed)}, not at (200, 100)`,
+        `the centre's place places a card for it at ${JSON.stringify(placed)}, not at (200, 100)`,
       );
+    }
+    const periods = created.periods(view);
+    if (!(periods.across >= view.width - 1e-9 && Number.isFinite(periods.across))) {
+      throw new Error(`a turn spans ${String(periods.across)} pixels, less than the view's width`);
+    }
+    if (!(periods.down > 0 && Number.isFinite(periods.down))) {
+      throw new Error(`the world's height spans ${String(periods.down)} pixels`);
     }
   });
 }
@@ -238,13 +246,12 @@ function domainIssue(domain: ProjectionDomain, module: ProjectionModule): string
   if (!angle(domain.horizontalCoverage, 2 * Math.PI)) {
     return 'horizontalCoverage must be in (0, 2π]';
   }
-  if (!angle(domain.verticalCoverage, Math.PI)) {
-    return 'verticalCoverage must be in (0, π]';
+  if (!angle(domain.verticalShare, 1)) {
+    return 'verticalShare must be in (0, 1]';
   }
   for (const key of [
     'seamWrapping',
     'fullCircle',
-    'poles',
     'orientationDependent',
     'nonInjective',
   ] as const) {
@@ -258,8 +265,8 @@ function domainIssue(domain: ProjectionDomain, module: ProjectionModule): string
   if (domain.seamWrapping && !module.profile.seamWrapping) {
     return 'the domain wraps at a seam but the profile says it does not';
   }
-  if ((domain.seamWrapping || domain.poles) && !domain.nonInjective) {
-    return 'a seam or a pole row makes the mapping non-injective, but nonInjective is false';
+  if (!domain.nonInjective) {
+    return "the room repeats a world's height up and down, which makes the mapping non-injective, but nonInjective is false";
   }
   // Modules may be plain JavaScript, so the declared kind is checked, not assumed.
   const inverse: unknown = domain.inverse;

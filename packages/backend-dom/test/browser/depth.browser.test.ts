@@ -1,5 +1,5 @@
 import { TITLE_BAR_HEIGHT, viewGeometryOf } from '@swf/presentation';
-import { equirectangular, projectorOf } from '@swf/projections';
+import { projectorOf, torus } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DOM_ATTRIBUTES } from '../../src/index.js';
 import type { Stage, View } from './fixture.js';
@@ -92,7 +92,7 @@ function nearerEverywhere(view: View, nearer: string, farther: string): string[]
 /** Each window's card scale in the view, as the projection draws it. */
 function scaleOf(s: Stage, nodeId: string): number {
   const state = s.ws.getState();
-  const own = projectorOf(equirectangular)
+  const own = projectorOf(torus)
     .project(state, viewGeometryOf(state, 'v'), (id) => s.ws.surfaceGeometry(id), null)
     .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === nodeId);
   if (own === undefined) {
@@ -126,12 +126,14 @@ describe('every part of a window at its depth (FR-102, ARCH-013)', () => {
     }
     expect(partOf(view, 'far', 'bar').height).toBeLessThan(partOf(view, 'near', 'bar').height);
 
-    // The farther window brought nearer than the other: now it covers the other, bar and all.
+    // The farther window brought nearer than the other, and 2.2 units lower (22 px in a view that
+    // shows the world's 40 units in its 400 px): now it covers the other, bar and all, its card's
+    // margin over the other's content.
     s.ws.dispatch({
       type: 'node.patch',
       id: 'far',
       transform: {
-        position: [2 * Math.sin(0.15), -0.24, -2 * Math.cos(0.15)],
+        position: [2 * Math.sin(0.15), -2.2, -2 * Math.cos(0.15)],
         rotation: [0, 0, 0, 1],
         scale: [1, 1, 1],
       },

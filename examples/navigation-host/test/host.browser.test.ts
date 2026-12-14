@@ -170,7 +170,7 @@ describe('the host page', () => {
         app.workspace.dispatch({
           type: 'camera.patch',
           id: CAMERA_ID,
-          rotation: cameraRotation(((heading - FIELD_OF_VIEW.min / 2) * Math.PI) / 180, 0),
+          rotation: cameraRotation(((heading - FIELD_OF_VIEW.min / 2) * Math.PI) / 180),
         }).status,
       ).toBe('committed');
       await settle();

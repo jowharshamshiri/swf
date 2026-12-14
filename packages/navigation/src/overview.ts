@@ -1,18 +1,19 @@
 import type { Attention, Id, NodeRecord, SceneState } from '@swf/core';
 import { ancestorIds, effectiveState } from '@swf/core';
 import { models } from '@swf/models';
-import { headingPitchOf } from '@swf/projections';
+import { headingOf } from '@swf/projections';
 import { poseOf, wrapDegrees } from './pose.js';
 
 /**
- * The spatial overview: every window of the scene as a card on a board that is the whole sphere
- * round the camera unrolled, as the panorama unrolls it: straight ahead in the middle, behind at
- * both edges, overhead at the top and underfoot at the bottom. It is read from the scene each time
- * it is drawn and keeps nothing of its own: a card is a window's ID, its label, where the window
- * stands and the groups it is in, and where the card stands follows from where the window stands.
- * Where each card stands is the Lean model `Swf.AppOverview` (models/Swf/AppOverview.lean): across
- * the board exactly at the window's heading, down it as near the window's elevation as the cards
- * beside it allow, the higher window's card above, at the largest card size that holds them all.
+ * The spatial overview: every window of the scene as a card on a board that is the whole world, a
+ * torus, unrolled round the camera as the panorama unrolls it: straight ahead in the middle, behind
+ * at both edges, the camera's own height down the middle, and half the world's height above and
+ * below it at the top and bottom, where the world wraps. It is read from the scene each time it is
+ * drawn and keeps nothing of its own: a card is a window's ID, its label, where the window stands
+ * and the groups it is in, and where the card stands follows from where the window stands. Where
+ * each card stands is the Lean model `Swf.AppOverview` (models/Swf/AppOverview.lean): across the
+ * board exactly at the window's heading, down it as near the window's height as the cards beside it
+ * allow, the higher window's card above, at the largest card size that holds them all.
  */
 
 /** A group a window is in, as the overview names it. */
@@ -31,9 +32,12 @@ export interface OverviewEntry {
   readonly label: string;
   /** Degrees right of where the camera faces, from −180 to 180. */
   readonly heading: number;
-  /** Degrees above the horizon, seen from the camera. */
-  readonly elevation: number;
-  /** World units from the camera. */
+  /**
+   * World units above the camera's height (below it, negative), the short way round the world:
+   * from minus half the world's height to just short of half of it.
+   */
+  readonly above: number;
+  /** World units from the camera, the short way round the world. */
   readonly distance: number;
   /** More than a quarter turn from where the camera faces. */
   readonly behind: boolean;
@@ -60,6 +64,8 @@ export interface OverviewEntry {
 export interface OverviewScene {
   /** Every active window, in scene order. */
   readonly entries: readonly OverviewEntry[];
+  /** The world's height, in world units: the board's height spans it. */
+  readonly world: number;
   /** The groups the windows are in, by label then ID: the order their colours are given in. */
   readonly groups: readonly OverviewGroup[];
 }
@@ -78,7 +84,7 @@ export function overviewScene(
   if (camera === undefined) {
     throw new Error(`viewport "${viewportId}" has no camera`);
   }
-  const facing = (headingPitchOf(camera.rotation).heading * 180) / Math.PI;
+  const facing = (headingOf(camera.rotation) * 180) / Math.PI;
   const parts = new Map<Id, number>();
   for (const surface of state.surfaces.values()) {
     parts.set(surface.ownerNodeId, (parts.get(surface.ownerNodeId) ?? 0) + 1);
@@ -109,7 +115,7 @@ export function overviewScene(
       id: node.id,
       label: node.label ?? node.id,
       heading,
-      elevation: pose.elevation,
+      above: pose.above,
       distance: pose.distance,
       behind: Math.abs(heading) > 90,
       visible: effective.visible,
@@ -124,7 +130,7 @@ export function overviewScene(
   const ordered = [...groups.values()].sort(
     (a, b) => a.label.localeCompare(b.label) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
-  return { entries, groups: ordered };
+  return { entries, world: state.world.height, groups: ordered };
 }
 
 /** A card's own size, in CSS pixels, before it is drawn at the board's scale, and the room between. */
@@ -171,16 +177,26 @@ export type OverviewLayout =
       readonly kind: 'crowded';
     };
 
-/** Tenths of a degree, as the model takes a place round the camera. */
-const tenths = (degrees: number, most: number): bigint =>
-  BigInt(Math.min(most, Math.max(0, Math.round(degrees * 10))));
+/** A share of a whole period in 3600ths, as the model takes a place round the camera. */
+const share = (part: number): bigint =>
+  BigInt(Math.min(3600, Math.max(0, Math.round(part * 3600))));
 
-/** Where each window's card stands on a board of this size (CSS pixels). */
+/**
+ * Where each window's card stands on a board of this size (CSS pixels), its height spanning the
+ * world's `world` units of height. Throws a RangeError for a world that is not a positive finite
+ * height.
+ */
 export function layOverview(
   entries: readonly OverviewEntry[],
   width: number,
   height: number,
+  world: number,
 ): OverviewLayout {
+  if (!(Number.isFinite(world) && world > 0)) {
+    throw new RangeError(
+      `world: a world's height is a positive finite number (got ${String(world)})`,
+    );
+  }
   const board = {
     width: BigInt(Math.max(0, Math.floor(width))),
     height: BigInt(Math.max(0, Math.floor(height))),
@@ -191,8 +207,8 @@ export function layOverview(
     gap: BigInt(Math.max(1, Math.round(CARD.gap * scale))),
   }));
   const windows = entries.map((entry) => ({
-    along: tenths(entry.heading + 180, 3600),
-    down: tenths(90 - entry.elevation, 1800),
+    along: share((entry.heading + 180) / 360),
+    down: share(0.5 - entry.above / world),
   }));
   const answer = models.overviewLayout(board, windows, sizes);
   switch (answer.kind) {

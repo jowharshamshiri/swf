@@ -14,7 +14,7 @@ import {
   snapshotLimits,
   validateDocument,
 } from '../src/index.js';
-import schemaFile from '../src/schema/swf.workspace-2.schema.json?raw';
+import schemaFile from '../src/schema/swf.workspace-3.schema.json?raw';
 import { commit, edited, layout, persistenceOf, REMOVE, workspace } from './fixtures.js';
 
 const schemaAccepts = new Ajv2020({ strict: true, allowUnionTypes: true }).compile(SNAPSHOT_SCHEMA);
@@ -47,6 +47,7 @@ describe('the snapshot format (FR-160, FR-161, DATA-014, DATA-018, §15.2)', () 
       revision: 1,
       rootIds: ['a'],
       orbitRootId: 'a',
+      world: { height: 40 },
       focusedId: 'a',
       policies: {},
       extensions: {},
@@ -77,6 +78,7 @@ describe('the snapshot format (FR-160, FR-161, DATA-014, DATA-018, §15.2)', () 
       'cameras',
       'viewports',
       'orbitRootId',
+      'world',
       'selection',
       'focusedId',
       'policies',
@@ -111,7 +113,7 @@ describe('the published schema and the validator (SEC-011, DATA-018)', () => {
   it('rejects, with the schema, every malformed field, naming the path', async () => {
     const document = await captured();
     const cases: [string, unknown, string][] = [
-      ['schema', 'swf.workspace/3', 'schema'],
+      ['schema', 'swf.workspace/4', 'schema'],
       ['engine', 'swf persistence', 'engine'],
       ['createdAt', -1, 'createdAt'],
       ['revision', 1.5, 'revision'],
@@ -152,6 +154,10 @@ describe('the published schema and the validator (SEC-011, DATA-018)', () => {
       ],
       ['runtime', { handle: 1 }, 'runtime'],
       ['viewports', REMOVE, 'viewports'],
+      ['world', REMOVE, 'world'],
+      ['world.height', 0, 'world.height'],
+      ['world.height', -40, 'world.height'],
+      ['world.depth', 3, 'world.depth'],
     ];
     for (const [path, value, expected] of cases) {
       const broken = edited(document, [path, value]);
@@ -253,7 +259,7 @@ describe('the published schema and the validator (SEC-011, DATA-018)', () => {
     expect(fail(polluted)).toMatchObject({ path: 'extensions.ext.x.data.__proto__' });
     expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
     expect(
-      fail(text.replace('"schema":"swf.workspace/2"', '"schema":"swf.workspace/0"')),
+      fail(text.replace('"schema":"swf.workspace/3"', '"schema":"swf.workspace/0"')),
     ).toMatchObject({
       path: 'schema',
       details: { sourceVersion: 'swf.workspace/0' },

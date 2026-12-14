@@ -11,15 +11,15 @@ import type {
 import type { Vec3 } from '@swf/math';
 import { models } from '@swf/models';
 import type { ViewGeometry } from '@swf/presentation';
-import type { Projection, RayResult } from '@swf/projections';
-import { cameraRotation, headingPitchOf } from '@swf/projections';
+import type { PlaceResult, Projection } from '@swf/projections';
+import { cameraRotation, headingOf } from '@swf/projections';
 import { eyeOf } from './commands.js';
 import type { Placement } from './placement.js';
 import { placementOf, turnedAbout } from './placement.js';
 import type { PointerIntent, WheelIntent } from './intents.js';
 import { wheelTurn } from './intents.js';
 import type { RoomPlace } from './room.js';
-import { ROOM_LIMITS, RoomMotion, roomPlaceOf, standingInRoom } from './room.js';
+import { cameraHeightOf, RoomMotion, roomLimitsOf, roomPlaceOf, standingInRoom } from './room.js';
 import type { InputRegion, PickCandidate, PickResult, ResizeEdge } from './pick.js';
 import type { InteractionSettings } from './settings.js';
 
@@ -119,10 +119,10 @@ export interface GestureSession {
    */
   projection(): Projection;
   /**
-   * The world ray under a pointer sample in the current view, its longitude unwrapped against the
+   * The place under a pointer sample in the current view, its longitude unwrapped against the
    * pointer's previous sample so it stays continuous across a seam.
    */
-  ray(pointer: PointerIntent): RayResult;
+  place(pointer: PointerIntent): PlaceResult;
   /**
    * Proposes the gesture's result; it replaces the gesture's previous proposal. A proposal the
    * scene refuses is reported as rejected and leaves the previous one shown.
@@ -253,9 +253,10 @@ function grabsWindow(context: ClaimContext): boolean {
 /**
  * Moves a window round the room with one pointer (`Swf.Room`), previewing on every move and
  * committing once: across turns its heading at the view's angle a pixel, up and down raise and
- * lower it a fixed height a pixel whatever its distance, and with Shift held up and down move it
- * along the floor instead; the wheel moves it along the floor too. Each change of Shift, and each
- * wheel, carries on from where the window then stands.
+ * lower it at the view's rows a unit of height whatever its distance, so it moves with the pointer
+ * both ways and wraps round and up and down without end; with Shift held up and down move it along
+ * the floor instead; the wheel moves it along the floor too. Each change of Shift, and each wheel,
+ * carries on from where the window then stands.
  */
 class MoveGesture implements GestureHandler {
   readonly #session: GestureSession;
@@ -268,7 +269,12 @@ class MoveGesture implements GestureHandler {
     this.#session = session;
     this.#nodeId = target.nodeId;
     this.#eye = eyeOf(session.view());
-    this.#motion = new RoomMotion(roomPlaceOf(session.scene(), target.nodeId, this.#eye), down);
+    const scene = session.scene();
+    this.#motion = new RoomMotion(
+      roomPlaceOf(scene, target.nodeId, this.#eye),
+      down,
+      roomLimitsOf(scene),
+    );
   }
 
   update(pointers: readonly PointerIntent[]): void {
@@ -276,8 +282,16 @@ class MoveGesture implements GestureHandler {
     if (pointer === undefined) {
       return;
     }
-    const fieldOfView = this.#session.projection().describeDomain().horizontalCoverage;
-    this.#propose(this.#motion.moved(pointer, this.#session.view().width, fieldOfView));
+    const projection = this.#session.projection();
+    const view = this.#session.view();
+    this.#propose(
+      this.#motion.moved(
+        pointer,
+        view.width,
+        projection.describeDomain().horizontalCoverage,
+        projection.periods(view).heightScale,
+      ),
+    );
   }
 
   wheel(intent: WheelIntent): boolean {
@@ -430,13 +444,14 @@ export const windowResizePolicy: InteractionPolicy = Object.freeze({
 });
 
 /**
- * Turns the view by dragging the background, and looks up and down by the drag's motion up and
- * down: the room follows the pointer both ways. Across, it turns the camera in camera navigation
- * (view state, applied as it goes) or the orbit root in orbit navigation (previewed, committed
- * once), by the pointer's motion across at the view's angle a pixel. Up and down, it pitches the
- * camera in either navigation, by the view's vertical angle a pixel, looking up as the pointer
- * moves down and stopping at straight up or down (`Swf.Room.pitchedBy`): view state, applied as it
- * goes. Cancelling puts the camera back as it was.
+ * Turns the view by dragging the background, and moves it up and down by the drag's motion up and
+ * down: the room follows the pointer both ways, wrapping round and up and down without end. Across,
+ * it turns the camera in camera navigation (view state, applied as it goes) or the orbit root in
+ * orbit navigation (previewed, committed once), by the pointer's motion across at the view's angle
+ * a pixel. Up and down, it moves the camera's height in either navigation, at the view's rows a
+ * unit of height, up as the pointer moves down, wrapping by the world's height
+ * (`Swf.Room.raisedBy`): view state, applied as it goes. Cancelling puts the camera back as it
+ * was.
  */
 class TurnGesture implements GestureHandler {
   readonly #session: GestureSession;
@@ -444,26 +459,27 @@ class TurnGesture implements GestureHandler {
   readonly #view: ViewGeometry;
   /** The view's angle for each pixel across, in radians. */
   readonly #perPixel: number;
-  /** The view's angle for each pixel down, in radians. */
-  readonly #pitchPerPixel: number;
+  /** The view's pixels down for each world unit of height. */
+  readonly #rowsPerUnit: number;
   readonly #downX: number;
   readonly #downY: number;
   readonly #cameraId: Id;
   readonly #rotation: readonly [number, number, number, number];
-  /** The camera's heading and pitch when the drag began. */
-  readonly #look: { readonly heading: number; readonly pitch: number };
+  readonly #position: readonly [number, number, number];
+  /** The camera's heading and height when the drag began. */
+  readonly #look: { readonly heading: number; readonly height: number };
   readonly #orbit: { rootId: Id; placement: Placement } | null;
   #last: SceneCommand[] | null = null;
-  /** The pitch last applied, so a drag across alone commits no camera change in orbit navigation. */
-  #pitch: number;
+  /** The height last applied, so a drag across alone commits no camera change in orbit navigation. */
+  #height: number;
 
   constructor(session: GestureSession, target: 'camera' | 'orbit', down: PointerIntent) {
     this.#session = session;
     this.#target = target;
     this.#view = session.view();
-    const domain = session.projection().describeDomain();
-    this.#perPixel = domain.horizontalCoverage / this.#view.width;
-    this.#pitchPerPixel = domain.verticalCoverage / this.#view.height;
+    const projection = session.projection();
+    this.#perPixel = projection.describeDomain().horizontalCoverage / this.#view.width;
+    this.#rowsPerUnit = projection.periods(this.#view).heightScale;
     this.#downX = down.x;
     this.#downY = down.y;
     const scene = session.scene();
@@ -474,8 +490,12 @@ class TurnGesture implements GestureHandler {
     }
     this.#cameraId = camera.id;
     this.#rotation = camera.rotation;
-    this.#look = headingPitchOf(camera.rotation);
-    this.#pitch = this.#look.pitch;
+    this.#position = camera.position;
+    this.#look = {
+      heading: headingOf(camera.rotation),
+      height: cameraHeightOf(scene, camera.position),
+    };
+    this.#height = this.#look.height;
     const rootId = scene.orbitRootId;
     this.#orbit =
       target === 'orbit' && rootId !== null
@@ -489,30 +509,29 @@ class TurnGesture implements GestureHandler {
       return;
     }
     // The room turns under the pointer: by the motion across, at the view's angle a pixel; and
-    // moves with it up and down, the camera looking up as the pointer moves down.
+    // moves with it up and down, the camera rising as the pointer moves down.
     const turn = (pointer.x - this.#downX) * this.#perPixel;
-    const pitch = models.pitchedBy(
-      this.#look.pitch,
-      (pointer.y - this.#downY) * this.#pitchPerPixel,
+    const height = models.raisedBy(
+      roomLimitsOf(this.#session.scene()),
+      this.#look.height,
+      (pointer.y - this.#downY) / this.#rowsPerUnit,
     );
+    const [x, , z] = this.#position;
     if (this.#target === 'camera') {
       this.#session.transact([
         {
           type: 'camera.patch',
           id: this.#cameraId,
-          rotation: cameraRotation(this.#look.heading - turn, pitch),
+          rotation: cameraRotation(this.#look.heading - turn),
+          position: [x, height, z],
         },
       ]);
       return;
     }
-    if (pitch !== this.#pitch) {
-      this.#pitch = pitch;
+    if (height !== this.#height) {
+      this.#height = height;
       this.#session.transact([
-        {
-          type: 'camera.patch',
-          id: this.#cameraId,
-          rotation: cameraRotation(this.#look.heading, pitch),
-        },
+        { type: 'camera.patch', id: this.#cameraId, position: [x, height, z] },
       ]);
     }
     if (this.#orbit === null) {
@@ -535,9 +554,16 @@ class TurnGesture implements GestureHandler {
   }
 
   cancel(): void {
-    // The camera turned or looked as the drag went; put it back.
-    if (this.#target === 'camera' || this.#pitch !== this.#look.pitch) {
-      this.#session.apply([{ type: 'camera.patch', id: this.#cameraId, rotation: this.#rotation }]);
+    // The camera turned or moved as the drag went; put it back.
+    if (this.#target === 'camera' || this.#height !== this.#look.height) {
+      this.#session.apply([
+        {
+          type: 'camera.patch',
+          id: this.#cameraId,
+          rotation: this.#rotation,
+          position: this.#position,
+        },
+      ]);
     }
   }
 }
@@ -546,15 +572,15 @@ class TurnGesture implements GestureHandler {
  * Dragging the background turns the view as the viewport's navigation setting says: never by a
  * guess from where the pointer is. In `camera` navigation the camera turns as the drag goes (view
  * state, not undoable; cancelling turns it back); in `orbit` navigation the orbit root turns in a
- * preview and commits once. In either, the drag's motion up and down looks the camera up and down
- * as it goes (view state; cancelling puts it back). One pointer on the background.
+ * preview and commits once. In either, the drag's motion up and down moves the camera up and down
+ * the world as it goes (view state; cancelling puts it back). One pointer on the background.
  * `swf.background-navigation/1`, priority 10.
  */
 export const backgroundNavigationPolicy: InteractionPolicy = Object.freeze({
   id: 'swf.background-navigation/1',
   apiVersion: INTERACTION_API_VERSION,
   priority: 10,
-  operations: Object.freeze(['camera.turn', 'camera.pitch', 'orbit.turn']),
+  operations: Object.freeze(['camera.turn', 'camera.raise', 'orbit.turn']),
   claim(context: ClaimContext): GestureClaim | null {
     const down = context.pointers[0];
     const viewport = context.scene.viewports.get(context.viewportId);
@@ -653,7 +679,7 @@ class PinchDepthGesture implements GestureHandler {
       return;
     }
     // Spread apart, the window comes nearer along the floor, by as much as the fingers spread.
-    const place = models.keepInRoom(ROOM_LIMITS, {
+    const place = models.keepInRoom(roomLimitsOf(this.#session.scene()), {
       ...this.#start,
       floor: this.#start.floor * (this.#spread / spread),
     });

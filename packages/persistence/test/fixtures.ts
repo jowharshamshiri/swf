@@ -60,7 +60,7 @@ export function layout(ws: Workspace = workspace()): Workspace {
       viewport: {
         id: 'v',
         cameraId: 'cam',
-        projection: { id: 'test.pano/1', config: { horizontal: 360, vertical: 120 } },
+        projection: { id: 'test.pano/1', config: { horizontal: 360 } },
         size: { width: 1600, height: 800, devicePixelRatio: 2 },
       },
     },

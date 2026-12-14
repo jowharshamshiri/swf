@@ -17,8 +17,7 @@
           "viewport.patch",
           "selection.set",
           "focus.set",
-          "camera.patch",
-          "viewport.patch"
+          "camera.patch"
         ],
         "commands": [
           {
@@ -26,11 +25,9 @@
             "mode": "focus",
             "projection": {
               "config": {
-                "horizon": 0.49,
-                "horizontal": 360,
-                "vertical": 130
+                "horizontal": 360
               },
-              "id": "equirectangular/1"
+              "id": "torus/1"
             },
             "type": "viewport.patch"
           },
@@ -46,6 +43,11 @@
           },
           {
             "id": "camera",
+            "position": [
+              0,
+              0.58,
+              0
+            ],
             "rotation": [
               0,
               0.99756405,
@@ -53,18 +55,6 @@
               0.069756474
             ],
             "type": "camera.patch"
-          },
-          {
-            "id": "main",
-            "projection": {
-              "config": {
-                "horizon": 0.525374823,
-                "horizontal": 360,
-                "vertical": 130
-              },
-              "id": "equirectangular/1"
-            },
-            "type": "viewport.patch"
           }
         ],
         "error": null,
@@ -84,8 +74,7 @@
           "viewport.patch",
           "selection.set",
           "focus.set",
-          "camera.patch",
-          "viewport.patch"
+          "camera.patch"
         ],
         "commands": [
           {
@@ -93,11 +82,9 @@
             "mode": "focus",
             "projection": {
               "config": {
-                "horizon": 0.49,
-                "horizontal": 360,
-                "vertical": 130
+                "horizontal": 360
               },
-              "id": "equirectangular/1"
+              "id": "torus/1"
             },
             "type": "viewport.patch"
           },
@@ -113,6 +100,11 @@
           },
           {
             "id": "camera",
+            "position": [
+              0,
+              0.53,
+              0
+            ],
             "rotation": [
               0,
               -0.853095806,
@@ -120,18 +112,6 @@
               0.521754297
             ],
             "type": "camera.patch"
-          },
-          {
-            "id": "main",
-            "projection": {
-              "config": {
-                "horizon": 0.517095268,
-                "horizontal": 360,
-                "vertical": 130
-              },
-              "id": "equirectangular/1"
-            },
-            "type": "viewport.patch"
           }
         ],
         "error": null,
@@ -148,12 +128,16 @@
         "changedNodeIds": [],
         "changedSurfaceIds": [],
         "commandTypes": [
-          "camera.patch",
-          "viewport.patch"
+          "camera.patch"
         ],
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0.53,
+              0
+            ],
             "rotation": [
               0,
               -0.853095806,
@@ -161,18 +145,6 @@
               0.521754297
             ],
             "type": "camera.patch"
-          },
-          {
-            "id": "main",
-            "projection": {
-              "config": {
-                "horizon": 0.517095268,
-                "horizontal": 360,
-                "vertical": 130
-              },
-              "id": "equirectangular/1"
-            },
-            "type": "viewport.patch"
           }
         ],
         "error": null,
@@ -192,8 +164,7 @@
           "viewport.patch",
           "selection.set",
           "focus.set",
-          "camera.patch",
-          "viewport.patch"
+          "camera.patch"
         ],
         "commands": [
           {
@@ -201,11 +172,9 @@
             "mode": "focus",
             "projection": {
               "config": {
-                "horizon": 0.49,
-                "horizontal": 360,
-                "vertical": 130
+                "horizontal": 360
               },
-              "id": "equirectangular/1"
+              "id": "torus/1"
             },
             "type": "viewport.patch"
           },
@@ -221,6 +190,11 @@
           },
           {
             "id": "camera",
+            "position": [
+              0,
+              1.8,
+              0
+            ],
             "rotation": [
               0,
               -0.549022818,
@@ -228,18 +202,6 @@
               0.835807361
             ],
             "type": "camera.patch"
-          },
-          {
-            "id": "main",
-            "projection": {
-              "config": {
-                "horizon": 0.709103491,
-                "horizontal": 360,
-                "vertical": 126.920824023
-              },
-              "id": "equirectangular/1"
-            },
-            "type": "viewport.patch"
           }
         ],
         "error": null,
@@ -256,12 +218,16 @@
         "changedNodeIds": [],
         "changedSurfaceIds": [],
         "commandTypes": [
-          "camera.patch",
-          "viewport.patch"
+          "camera.patch"
         ],
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              1.8,
+              0
+            ],
             "rotation": [
               0,
               -0.549022818,
@@ -269,18 +235,6 @@
               0.835807361
             ],
             "type": "camera.patch"
-          },
-          {
-            "id": "main",
-            "projection": {
-              "config": {
-                "horizon": 0.709103491,
-                "horizontal": 360,
-                "vertical": 126.920824023
-              },
-              "id": "equirectangular/1"
-            },
-            "type": "viewport.patch"
           }
         ],
         "error": null,
@@ -303,6 +257,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0,
@@ -316,11 +275,9 @@
             "mode": "panorama",
             "projection": {
               "config": {
-                "horizon": 0.49,
-                "horizontal": 360,
-                "vertical": 130
+                "horizontal": 360
               },
-              "id": "equirectangular/1"
+              "id": "torus/1"
             },
             "type": "viewport.patch"
           }
@@ -1028,11 +985,9 @@
         "id": "main",
         "cameraId": "camera",
         "projection": {
-          "id": "equirectangular/1",
+          "id": "torus/1",
           "config": {
-            "horizon": 0.49,
-            "horizontal": 360,
-            "vertical": 130
+            "horizontal": 360
           }
         },
         "mode": "panorama",
@@ -1051,6 +1006,9 @@
       }
     ],
     "orbitRootId": "workspace",
+    "world": {
+      "height": 12
+    },
     "selection": [
       "window-02"
     ],

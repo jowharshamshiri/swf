@@ -143,7 +143,7 @@ describe('a disposal soak (NFR-010, QA-010)', () => {
         host.workspace.dispatch({
           type: 'camera.patch',
           id: camera,
-          rotation: cameraRotation(0.1, 0),
+          rotation: cameraRotation(0.1),
         });
         move(host, 'window-001', 0.05);
         await nextFrame();

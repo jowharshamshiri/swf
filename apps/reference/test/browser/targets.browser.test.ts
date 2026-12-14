@@ -2,7 +2,8 @@ import { worldMatrix } from '@swf/core';
 import { createMemoryStore } from '@swf/persistence';
 import type { Representation } from '@swf/presentation';
 import { outlineOf, TITLE_BAR_HEIGHT, titleBarOf, viewGeometryOf } from '@swf/presentation';
-import { equirectangular, projectorOf } from '@swf/projections';
+import { projectorOf, torus } from '@swf/projections';
+import { RADAR_GAUGE } from '@swf/navigation-ui';
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { ReferenceApp } from '../../src/app.js';
@@ -109,7 +110,7 @@ function underNearer(app: ReferenceApp, id: string, x: number, y: number): boole
 function drawnIn(app: ReferenceApp, id: string): Drawn | null {
   const state = app.workspace.getState();
   const view = viewGeometryOf(state, app.viewport.viewportId);
-  const fragments = projectorOf(equirectangular)
+  const fragments = projectorOf(torus)
     .project(
       state,
       view,
@@ -219,6 +220,48 @@ const KINDS = [
   ['a compact drawn card', 'reading'],
   ['a window shown by its label alone', 'archive'],
 ] as const;
+
+/**
+ * The radar's pixels for a unit of the room: the camera in the middle of what its height gauge
+ * leaves of it at its left, 14 units to its rim.
+ */
+function radarScale(m: Mounted & { app: ReferenceApp }): number {
+  const radar = m.app.root.ownerDocument.querySelector<HTMLElement>(
+    '[data-wsb="page.radar"] canvas',
+  );
+  if (radar === null) {
+    throw new Error('no radar');
+  }
+  const box = radar.getBoundingClientRect();
+  return (Math.min(box.width - RADAR_GAUGE.room, box.height) / 2 - 24) / 14;
+}
+
+/** Where each window's dot is on the page: ahead is up. */
+function dots(m: Mounted & { app: ReferenceApp }): Map<string, [number, number]> {
+  const radar = m.app.root.ownerDocument.querySelector<HTMLElement>(
+    '[data-wsb="page.radar"] canvas',
+  );
+  if (radar === null) {
+    throw new Error('no radar');
+  }
+  const box = radar.getBoundingClientRect();
+  const scale = radarScale(m);
+  const at = new Map<string, [number, number]>();
+  const { nodes } = m.app.workspace.getState();
+  for (const node of nodes.values()) {
+    // Each window has its dot, but one composed into another window.
+    const parent = node.parentId === null ? undefined : nodes.get(node.parentId);
+    const world = worldMatrix(nodes, node.id);
+    if (node.kind === 'window' && parent?.kind !== 'window' && world !== undefined) {
+      const [px, pz] = [world[12], world[14]];
+      at.set(node.id, [
+        box.left + (box.width - RADAR_GAUGE.room) / 2 + px * scale,
+        box.top + box.height / 2 + pz * scale,
+      ]);
+    }
+  }
+  return at;
+}
 
 describe('title bars', () => {
   it('gives every window drawn with a card a title bar across its card, at its card’s scale', async () => {
@@ -445,19 +488,11 @@ describe('a double press focuses', () => {
 
   it('focuses a window double-pressed on its radar dot', async () => {
     const m = await visit();
-    const radar = m.app.root.ownerDocument.querySelector<HTMLElement>(
-      '[data-wsb="page.radar"] canvas',
-    );
-    if (radar === null) {
-      throw new Error('no radar');
+    const dot = dots(m).get('builds');
+    if (dot === undefined) {
+      throw new Error('builds has no dot on the radar');
     }
-    const box = radar.getBoundingClientRect();
-    // The radar centres the camera and brings 14 units out to its rim, 24 px inside its smaller
-    // side; ahead is up.
-    const scale = (Math.min(box.width, box.height) / 2 - 24) / 14;
-    const p = m.app.workspace.getState().nodes.get('builds')?.transform.position ?? [0, 0, 0];
-    const x = Math.round(box.left + box.width / 2 + p[0] * scale);
-    const y = Math.round(box.top + box.height / 2 + p[2] * scale);
+    const [x, y] = [Math.round(dot[0]), Math.round(dot[1])];
     await commands.mouse('move', x, y);
     await commands.mouse('double', x, y);
     await m.settle();
@@ -617,8 +652,8 @@ describe('the wheel and the trackpad', () => {
 
   it('reads a window wheeled to the room’s far wall back at exactly the wall, and the inspector shows it', async () => {
     const m = await visit();
-    const { ROOM_LIMITS } = await import('@swf/interaction');
-    const wall = ROOM_LIMITS.farthest;
+    const { ROOM_FLOOR } = await import('@swf/interaction');
+    const wall = ROOM_FLOOR.farthest;
     // Stood at the wall at any heading, a window's place reads back as the wall itself: its
     // distance is the room's, not one taken again from its world position.
     for (let heading = -180; heading < 180; heading += 1) {
@@ -666,7 +701,7 @@ describe('the wheel and the trackpad', () => {
     expect(m.app.workspace.getState().nodes.get('builds')).toBe(before);
   });
 
-  it('turns the view by a scroll sideways over the background and zooms its field of view by the wheel, Ctrl or not, leaving the pitch', async () => {
+  it('turns the view by a scroll sideways over the background and zooms its field of view by the wheel, Ctrl or not, leaving the camera’s height', async () => {
     const m = await visit();
     /** A point of the view's sky clear of every window, as the view is drawn now. */
     const sky = (): [number, number] => {
@@ -690,7 +725,7 @@ describe('the wheel and the trackpad', () => {
         m.app.root.ownerDocument.querySelector<HTMLInputElement>(`[data-wsb="${handle}"]`)?.value,
       );
     const heading = () => field('page.view.heading.number');
-    const pitch = () => field('page.view.pitch.number');
+    const height = () => field('page.view.height.number');
     const fov = () => field('page.view.fov.number');
     expect(heading()).toBe(0);
     await overSky(60, 0);
@@ -699,13 +734,13 @@ describe('the wheel and the trackpad', () => {
     // A notch up narrows the view, a notch down widens it back; the camera looks as level as before.
     await overSky(0, -120);
     expect(fov()).toBeLessThan(300);
-    expect(pitch()).toBe(0);
+    expect(height()).toBe(0);
     await overSky(0, 120);
     expect(fov()).toBeCloseTo(360, 0);
-    expect(pitch()).toBe(0);
+    expect(height()).toBe(0);
     await overSky(0, -120, ['Control']);
     expect(fov()).toBeLessThan(300);
-    expect(pitch()).toBe(0);
+    expect(height()).toBe(0);
     // The panorama is ground no scroll carries past: a swipe never goes back a page from it.
     expect(getComputedStyle(m.app.root).overscrollBehaviorX).toBe('none');
   });
@@ -965,45 +1000,6 @@ describe('fingers, pens and the mouse', () => {
 });
 
 describe('radar dots', () => {
-  /** The radar's pixels for a unit of the room: it centres the camera, 14 units to its rim. */
-  function radarScale(m: Mounted & { app: ReferenceApp }): number {
-    const radar = m.app.root.ownerDocument.querySelector<HTMLElement>(
-      '[data-wsb="page.radar"] canvas',
-    );
-    if (radar === null) {
-      throw new Error('no radar');
-    }
-    const box = radar.getBoundingClientRect();
-    return (Math.min(box.width, box.height) / 2 - 24) / 14;
-  }
-
-  /** Where each window's dot is on the page: ahead is up. */
-  function dots(m: Mounted & { app: ReferenceApp }): Map<string, [number, number]> {
-    const radar = m.app.root.ownerDocument.querySelector<HTMLElement>(
-      '[data-wsb="page.radar"] canvas',
-    );
-    if (radar === null) {
-      throw new Error('no radar');
-    }
-    const box = radar.getBoundingClientRect();
-    const scale = radarScale(m);
-    const at = new Map<string, [number, number]>();
-    const { nodes } = m.app.workspace.getState();
-    for (const node of nodes.values()) {
-      // Each window has its dot, but one composed into another window.
-      const parent = node.parentId === null ? undefined : nodes.get(node.parentId);
-      const world = worldMatrix(nodes, node.id);
-      if (node.kind === 'window' && parent?.kind !== 'window' && world !== undefined) {
-        const [px, pz] = [world[12], world[14]];
-        at.set(node.id, [
-          box.left + box.width / 2 + px * scale,
-          box.top + box.height / 2 + pz * scale,
-        ]);
-      }
-    }
-    return at;
-  }
-
   /** A press of the mouse, or a tap of a finger, at a point of the page. */
   async function pressAt(m: Mounted, x: number, y: number, finger: boolean): Promise<void> {
     const [px, py] = [Math.round(x), Math.round(y)];

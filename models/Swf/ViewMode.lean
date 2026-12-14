@@ -19,6 +19,14 @@ structure Quat where
   /-- The scalar part. -/
   w : Float
 
+/-- Where the camera stands and looks: its rotation, and its height in the world, which the view's
+middle row shows. -/
+structure CameraPose where
+  /-- The camera's rotation. -/
+  rotation : Quat
+  /-- The camera's height in the world, in world units. -/
+  height : Float
+
 /-- A projection kind's versioned ID and its configuration. -/
 structure ProjectionSetting where
   /-- The projection kind's versioned ID, `<name>/<version>`. -/
@@ -32,8 +40,8 @@ structure ViewSettings where
   mode : String
   /-- The projection it was shown with. -/
   projection : ProjectionSetting
-  /-- The camera's rotation. -/
-  camera : Quat
+  /-- The camera's rotation and height. -/
+  camera : CameraPose
 
 /-- The mode the viewport is in, and the view it was entered from: where going back returns to.
 `origin` is none when there is none to return to (the first mode, or one reached by going back). -/
@@ -53,9 +61,9 @@ inductive ModeEvent where
 /-- What a view-mode event leads to. -/
 inductive ModeTransition where
   /-- The machine after the event, the mode the viewport switches to, the projection to show it
-  with when it is the one the view was in before (going back), and the camera rotation to put
-  back. -/
-  | next (machine : ModeMachine) (mode : String) (projection : Option ProjectionSetting) (camera : Option Quat)
+  with when it is the one the view was in before (going back), and the camera's rotation and
+  height to put back. -/
+  | next (machine : ModeMachine) (mode : String) (projection : Option ProjectionSetting) (camera : Option CameraPose)
   /-- The event is refused, `reason` saying why in English: the viewport shows another mode than
   the machine is in, or going back from a mode not entered from another view. -/
   | refused (reason : String)
@@ -137,7 +145,7 @@ theorem switch_remembers_view_left (m : ModeMachine) (current : ViewSettings) (t
 /-- Every transition that is not refused puts the machine in the mode the viewport switches to. -/
 @[lungo_claim "lungo.law" subject transition]
 theorem next_mode_consistent (m m' : ModeMachine) (e : ModeEvent) (current : ViewSettings) (r : Bool)
-    (mode : String) (p : Option ProjectionSetting) (c : Option Quat)
+    (mode : String) (p : Option ProjectionSetting) (c : Option CameraPose)
     (h : transition m e current r = .next m' mode p c) : m'.mode = mode := by
   unfold transition at h
   split at h

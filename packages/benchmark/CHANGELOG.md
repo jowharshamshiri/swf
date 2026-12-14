@@ -10,3 +10,6 @@ The first release. The performance benchmark. Seeded standard and stress fixture
 
 The fixture's windows stand upright in the room, planned by heading, `reach` along the floor and
 height `y`, in five rows of heights.
+
+The fixture draws its viewports with the torus and sets its world's height
+(`FIXTURE_WORLD_HEIGHT`, 24), so each viewport's 64° shows the middle three rows.

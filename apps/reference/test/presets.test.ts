@@ -3,7 +3,7 @@ import { createWorkspace, worldMatrix } from '@swf/core';
 import { createInteractionRouter } from '@swf/interaction';
 import { mat4Decompose, mat4TransformPoint } from '@swf/math';
 import { createPresentationRegistry, createViewOutput, viewGeometryOf } from '@swf/presentation';
-import { createProjectionRegistry, equirectangular, projectorOf } from '@swf/projections';
+import { createProjectionRegistry, torus, projectorOf } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import type { PresetId } from '../src/presets.js';
 import {
@@ -34,7 +34,7 @@ function seededWith(preset: PresetId, seed: number) {
     kinds: ws.mutator(),
     projectors: presentation.registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const commands: SceneCommand[] = [
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -42,7 +42,7 @@ function seededWith(preset: PresetId, seed: number) {
       viewport: {
         id: 'v',
         cameraId: CAMERA_ID,
-        projection: { id: 'equirectangular/1', config: { horizontal: 360, vertical: 120 } },
+        projection: { id: 'torus/1', config: { horizontal: 360 } },
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     },
@@ -318,7 +318,7 @@ describe('the seam and behind-camera scene (UX-002, WF-03)', () => {
     const fragments = createViewOutput(
       state,
       'v',
-      projectorOf(equirectangular).project(state, view, geometry, null),
+      projectorOf(torus).project(state, view, geometry, null),
     ).fragments.filter((f) => f.surfaceId === 'window-01-surface');
     // Its card is drawn at both edges: one copy reaching in from the left, one from the right.
     expect(fragments).toHaveLength(2);

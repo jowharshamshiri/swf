@@ -176,8 +176,6 @@
         return t(`snap.edge.${c.side}`, { label: c.neighbourLabel });
       case 'align':
         return t(`snap.align.${c.axis}`, { label: c.neighbourLabel });
-      case 'horizon':
-        return t('snap.horizon');
       case 'spoke':
         return t('snap.spoke.at', { degrees: Math.round(c.degrees) });
       case 'ring':

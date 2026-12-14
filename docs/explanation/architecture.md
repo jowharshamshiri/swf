@@ -11,8 +11,9 @@ is built.
 The scene is canonical and three-dimensional: windows and groups with full position, rotation
 and scale, surfaces attached to windows, cameras and viewports. It knows nothing of pixels,
 elements or canvases, and changes only by transactions that commit as one revision or not at
-all. A view is a projection of that scene through a camera into a viewport: the equirectangular
-panorama by default, but any projection that registers. Several views can show one scene at
+all. A view is a projection of that scene through a camera into a viewport: the torus panorama,
+wrapping round the camera and up and down the world, by default, but any projection that
+registers. Several views can show one scene at
 once, each with its own camera, and none of them owns it.
 
 Keeping the scene free of presentation means the same layout can be saved, restored, inspected

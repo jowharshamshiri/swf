@@ -64,7 +64,13 @@ const answer = (consumed: boolean): DispatchResult => ({
   pick: null,
 });
 
-const WRAPS = { width: 800, height: 400, wraps: true };
+/**
+ * A view that wraps across alone: it shows the whole turn across (800 pixels) but a quarter of
+ * the world's height down, which spans 1600 pixels.
+ */
+const WRAPS = { width: 800, height: 400, across: 800, down: 1600 };
+/** A view that shows the whole turn across and the world's whole height down: it wraps both ways. */
+const BOTH = { width: 800, height: 400, across: 800, down: 400 };
 
 /**
  * The wrapped cursor between a device and a framework that consumes every press (or none), with a
@@ -174,13 +180,51 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     expect(r.lastPlace()).toEqual(['down', 830, 100]);
     r.send(sample('move', 830, { pointerId: 2 }));
     expect(r.lastPlace()).toEqual(['move', 830, 100]);
-    const flat = rig({ frame: { ...WRAPS, wraps: false } });
+    const flat = rig({ frame: { ...WRAPS, across: 1600 } });
     flat.send(sample('down', 780));
     flat.send(sample('move', 830));
     expect(flat.lastPlace()).toEqual(['move', 830, 100]);
     expect(flat.platform).toEqual([]);
     expect(() => rig({ frame: { ...WRAPS, width: 0 } }).send(sample('move', 830))).toThrow(/width/);
     expect(() => r.send(locked('move', 400, NaN))).toThrow(/movement/);
+  });
+
+  it('wraps a pointer across the top and bottom where the view shows the world’s whole height, as across the sides', () => {
+    const r = rig({ lockable: false, frame: BOTH });
+    r.send(sample('down', 400, { y: 380 }));
+    r.send(sample('move', 400, { y: 395 }));
+    expect(r.lastPlace()).toEqual(['move', 400, 395]);
+    // Past the bottom: in at the top.
+    r.send(sample('move', 400, { y: 430 }));
+    expect(r.lastPlace()).toEqual(['move', 400, 30]);
+    expect(r.drawn).toEqual([{ x: 400, y: 30 }]);
+    // Past the top: in at the bottom; and past a corner, in at the opposite one.
+    r.send(sample('move', 400, { y: -25 }));
+    expect(r.lastPlace()).toEqual(['move', 400, 375]);
+    r.send(sample('move', 830, { y: 420 }));
+    expect(r.lastPlace()).toEqual(['move', 30, 20]);
+    r.send(sample('up', 830, { y: 420 }));
+    expect(r.lastPlace()).toEqual(['up', 30, 20]);
+    expect(r.drawn.at(-1)).toBeNull();
+  });
+
+  it('asks for the lock at the top and bottom edges too, and carries a locked drag on round the world', () => {
+    const r = rig({ frame: BOTH });
+    r.send(sample('down', 400, { y: 300 }));
+    r.send(sample('move', 400, { y: 397 }));
+    expect(r.platform).toEqual([]);
+    r.send(sample('move', 400, { y: 398.5 }));
+    expect(r.platform).toEqual(['request']);
+    r.platformSays('locked');
+    // Frozen at (400, 100) as the lock takes hold; the motion carries the drag on, past the
+    // bottom and in at the top.
+    r.send(locked('move', 400, -400, -100));
+    r.send(locked('move', 400, 0, 10));
+    expect(r.lastPlace()).toEqual(['move', 400, 8.5]);
+    r.send(locked('move', 400, 0, -30));
+    expect(r.lastPlace()).toEqual(['move', 400, 378.5]);
+    r.send(locked('up', 400, 0));
+    expect(r.platform).toEqual(['request', 'exit']);
   });
 
   it('passes every intent through untouched while off, and takes the cursor away when disconnected', () => {

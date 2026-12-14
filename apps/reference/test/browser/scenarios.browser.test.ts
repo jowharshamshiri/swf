@@ -3,11 +3,11 @@ import type { Vec3 } from '@swf/math';
 import { mat4TransformPoint } from '@swf/math';
 import { createMemoryStore } from '@swf/persistence';
 import { viewGeometryOf } from '@swf/presentation';
-import { cameraRotation, equirectangular } from '@swf/projections';
+import { cameraRotation, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import type { ReferenceApp } from '../../src/app.js';
-import { VIEWPORT_ID, roomMapView, toMap } from '@swf/navigation';
+import { CAMERA_ID, VIEWPORT_ID, roomMapView, toMap } from '@swf/navigation';
 import { NOTE_ADAPTER, planPreset, WORKSPACE_GROUP_ID } from '../../src/presets.js';
 import type { ShellModel } from '../../src/shell/model.svelte.js';
 import { endVisits, layout, same, start } from './shell-harness.js';
@@ -39,9 +39,10 @@ function pageOf(app: ReferenceApp, nodeId: string, local: Vec3): [number, number
     throw new Error(`no ${nodeId}`);
   }
   const view = viewGeometryOf(state, VIEWPORT_ID);
-  const image = equirectangular
-    .create(view.projectionConfig)
-    .projectDirection(mat4TransformPoint(m, local), view).images[0];
+  const [px, py, pz] = mat4TransformPoint(m, local);
+  const [ex, ey, ez] = state.cameras.get(CAMERA_ID)?.position ?? [0, 0, 0];
+  const image = torus.create(view.projectionConfig).projectOffset([px - ex, py - ey, pz - ez], view)
+    .images[0];
   if (image === undefined) {
     return null;
   }
@@ -110,7 +111,7 @@ describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-00
             bounds: [NOTE.width, NOTE.height, 0.01],
             transform: {
               position: [0, 0, -NOTE.distance],
-              rotation: cameraRotation(0, 0),
+              rotation: cameraRotation(0),
               scale: [1, 1, 1],
             },
           },

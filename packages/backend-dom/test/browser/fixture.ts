@@ -15,7 +15,7 @@ import type {
   ViewportFrame,
 } from '@swf/presentation';
 import { createPresentationRegistry, createPresenter, viewGeometryOf } from '@swf/presentation';
-import { createProjectionRegistry, equirectangular, projectorOf } from '@swf/projections';
+import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities, SurfaceRuntime } from '@swf/surfaces';
 import { createSurfaceRuntime } from '@swf/surfaces';
 import { commands } from 'vitest/browser';
@@ -201,8 +201,8 @@ export interface Stage {
 }
 
 /**
- * A workspace with the equirectangular projection, the given windows bound to live DOM endpoints,
- * and one viewport (each 800×400, 360°×120°) presented with the DOM backend in its own container
+ * A workspace with the torus panorama, the given windows bound to live DOM endpoints, and one
+ * viewport (each 800×400, the whole circle and the world's whole height) presented with the DOM backend in its own container
  * on the page. Frames come only when the test asks (`update` or `frames.flush`). The router
  * takes input from viewport `v` only.
  */
@@ -243,7 +243,7 @@ export async function stage(
     kinds: ws.mutator(),
     projectors: presentation.registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: 'cam' } },
     ...viewports.map((id): SceneCommand => ({
@@ -251,7 +251,7 @@ export async function stage(
       viewport: {
         id,
         cameraId: 'cam',
-        projection: { id: 'equirectangular/1', config: { horizontal: 360, vertical: 120 } },
+        projection: { id: 'torus/1', config: { horizontal: 360 } },
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     })),
@@ -402,7 +402,7 @@ export function onCard(
   const state = s.ws.getState();
   const node = state.nodes.get(nodeId);
   const view = viewGeometryOf(state, viewportId);
-  const own = projectorOf(equirectangular)
+  const own = projectorOf(torus)
     .project(state, view, (id) => s.ws.surfaceGeometry(id), null)
     .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === nodeId);
   if (node === undefined || own === undefined) {

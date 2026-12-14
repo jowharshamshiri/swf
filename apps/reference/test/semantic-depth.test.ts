@@ -1,4 +1,4 @@
-import { equirectangular, projectorOf } from '@swf/projections';
+import { torus, projectorOf } from '@swf/projections';
 import type { CardReading, RepresentationPolicy } from '@swf/presentation';
 import { DEFAULT_READING, representationFor, viewGeometryOf } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import {
   FOCUS_ID,
   PANORAMA,
   distanceFrom,
-  panoramaAt,
+  panoramaProjection,
   focusCards,
   representationAt,
   semanticDepth,
@@ -236,7 +236,7 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     };
     const drawnScale = (drawn: RepresentationPolicy, id: string) => {
       const state = w.ws.getState();
-      const card = projectorOf(equirectangular)
+      const card = projectorOf(torus)
         .project(state, viewGeometryOf(state, VIEWPORT), (s) => w.ws.surfaceGeometry(s), drawn)
         .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === id)?.card;
       if (card === undefined) {
@@ -250,7 +250,7 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
       const fov = w.ws.dispatch({
         type: 'viewport.patch',
         id: VIEWPORT,
-        projection: panoramaAt(horizontal, READING),
+        projection: panoramaProjection(horizontal),
       });
       expect(fov.status).toBe('committed');
       for (const [name, policy] of policies) {

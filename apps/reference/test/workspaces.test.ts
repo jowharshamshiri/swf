@@ -3,7 +3,7 @@ import { createWorkspace, makeError, SwfFailure } from '@swf/core';
 import type { SnapshotStore } from '@swf/persistence';
 import { createMemoryStore, spaceKey } from '@swf/persistence';
 import { createPresentationRegistry } from '@swf/presentation';
-import { createProjectionRegistry, equirectangular } from '@swf/projections';
+import { createProjectionRegistry, torus } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PresetId } from '../src/presets.js';
 import { planPreset, presetCommands } from '../src/presets.js';
@@ -30,7 +30,7 @@ function bare(): Workspace {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -374,7 +374,7 @@ describe('the spaces in local storage (FR-127, FR-168, UX-016)', () => {
     expect(() => workspaces.previewImport('broken.json', broken)).toThrow(
       /at line 3, column 13, a value was expected/,
     );
-    const wrong = exported.replace('"swf.workspace/2"', '"swf.workspace/9"');
+    const wrong = exported.replace('"swf.workspace/3"', '"swf.workspace/9"');
     let caught: unknown;
     try {
       workspaces.previewImport('wrong.json', wrong);

@@ -72,6 +72,8 @@ export interface SelectedWindow extends Pose {
   readonly representation: Representation | null;
   /** In front of the camera's heading, or behind it. */
   readonly side: 'front' | 'behind';
+  /** The world's height its height wraps by, in world units. */
+  readonly world: number;
 }
 
 /** A command that was refused, as the controls say it. */
@@ -225,7 +227,7 @@ const PLACES: Readonly<Partial<Record<NavigationCommandId, string>>> = Object.fr
   'swf.window.arrange': 'radar',
   'swf.view.fov': 'view',
   'swf.view.heading': 'view',
-  'swf.view.pitch': 'view',
+  'swf.view.height': 'view',
   'swf.orbit.turnTo': 'view',
 });
 
@@ -814,6 +816,7 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
         ) >= 0
           ? 'front'
           : 'behind',
+      world: state.world.height,
     };
     const last = this.selected;
     if (

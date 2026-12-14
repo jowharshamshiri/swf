@@ -54,3 +54,13 @@ notice with its undo says every removal, by the close, by Delete or by a control
 `navigationWords` gives the close's words (`window.close`; `inspector.remove` and
 `inspector.remove.detail` are gone), and
 `kitIcon` and `kitNavigationIcons` read the kit's icons as drawings for a title bar's buttons.
+
+The world wraps up and down
+([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). The view's
+controls have a camera height slider (`page.view.height`, half the world's height either way) in
+place of the pitch slider; the panorama's guides draw a line of height every eighth of the world's,
+the world's level strongest, and dash the seams at the top and bottom of the world's whole height;
+the overview's board is the world unrolled round the camera, its height across the middle and the
+world's seam at the top and bottom; the radar has a gauge at its right (`RADAR_GAUGE`): the world's
+height round the camera, the share the view shows, each window a tick; the inspector's height
+spans the world's.

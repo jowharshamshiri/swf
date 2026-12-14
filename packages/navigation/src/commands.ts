@@ -1,5 +1,5 @@
 import type { JsonValue, PreviewResult, SceneState, TxResult } from '@swf/core';
-import { ROOM_LIMITS } from '@swf/interaction';
+import { ROOM_FLOOR } from '@swf/interaction';
 import { models } from '@swf/models';
 import { CompositionRefusal } from './composition.js';
 import type { ExperimentId } from './experiments.js';
@@ -100,7 +100,7 @@ export interface NavigationCommandSpecs {
     readonly heading?: number;
     /** World units out from the camera along the floor, within the room's (2 to 13.5). */
     readonly reach?: number;
-    /** Its centre's height above the camera's level, within the room's (−3 to 4). */
+    /** Its centre's height in the world, in world units: any, wrapped by the world's height. */
     readonly y?: number;
     /** World units wide, at least the router's least size. */
     readonly width?: number;
@@ -137,7 +137,7 @@ export interface NavigationCommandSpecs {
   'swf.snap.configure': {
     /** World units within which an edge snaps to a neighbour's. */
     readonly linear?: number;
-    /** Degrees within which a window's centre lines up with a neighbour's, or the horizon. */
+    /** Degrees within which a window's centre lines up with a neighbour's. */
     readonly angular?: number;
     /** World units of gap kept between snapped edges. */
     readonly padding?: number;
@@ -188,10 +188,10 @@ export interface NavigationCommandSpecs {
     /** Degrees to the right of straight ahead. */
     readonly degrees: number;
   };
-  /** Looks the camera up or down to a pitch, in degrees above the horizon. */
-  'swf.view.pitch': {
-    /** Degrees above the horizon, within `PITCH`: -90 straight down, 90 straight up. */
-    readonly degrees: number;
+  /** Moves the camera up or down the world to a height. */
+  'swf.view.height': {
+    /** World units: any, wrapped by the world's height. */
+    readonly height: number;
   };
   /** Arranges the windows round the camera on three rings, by what they show. */
   'swf.window.arrange': Readonly<Record<string, never>>;
@@ -426,7 +426,7 @@ export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.fre
   'swf.orbit.turnTo',
   'swf.view.fov',
   'swf.view.heading',
-  'swf.view.pitch',
+  'swf.view.height',
   'swf.window.arrange',
   'swf.window.bringFront',
   'swf.window.sendBehind',
@@ -725,17 +725,11 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
         return rejected('id', `the host of window "${id}" does not let it be ${refusedBy}`);
       }
       const { minSize } = navigation().router.settings();
-      const { nearest, farthest, lowest, highest } = ROOM_LIMITS;
+      const { nearest, farthest } = ROOM_FLOOR;
       if (reach !== undefined && (reach < nearest || reach > farthest)) {
         return rejected(
           'reach',
           `reach must be within the room, ${String(nearest)} to ${String(farthest)} world units`,
-        );
-      }
-      if (y !== undefined && (y < lowest || y > highest)) {
-        return rejected(
-          'y',
-          `y must be within the room, ${String(lowest)} to ${String(highest)} world units`,
         );
       }
       for (const [field, value] of [
@@ -826,7 +820,7 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       viewChange(() => navigation().modes.fieldOfView(degrees)),
     'swf.view.heading': async ({ degrees }) =>
       finite(degrees, 'degrees', 'degrees') ?? committed(navigation().turnCamera(degrees)),
-    'swf.view.pitch': async ({ degrees }) => viewChange(() => navigation().pitchCamera(degrees)),
+    'swf.view.height': async ({ height }) => viewChange(() => navigation().raiseCamera(height)),
     'swf.window.arrange': async () => {
       const result = navigation().arrangeWindows();
       return result === null

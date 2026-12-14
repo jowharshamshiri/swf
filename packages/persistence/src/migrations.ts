@@ -1,5 +1,7 @@
 import type { SwfError } from '@swf/core';
-import { jsonValue, SwfFailure } from '@swf/core';
+import { DEFAULT_WORLD, jsonValue, SwfFailure } from '@swf/core';
+import type { Quat } from '@swf/math';
+import { quatFromAxisAngle, quatRotate } from '@swf/math';
 import { models } from '@swf/models';
 import { answeredWithPromise, describeAnswer } from './answers.js';
 import type { SnapshotLimits, WorkspaceDocument } from './document.js';
@@ -83,10 +85,79 @@ const ROOM: SchemaMigration = Object.freeze({
 });
 
 /**
- * The steps of the snapshot format, oldest first: each later format adds the step from the one
- * before, with fixtures of every format still read. `swf.workspace/2` is the room's (`ROOM`).
+ * The heading of a camera rotation, in radians to the right of straight ahead, and how far it
+ * looks above or below level, in degrees; straight up or down, the heading of its up vector.
  */
-export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([ROOM]);
+function lookOfRotation(rotation: Quat): { heading: number; pitch: number } {
+  const forward = quatRotate(rotation, [0, 0, -1]);
+  const up = quatRotate(rotation, [0, 1, 0]);
+  const horizontal = Math.hypot(forward[0], forward[2]);
+  const pitch = (Math.atan2(forward[1], horizontal) * 180) / Math.PI;
+  if (horizontal > 1e-9) {
+    return { heading: Math.atan2(forward[0], -forward[2]), pitch };
+  }
+  const sign = forward[1] > 0 ? -1 : 1;
+  return { heading: Math.atan2(sign * up[0], -sign * up[2]), pitch };
+}
+
+/**
+ * `swf.workspace/2` to `/3`, the torus: the room wraps up and down by the world's height as it
+ * wraps round by a turn, the camera moves up and down in place of looking up and down, and the
+ * panorama draws heights in rows. The scene gains its world, `DEFAULT_WORLD`'s height. A viewport
+ * shown by the equirectangular panorama (`equirectangular/1`) is shown by the torus panorama
+ * (`torus/1`) across the same angle, its vertical angle and horizon left behind: the torus shows
+ * the same share of the world's height down as of the turn across.
+ * A camera that looked up or down, or was rolled, looks level from where it stands, keeping its
+ * heading, each one named in a warning. Windows keep their places: heights wrap where they are read.
+ */
+const TORUS: SchemaMigration = Object.freeze({
+  from: 'swf.workspace/2',
+  to: 'swf.workspace/3',
+  migrate(document: Record<string, unknown>) {
+    const warnings: string[] = [];
+    const viewports = document['viewports'];
+    if (Array.isArray(viewports)) {
+      for (const viewport of viewports as Record<string, unknown>[]) {
+        const projection = viewport['projection'] as Record<string, unknown> | undefined;
+        if (projection?.['id'] !== 'equirectangular/1') {
+          continue;
+        }
+        const config = projection['config'] as Record<string, unknown> | null;
+        viewport['projection'] = { id: 'torus/1', config: { horizontal: config?.['horizontal'] } };
+      }
+    }
+    const cameras = document['cameras'];
+    if (Array.isArray(cameras)) {
+      for (const camera of cameras as Record<string, unknown>[]) {
+        const rotation = camera['rotation'];
+        if (!Array.isArray(rotation) || rotation.length !== 4) {
+          continue;
+        }
+        const { heading, pitch } = lookOfRotation(rotation as unknown as Quat);
+        const up = quatRotate(rotation as unknown as Quat, [0, 1, 0]);
+        if (Math.hypot(up[0], up[1] - 1, up[2]) <= 1e-9) {
+          continue;
+        }
+        camera['rotation'] = [...quatFromAxisAngle([0, 1, 0], -heading)];
+        const degrees = Math.round(Math.abs(pitch));
+        warnings.push(
+          `camera "${String(camera['id'])}" ${degrees === 0 ? 'was rolled' : `looked ${String(degrees)}° ${pitch > 0 ? 'up' : 'down'}`}, which the room no longer does: it looks level from its own height now, keeping its heading`,
+        );
+      }
+    }
+    return {
+      document: { ...document, schema: 'swf.workspace/3', world: { height: DEFAULT_WORLD.height } },
+      warnings,
+    };
+  },
+});
+
+/**
+ * The steps of the snapshot format, oldest first: each later format adds the step from the one
+ * before, with fixtures of every format still read. `swf.workspace/2` is the room's (`ROOM`),
+ * `swf.workspace/3` the torus's (`TORUS`).
+ */
+export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([ROOM, TORUS]);
 
 /** One migration step that ran, as a restore reports it. Frozen. */
 export interface MigrationStep {

@@ -27,8 +27,8 @@ export type {
   PickContext,
   PickOptions,
   PickResult,
+  PlaceInfo,
   PresentationLookup,
-  RayInfo,
   ResizeEdge,
 } from './pick.js';
 export { pick } from './pick.js';
@@ -61,7 +61,15 @@ export type {
 } from './router.js';
 export { createInteractionRouter, InteractionRouter, KEYBOARD_HOLD_ID } from './router.js';
 export type { RoomLimits, RoomPace, RoomPlace, RoomPointer } from './room.js';
-export { ROOM_LIMITS, ROOM_PACE, RoomMotion, roomPlaceOf, standingInRoom } from './room.js';
+export {
+  cameraHeightOf,
+  ROOM_FLOOR,
+  ROOM_PACE,
+  RoomMotion,
+  roomLimitsOf,
+  roomPlaceOf,
+  standingInRoom,
+} from './room.js';
 export type {
   InteractionSettings,
   KeyBinding,

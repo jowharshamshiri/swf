@@ -43,3 +43,6 @@ A title bar carries buttons at its right end (`GeometryRendererOptions.buttons`)
 stroked in the name's ink, the one hovered (`WindowHover.button`) grounded in that ink, faint,
 the name written in the rest of the bar; a button the renderer cannot draw fails the frame, naming
 the window and the button. A window whose button is hovered is not edged as one a press would take.
+
+The marks at a view's edges for windows out of it point the short way round the world, up and
+down as round.

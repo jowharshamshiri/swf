@@ -116,3 +116,13 @@ order (`settle_keeps_active`, `settle_one_each`).
 `Swf.Gesture` knows a button on a window's title bar (`Region.titleButton`): a press there is
 routed as a bar's, hovering it says `press` (`a_button_shows_its_press`), and the wheel over it
 moves the window nearer or farther as over its bar.
+
+The world wraps up and down by the same rule as round (`Swf.Room.wrap`): a window's height wraps
+by the world's height wherever it is moved (`keepInRoom`, `dragStep`, `raisedBy`), the room's limits
+are the floor's nearest and farthest and the world's height (`RoomLimits`), and bringing a window
+into view decides the camera's height (`revealHeight`) in place of its pitch. The wrapped cursor
+wraps a pointer past the view's top or bottom when it shows the world's whole height
+(`WrapFrame`'s `across` and `down`, `wrapsDown`); snapping compares rows the short way round the
+world (`Swf.AppSnap`, given the world's height) and has no horizon; a mode returns to a camera's
+rotation and position (`Swf.ViewMode`); the overview places a card down by its height above the
+camera's (`Swf.AppOverview`).

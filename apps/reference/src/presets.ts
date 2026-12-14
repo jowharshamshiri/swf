@@ -142,7 +142,7 @@ const sparse: Preset = {
 };
 
 /**
- * 250 windows (the benchmark's count) in five rows above and below the horizon, all the way
+ * 250 windows (the benchmark's count) in five rows above and below the camera's height, all the way
  * round and from near to far along the floor: mostly drawn tiles, every fifth a native note.
  */
 const dense: Preset = {
@@ -256,7 +256,7 @@ const STUDIO_BOARD = Object.freeze({ id: 'board', label: 'Project Board' });
  * The studio's windows, at the prototype room's places, distances and heights. The board stands
  * straight ahead; around it, windows in every direction, six of them behind the camera, at
  * distances along the floor in each of semantic depth's bands by default (full nearer than 6.7
- * units, a compact preview to 9.3, the label alone beyond), above and below the horizon. Each has a hue of its own, so no two look alike. The near ones are native notes,
+ * units, a compact preview to 9.3, the label alone beyond), above and below the camera's height. Each has a hue of its own, so no two look alike. The near ones are native notes,
  * which both backends present live; the drawn tiles are the far ones, shown by their labels.
  */
 const STUDIO: readonly StudioWindow[] = Object.freeze([
@@ -790,9 +790,18 @@ const surfaceSize = (window: PlannedWindow): readonly [number, number] => [
 ];
 
 /**
- * The commands that seed a scene with planned windows: the workspace group, the windows in it
- * (each composed window holding its parts' surfaces side by side), and the group designated as
- * the orbit root.
+ * The world's height every preset's scene has, in world units. The panorama shows the world's
+ * whole height down as it shows the whole circle across, so the world's height sets how far apart
+ * the rows of windows stand on screen: at 12 units, rows a unit or so apart stand about as far
+ * apart as their windows are drawn high at the middle of the floor, and the presets' highest and
+ * lowest windows (3.6 units from the camera's height) keep well inside the world.
+ */
+export const PRESET_WORLD_HEIGHT = 12;
+
+/**
+ * The commands that seed a scene with planned windows: the world at {@link PRESET_WORLD_HEIGHT},
+ * the workspace group, the windows in it (each composed window holding its parts' surfaces side by
+ * side), and the group designated as the orbit root.
  */
 export function presetCommands(windows: readonly PlannedWindow[]): SceneCommand[] {
   const made = composites(windows);
@@ -802,6 +811,7 @@ export function presetCommands(windows: readonly PlannedWindow[]): SceneCommand[
     return Math.max(most, Math.hypot(w.place.reach, w.place.y) + Math.hypot(width, height) / 2);
   }, 1);
   return [
+    { type: 'world.set', height: PRESET_WORLD_HEIGHT },
     {
       type: 'node.create',
       node: {

@@ -5,27 +5,24 @@ import { models } from '@swf/models';
 import type { RepresentationPolicy } from '@swf/presentation';
 import { outlineOf, viewGeometryOf } from '@swf/presentation';
 import type { GeometryOf, ProjectionModule } from '@swf/projections';
-import { cameraRotation, headingPitchOf, projectorOf } from '@swf/projections';
+import { cameraRotation, headingOf, projectorOf } from '@swf/projections';
 
 /**
  * Bringing a window into view (the radar's Centre on, a window's Centre the view on it, a host
- * turning to one): the camera turned to face the window and looking up or down as far as its
- * outline, its card with its title bar as the view draws it, needs to be in sight. A window wholly
- * in view already keeps the pitch; one partly out of view is centred down the view, or, taller than
- * the view, has its title bar at the view's top. A card standing so high or low, and so tall, that
- * no pitch from straight down to straight up brings its title bar into view is shown in focus
- * instead, which scales it to the view (the Lean model `Swf.Room.revealLook`). Nothing moves but
- * the camera.
+ * turning to one): the camera turned to face the window and moved up or down the world as far as
+ * its outline, its card with its title bar as the view draws it, needs to be in sight. A window
+ * wholly in view already keeps the camera's height; one partly out of view is centred down the
+ * view, or, taller than the view, has its title bar at the view's top (the Lean model
+ * `Swf.Room.revealHeight`). The world wraps up and down, so some height brings any window into
+ * view. Nothing moves but the camera.
  */
 
-/** Where the camera looks to bring a window into view: its heading and pitch, in radians. */
+/** Where the camera goes to bring a window into view: its heading and height. */
 export interface Look {
   /** Radians to the right of straight ahead. */
   readonly heading: number;
-  /** Radians above the horizon: as near as the pitch goes, when the window is to be focused. */
-  readonly pitch: number;
-  /** No pitch brings the window's title bar into view: it is to be shown in focus. */
-  readonly focus: boolean;
+  /** The camera's height in the world, wrapped by the world's height. */
+  readonly height: number;
 }
 
 /**
@@ -54,34 +51,28 @@ export function revealLook(
   if (node === undefined || world === undefined) {
     throw new Error(`window "${windowId}" has no place to bring into view`);
   }
-  const eye: readonly [number, number, number] = [
-    view.camera[12],
-    view.camera[13],
-    view.camera[14],
-  ];
-  const x = world[12] - eye[0];
-  const z = world[14] - eye[2];
-  // Straight above or below the eye a window has no heading of its own: the camera keeps its own.
   const viewport = state.viewports.get(viewportId);
   const camera = viewport === undefined ? undefined : state.cameras.get(viewport.cameraId);
   if (camera === undefined) {
     throw new Error(`viewport "${viewportId}" has no camera`);
   }
-  const now = headingPitchOf(camera.rotation);
-  const heading = Math.hypot(x, z) === 0 ? now.heading : Math.atan2(x, -z);
-  const pitch = models.readPitch(now.pitch);
-  // The window's outline is measured with the camera turned to face it and looking at its centre,
-  // where the view draws it whatever its size, and moved to where it stands at the camera's pitch
-  // now: the picture moves down `perRadian` pixels for each radian the camera looks further up,
-  // and a window's height on the view does not follow the heading.
-  const elevation = models.keepPitch(Math.atan2(world[13] - eye[1], Math.hypot(x, z)));
-  const perRadian =
-    view.height / module.create(view.projectionConfig).describeDomain().verticalCoverage;
+  const [ex, ey, ez] = camera.position;
+  const x = world[12] - ex;
+  const z = world[14] - ez;
+  // Straight above or below the eye a window has no heading of its own: the camera keeps its own.
+  const heading = Math.hypot(x, z) === 0 ? headingOf(camera.rotation) : Math.atan2(x, -z);
+  const height = models.wrap(ey, state.world.height);
+  // How far the window stands above the camera, the short way round the world.
+  const rise = models.wrap(world[13] - ey, state.world.height);
+  const perUnit = module.create(view.projectionConfig).periods(view).heightScale;
+  // The window's outline is measured with the camera turned to face it and at its height, where
+  // the view draws it whole whatever its size, and moved to where it stands at the camera's height
+  // now: the picture moves down `perUnit` pixels for each unit the camera moves up.
   const facing = {
     ...view,
     camera: mat4FromTransform({
-      position: camera.position,
-      rotation: cameraRotation(heading, elevation),
+      position: [ex, world[13], ez],
+      rotation: cameraRotation(heading),
       scale: [1, 1, 1],
     }),
   };
@@ -90,11 +81,11 @@ export function revealLook(
     .project(state, facing, geometry, representation)
     .filter((f) => surfaces.has(f.surfaceId) && f.ordinal === 0);
   if (drawn.length === 0) {
-    // Nothing of it is drawn even looking at it (no surface shown, or nearer than the camera's
-    // near plane): the camera turns to it and keeps its pitch.
-    return { heading, pitch, focus: false };
+    // Nothing of it is drawn even facing it (no surface shown, or nearer than the camera's near
+    // plane): the camera turns to it and keeps its height.
+    return { heading, height };
   }
-  const shift = (pitch - elevation) * perRadian;
+  const shift = -rise * perUnit;
   let top = Infinity;
   let bottom = -Infinity;
   for (const fragment of drawn) {
@@ -102,9 +93,15 @@ export function revealLook(
     top = Math.min(top, y + shift);
     bottom = Math.max(bottom, y + h + shift);
   }
-  const facts = { pitch, top, bottom, height: view.height, perRadian };
-  const look = models.revealLook(facts);
-  return look.kind === 'pitch'
-    ? { heading, pitch: look.to, focus: false }
-    : { heading, pitch: models.revealPitch(facts), focus: true };
+  return {
+    heading,
+    height: models.revealHeight({
+      height,
+      top,
+      bottom,
+      rows: view.height,
+      perUnit,
+      world: state.world.height,
+    }),
+  };
 }

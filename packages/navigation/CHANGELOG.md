@@ -126,3 +126,21 @@ the argument. A hovered button's label is the view's tooltip. `Navigation.onRemo
 removal of windows (`WindowsRemoved`). A host gives `NavigationWords.close` and
 `NavigationOptions.icons` (`NavigationIcons`). The button the pointer hovers is grounded in its
 own ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a bar of any colour.
+
+The world wraps up and down
+([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). The panorama is
+the torus at a field of view across (`panoramaProjection(horizontal)`); `PANORAMA_VERTICAL`,
+`PITCH`, `panoramaAt`, `panoramaVertical` and `cameraPitch` are gone, and `cameraHeight` reads the
+camera's height in the world, wrapped. `swf.view.height` `{ height }` moves the camera to a height,
+any value, wrapped, in place of `swf.view.pitch`. Bringing a window into view (`revealWindow`,
+`revealLook`'s `Look` of a heading and a height) moves the camera to the height that shows its
+outline, centred or its title bar at the top, and never falls back to focus; focus stands the camera
+at its window's height (`CameraPose`, a rotation and a position, is what a mode returns to), and a
+transition moves the camera up or down the world the short way round. Snapping lines a window up
+with a neighbour's column or row, rows compared the short way round the world, and no longer with a
+horizon (`Snap.height`, the `height` line-up axis; `resolveSnap` takes the world's height,
+`snappedPlace` and `spacedPlace` the room's limits). The overview lays a window down its board by its
+height above the camera's (`OverviewEntry.above`, `layOverview` given the world's height), the map's
+markers say theirs (`MapMarker.above`) and its camera its height, and `radarView` leaves room beside
+the radar (`aside`) for a gauge. The wrapped cursor brings a pointer past the view's top or bottom
+back in by the world's height when the view shows all of it, and asks for the lock there too.

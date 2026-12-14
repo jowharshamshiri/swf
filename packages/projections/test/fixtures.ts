@@ -4,10 +4,12 @@ import type { Quat, Vec3 } from '@swf/math';
 import { IDENTITY_QUAT, mat4FromTransform } from '@swf/math';
 import type { ViewGeometry } from '@swf/presentation';
 import type { Projection } from '../src/index.js';
-import { equirectangular } from '../src/index.js';
+import { torus } from '../src/index.js';
 
 export const W = 800;
 export const H = 400;
+/** The world's height in the fixture's views, in world units: at 360° across, 20 pixels a unit down. */
+export const WORLD = 20;
 
 export interface ViewOptions {
   readonly width?: number;
@@ -16,14 +18,15 @@ export interface ViewOptions {
   readonly position?: Vec3;
   readonly near?: number;
   readonly far?: number | null;
-  readonly config?: { horizontal: number; vertical: number; horizon?: number };
+  readonly config?: { horizontal: number };
+  readonly worldHeight?: number;
 }
 
-/** An equirectangular projection and a view using it. */
+/** A torus panorama and a view using it. */
 export function setup(options: ViewOptions = {}): { projection: Projection; view: ViewGeometry } {
-  const config: JsonValue = options.config ?? { horizontal: 360, vertical: 120 };
+  const config: JsonValue = options.config ?? { horizontal: 360 };
   return {
-    projection: equirectangular.create(config),
+    projection: torus.create(config),
     view: {
       viewportId: 'v',
       width: options.width ?? W,
@@ -36,8 +39,9 @@ export function setup(options: ViewOptions = {}): { projection: Projection; view
       }),
       near: options.near ?? 0.05,
       far: options.far ?? null,
-      projectionId: 'equirectangular/1',
+      projectionId: 'torus/1',
       projectionConfig: config,
+      worldHeight: options.worldHeight ?? WORLD,
     },
   };
 }

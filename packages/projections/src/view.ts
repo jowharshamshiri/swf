@@ -1,55 +1,31 @@
-import type { Quat, Vec3 } from '@swf/math';
-import { quatFromAxisAngle, quatMultiply, quatRotate } from '@swf/math';
+import type { Quat } from '@swf/math';
+import { quatFromAxisAngle, quatRotate } from '@swf/math';
 
 /**
- * A camera rotation from a heading (radians to the right of the -Z axis, about +Y) and a pitch
- * (radians above the horizon). A camera looks along its local -Z with +Y up. Any finite angles are
- * accepted, beyond a turn or past straight up included; the rotation is a new value.
+ * A camera rotation from a heading: radians to the right of the -Z axis, about +Y. A camera in the
+ * room always looks level: it looks along its local -Z with +Y up. Any finite heading is accepted,
+ * beyond a turn included; the rotation is a new value.
  *
- * @throws RangeError when either angle is not finite.
+ * @throws RangeError when the heading is not finite.
  */
-export function cameraRotation(heading: number, pitch: number): Quat {
-  if (!Number.isFinite(heading) || !Number.isFinite(pitch)) {
-    throw new RangeError(
-      `heading and pitch must be finite (got ${String(heading)}, ${String(pitch)})`,
-    );
+export function cameraRotation(heading: number): Quat {
+  if (!Number.isFinite(heading)) {
+    throw new RangeError(`a heading must be finite (got ${String(heading)})`);
   }
-  return quatMultiply(quatFromAxisAngle([0, 1, 0], -heading), quatFromAxisAngle([1, 0, 0], pitch));
+  return quatFromAxisAngle([0, 1, 0], -heading);
 }
 
 /**
- * The heading and pitch a camera rotation looks along, as {@link cameraRotation} defines them;
- * heading is in (-π, π] and pitch in [-π/2, π/2]. Looking straight up or down, the heading is that
- * of the camera's up vector, so it stays defined.
+ * The heading a camera rotation looks along, as {@link cameraRotation} defines it: radians to the
+ * right of the -Z axis, in (-π, π]. A rotation that does not look level gives the heading of its
+ * forward vector's horizontal part, or, looking straight up or down, of its up vector.
  */
-export function headingPitchOf(rotation: Quat): {
-  /** Radians to the right of the -Z axis, about +Y. */
-  heading: number;
-  /** Radians above the horizon. */
-  pitch: number;
-} {
-  return lookOf(quatRotate(rotation, [0, 0, -1]), quatRotate(rotation, [0, 1, 0]));
-}
-
-/**
- * The heading and pitch of a camera looking along the unit vector `forward` with the unit vector
- * `up` as its up, as {@link headingPitchOf} gives them.
- */
-export function lookOf(
-  forward: Vec3,
-  up: Vec3,
-): {
-  heading: number;
-  pitch: number;
-} {
-  const horizontal = Math.hypot(forward[0], forward[2]);
-  // The angle above the horizon from both parts, exact to rounding near straight up or down too,
-  // where an arcsine of the upright part alone loses half the digits.
-  const pitch = Math.atan2(forward[1], horizontal);
-  if (horizontal > 1e-9) {
-    return { heading: Math.atan2(forward[0], -forward[2]), pitch };
+export function headingOf(rotation: Quat): number {
+  const forward = quatRotate(rotation, [0, 0, -1]);
+  if (Math.hypot(forward[0], forward[2]) > 1e-9) {
+    return Math.atan2(forward[0], -forward[2]);
   }
-  // Straight up, the camera's up vector points along its heading; straight down, against it.
+  const up = quatRotate(rotation, [0, 1, 0]);
   const sign = forward[1] > 0 ? -1 : 1;
-  return { heading: Math.atan2(sign * up[0], -sign * up[2]), pitch };
+  return Math.atan2(sign * up[0], -sign * up[2]);
 }

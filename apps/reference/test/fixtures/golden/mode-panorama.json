@@ -48,7 +48,7 @@
             "transform": {
               "position": [
                 2.934198582,
-                0.605882353,
+                0.3,
                 0.184604127
               ],
               "rotation": [
@@ -85,6 +85,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.058870804,
@@ -113,6 +118,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.117537397,
@@ -141,6 +151,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.17579628,
@@ -169,6 +184,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.233445364,
@@ -197,6 +217,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.290284677,
@@ -225,6 +250,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.346117057,
@@ -253,6 +283,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.400748833,
@@ -281,6 +316,11 @@
         "commands": [
           {
             "id": "camera",
+            "position": [
+              0,
+              0,
+              0
+            ],
             "rotation": [
               0,
               0.4539905,
@@ -373,7 +413,7 @@
         "transform": {
           "position": [
             2.934198582,
-            0.605882353,
+            0.3,
             0.184604127
           ],
           "rotation": [
@@ -993,11 +1033,9 @@
         "id": "main",
         "cameraId": "camera",
         "projection": {
-          "id": "equirectangular/1",
+          "id": "torus/1",
           "config": {
-            "horizon": 0.49,
-            "horizontal": 360,
-            "vertical": 130
+            "horizontal": 360
           }
         },
         "mode": "panorama",
@@ -1016,6 +1054,9 @@
       }
     ],
     "orbitRootId": "workspace",
+    "world": {
+      "height": 12
+    },
     "selection": [
       "window-02"
     ],

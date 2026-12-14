@@ -19,7 +19,7 @@ import { createInteractionRouter } from '@swf/interaction';
 import type { PresentedViewport, Presenter } from '@swf/presentation';
 import { createPresentationRegistry, createPresenter } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { createProjectionRegistry, equirectangular } from '@swf/projections';
+import { createProjectionRegistry, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities, SurfaceRuntime } from '@swf/surfaces';
 import { ADAPTER_API_VERSION, createSurfaceRuntime } from '@swf/surfaces';
 import type { Fixture, FixtureViewport } from './fixture.js';
@@ -135,7 +135,7 @@ export interface BenchmarkHost {
   readonly workspace: Workspace;
   /** The surface runtime binding the fixture's live and drawn content. */
   readonly runtime: SurfaceRuntime;
-  /** The projection registry, with the equirectangular projection registered. */
+  /** The projection registry, with the torus panorama registered. */
   readonly projections: ProjectionRegistry;
   /** The presenter of the viewports, on the DOM renderer and compositor. */
   readonly presenter: Presenter;
@@ -203,7 +203,7 @@ export function layoutViewports(parent: HTMLElement, fixture: Fixture): HTMLElem
 
 /**
  * Presents a fixture with the framework's DOM backend, on the parent's window's animation frames:
- * a workspace with the equirectangular projection, the fixture's scene committed as one
+ * a workspace with the torus panorama, the fixture's scene committed as one
  * transaction, its content bound through two adapters, each viewport presented in its own element,
  * and input over the first taken by the interaction router with its built-in policies. The caller
  * owns the host and disposes it.
@@ -262,7 +262,7 @@ export async function createBenchmarkHost(options: BenchmarkHostOptions): Promis
       kinds: workspace.mutator(),
       projectors: registry.registrar(),
     });
-    projections.register(equirectangular);
+    projections.register(torus);
     const scene = workspace.transaction(fixture.commands, { source: 'system' });
     if (scene.status !== 'committed') {
       throw new Error(`the fixture could not be made: ${JSON.stringify(scene)}`);

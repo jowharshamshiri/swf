@@ -32,6 +32,7 @@ import type {
   SceneState,
   SurfaceRecord,
   ViewportRecord,
+  WorldRecord,
 } from './model.js';
 import { DEFAULT_FLAGS } from './model.js';
 import type { ProjectionKindRegistry } from './projection-kinds.js';
@@ -84,6 +85,7 @@ export interface ApplyOutcome {
   readonly cameras: SceneState['cameras'];
   readonly viewports: SceneState['viewports'];
   readonly orbitRootId: Id | null;
+  readonly world: WorldRecord;
   readonly rootIds: readonly Id[];
   readonly selection: readonly Id[];
   readonly focusedId: Id | null;
@@ -129,6 +131,7 @@ class Draft {
   readonly #cameras: TableDraft<CameraRecord>;
   readonly #viewports: TableDraft<ViewportRecord>;
   #orbitRootId: Id | null;
+  #world: WorldRecord;
   #rootIds: readonly Id[];
   #selection: readonly Id[];
   #focusedId: Id | null;
@@ -150,6 +153,7 @@ class Draft {
     this.#cameras = base.cameras.edit();
     this.#viewports = base.viewports.edit();
     this.#orbitRootId = base.orbitRootId;
+    this.#world = base.world;
     this.#rootIds = base.rootIds;
     this.#selection = base.selection;
     this.#focusedId = base.focusedId;
@@ -288,6 +292,14 @@ class Draft {
         this.#orbitRootId = nodeId;
         return;
       }
+      case 'world.set': {
+        const height = expectPositive(command['height'], `${path}.height`);
+        // The world changes only when its height does, so an unchanged height records nothing.
+        if (height !== this.#world.height) {
+          this.#world = Object.freeze({ height });
+        }
+        return;
+      }
     }
   }
 
@@ -308,6 +320,7 @@ class Draft {
       // A deleted orbit root leaves the workspace without one.
       orbitRootId:
         this.#orbitRootId !== null && this.#nodes.has(this.#orbitRootId) ? this.#orbitRootId : null,
+      world: this.#world,
       rootIds: this.#rootIds,
       selection:
         selection.length === this.#selection.length ? this.#selection : Object.freeze(selection),
@@ -1498,4 +1511,5 @@ const COMMAND_FIELDS: Readonly<Record<SceneCommandType, readonly string[]>> = {
   ],
   'viewport.delete': ['id'],
   'orbitRoot.set': ['nodeId'],
+  'world.set': ['height'],
 };

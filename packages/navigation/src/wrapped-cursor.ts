@@ -14,14 +14,15 @@ import { models } from '@swf/models';
 /**
  * The wrapped cursor: an input policy, on its own between the device and the framework. In a
  * panorama that shows the whole circle, the view's left and right edges are the same place, the
- * seam behind the camera. A pointer the framework took (a window being moved, the view being
- * turned) that is carried past one edge comes back in at the other: what the framework is told is
- * the wrapped place, and a virtual cursor shows it.
+ * seam behind the camera, and its top and bottom edges are the same place, the world's seam half
+ * its height above and below the camera. A pointer the framework took (a window being moved, the
+ * view being turned) that is carried past one edge comes back in at the other: what the framework
+ * is told is the wrapped place, and a virtual cursor shows it.
  *
  * A page cannot move the platform's pointer, which stops at the screen's edge. So a mouse drag
  * that reaches the view's edge asks the platform to lock the pointer to the view: the drag then
- * carries on by the mouse's motion alone, round the circle as far as the mouse goes, under the
- * virtual cursor, the platform's own pointer hidden. The first motion the platform reports under
+ * carries on by the mouse's motion alone, round the circle and the world as far as the mouse goes,
+ * under the virtual cursor, the platform's own pointer hidden. The first motion the platform reports under
  * the lock is its own, moving its pointer to where it holds it, and moves nothing (the model's
  * `fresh_lock_takes_no_motion`). The lock lives exactly as long as the drag:
  * it is let go when the drag ends, when the framework ends its gesture, and on Escape, which ends
@@ -29,22 +30,27 @@ import { models } from '@swf/models';
  * platform offers no lock, or refuses it, the drag wraps for as far as the platform's pointer
  * goes, and stops at the screen's edge with it.
  *
- * Pointers the framework did not take, and every pointer while the view does not show the whole
- * circle, pass unchanged; the policy can be turned on and off without touching ordinary pointer
- * input.
+ * Pointers the framework did not take pass unchanged, and each pointer passes unchanged along an
+ * axis whose whole period the view does not show (the whole circle across, the world's whole
+ * height down); the policy can be turned on and off without touching ordinary pointer input.
  *
  * Every decision is the Lean model `Swf.AppCursor` (models/Swf/AppCursor.lean), where its
  * invariants are proved; this carries the samples and does what the model says.
  */
 
-/** What the view allows: its size in CSS pixels, and whether its edges meet at a seam. */
+/**
+ * What the view allows: its size, and how far a whole period of the room spans along each axis,
+ * in CSS pixels. Its edges along an axis meet at a seam when a period spans no more than the view.
+ */
 export interface WrapFrame {
   /** The view's width, in CSS pixels. */
   readonly width: number;
   /** The view's height, in CSS pixels. */
   readonly height: number;
-  /** The view shows the whole circle with its seam at the edges (full 360°, seam wrapping). */
-  readonly wraps: boolean;
+  /** CSS pixels across a whole turn spans: the view's width when it shows the whole circle. */
+  readonly across: number;
+  /** CSS pixels down the world's height spans: the view's height when it shows all of it. */
+  readonly down: number;
 }
 
 /** What the wrapped cursor takes input from, follows and draws with. */
@@ -181,7 +187,9 @@ export function wrappedInput(options: WrappedInputOptions): InputAdapter {
           {
             width: frame.width,
             height: frame.height,
-            wraps: options.enabled() && frame.wraps,
+            across: frame.across,
+            down: frame.down,
+            on: options.enabled(),
             lockable: lock?.available ?? false,
           },
         );
@@ -250,6 +258,10 @@ function valueOf(field: string, intent: PointerIntent, frame: WrapFrame): string
       return String(frame.width);
     case 'height':
       return String(frame.height);
+    case 'across':
+      return String(frame.across);
+    case 'down':
+      return String(frame.down);
     case 'x':
       return String(intent.x);
     case 'y':

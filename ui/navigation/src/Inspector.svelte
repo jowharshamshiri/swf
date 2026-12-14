@@ -27,9 +27,9 @@
     Text,
   } from '@wsb/uikit/components';
   import { handleOf, keyed } from '@wsb/uikit/handles';
-  import { ROOM_LIMITS } from '@swf/interaction';
+  import { ROOM_FLOOR } from '@swf/interaction';
   import type { NavigationMessageId } from './messages.js';
-  import type { NavigationModel } from './model.svelte.js';
+  import type { NavigationModel, SelectedWindow } from './model.svelte.js';
   import WindowActions from './WindowActions.svelte';
 
   interface Props {
@@ -206,37 +206,37 @@
 
   type PoseField = 'heading' | 'reach' | 'y' | 'width' | 'height';
   /**
-   * Each slider's range and step. Distances, heights and sizes reach past their usual range when
-   * the window already stands beyond it, to the step past where it is, so it can always be shown.
+   * Each slider's range and step for a window in a world `world` high. Distances and sizes reach
+   * past their usual range when the window already stands beyond it, to the step past where it is,
+   * so it can always be shown; a height goes round the world, from half of it below 0 to half above.
    */
-  const SCALE: Readonly<Record<PoseField, { min: number; max: number; step: number; degrees: boolean }>> = {
+  const scaleOf = (
+    world: number,
+  ): Readonly<Record<PoseField, { min: number; max: number; step: number; degrees: boolean }>> => ({
     heading: { min: -180, max: 180, step: 1, degrees: true },
-    reach: { min: ROOM_LIMITS.nearest, max: ROOM_LIMITS.farthest, step: 0.1, degrees: false },
-    y: { min: ROOM_LIMITS.lowest, max: ROOM_LIMITS.highest, step: 0.1, degrees: false },
+    reach: { min: ROOM_FLOOR.nearest, max: ROOM_FLOOR.farthest, step: 0.1, degrees: false },
+    y: { min: -world / 2, max: world / 2, step: 0.1, degrees: false },
     width: { min: 0.1, max: 8, step: 0.05, degrees: false },
     height: { min: 0.1, max: 8, step: 0.05, degrees: false },
-  };
-  const valueOf = (field: PoseField): number => {
-    if (selected === null) {
-      return 0;
-    }
+  });
+  const valueOf = (inspected: SelectedWindow, field: PoseField): number => {
     switch (field) {
       case 'heading':
-        return selected.heading;
+        return inspected.heading;
       case 'reach':
-        return selected.reach;
+        return inspected.reach;
       case 'y':
-        return selected.position[1];
+        return inspected.position[1];
       case 'width':
-        return selected.width;
+        return inspected.width;
       case 'height':
-        return selected.height;
+        return inspected.height;
     }
   };
   /** A slider's range, held on its step's grid, reaching the value wherever it is. */
-  const rangeOf = (field: PoseField): { min: number; max: number } => {
-    const { min, max, step } = SCALE[field];
-    const value = valueOf(field);
+  const rangeOf = (inspected: SelectedWindow, field: PoseField): { min: number; max: number } => {
+    const { min, max, step } = scaleOf(inspected.world)[field];
+    const value = valueOf(inspected, field);
     const decimals = String(step).split('.')[1]?.length ?? 0;
     const grid = (n: number) => Number((n * step).toFixed(decimals));
     return {
@@ -255,23 +255,24 @@
   const STAND_FIELDS: readonly PoseField[] = ['width', 'height'];
 </script>
 
-{#snippet poseSlider(id: string, field: PoseField)}
-  {@const range = rangeOf(field)}
+{#snippet poseSlider(inspected: SelectedWindow, field: PoseField)}
+  {@const range = rangeOf(inspected, field)}
+  {@const scale = scaleOf(inspected.world)[field]}
   <Slider
     handle={keyed('page.inspector.pose', field)}
     label={t(`inspector.place.${field}`)}
-    value={valueOf(field)}
+    value={valueOf(inspected, field)}
     min={range.min}
     max={range.max}
-    step={SCALE[field].step}
-    unit={SCALE[field].degrees ? '°' : t('inspector.place.units')}
+    step={scale.step}
+    unit={scale.degrees ? '°' : t('inspector.place.units')}
     field
     disabled={!enabledFor(field)}
     oninput={(value) => {
-      pose(id, field, value, true);
+      pose(inspected.id, field, value, true);
     }}
     onchange={(value) => {
-      pose(id, field, value, false);
+      pose(inspected.id, field, value, false);
     }}
   />
 {/snippet}
@@ -295,12 +296,12 @@
           {/each}
           <SectionLabel text={t('inspector.place.where')} />
           {#each PLACE_FIELDS as field (field)}
-            {@render poseSlider(selected.id, field)}
+            {@render poseSlider(selected, field)}
           {/each}
           <Text quiet>{t('inspector.place.where.hint')}</Text>
           <SectionLabel text={t('inspector.place.how')} />
           {#each STAND_FIELDS as field (field)}
-            {@render poseSlider(selected.id, field)}
+            {@render poseSlider(selected, field)}
           {/each}
           <Text quiet>{t('inspector.place.how.hint')}</Text>
           <Stack direction="row" gap="small" wrap>

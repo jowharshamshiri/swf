@@ -19,3 +19,10 @@ stored; `saveAs`, `remove` (a seeded space is reset) and `clear` keep the store 
 Snapshots are of format `swf.workspace/2`, its schema published as
 `@swf/persistence/schema/swf.workspace-2.schema.json`. The step from `swf.workspace/1` stands every
 window and surface upright, as the room draws them, naming each one in a warning.
+
+The snapshot format is `swf.workspace/3`, which holds the world's height (`world`), its schema
+published as `@swf/persistence/schema/swf.workspace-3.schema.json`. The step from
+`swf.workspace/2` draws every panorama as the torus at its field of view across, levels every
+camera that looked up or down, naming it and how far in a warning, and gives the scene the default
+world, every window's position kept. A snapshot whose world is missing or has no positive height is
+refused, naming the field.

@@ -12,7 +12,7 @@ import { effectiveState, worldMatrix } from '@swf/core';
 import type { RoomPlace } from '@swf/interaction';
 import {
   placementOf,
-  ROOM_LIMITS,
+  roomLimitsOf,
   roomPlaceOf,
   standingInRoom,
   worldOrigin,
@@ -33,7 +33,7 @@ import {
 import type { ViewGeometry } from '@swf/presentation';
 import { viewGeometryOf } from '@swf/presentation';
 import type { GeometryOf, Projection, ProjectionModule } from '@swf/projections';
-import { headingPitchOf, projectionFor, projectorOf } from '@swf/projections';
+import { headingOf, projectionFor, projectorOf } from '@swf/projections';
 
 /**
  * The spatial map: the scene seen from above. A window is a marker where it stands on the ground
@@ -100,6 +100,8 @@ export interface MapCamera {
   readonly z: number;
   /** Radians right of straight ahead (-Z). */
   readonly heading: number;
+  /** Its height in the world, wrapped by the world's height: what the panorama's middle row shows. */
+  readonly height: number;
 }
 
 /** A window as the map shows it. */
@@ -112,6 +114,11 @@ export interface MapMarker {
   readonly x: number;
   /** Its centre's world height. */
   readonly y: number;
+  /**
+   * World units its centre stands above the camera's height (below it, negative), the short way
+   * round the world: from minus half the world's height to just short of half of it.
+   */
+  readonly above: number;
   /** Its centre's world Z. */
   readonly z: number;
   /** The ends of the window's width on the ground plane: the line it stands on, from above. */
@@ -136,6 +143,8 @@ export interface MapMarker {
 export interface MapScene {
   /** The camera. */
   readonly camera: MapCamera;
+  /** The world's height, in world units, which heights wrap by. */
+  readonly world: number;
   /** Every active window, in scene order. */
   readonly markers: readonly MapMarker[];
 }
@@ -150,8 +159,9 @@ export function mapScene(state: SceneState, viewportId: Id, partKey: string): Ma
   if (camera === undefined) {
     throw new Error(`viewport "${viewportId}" has no camera`);
   }
-  const { heading } = headingPitchOf(camera.rotation);
-  const [ex, , ez] = camera.position;
+  const heading = headingOf(camera.rotation);
+  const [ex, ey, ez] = camera.position;
+  const worldHeight = state.world.height;
   const ahead: [number, number] = [Math.sin(heading), -Math.cos(heading)];
   const markers: MapMarker[] = [];
   for (const node of state.nodes.values()) {
@@ -176,6 +186,7 @@ export function mapScene(state: SceneState, viewportId: Id, partKey: string): Ma
       label: node.label ?? node.id,
       x,
       y,
+      above: models.wrap(y - ey, worldHeight),
       z,
       ends: [
         [x - half[0], z - half[1]],
@@ -190,7 +201,11 @@ export function mapScene(state: SceneState, viewportId: Id, partKey: string): Ma
       partOf: partOf(node, partKey),
     });
   }
-  return { camera: { x: ex, z: ez, heading }, markers };
+  return {
+    camera: { x: ex, z: ez, heading, height: models.wrap(ey, worldHeight) },
+    world: worldHeight,
+    markers,
+  };
 }
 
 /**
@@ -219,19 +234,27 @@ export function inView(
 
 /**
  * How far from the camera the radar reaches along the floor, in world units: just past the room's
- * farthest place (`ROOM_LIMITS.farthest`), so every window is within its rim, wherever it stands.
+ * farthest place (`ROOM_FLOOR.farthest`), so every window is within its rim, wherever it stands.
  */
 export const MAP_REACH = 14;
 
 /**
- * The view that lays a radar out: centred on the camera, at the scale that brings
- * {@link MAP_REACH} to its rim, `margin` pixels inside the smaller side.
+ * The view that lays a radar out: the camera in the middle of what is left of the view once
+ * `aside` pixels at its right are set aside (for the radar's height gauge), at the scale that
+ * brings {@link MAP_REACH} to its rim, `margin` pixels inside the smaller side of that.
  */
-export function radarView(scene: MapScene, width: number, height: number, margin: number): MapView {
-  const radius = Math.max(1, Math.min(width, height) / 2 - margin);
+export function radarView(
+  scene: MapScene,
+  width: number,
+  height: number,
+  margin: number,
+  aside: number,
+): MapView {
+  const radius = Math.max(1, Math.min(width - aside, height) / 2 - margin);
+  const scale = radius / MAP_REACH;
   return {
-    centre: [scene.camera.x, scene.camera.z],
-    scale: radius / MAP_REACH,
+    centre: [scene.camera.x + aside / 2 / scale, scene.camera.z],
+    scale,
     width,
     height,
   };
@@ -296,14 +319,14 @@ export function standingAt(
   z: number,
 ): Transform3D | null {
   const at = roomPlaceOf(state, nodeId, eye);
-  const place = models.floorDrop(ROOM_LIMITS, at, x - eye[0], z - eye[2]);
+  const place = models.floorDrop(roomLimitsOf(state), at, x - eye[0], z - eye[2]);
   return standingInRoom(state, nodeId, eye, place);
 }
 
 /**
  * The local transform that puts a window at a world position: on the ground at (X, Z) as
- * {@link standingAt} stands it, and at height Y; each left out stays as it is, and the window stays
- * inside the room. Null when its parent's placement cannot be inverted.
+ * {@link standingAt} stands it, and at height Y, wrapped by the world's height; each left out stays
+ * as it is, and the window stays inside the room. Null when its parent's placement cannot be inverted.
  */
 export function placedAt(
   state: SceneState,
@@ -316,11 +339,12 @@ export function placedAt(
   },
 ): Transform3D | null {
   const now = roomPlaceOf(state, nodeId, eye);
-  const height = at.y === undefined ? now : { ...now, height: at.y - eye[1] };
+  const limits = roomLimitsOf(state);
+  const height = at.y === undefined ? now : { ...now, height: at.y };
   const place =
     at.x === undefined || at.z === undefined
-      ? models.keepInRoom(ROOM_LIMITS, height)
-      : models.floorDrop(ROOM_LIMITS, height, at.x - eye[0], at.z - eye[2]);
+      ? models.keepInRoom(limits, height)
+      : models.floorDrop(limits, height, at.x - eye[0], at.z - eye[2]);
   return standingInRoom(state, nodeId, eye, place);
 }
 
@@ -351,7 +375,7 @@ export function aroundCamera(
   if (distance === 0) {
     throw new RangeError(`window "${nodeId}" stands at the camera: it has no distance to keep`);
   }
-  const heading = headingPitchOf(camera.rotation).heading + (side === 'behind' ? Math.PI : 0);
+  const heading = headingOf(camera.rotation) + (side === 'behind' ? Math.PI : 0);
   return standingAt(
     state,
     nodeId,
@@ -361,7 +385,7 @@ export function aroundCamera(
   );
 }
 
-/** Heights above the eye of the near, middle and far rings, in world units: the far ones higher. */
+/** Heights above the camera's of the near, middle and far rings, in world units: the far ones higher. */
 const RING_RISE = Object.freeze([-0.48, 0, 0.48]);
 
 /**
@@ -391,7 +415,7 @@ export function arrangedAround(
     throw new Error(`viewport "${viewportId}" has no camera`);
   }
   const eye = camera.position;
-  const start = headingPitchOf(camera.rotation).heading;
+  const start = headingOf(camera.rotation);
   const windows = [...state.nodes.values()].filter((node) => {
     if (node.kind !== 'window' || node.flags.locked) {
       return false;
@@ -528,8 +552,9 @@ export class MarkerDrag {
     }
     const state = this.#workspace.getState();
     const eye = this.#eye;
+    const limits = roomLimitsOf(state);
     let place = models.floorDrop(
-      ROOM_LIMITS,
+      limits,
       roomPlaceOf(state, this.nodeId, eye),
       this.#from[0] + dx - eye[0],
       this.#from[1] + dz - eye[2],
@@ -539,8 +564,10 @@ export class MarkerDrag {
     if (magnet !== null) {
       const box = boxOf(state, this.nodeId, eye, magnet.measure, place);
       const resolved =
-        box === null ? NO_SNAP : resolveSnap(box, this.#neighbours, magnet.settings, magnet.rings);
-      place = resolved.constraints.length === 0 ? place : snappedPlace(place, resolved);
+        box === null
+          ? NO_SNAP
+          : resolveSnap(box, this.#neighbours, magnet.settings, magnet.rings, limits.height);
+      place = resolved.constraints.length === 0 ? place : snappedPlace(place, resolved, limits);
       this.#snapped = resolved;
     }
     const transform = standingInRoom(state, this.nodeId, eye, place);
@@ -569,9 +596,15 @@ export class MarkerDrag {
     let commands = this.#last;
     const magnet = this.#snap?.() ?? null;
     if (magnet !== null && this.#lastPlace !== null) {
-      const spaced = spacedPlace(this.#lastPlace, this.#snapped, this.#neighbours, magnet.settings);
+      const state = this.#workspace.getState();
+      const spaced = spacedPlace(
+        this.#lastPlace,
+        this.#snapped,
+        this.#neighbours,
+        magnet.settings,
+        roomLimitsOf(state),
+      );
       if (spaced.place !== this.#lastPlace) {
-        const state = this.#workspace.getState();
         const transform = standingInRoom(state, this.nodeId, this.#eye, spaced.place);
         if (transform !== null) {
           commands = [{ type: 'node.patch', id: this.nodeId, transform }];
@@ -601,35 +634,42 @@ export interface PartLink {
   /** The ID of the window it came from. */
   readonly origin: Id;
   /**
-   * The line between them in the view's CSS pixels, along the shortest way round seen from the
-   * camera: in runs, broken where it leaves the view or crosses the seam.
+   * The line between them in the view's CSS pixels, the shortest way round and up or down the
+   * world: in runs, broken where it leaves the view or crosses a seam.
    */
   readonly runs: readonly (readonly (readonly [number, number])[])[];
 }
 
 /** How many pieces a link's line is drawn in. */
 /**
- * The runs a line through these directions, in order, is drawn in, in view pixels: each direction
- * at its image nearest the one before, a run broken where the line leaves the view or jumps across
- * it (at the seam).
+ * The runs a line through these places (offsets from the camera), in order, is drawn in, in view
+ * pixels: each place at its image nearest the one before, a run broken where the line leaves the
+ * view or jumps across it (at a seam: more than half the view across, or half the world's height
+ * down).
  */
 export function traced(
   projection: Projection,
   view: ViewGeometry,
-  directions: readonly Vec3[],
+  offsets: readonly Vec3[],
 ): [number, number][][] {
   const runs: [number, number][][] = [];
   let run: [number, number][] = [];
-  for (const direction of directions) {
-    const images = projection.projectDirection(direction, view).images;
+  const { down } = projection.periods(view);
+  for (const offset of offsets) {
+    const images = projection.projectOffset(offset, view).images;
     const last = run.at(-1);
     const image =
       last === undefined
         ? images[0]
-        : [...images].sort((p, q) => Math.abs(p[0] - last[0]) - Math.abs(q[0] - last[0]))[0];
+        : [...images].sort(
+            (p, q) =>
+              Math.hypot(p[0] - last[0], p[1] - last[1]) -
+              Math.hypot(q[0] - last[0], q[1] - last[1]),
+          )[0];
     if (
       image === undefined ||
-      (last !== undefined && Math.abs(image[0] - last[0]) > view.width / 2)
+      (last !== undefined &&
+        (Math.abs(image[0] - last[0]) > view.width / 2 || Math.abs(image[1] - last[1]) > down / 2))
     ) {
       if (run.length > 1) {
         runs.push(run);
@@ -649,9 +689,10 @@ const LINK_STEPS = 32;
 
 /**
  * Every part in the scene linked to the window it came from ({@link partOf}, under the host's
- * `partKey`), as the viewport's projection draws the line between their centres: directions from the camera turned
- * evenly from one to the other, each placed at its image nearest the last one, so the line follows
- * the view and breaks only where it leaves it or crosses the seam.
+ * `partKey`), as the viewport's projection draws the line between their centres: places turned,
+ * raised and moved out evenly from one to the other the shortest way round and up or down the
+ * world, each placed at its image nearest the last one, so the line follows the view and breaks
+ * only where it leaves it or crosses a seam.
  */
 export function partLinks(
   state: SceneState,
@@ -668,14 +709,15 @@ export function partLinks(
   }
   const projection = projectionFor(module, view);
   const eye = camera.position;
-  const directionTo = (id: Id): Vec3 | null => {
-    const world = worldMatrix(state.nodes, id);
-    if (world === undefined) {
+  const world = state.world.height;
+  /** Where a window stands round the camera: heading, height above it and floor distance. */
+  const placeOf = (id: Id) => {
+    const m = worldMatrix(state.nodes, id);
+    if (m === undefined) {
       return null;
     }
-    const d: Vec3 = [world[12] - eye[0], world[13] - eye[1], world[14] - eye[2]];
-    const length = Math.hypot(...d);
-    return length > 0 ? [d[0] / length, d[1] / length, d[2] / length] : null;
+    const [x, z] = [m[12] - eye[0], m[14] - eye[2]];
+    return { heading: Math.atan2(x, -z), rise: m[13] - eye[1], floor: Math.hypot(x, z) };
   };
   const links: PartLink[] = [];
   for (const node of state.nodes.values()) {
@@ -687,24 +729,25 @@ export function partLinks(
     ) {
       continue;
     }
-    const from = directionTo(node.id);
-    const to = directionTo(origin);
+    const from = placeOf(node.id);
+    const to = placeOf(origin);
     if (from === null || to === null) {
       continue;
     }
-    const cosine = from[0] * to[0] + from[1] * to[1] + from[2] * to[2];
-    const angle = Math.acos(Math.max(-1, Math.min(1, cosine)));
-    const directions: Vec3[] = [];
+    // The shortest way round, and up or down the world.
+    const turn = models.wrap(to.heading - from.heading, 2 * Math.PI);
+    const rise = models.wrap(to.rise - from.rise, world);
+    const offsets: Vec3[] = [];
     for (let i = 0; i <= LINK_STEPS; i += 1) {
       const t = i / LINK_STEPS;
-      // Turned evenly between the two; straight along when they (nearly) coincide.
-      const [a, b] =
-        angle < 1e-9
-          ? [1 - t, t]
-          : [Math.sin((1 - t) * angle) / Math.sin(angle), Math.sin(t * angle) / Math.sin(angle)];
-      directions.push([a * from[0] + b * to[0], a * from[1] + b * to[1], a * from[2] + b * to[2]]);
+      const heading = from.heading + turn * t;
+      const floor = from.floor + (to.floor - from.floor) * t;
+      const up = from.rise + rise * t;
+      if (floor > 0 || up !== 0) {
+        offsets.push([floor * Math.sin(heading), up, -floor * Math.cos(heading)]);
+      }
     }
-    const runs = traced(projection, view, directions);
+    const runs = traced(projection, view, offsets);
     links.push({ part: node.id, origin, runs });
   }
   return links;

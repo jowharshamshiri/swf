@@ -5,7 +5,7 @@ import { mat4TransformPoint } from '@swf/math';
 import type { RepresentationPolicy, ScreenRect } from '@swf/presentation';
 import { createPresentationRegistry, TITLE_BAR_HEIGHT, viewGeometryOf } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { createProjectionRegistry, equirectangular, projectorOf } from '@swf/projections';
+import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import type {
   InteractionEvent,
   InteractionRouter,
@@ -16,6 +16,8 @@ import { createInteractionRouter, createSyntheticInput } from '../src/index.js';
 
 export const W = 800;
 export const H = 400;
+/** The world's height in the fixture's workspace: at 360° across, {@link H} / 20 pixels a unit down. */
+export const WORLD = 20;
 
 /** A window: a node with one content surface inset from its frame. */
 export interface WindowPlacement {
@@ -82,8 +84,9 @@ export interface World {
 }
 
 /**
- * A workspace with the equirectangular projection, a camera at the origin, a viewport `v`
- * (800×400, 360°×120°), the given windows, and a router with synthetic input connected.
+ * A workspace with the torus panorama, its world {@link WORLD} units high, a camera at the origin,
+ * a viewport `v` (800×400, the whole circle and the whole world's height), the given windows, and a
+ * router with synthetic input connected.
  */
 export function world(
   placements: readonly WindowPlacement[],
@@ -99,15 +102,16 @@ export function world(
     kinds: ws.mutator(),
     projectors: presentation.registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
+    { type: 'world.set', height: WORLD },
     { type: 'camera.create', camera: { id: 'cam' } },
     {
       type: 'viewport.create',
       viewport: {
         id: 'v',
         cameraId: 'cam',
-        projection: { id: 'equirectangular/1', config: { horizontal: 360, vertical: 120 } },
+        projection: { id: 'torus/1', config: { horizontal: 360 } },
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     },
@@ -129,12 +133,12 @@ export function world(
   return { ws, projections, router, input, events };
 }
 
-/** Where a world point's direction from the camera appears in viewport `v` (its first image). */
+/** Where a world point appears in viewport `v` (its first image). */
 export function screenOf(ws: Workspace, point: Vec3, viewportId = 'v'): [number, number] {
   const view = viewGeometryOf(ws.getState(), viewportId);
-  const projection = equirectangular.create(view.projectionConfig);
+  const projection = torus.create(view.projectionConfig);
   const eye: Vec3 = [view.camera[12], view.camera[13], view.camera[14]];
-  const image = projection.projectDirection(
+  const image = projection.projectOffset(
     [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]],
     view,
   ).images[0];
@@ -187,7 +191,7 @@ function ownFragment(
   representation: RepresentationPolicy | null,
 ) {
   const state = ws.getState();
-  const fragments = projectorOf(equirectangular).project(
+  const fragments = projectorOf(torus).project(
     state,
     viewGeometryOf(state, viewportId),
     (id) => ws.surfaceGeometry(id),

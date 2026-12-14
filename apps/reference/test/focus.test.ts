@@ -9,9 +9,9 @@ import {
 } from '@swf/presentation';
 import {
   createProjectionRegistry,
-  equirectangular,
-  headingPitchOf,
+  headingOf as headingOfRotation,
   projectorOf,
+  torus,
 } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands } from '../src/presets.js';
@@ -19,7 +19,6 @@ import type { FocusOptions } from '@swf/navigation';
 import {
   CAMERA_ID,
   DEFAULT_FEATURES,
-  FIELD_OF_VIEW,
   FOCUS_ID,
   MAP,
   ModeRefusal,
@@ -40,7 +39,7 @@ function scene(preset: 'sparse' | 'seam' = 'sparse') {
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
-  projections.register(equirectangular);
+  projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },
     {
@@ -56,7 +55,7 @@ function scene(preset: 'sparse' | 'seam' = 'sparse') {
     ...presetCommands(planPreset(preset, 1)),
   ]);
   expect(result.status).toBe('committed');
-  const modes = createModes(ws, 'v', FIELD_OF_VIEW.max);
+  const modes = createModes(ws, 'v');
   modes.register(PANORAMA);
   modes.register(createFocusMode(OPTIONS));
   modes.register(MAP);
@@ -74,6 +73,13 @@ function camera(ws: Workspace) {
   const rotation = ws.getState().cameras.get(CAMERA_ID)?.rotation;
   if (rotation === undefined) throw new Error('no camera');
   return rotation;
+}
+
+/** The camera's height in the world. */
+function cameraHeight(ws: Workspace) {
+  const position = ws.getState().cameras.get(CAMERA_ID)?.position;
+  if (position === undefined) throw new Error('no camera');
+  return position[1];
 }
 
 function viewport(ws: Workspace) {
@@ -133,7 +139,7 @@ function drawnFragment(ws: Workspace, id: string) {
     focus: OPTIONS,
     reading: DEFAULT_READING,
   });
-  const fragment = projectorOf(equirectangular)
+  const fragment = projectorOf(torus)
     .project(state, viewGeometryOf(state, 'v'), (s) => ws.surfaceGeometry(s), policy)
     .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === id);
   if (fragment === undefined) throw new Error(`no card for ${id}`);
@@ -168,9 +174,10 @@ describe('focus and context (FR-120, UX-003, WF-04)', () => {
         } as never).status,
       ).toBe('committed');
     };
-    // Raised a little, as high as the room allows, and as low: the outline in the middle each
-    // time, the panorama narrowed down only as far as the window needs.
-    for (const height of [0.6, 4, -3]) {
+    // Raised a little, high and low, and right at the world's top and bottom, across its seam:
+    // the outline in the middle each time, the camera moved up or down the world to it.
+    const world = ws.getState().world.height;
+    for (const height of [0.6, 4, -3, world / 2 - 0.1, -world / 2 + 0.1]) {
       lift('window-03', height);
       expect(modes.switchTo(FOCUS_ID, { target: 'window-03' }).status).toBe('committed');
       const {
@@ -182,14 +189,13 @@ describe('focus and context (FR-120, UX-003, WF-04)', () => {
       expect(y - bar, `${String(height)} up`).toBeGreaterThanOrEqual(0);
       expect(y + h, `${String(height)} up`).toBeLessThanOrEqual(size.height);
       expect((y - bar + y + h) / 2, `${String(height)} up`).toBeCloseTo(size.height / 2, 6);
-      const span = (viewport(ws).projection.config as { vertical: number }).vertical;
-      expect(span).toBeLessThanOrEqual(130);
-      if (height === 0.6) {
-        expect(span).toBe(130);
-      }
-      expect(modes.back().status).toBe('committed');
-      // Back in the panorama, its own span and horizon.
+      expect(cameraHeight(ws)).toBeGreaterThanOrEqual(-world / 2);
+      expect(cameraHeight(ws)).toBeLessThan(world / 2);
+      // The panorama's own projection all the while: focus moves the camera, not the view.
       expect(viewport(ws).projection).toEqual(PANORAMA.projection);
+      expect(modes.back().status).toBe('committed');
+      // Back in the panorama, the camera where it was.
+      expect(cameraHeight(ws)).toBe(0);
     }
   });
 
@@ -211,8 +217,9 @@ describe('focus and context (FR-120, UX-003, WF-04)', () => {
     expect(state.selection).toEqual(['window-04']);
     expect(layout(ws)).toBe(before);
     // The camera faces it, level, and the panorama draws its card at focus's scale.
-    expect(headingPitchOf(camera(ws))).toMatchObject({ pitch: 0 });
-    expect(headingPitchOf(camera(ws)).heading).toBeCloseTo(headingOf(ws, 'window-04'), 9);
+    expect(camera(ws)[0]).toBeCloseTo(0, 12);
+    expect(camera(ws)[2]).toBeCloseTo(0, 12);
+    expect(headingOfRotation(camera(ws))).toBeCloseTo(headingOf(ws, 'window-04'), 9);
     const size = viewport(ws).size;
     const frame = focusFrame(state, 'window-04', [0, 0, 0], size, OPTIONS);
     const [x, , w] = drawnCard(ws, 'window-04');
@@ -236,15 +243,21 @@ describe('focus and context (FR-120, UX-003, WF-04)', () => {
       type: 'camera.patch',
       id: CAMERA_ID,
       rotation: [0, Math.sin(0.4), 0, Math.cos(0.4)],
+      position: [0, -2.5, 0],
     });
     expect(turned.status).toBe('committed');
-    const view = { projection: viewport(ws).projection, camera: camera(ws) };
+    const view = {
+      projection: viewport(ws).projection,
+      camera: camera(ws),
+      height: cameraHeight(ws),
+    };
     modes.switchTo(FOCUS_ID, { target: 'window-02' });
     expect(camera(ws)).not.toEqual(view.camera);
     expect(modes.back().status).toBe('committed');
     expect(modes.current()).toBe(MAP.id);
     expect(viewport(ws).projection).toEqual(view.projection);
     expect(camera(ws)).toEqual(view.camera);
+    expect(cameraHeight(ws)).toBe(view.height);
     // Focus state itself is shared, not a mode's: it stays on the window.
     expect(ws.getState().focusedId).toBe('window-02');
   });
@@ -258,7 +271,7 @@ describe('focus and context (FR-120, UX-003, WF-04)', () => {
       { type: 'selection.set', ids: ['window-05'] },
       { type: 'focus.set', id: 'window-05' },
     ]);
-    expect(headingPitchOf(camera(ws)).heading).toBeCloseTo(headingOf(ws, 'window-05'), 9);
+    expect(headingOfRotation(camera(ws))).toBeCloseTo(headingOf(ws, 'window-05'), 9);
     // A narrower viewport draws the card to fit it again, the camera kept where it faces.
     const facing = camera(ws);
     const size = { width: 300, height: 600 };

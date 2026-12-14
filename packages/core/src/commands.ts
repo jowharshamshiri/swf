@@ -570,12 +570,24 @@ export interface SetOrbitRootCommand {
 }
 
 /**
+ * Sets the world's size: its height, in world units, which heights wrap by. It is layout, recorded
+ * for undo with the nodes it moves in the same transaction. A height that is not positive and
+ * finite fails the transaction with `INVALID_INPUT`, naming `height`.
+ */
+export interface SetWorldCommand {
+  /** The discriminant that selects this command. */
+  readonly type: 'world.set';
+  /** The world's height, in world units: positive and finite. */
+  readonly height: number;
+}
+
+/**
  * A scene command. A transaction applies a list of them atomically, each against the scene as the
  * earlier ones left it; constraints then resolve the placements they proposed. Commands are
  * checked at run time as well as by type: a malformed field fails the transaction with
- * `INVALID_INPUT` and a path such as `commands[1].node.bounds`. Only changes to nodes, surfaces
- * and the root order are recorded for undo; camera, viewport, selection, focus, attention and
- * orbit-root changes are view state and are not.
+ * `INVALID_INPUT` and a path such as `commands[1].node.bounds`. Only changes to nodes, surfaces,
+ * the root order and the world are recorded for undo; camera, viewport, selection, focus,
+ * attention and orbit-root changes are view state and are not.
  */
 export type SceneCommand =
   | CreateNodeCommand
@@ -603,7 +615,8 @@ export type SceneCommand =
   | CreateViewportCommand
   | PatchViewportCommand
   | DeleteViewportCommand
-  | SetOrbitRootCommand;
+  | SetOrbitRootCommand
+  | SetWorldCommand;
 
 /** The `type` of a scene command, such as `node.create`. */
 export type SceneCommandType = SceneCommand['type'];
@@ -639,4 +652,5 @@ export const SCENE_COMMAND_TYPES: readonly SceneCommandType[] = Object.freeze([
   'viewport.patch',
   'viewport.delete',
   'orbitRoot.set',
+  'world.set',
 ]);

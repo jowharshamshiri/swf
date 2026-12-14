@@ -41,7 +41,7 @@ function standardFixture() {
             ((i % 7) - 3) * 0.6,
             -distance * Math.cos(heading),
           ],
-          rotation: cameraRotation(heading, 0),
+          rotation: cameraRotation(heading),
           scale: [1, 1, 1],
         },
       },
@@ -68,13 +68,16 @@ function standardFixture() {
     extra: [
       ...groups,
       ...windows,
-      { type: 'camera.create', camera: { id: 'cam2', rotation: cameraRotation(1.5, 0.1) } },
+      {
+        type: 'camera.create',
+        camera: { id: 'cam2', rotation: cameraRotation(1.5), position: [0, 4, 0] },
+      },
       {
         type: 'viewport.create',
         viewport: {
           id: 'v2',
           cameraId: 'cam2',
-          projection: { id: 'equirectangular/1', config: { horizontal: 180, vertical: 90 } },
+          projection: { id: 'torus/1', config: { horizontal: 180 } },
           size: { width: 960, height: 540, devicePixelRatio: 1 },
         },
       },
