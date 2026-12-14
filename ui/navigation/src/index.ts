@@ -45,6 +45,7 @@ export {
   navigationWords,
 } from './messages.js';
 export { KIT_CHROME } from './chrome.js';
+export { kitIcon, kitNavigationIcons } from './icons.js';
 export type { GuideLayout, GuideWord, PanoramaGuidesOptions } from './panorama-guides.js';
 export { PanoramaGuides } from './panorama-guides.js';
 export { RADAR_MARGIN } from './map-drawer.js';

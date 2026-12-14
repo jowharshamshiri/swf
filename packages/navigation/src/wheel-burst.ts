@@ -62,6 +62,7 @@ const REGION_KINDS: Readonly<Record<InputRegion, Lean.Region['kind']>> = Object.
   content: 'content',
   chrome: 'chrome',
   'title-bar': 'titleBar',
+  'title-button': 'titleButton',
   'resize-handle': 'resizeHandle',
   background: 'background',
   'modal-overlay': 'modalOverlay',

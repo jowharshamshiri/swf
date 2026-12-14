@@ -420,8 +420,10 @@ pointer moves past the slop, or to a tap when they lift before that. The slop is
 more as they press. A tap on a window that lands within `doublePressPx` of the tap before it on
 that window (8 pixels for a mouse, 22 for a finger or a pen) and within `doublePressMs` (500) is a
 double press, announced as `pointer.doublePressed` (decided by `Swf.Gesture.pressedTwice`); a press
-dragged, left to live content, on the background or with another pointer between them keeps two
-taps apart, and a third starts afresh. Two pointers pressed on one
+dragged, left to live content, on the background, on a button of a title bar or with another
+pointer between them keeps two taps apart, and a third starts afresh. A press on a button of a
+window's title bar (the `title-button` region) presses the button alone: it neither moves nor
+selects the window. Two pointers pressed on one
 window go to two-pointer gestures; a pointer pressed on a window already in a gesture is refused
 rather than starting a second one.
 
@@ -687,7 +689,11 @@ name in `text`; the selected window's bar is edged in `selected`, the focused on
 A window's attention mark is written on its bar after its name (`data-swf-title-name`), its
 sentence in the `ground` ink on its tone's (`waiting` or `alert` of `chrome.inks`), in an element
 `data-swf-attention` with the tone; where the bar is too narrow for both, the name keeps up to half
-of it and each is cut short with an ellipsis (`titleBarShares` of `@swf/presentation`).
+of it and each is cut short with an ellipsis (`titleBarShares` of `@swf/presentation`). The bar's
+buttons (`chrome.buttons`) stand at its right end, squares as high as it, each its icon as SVG in
+the name's ink in an element `data-swf-title-button` with the button's ID, named by its label; the
+one hovered is grounded in that ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a bar of any
+colour, and those the bar is too narrow for are left out, the first ones first. The name is written in the rest of the bar.
 The frame outline round the card and its bar takes no pointer input, so it never intercepts
 content; it is drawn in `chrome.inks` (CSS colours, custom properties included): every frame in
 `frame`, the selected window's thicker in `selected` and the focused one's in `focused`, so the
@@ -722,8 +728,8 @@ wheel and key event over the view to the interaction router. What the router con
 content as the browser's own event. A pointer no gesture holds hovers: the router says what a press
 where it is would do (`pointer.hovered`, decided by `hoverShows` from the same rule that routes a
 press, so the cursor never says anything a press would not do), and the DOM input shows it as the
-view's cursor: a grab on a title bar, a card or the background, the edge's resize cursor on a
-resize band, a move on live content while the takeover modifier is held, the content's own
+view's cursor: a grab on a title bar, a card or the background, a pointer on a button of a title
+bar, the edge's resize cursor on a resize band, a move on live content while the takeover modifier is held, the content's own
 cursor elsewhere on content, and a grabbing hand while a window is moved or the view turned. A
 modifier going down or up anywhere on the page is offered as a sample of the pointer where it is,
 so the cursor, and a drag, follow it without the pointer moving. Both renderers edge the window a
@@ -1499,10 +1505,11 @@ alone (`added/note/<number>`), so a saved layout holding it binds it again in an
 
 ### Removing a window
 
-**Remove from workspace** takes the selected window out of the workspace as one undoable step. A
-line above the panorama says it was removed and that its content is not deleted or stopped, and
-offers Undo while the removal is still the last change; undo brings the window back with the very
-same content.
+The **×** at the right end of a window's title bar (**Remove from workspace**, its tooltip says)
+takes the window out of the workspace as one undoable step; Delete does it to the windows
+selected. A line above the panorama says it was removed and that its content is not deleted or
+stopped, and offers Undo while the removal is still the last change; undo brings the window back
+with the very same content.
 
 ### Workspaces
 

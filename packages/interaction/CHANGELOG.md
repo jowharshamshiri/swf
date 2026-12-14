@@ -99,3 +99,8 @@ back; Alt with Up and Down bind `camera.pitch` by the `turn` step. An upright sc
 background, Ctrl held or not, is left to the host that sets the view's field of view
 (`wheelRoute`'s `zoomView`), which zooms it; no wheel pitches the camera. `swf.background-navigation/1`'s operations include
 `camera.pitch`.
+
+A press on a button of a window's title bar is the region `title-button`, with the button's ID
+(`PickCandidate.button`), picked ahead of the resize band's corner it lies in; the router learns
+each window's buttons from `InteractionRouterOptions.titleButtons`. Hovering one says `press` and
+the button (`pointer.hovered`'s `button`), and a tap on one never pairs into a double press.

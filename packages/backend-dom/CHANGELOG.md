@@ -59,3 +59,12 @@ A window's attention mark is written on its title bar after its name (`data-swf-
 sentence in the `ground` ink on its tone's (`ChromeInks.waiting`, `ChromeInks.alert`), in an
 element `data-swf-attention` with the tone; where the bar is too narrow for both, each is cut short
 with an ellipsis by `titleBarShares`. A host's `ChromeInks` gives the two new inks.
+
+A title bar carries buttons at its right end (`ChromeOptions.buttons`, a `TitleBarButtons`), each
+a square as high as the bar with its icon drawn as SVG in the name's ink, in an element
+`data-swf-title-button` with the button's ID and named by its label; the one hovered
+(`WindowHover.button`) is grounded in its own ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a
+bar of any colour, and marked `data-swf-hovered`, and those
+the bar is too narrow for are left out, the first ones first. The name is written in the rest of the
+bar. A button with an ID given twice, a blank label or an icon that is not a drawing fails the frame,
+naming the window and the button. The DOM input shows a pointer where a press would press a button.

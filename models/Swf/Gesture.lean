@@ -79,6 +79,8 @@ inductive Region where
   | chrome
   /-- A window's title bar. -/
   | titleBar
+  /-- A button on a window's title bar: its close, or an action its host gives the window. -/
+  | titleButton
   /-- The band round a resizable window's outline. -/
   | resizeHandle
   /-- No window. -/
@@ -177,6 +179,8 @@ inductive HoverShows where
   | content
   /-- A window or the background a press would take, to move it or turn the view. -/
   | grab
+  /-- A button on a window's title bar, which a press would press. -/
+  | press
   /-- A window's resize band, which a press would resize by. -/
   | resize
   /-- Live content the takeover would take: a press would move its window. -/
@@ -186,7 +190,7 @@ inductive HoverShows where
 deriving DecidableEq
 
 /-- What a pointer hovering shows: what `pressRoute` would do with a press there, the region telling
-a resize band and taken-over content from the rest. -/
+a resize band, a title bar's button and taken-over content from the rest. -/
 def hoverShows (f : PressFacts) : HoverShows :=
   match pressRoute f with
   | .ignore => .nothing
@@ -196,17 +200,30 @@ def hoverShows (f : PressFacts) : HoverShows :=
   | .claim =>
     match f.region with
     | .resizeHandle => .resize
+    | .titleButton => .press
     | .content => if f.proxy then .grab else .takeover
     | _ => .grab
 
 /-- The cursor tells the truth: a pointer hovering shows content's own cursor exactly where the
-content would keep a press, and a grab, a resize or a takeover exactly where the policies would be
-offered it. -/
+content would keep a press, and a grab, a resize, a button's press or a takeover exactly where the
+policies would be offered it. -/
 @[lungo_claim "lungo.law" subject hoverShows]
 theorem shows_what_a_press_does (f : PressFacts) :
     (hoverShows f = .content ↔ pressRoute f = .native) ∧
-      ((hoverShows f = .grab ∨ hoverShows f = .resize ∨ hoverShows f = .takeover) ↔
+      ((hoverShows f = .grab ∨ hoverShows f = .resize ∨ hoverShows f = .press ∨
+          hoverShows f = .takeover) ↔
         pressRoute f = .claim) := by
+  obtain ⟨pick, region, control, modifier, keeps, proxy, busy⟩ := f
+  cases pick <;> cases region <;> cases control <;> cases modifier <;> cases keeps <;>
+    cases proxy <;> cases busy <;> simp [hoverShows, pressRoute, takesOver]
+
+/-- A button on a title bar shows that a press would press it exactly where it is free and outside
+any modal, and a press there is then offered to the policies, never kept by content: the button is
+the window's chrome, whatever the window shows under it. -/
+@[lungo_claim "lungo.law" subject hoverShows]
+theorem a_button_shows_its_press (f : PressFacts) :
+    hoverShows f = .press ↔
+      f.region = .titleButton ∧ f.pick ≠ .none ∧ f.busy = false ∧ pressRoute f = .claim := by
   obtain ⟨pick, region, control, modifier, keeps, proxy, busy⟩ := f
   cases pick <;> cases region <;> cases control <;> cases modifier <;> cases keeps <;>
     cases proxy <;> cases busy <;> simp [hoverShows, pressRoute, takesOver]
@@ -291,9 +308,9 @@ deriving DecidableEq
 a gesture with no use for the wheel (a resize, a turn, a pinch, or a press not yet a drag) takes
 it as nothing, just as a move takes every wheel as its depth. With no press held, the wheel goes by
 what is under it. Live content keeps every wheel (`native`), whatever is held: it scrolls, or the
-page zooms. Over a window's title bar, its frame or a picture of its content, the wheel moves the
-window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`); over its resize
-band nothing takes it (`ignored`). Over the background, an upright scroll zooms the view's field of
+page zooms. Over a window's title bar or a button on it, its frame or a picture of its content, the
+wheel moves the window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`);
+over its resize band nothing takes it (`ignored`). Over the background, an upright scroll zooms the view's field of
 view (`zoomView`), as map and 3D viewers zoom by the wheel, and so does a scroll with Ctrl (a
 mouse's zoom, or a trackpad's pinch) whichever way it goes; a scroll sideways without Ctrl turns
 the view (`turnView`), as a drag across there does. No wheel looks up or down: that is a drag up
@@ -588,12 +605,14 @@ theorem press_route_only_pressed (f : WheelFacts) :
     cases sideways <;> simp [wheelRoute]
 
 /-- The wheel moves a window nearer or farther exactly when no press is held in the viewport, Ctrl
-is not, and the window's title bar, its frame or a picture of its content is under it. -/
+is not, and the window's title bar, a button on it, its frame or a picture of its content is under
+it. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem depth_move_iff (f : WheelFacts) :
     wheelRoute f = .depthMove ↔
       f.pressed = false ∧ f.pick = .hit ∧ f.zoom = false ∧
-        (f.region = .titleBar ∨ f.region = .chrome ∨ (f.region = .content ∧ f.proxy = true)) := by
+        (f.region = .titleBar ∨ f.region = .titleButton ∨ f.region = .chrome ∨
+          (f.region = .content ∧ f.proxy = true)) := by
   obtain ⟨pressed, pick, region, proxy, zoom, sideways⟩ := f
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases zoom <;>
     cases sideways <;> simp [wheelRoute]

@@ -25,10 +25,11 @@ import type {
   PreviewResult,
   SceneCommand,
   SceneState,
+  TxOutcome,
   TxResult,
   Workspace,
 } from '@swf/core';
-import { createWorkspace } from '@swf/core';
+import { createWorkspace, makeError, SwfFailure } from '@swf/core';
 import type {
   CommandOutcome,
   DispatchResult,
@@ -45,10 +46,11 @@ import type {
   Presenter,
   StandInReason,
   SwitchOutcome,
+  TitleBarButton,
   TitleBarColours,
   WindowHover,
 } from '@swf/presentation';
-import { createPresentationRegistry, createPresenter } from '@swf/presentation';
+import { createPresentationRegistry, createPresenter, iconDrawingIssue } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
 import {
   cameraRotation,
@@ -77,6 +79,13 @@ import { ARRANGE_RINGS, DEFAULT_FEATURES, FeatureError, updateFeatures } from '.
 import type { FocusContext } from './focus.js';
 import { createFocusMode, FOCUS_ID, focusContext } from './focus.js';
 import { MANIPULATION_POLICIES } from './manipulation.js';
+import type { NavigationIcons, WindowAction } from './title-buttons.js';
+import {
+  CLOSE_BUTTON_ID,
+  PRESS_COMMAND_ID,
+  pressCommand,
+  titleButtonPolicy,
+} from './title-buttons.js';
 import type { AroundSide } from './map.js';
 import { aroundCamera, arrangedAround, inView, placedAt } from './map.js';
 import type { Modes } from './modes.js';
@@ -249,6 +258,11 @@ export interface NavigationWords {
   readonly label: string;
   /** Which keys act there (`aria-description`). */
   readonly keys: string;
+  /**
+   * What the close on each window's title bar does, said as its tooltip and its name to assistive
+   * technology: it removes the window from the workspace, leaving its content as it is.
+   */
+  readonly close: string;
   /** What a stand-in for a window's content says, for each reason it stands in. */
   standIn(reason: StandInReason): string;
 }
@@ -298,6 +312,16 @@ function asView(element: HTMLElement, words: NavigationWords): () => void {
   };
 }
 
+/** Windows removed from the workspace as one undoable change ({@link Navigation.removeWindows}). */
+export interface WindowsRemoved {
+  /** The windows named, as they were named. */
+  readonly ids: readonly Id[];
+  /** Each one's name as it was (its label, or its ID for a window with none), in the same order. */
+  readonly labels: readonly string[];
+  /** The transaction that removed them, which undo takes back while it is the last. */
+  readonly transactionId: string;
+}
+
 /**
  * What the host says of its windows, which navigation never looks into: how a window made from
  * another's surface is linked to it, what the overview groups and arrangement orders by, which
@@ -323,6 +347,12 @@ export interface WindowTraits {
    * Windows with the same key stand together.
    */
   readonly arrangeKey: (node: NodeRecord) => string;
+  /**
+   * The host's actions on a window, read at every frame and at every press: buttons on its title
+   * bar, in this order, before navigation's own close. A host whose actions change while the scene
+   * does not asks for a frame (`viewport.invalidate()`). Default: none on any window.
+   */
+  readonly actions?: (node: NodeRecord, state: SceneState) => readonly WindowAction[];
   /**
    * The tags and metadata a window composition makes for a surface is given, besides the link to
    * the window it is a part of, which navigation adds under {@link partOfKey}.
@@ -436,6 +466,8 @@ export interface NavigationOptions {
   readonly chrome: ChromeTokens;
   /** What the viewport's element and the stand-ins say. */
   readonly words: NavigationWords;
+  /** The icons of navigation's own controls on the windows: the close on each title bar. */
+  readonly icons: NavigationIcons;
   /** The window whose animation frames pace presentation. Default: the root's. */
   readonly window?: Window;
   /**
@@ -594,6 +626,11 @@ export interface Navigation {
    */
   removeWindows(ids: readonly string[]): TxResult;
   /**
+   * Calls `listener` with each removal of windows from the workspace ({@link removeWindows}, by
+   * its command or a window's close) once it is committed; returns what stops it.
+   */
+  onRemoved(listener: (removed: WindowsRemoved) => void): () => void;
+  /**
    * Rearranges supplied surfaces among windows, or a window among groups, as one undoable change.
    * Throws {@link CompositionRefusal} naming the field at fault; a window's only surface is never
    * split from it.
@@ -731,6 +768,19 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   }
 
   const { words } = options;
+  if (typeof words.close !== 'string' || words.close.trim() === '') {
+    throw new Error("words.close says what a window's close does, and is not blank");
+  }
+  const closeIssue = iconDrawingIssue(options.icons.close);
+  if (closeIssue !== null) {
+    throw new Error(`icons.close: ${closeIssue}`);
+  }
+  /** Navigation's own button on every window's title bar, at its right end. */
+  const closeButton: TitleBarButton = Object.freeze({
+    id: CLOSE_BUTTON_ID,
+    label: words.close,
+    icon: options.icons.close,
+  });
   const domChrome = domInks(options.chrome);
   const geometryInks = resolvedInks(document, options.chrome);
   const standIn = (reason: StandInReason) => words.standIn(reason);
@@ -746,12 +796,24 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     const node = state.nodes.get(nodeId);
     return node === undefined ? null : options.windows.titleBar(node, state);
   };
+  /**
+   * The buttons on a window's title bar, as they stand: the host's actions on it, then navigation's
+   * own close; none for a node that is not an active window.
+   */
+  const buttonsOf = (nodeId: Id): readonly (TitleBarButton | WindowAction)[] => {
+    const state = workspace.getState();
+    const node = state.nodes.get(nodeId);
+    if (node?.kind !== 'window' || node.status !== 'active') {
+      return [];
+    }
+    return [...(options.windows.actions?.(node, state) ?? []), closeButton];
+  };
   const renderers: Readonly<Record<BackendId, () => () => void>> = {
     dom: () =>
       presentation.registerRenderer(
         new DomRenderer({
           document,
-          chrome: { inks: domChrome, titleBars, hover },
+          chrome: { inks: domChrome, titleBars, hover, buttons: buttonsOf },
           standIn,
         }),
       ),
@@ -767,6 +829,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
             inks: geometryInks,
             titleBars,
             hover,
+            buttons: buttonsOf,
             // Names in the page's typeface, as the page writes its own text.
             typeface: () => view.getComputedStyle(document.body).fontFamily,
           }),
@@ -805,8 +868,51 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       }
       return presented.capabilities === null || presented.capabilities.takeover;
     },
+    titleButtons: (nodeId) => buttonsOf(nodeId).map((button) => button.id),
     timer,
   });
+  /**
+   * Presses a button on a window's title bar: the close removes the window, as the reader's
+   * removal does (`removeWindows`); a host's action runs.
+   */
+  const pressTitleButton = (nodeId: Id, button: string): CommandOutcome => {
+    const refused = (key: string, message: string) =>
+      new SwfFailure(
+        makeError('INVALID_INPUT', `command ${PRESS_COMMAND_ID}: ${key} ${message}`, {
+          path: `args.${key}`,
+        }),
+      );
+    const node = workspace.getState().nodes.get(nodeId);
+    if (node?.kind !== 'window' || node.status !== 'active') {
+      throw refused('nodeId', `names no window in the workspace (got ${JSON.stringify(nodeId)})`);
+    }
+    const found = buttonsOf(nodeId).find((candidate) => candidate.id === button);
+    if (found === undefined) {
+      throw refused(
+        'button',
+        `names no button on the title bar of window "${nodeId}" (got ${JSON.stringify(button)})`,
+      );
+    }
+    if (button === CLOSE_BUTTON_ID) {
+      const result = navigation.removeWindows([nodeId]);
+      if (result.status === 'queued') {
+        throw new SwfFailure(
+          makeError(
+            'INVALID_TRANSITION',
+            'a window cannot be closed inside a workspace event listener',
+          ),
+        );
+      }
+      return result;
+    }
+    (found as WindowAction).run();
+    return {
+      status: 'unchanged',
+      reason: `"${found.label}" is the host's action on window "${nodeId}": the scene is as it was`,
+    };
+  };
+  router.registerCommand(pressCommand(pressTitleButton));
+  router.registerPolicy(titleButtonPolicy(pressTitleButton));
   // What a press would take where the pointer hovers, shown before anything is pressed: a window
   // by its title bar, its card or its content with the takeover held, or the edge of its band.
   const stopHover = router.subscribe((event) => {
@@ -814,10 +920,25 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return;
     }
     const { nodeId, shows } = event;
-    const next =
-      nodeId !== null && (shows === 'grab' || shows === 'resize' || shows === 'takeover')
-        ? { nodeId, edge: shows === 'resize' ? event.edge : null }
+    const next: WindowHover | null =
+      nodeId !== null &&
+      (shows === 'grab' || shows === 'resize' || shows === 'takeover' || shows === 'press')
+        ? {
+            nodeId,
+            edge: shows === 'resize' ? event.edge : null,
+            button: shows === 'press' ? event.button : null,
+          }
         : null;
+    // A button hovered says what it does as its tooltip, as a toolbar's button does.
+    const label =
+      next?.button == null
+        ? null
+        : (buttonsOf(next.nodeId).find((button) => button.id === next.button)?.label ?? null);
+    if (label === null) {
+      root.removeAttribute('title');
+    } else {
+      root.setAttribute('title', label);
+    }
     if (JSON.stringify(next) !== JSON.stringify(hovered)) {
       hovered = next;
       if (mount.viewport.state === 'active') {
@@ -995,6 +1116,8 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   });
 
   const listeners = new Set<(status: NavigationStatus) => void>();
+  /** Who hears each removal of windows ({@link Navigation.onRemoved}). */
+  const removalListeners = new Set<(removed: WindowsRemoved) => void>();
   let lastStatus: NavigationStatus | null = null;
   const status = (): NavigationStatus => {
     let count = 0;
@@ -1362,12 +1485,37 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       ) {
         modes.back({ source: 'system' });
       }
-      return workspace.transaction(
+      const labels = ids.map((id) => state.nodes.get(id)?.label ?? id);
+      const said = (outcome: TxOutcome) => {
+        if (outcome.status === 'committed') {
+          const removed = Object.freeze({
+            ids: Object.freeze([...ids]),
+            labels: Object.freeze(labels),
+            transactionId: outcome.transactionId,
+          });
+          for (const listener of [...removalListeners]) {
+            listener(removed);
+          }
+        }
+      };
+      const result = workspace.transaction(
         [...named]
           .filter((id) => !within(id))
           .map((id): SceneCommand => ({ type: 'node.delete', id, mode: 'subtree' })),
         { source: 'user' },
       );
+      if (result.status === 'queued') {
+        void result.completion.then(said);
+      } else {
+        said(result);
+      }
+      return result;
+    },
+    onRemoved(listener) {
+      removalListeners.add(listener);
+      return () => {
+        removalListeners.delete(listener);
+      };
     },
     compose(step) {
       if (!policies.status().features.enabled.composition) {
@@ -1464,6 +1612,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     unwatch();
     unwatchPresenter();
     listeners.clear();
+    removalListeners.clear();
     modes.dispose();
     policies.dispose();
     stopHover();

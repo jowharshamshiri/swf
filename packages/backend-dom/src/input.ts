@@ -85,8 +85,9 @@ const CARRIED: ReadonlySet<string> = new Set(['node.move', 'camera.turn', 'orbit
 /**
  * The cursor that says what a press would do where a pointer hovers (`pointer.hovered`): a grab
  * where a press would take a window or turn the view, the edge's resize cursor on a resize band, a
- * move where the takeover would take content's window, and nothing of its own (the content's or
- * the page's) where the content would keep the press, or nothing would act.
+ * pointer on a button of a window's title bar, as a toolbar's button shows it, a move where the
+ * takeover would take content's window, and nothing of its own (the content's or the page's) where
+ * the content would keep the press, or nothing would act.
  */
 function cursorOf(
   shows: Extract<InteractionEvent, { type: 'pointer.hovered' }>['shows'],
@@ -95,6 +96,8 @@ function cursorOf(
   switch (shows) {
     case 'grab':
       return 'grab';
+    case 'press':
+      return 'pointer';
     case 'takeover':
       return 'move';
     case 'resize':

@@ -4,8 +4,8 @@
   // kit's sliders that move it round the camera, out and up, and size it, each previewing
   // as it is dragged and one undoable change when let go; the surfaces
   // the host supplied for it, each detached into a window of its own or moved into another window
-  // whole, never split (FR-126, AC-016); merging it into another window and moving it into a group;
-  // and removing it from the workspace, which says it does not delete or stop its content (UX-011).
+  // whole, never split (FR-126, AC-016); and merging it into another window and moving it into a
+  // group. A window leaves the workspace by the close on its title bar, or the Delete key.
   import {
     Button,
     ButtonGroup,
@@ -558,18 +558,6 @@
           </Stack>
         </Section>
       {/if}
-      <Section title={t('inspector.remove')} detail={t('inspector.remove.detail')} handle={handleOf`page.inspector.removal`}>
-        <Stack direction="row">
-          <Button
-            handle={handleOf`page.inspector.remove`}
-            label={t('inspector.remove')}
-            icon="delete"
-            onpress={() => {
-              void model.removeWindows([selected.id]);
-            }}
-          />
-        </Stack>
-      </Section>
     </Stack>
   {/if}
 </Panel>

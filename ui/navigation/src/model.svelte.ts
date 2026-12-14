@@ -407,6 +407,14 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
       navigation.search.subscribe(() => {
         this.searchVersion += 1;
       }),
+      // Every removal of windows is said with an undo: by a control, a key, or a window's close.
+      navigation.onRemoved(({ ids, labels, transactionId }) => {
+        const label =
+          labels.length === 1
+            ? (labels[0] ?? '')
+            : this.messages.format('removed.windows', { count: ids.length });
+        this.removal = { ids, label, transactionId };
+      }),
       navigation.observeInput(({ intent, result }) => {
         const operation = result.operation;
         if (intent.kind === 'key' && operation !== null && 'status' in operation.outcome) {
@@ -677,20 +685,11 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
 
   /**
    * Removes windows from the workspace (UX-011): one undoable change, said with an undo until it
-   * is dismissed or something else changes.
+   * is dismissed or something else changes, as every removal is, a window's close on its title bar
+   * included ({@link removal}).
    */
   async removeWindows(ids: readonly string[]): Promise<boolean> {
-    const only = ids.length === 1 ? ids[0] : undefined;
-    const label =
-      only === undefined
-        ? this.messages.format('removed.windows', { count: ids.length })
-        : this.labelOf(only);
-    const done = await this.runNavigation('swf.window.remove', { ids });
-    if (done) {
-      const last = this.#navigation?.workspace.history().at(-1);
-      this.removal = last === undefined ? null : { ids, label, transactionId: last.transactionId };
-    }
-    return done;
+    return this.runNavigation('swf.window.remove', { ids });
   }
 
   /** Undoes the removal said, while it is still the last change. */

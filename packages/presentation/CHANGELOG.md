@@ -81,3 +81,10 @@ depth's bands read.
 A presented scene whose attention marks changed is drawn again (`DirtyFlag` `content`).
 `titleBarShares` shares a title bar between a window's name and its attention mark: both whole
 where they fit, else the name keeps up to half the bar and the mark the rest.
+
+A title bar's buttons: `TitleBarButton` (an ID, a label and an `IconDrawing`, SVG's shapes on the
+24-unit `ICON_GRID`, checked by `iconDrawingIssue`), `TitleBarButtons` for each window,
+`titleButtonsOf` and `titleButtonsWidth` for where they stand at the bar's right end, and
+`TITLE_BUTTON_ICON`, `TITLE_BUTTON_RADIUS`, `TITLE_BUTTON_HOVER` and `ICON_STROKE` for how they
+are drawn. `WindowHover`
+gains `button`, the button hovered.

@@ -3,9 +3,22 @@ import { standInReason } from '@swf/presentation';
 import type { SnapshotStore } from '@swf/persistence';
 import { createMemoryStore, spaceKey } from '@swf/persistence';
 import { describe, expect, it } from 'vitest';
+import { commands } from 'vitest/browser';
 import { SECOND_VIEWPORT_ID } from '../../src/devtools.js';
 import { ENGLISH } from '../../src/messages.js';
+import { titleButtonPoint } from './cards.js';
 import { endVisits, layout, same, start } from './shell-harness.js';
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    mouse: (
+      action: 'move' | 'down' | 'up' | 'double' | 'release',
+      x: number,
+      y: number,
+      modifiers?: readonly string[],
+    ) => Promise<void>;
+  }
+}
 
 describe('multi-surface composition in the shell (FR-126, AC-016, §33.2 scenario 4)', () => {
   it('detaches a surface into its own window, reattaches it, saves, reloads and finds every transform', async () => {
@@ -164,30 +177,48 @@ describe('the inspector’s composition choices after they act', () => {
 });
 
 describe('removing a window (UX-011)', () => {
-  it('says it removes from the workspace, never deletes or stops content, and undo brings it back', async () => {
-    const { model, driver, settle, root } = await start('?preset=sparse', {
-      store: createMemoryStore(),
-    });
-    await model.inspect('window-02');
-    await settle();
-    expect(driver.read('page.inspector.remove')).toMatchObject({
-      present: true,
-      text: ENGLISH['inspector.remove'],
-    });
-    const content = () => root.querySelector('[data-reference-content="sparse/note/1/02"]');
-    await expect.poll(content).not.toBeNull();
-    const element = content();
-    driver.act('page.inspector.remove', 'press');
-    await settle();
-    expect(model.app?.workspace.getState().nodes.has('window-02')).toBe(false);
-    expect(root.textContent).toContain(ENGLISH['removed.text'].replace('{label}', 'Note 02'));
-    driver.act('page.removed.undo', 'press');
-    await settle();
-    expect(model.app?.workspace.getState().nodes.has('window-02')).toBe(true);
-    // The very same content comes back: it was never the framework's to delete.
-    await expect.poll(content).toBe(element);
-    expect(driver.has('page.removed.undo')).toBe(false);
-  });
+  it.each(['dom', 'geometry'] as const)(
+    'removes it from the workspace by the close on its title bar (%s), never deleting or stopping its content, and undo brings it back',
+    async (backend) => {
+      const { model, driver, settle, root } = await start(`?preset=sparse&backend=${backend}`, {
+        store: createMemoryStore(),
+      });
+      const app = model.app;
+      if (app === null) {
+        throw new Error('no application');
+      }
+      // The inspector offers no removal of its own: the window's close is on its title bar.
+      await model.inspect('window-02');
+      await settle();
+      expect(driver.has('page.inspector')).toBe(true);
+      expect(driver.has('page.inspector.removal')).toBe(false);
+      expect(driver.has('page.inspector.remove')).toBe(false);
+      const content = () => root.querySelector('[data-reference-content="sparse/note/1/02"]');
+      await expect.poll(content).not.toBeNull();
+      const element = content();
+      // The reference application gives its windows no actions: the close is the bar's only button.
+      const [vx, vy] = titleButtonPoint(app, 'window-02', 0, 1);
+      const box = app.root.getBoundingClientRect();
+      const [x, y] = [Math.round(box.left + vx), Math.round(box.top + vy)];
+      // Hovered, it says what it does, and shows a press would press it.
+      await commands.mouse('move', x, y);
+      await expect.poll(() => app.root.getAttribute('title')).toBe(ENGLISH['window.close']);
+      expect(app.root.style.cursor).toBe('pointer');
+      await commands.mouse('down', x, y);
+      await commands.mouse('up', x, y);
+      await settle();
+      expect(app.workspace.getState().nodes.has('window-02')).toBe(false);
+      expect(root.textContent).toContain(ENGLISH['removed.text'].replace('{label}', 'Note 02'));
+      // Nothing else went, and nothing moved.
+      expect(app.workspace.getState().nodes.has('window-01')).toBe(true);
+      driver.act('page.removed.undo', 'press');
+      await settle();
+      expect(app.workspace.getState().nodes.has('window-02')).toBe(true);
+      // The very same content comes back: it was never the framework's to delete.
+      await expect.poll(content).toBe(element);
+      expect(driver.has('page.removed.undo')).toBe(false);
+    },
+  );
 });
 
 describe('importing a workspace (FR-201, UX-016)', () => {

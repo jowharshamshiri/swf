@@ -5,6 +5,7 @@ import { rectQuad } from '@swf/math';
 import type {
   CompositionLayer,
   HoverLookup,
+  IconDrawing,
   NameObstacle,
   NameRequest,
   PlannedFragment,
@@ -16,10 +17,15 @@ import type {
   ScreenPoint,
   ScreenRect,
   StandInReason,
+  TitleBarButton,
+  TitleBarButtons,
   TitleBarColouring,
   ViewGeometry,
 } from '@swf/presentation';
 import {
+  ICON_GRID,
+  ICON_STROKE,
+  iconDrawingIssue,
   NAME_MARK,
   outlineOf,
   placeNames,
@@ -28,6 +34,11 @@ import {
   standInReason,
   titleBarOf,
   titleBarShares,
+  TITLE_BUTTON_ICON,
+  TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_RADIUS,
+  titleButtonsOf,
+  titleButtonsWidth,
   viewGeometryIssue,
   windowNames,
   windowTitle,
@@ -148,9 +159,16 @@ export interface GeometryRendererOptions {
   /**
    * The window the pointer hovers over where a press would take it, read at every frame: its frame
    * and title bar are edged in the `selected` ink, or the edge of its resize band hovered drawn in
-   * it. Default: none.
+   * it, or the button on its bar hovered grounded in its own ink, faint. Default: none.
    */
   readonly hover?: HoverLookup;
+  /**
+   * The buttons on each window's title bar, read at every frame, drawn at the bar's right end
+   * (`titleButtonsOf` of `@swf/presentation`), each its icon in the bar's name's ink. A button with
+   * an ID given twice, a blank label or an icon that is not a drawing (`iconDrawingIssue`) makes
+   * that frame throw `Error`, naming the window and the button. Default: none on any window.
+   */
+  readonly buttons?: TitleBarButtons;
   /**
    * The inks, read at every frame so a change of the host's appearance is drawn at the next one.
    * Default {@link DEFAULT_GEOMETRY_INKS}. An ink that is not a non-blank string makes that frame
@@ -577,6 +595,7 @@ export class GeometryRendererSession implements RendererSession {
     const hover = this.#options.hover?.(this.viewportId) ?? null;
     const hovered = hover?.nodeId === nodeId ? hover : null;
     const colours = this.#options.titleBars?.(nodeId) ?? null;
+    const buttons = checkedButtons(nodeId, this.#options.buttons?.(nodeId) ?? []);
     const family = this.#typeface();
     const font = `${String(BAR.size * scale)}px ${family}`;
     // Names are measured in the font of a card of scale 1, the one every bar of the frame shares,
@@ -592,7 +611,7 @@ export class GeometryRendererSession implements RendererSession {
       ink: colours?.text ?? inks.text,
       edge: focused
         ? inks.focused
-        : selected || (hovered !== null && hovered.edge === null)
+        : selected || (hovered !== null && hovered.edge === null && hovered.button === null)
           ? inks.selected
           : null,
       mark: attention === null ? null : inks[attention.tone],
@@ -600,7 +619,9 @@ export class GeometryRendererSession implements RendererSession {
         barTexts(
           title,
           attention?.sentence ?? null,
-          card[2] / scale - 2 * BAR.margin,
+          card[2] / scale -
+            2 * BAR.margin -
+            titleButtonsWidth({ card, representation: 'full', scale }, buttons.length) / scale,
           (t) => measure(t, unscaled),
           (t) => measure(t, markUnscaled),
         ),
@@ -617,6 +638,7 @@ export class GeometryRendererSession implements RendererSession {
       hovered,
       bar,
       font,
+      buttons,
     ]);
     return Object.freeze({
       id: `chrome:${nodeId}`,
@@ -658,12 +680,33 @@ export class GeometryRendererSession implements RendererSession {
               ctx.fillStyle = inks.ground;
               ctx.fillText(texts.mark, mx + MARK.margin * scale, by + bh / 2);
             }
+            // The buttons at the bar's right end, the one hovered grounded in the name's ink at
+            // `TITLE_BUTTON_HOVER`'s opacity, which reads on a bar of any colour.
+            const places = titleButtonsOf({ card, representation: 'full', scale }, buttons.length);
+            places.forEach((place, at) => {
+              const button = buttons[at];
+              if (place === null || button === undefined) {
+                return;
+              }
+              const [x, y, w, h] = place;
+              if (hovered?.button === button.id) {
+                ctx.save();
+                ctx.globalAlpha = TITLE_BUTTON_HOVER;
+                ctx.fillStyle = bar.ink;
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, TITLE_BUTTON_RADIUS * scale);
+                ctx.fill();
+                ctx.restore();
+              }
+              const side = TITLE_BUTTON_ICON * scale;
+              drawIcon(ctx, button.icon, x + (w - side) / 2, y + (h - side) / 2, side, bar.ink);
+            });
           });
           for (const card of cards) {
             const box = outlineOf({ card, representation: 'full', scale });
             const corners = rectQuad(box);
             outline(ctx, corners);
-            const over = hovered !== null && hovered.edge === null;
+            const over = hovered !== null && hovered.edge === null && hovered.button === null;
             ctx.strokeStyle = focused
               ? inks.focused
               : selected || over
@@ -1217,6 +1260,86 @@ function centreOf([x, y, w, h]: ScreenRect): Vec2 {
 
 function shift([x, y, w, h]: ScreenRect, dy: number): ScreenRect {
   return [x, y + dy, w, h - dy];
+}
+
+/**
+ * The buttons a host gives a window's title bar, checked: each with an ID no other of the window's
+ * has, a label that is not blank and an icon that is a drawing (`iconDrawingIssue`).
+ *
+ * @throws Error naming the window, the button and what is wrong with it.
+ */
+function checkedButtons(nodeId: Id, buttons: readonly TitleBarButton[]): readonly TitleBarButton[] {
+  const seen = new Set<string>();
+  for (const [at, button] of buttons.entries()) {
+    const which = `button ${String(at)} (${JSON.stringify(button.id)}) on the title bar of window "${nodeId}"`;
+    if (typeof button.id !== 'string' || button.id === '' || seen.has(button.id)) {
+      throw new Error(`${which}: its ID is not empty and no other button of the window's has it`);
+    }
+    seen.add(button.id);
+    if (typeof button.label !== 'string' || button.label.trim() === '') {
+      throw new Error(`${which}: its label says what it does, and is not blank`);
+    }
+    const issue = iconDrawingIssue(button.icon);
+    if (issue !== null) {
+      throw new Error(`${which}: its icon: ${issue}`);
+    }
+  }
+  return buttons;
+}
+
+/**
+ * An icon drawn in a square `side` pixels on a side at (`x`, `y`): its grid ({@link ICON_GRID})
+ * scaled to the square, each part stroked in `ink` ({@link ICON_STROKE} grid units wide, round caps
+ * and joins) and never filled, as the kit's icons are drawn.
+ */
+function drawIcon(
+  ctx: CanvasRenderingContext2D,
+  drawing: IconDrawing,
+  x: number,
+  y: number,
+  side: number,
+  ink: string,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  const unit = side / ICON_GRID;
+  ctx.scale(unit, unit);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = ICON_STROKE;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const part of drawing) {
+    if (part.kind === 'path') {
+      ctx.stroke(new Path2D(part.d));
+      continue;
+    }
+    ctx.beginPath();
+    switch (part.kind) {
+      case 'line':
+        ctx.moveTo(part.x1, part.y1);
+        ctx.lineTo(part.x2, part.y2);
+        break;
+      case 'circle':
+        ctx.arc(part.cx, part.cy, part.r, 0, 2 * Math.PI);
+        break;
+      case 'ellipse':
+        ctx.ellipse(part.cx, part.cy, part.rx, part.ry, 0, 0, 2 * Math.PI);
+        break;
+      case 'rect':
+        ctx.roundRect(part.x, part.y, part.width, part.height, [{ x: part.rx, y: part.ry }]);
+        break;
+      case 'polyline':
+      case 'polygon':
+        part.points.forEach(([px, py], i) => {
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        if (part.kind === 'polygon') ctx.closePath();
+        break;
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function clipTo(ctx: CanvasRenderingContext2D, [x, y, w, h]: ScreenRect): void {

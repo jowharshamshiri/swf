@@ -2015,14 +2015,17 @@ export function hoverShowsType() {
         case "grab":
           w.u32(3);
           return;
-        case "resize":
+        case "press":
           w.u32(4);
           return;
-        case "takeover":
+        case "resize":
           w.u32(5);
           return;
-        case "busy":
+        case "takeover":
           w.u32(6);
+          return;
+        case "busy":
+          w.u32(7);
           return;
         default:
           throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.Gesture.HoverShows`);
@@ -2035,9 +2038,10 @@ export function hoverShowsType() {
         case 1: return ({ kind: "blocked" });
         case 2: return ({ kind: "content" });
         case 3: return ({ kind: "grab" });
-        case 4: return ({ kind: "resize" });
-        case 5: return ({ kind: "takeover" });
-        case 6: return ({ kind: "busy" });
+        case 4: return ({ kind: "press" });
+        case 5: return ({ kind: "resize" });
+        case 6: return ({ kind: "takeover" });
+        case 7: return ({ kind: "busy" });
         default: throw new L.MalformedError(`constructor index ${c} of Swf.Gesture.HoverShows`);
       }
     },
@@ -4806,14 +4810,17 @@ export function regionType() {
         case "titleBar":
           w.u32(2);
           return;
-        case "resizeHandle":
+        case "titleButton":
           w.u32(3);
           return;
-        case "background":
+        case "resizeHandle":
           w.u32(4);
           return;
-        case "modalOverlay":
+        case "background":
           w.u32(5);
+          return;
+        case "modalOverlay":
+          w.u32(6);
           return;
         default:
           throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.Gesture.Region`);
@@ -4825,9 +4832,10 @@ export function regionType() {
         case 0: return ({ kind: "content" });
         case 1: return ({ kind: "chrome" });
         case 2: return ({ kind: "titleBar" });
-        case 3: return ({ kind: "resizeHandle" });
-        case 4: return ({ kind: "background" });
-        case 5: return ({ kind: "modalOverlay" });
+        case 3: return ({ kind: "titleButton" });
+        case 4: return ({ kind: "resizeHandle" });
+        case 5: return ({ kind: "background" });
+        case 6: return ({ kind: "modalOverlay" });
         default: throw new L.MalformedError(`constructor index ${c} of Swf.Gesture.Region`);
       }
     },
@@ -10572,6 +10580,37 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
+      "name": "Swf.Gesture.a_button_shows_its_press",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.hoverShows"
+      ],
+      "specifications": [],
+      "statement": "∀ (f : Swf.Gesture.PressFacts),\n  Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.press ↔\n    f.region = Swf.Gesture.Region.titleButton ∧\n      f.pick ≠ Swf.Gesture.PressPick.none ∧ f.busy = false ∧ Swf.Gesture.pressRoute f = Swf.Gesture.PressRoute.claim",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "6bb2f14367c9196a38563f844a464c8cae7845c582c34dc591615b917ccb33ec",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 220,
+          "column": 1
+        },
+        "end": {
+          "line": 229,
+          "column": 76
+        }
+      }
+    },
+    {
       "name": "Swf.Gesture.background_turns_and_zooms",
       "relation": "lungo.law",
       "subjects": [
@@ -10588,16 +10627,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c30d61d253149ad49ffe6c04da0e4bb7531b5290163e5b542f2afb1494588132",
+      "fingerprint": "f44936e78f2e869936ac49cb993106c4f6bad4dab03b68b2962e14f05b9b508b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 608,
+          "line": 627,
           "column": 1
         },
         "end": {
-          "line": 619,
+          "line": 638,
           "column": 41
         }
       }
@@ -10626,11 +10665,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 534,
+          "line": 551,
           "column": 1
         },
         "end": {
-          "line": 538,
+          "line": 555,
           "column": 20
         }
       }
@@ -10657,11 +10696,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 161,
+          "line": 163,
           "column": 1
         },
         "end": {
-          "line": 168,
+          "line": 170,
           "column": 37
         }
       }
@@ -10688,11 +10727,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 509,
+          "line": 526,
           "column": 1
         },
         "end": {
-          "line": 514,
+          "line": 531,
           "column": 83
         }
       }
@@ -10719,11 +10758,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 516,
+          "line": 533,
           "column": 1
         },
         "end": {
-          "line": 520,
+          "line": 537,
           "column": 89
         }
       }
@@ -10745,16 +10784,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "e3f8f8702c18dc8d0ad7e70f00e06e3802ad001e4fc33367b8e3b10d5cc2c486",
+      "fingerprint": "1f9afb06e0035e1bdc0c09973939426373778a07089d1a0d5506ebaafb8c157b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 601,
+          "line": 620,
           "column": 1
         },
         "end": {
-          "line": 606,
+          "line": 625,
           "column": 54
         }
       }
@@ -10766,7 +10805,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.depthMove ↔\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.zoom = false ∧\n          (f.region = Swf.Gesture.Region.titleBar ∨\n            f.region = Swf.Gesture.Region.chrome ∨ f.region = Swf.Gesture.Region.content ∧ f.proxy = true)",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.depthMove ↔\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.zoom = false ∧\n          (f.region = Swf.Gesture.Region.titleBar ∨\n            f.region = Swf.Gesture.Region.titleButton ∨\n              f.region = Swf.Gesture.Region.chrome ∨ f.region = Swf.Gesture.Region.content ∧ f.proxy = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -10776,16 +10815,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "60f5c9f0bba8b242f904f153a5c535c9becca4c6a7c12aad6b5efa6dcdd9971c",
+      "fingerprint": "1607b90da5270f04552f318f7616e93fc376b136ab40dcb1d4da7041a0d7bff0",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 590,
+          "line": 607,
           "column": 1
         },
         "end": {
-          "line": 599,
+          "line": 618,
           "column": 41
         }
       }
@@ -10812,11 +10851,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 525,
+          "line": 542,
           "column": 1
         },
         "end": {
-          "line": 532,
+          "line": 549,
           "column": 89
         }
       }
@@ -10843,11 +10882,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 522,
+          "line": 539,
           "column": 1
         },
         "end": {
-          "line": 523,
+          "line": 540,
           "column": 101
         }
       }
@@ -10869,16 +10908,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c56e4e72dde545967eb357621604ba875b2d260eb40e622afb726e8f367986e0",
+      "fingerprint": "75d80eb3bddfa90dca1163fe36fd6d96f34cc19dbbbc8062ec81bad207a28d2b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 628,
+          "line": 647,
           "column": 1
         },
         "end": {
-          "line": 635,
+          "line": 654,
           "column": 20
         }
       }
@@ -10905,11 +10944,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 463,
+          "line": 480,
           "column": 1
         },
         "end": {
-          "line": 469,
+          "line": 486,
           "column": 57
         }
       }
@@ -10931,16 +10970,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "6e24fd8b0e3d681f947df98dab9fd92343f3a4cff83b8cb435630a5a390c63f5",
+      "fingerprint": "1f1eee015f9063c0d93401f6223794e9e2dddca1f68bce81a00a050cce055692",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 487,
+          "line": 504,
           "column": 1
         },
         "end": {
-          "line": 496,
+          "line": 513,
           "column": 69
         }
       }
@@ -10969,11 +11008,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 637,
+          "line": 656,
           "column": 1
         },
         "end": {
-          "line": 650,
+          "line": 669,
           "column": 52
         }
       }
@@ -11000,11 +11039,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 456,
+          "line": 473,
           "column": 1
         },
         "end": {
-          "line": 461,
+          "line": 478,
           "column": 38
         }
       }
@@ -11026,16 +11065,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "19e5d59080e781aff891d4b331774789c5febe93d44df7586650363ee4e48fe6",
+      "fingerprint": "d169eaec51934e6909832051a415661c1c5c95959f22638eb85a4a3ea52aef6e",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 498,
+          "line": 515,
           "column": 1
         },
         "end": {
-          "line": 507,
+          "line": 524,
           "column": 99
         }
       }
@@ -11063,11 +11102,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 568,
+          "line": 585,
           "column": 1
         },
         "end": {
-          "line": 573,
+          "line": 590,
           "column": 63
         }
       }
@@ -11094,11 +11133,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 652,
+          "line": 671,
           "column": 1
         },
         "end": {
-          "line": 658,
+          "line": 677,
           "column": 101
         }
       }
@@ -11120,16 +11159,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "5cf314869f9c3dfc4f396ded039a637997e529c8a7b9984c82aa20a08f646627",
+      "fingerprint": "e63909474978225f4f0921aadcd0f38f491964ecfe35bc64314876dd7c91b721",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 477,
+          "line": 494,
           "column": 1
         },
         "end": {
-          "line": 485,
+          "line": 502,
           "column": 68
         }
       }
@@ -11151,16 +11190,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "3fb014d474752c964fa617560b8b7aa75e42f7be1bce51bfeb98ea6882ae039a",
+      "fingerprint": "7f96127aa95ee20776eb0513f420a71865b8541ca00b8ed16a1daa6dca2cb168",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 582,
+          "line": 599,
           "column": 1
         },
         "end": {
-          "line": 588,
+          "line": 605,
           "column": 41
         }
       }
@@ -11187,11 +11226,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 153,
+          "line": 155,
           "column": 1
         },
         "end": {
-          "line": 159,
+          "line": 161,
           "column": 21
         }
       }
@@ -11220,11 +11259,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 540,
+          "line": 557,
           "column": 1
         },
         "end": {
-          "line": 550,
+          "line": 567,
           "column": 45
         }
       }
@@ -11246,16 +11285,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "eeb843cfe7c18cffeaa78dcb386147bb3f24cbddad7e5bf4d8bef3c9f6aa86dc",
+      "fingerprint": "e29c589f1002c562fc3b592c96b97e2597a0480d490d1f0f42e334ad0bc9a129",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 575,
+          "line": 592,
           "column": 1
         },
         "end": {
-          "line": 580,
+          "line": 597,
           "column": 23
         }
       }
@@ -11282,11 +11321,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 471,
+          "line": 488,
           "column": 1
         },
         "end": {
-          "line": 475,
+          "line": 492,
           "column": 38
         }
       }
@@ -11298,7 +11337,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.hoverShows"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.PressFacts),\n  (Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.content ↔\n      Swf.Gesture.pressRoute f = Swf.Gesture.PressRoute.native) ∧\n    (Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.grab ∨\n        Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.resize ∨\n          Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.takeover ↔\n      Swf.Gesture.pressRoute f = Swf.Gesture.PressRoute.claim)",
+      "statement": "∀ (f : Swf.Gesture.PressFacts),\n  (Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.content ↔\n      Swf.Gesture.pressRoute f = Swf.Gesture.PressRoute.native) ∧\n    (Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.grab ∨\n        Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.resize ∨\n          Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.press ∨\n            Swf.Gesture.hoverShows f = Swf.Gesture.HoverShows.takeover ↔\n      Swf.Gesture.pressRoute f = Swf.Gesture.PressRoute.claim)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11308,16 +11347,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "53881c2cc59a944fb51c2372c9969ff0eec0f47ffdc5a8849a4141c621f31fe1",
+      "fingerprint": "f81ee64368432629215e06f6c4446b3d0512af2276a83fd7837e098a404a8182",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 202,
+          "line": 207,
           "column": 1
         },
         "end": {
-          "line": 212,
+          "line": 218,
           "column": 76
         }
       }
@@ -11345,11 +11384,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 560,
+          "line": 577,
           "column": 1
         },
         "end": {
-          "line": 566,
+          "line": 583,
           "column": 27
         }
       }
@@ -11371,16 +11410,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "75cfd8a0d8cdc46f6afab4c745c247497eb44f35173c63a1ff3b22a0150c3038",
+      "fingerprint": "2511e6e4c5f41fce829bf6bb84b7a8ac7b9a85694421b67ac456240726e6060f",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 126,
+          "line": 128,
           "column": 1
         },
         "end": {
-          "line": 131,
+          "line": 133,
           "column": 19
         }
       }
@@ -11402,16 +11441,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "1113a85bfc0216312ec58367675c5c61772570aeddffb6138cdfd3ad94429210",
+      "fingerprint": "c970c0b83cab16ad6d839f6110a0aa805696a9eef1611623a5e8a4f6b9bfa8f2",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 621,
+          "line": 640,
           "column": 1
         },
         "end": {
-          "line": 626,
+          "line": 645,
           "column": 35
         }
       }
@@ -11439,11 +11478,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 552,
+          "line": 569,
           "column": 1
         },
         "end": {
-          "line": 558,
+          "line": 575,
           "column": 50
         }
       }
@@ -16800,11 +16839,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 214,
+          "line": 231,
           "column": 1
         },
         "end": {
-          "line": 216,
+          "line": 233,
           "column": 65
         }
       }
@@ -16835,11 +16874,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 356,
+          "line": 373,
           "column": 1
         },
         "end": {
-          "line": 375,
+          "line": 392,
           "column": 17
         }
       }
@@ -16865,11 +16904,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 443,
+          "line": 460,
           "column": 1
         },
         "end": {
-          "line": 452,
+          "line": 469,
           "column": 13
         }
       }
@@ -16888,6 +16927,7 @@ export const ASSURANCE = L.parseAssurance({
         "extern_dependencies": []
       },
       "claims": [
+        "Swf.Gesture.a_button_shows_its_press",
         "Swf.Gesture.shows_what_a_press_does"
       ],
       "assumptions": [],
@@ -16897,11 +16937,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 188,
+          "line": 192,
           "column": 1
         },
         "end": {
-          "line": 200,
+          "line": 205,
           "column": 17
         }
       }
@@ -16929,11 +16969,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 416,
+          "line": 433,
           "column": 1
         },
         "end": {
-          "line": 427,
+          "line": 444,
           "column": 59
         }
       }
@@ -16997,11 +17037,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 133,
+          "line": 135,
           "column": 1
         },
         "end": {
-          "line": 143,
+          "line": 145,
           "column": 45
         }
       }
@@ -17037,11 +17077,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 229,
+          "line": 246,
           "column": 1
         },
         "end": {
-          "line": 239,
+          "line": 256,
           "column": 72
         }
       }
@@ -17072,11 +17112,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 145,
+          "line": 147,
           "column": 1
         },
         "end": {
-          "line": 151,
+          "line": 153,
           "column": 53
         }
       }
@@ -17102,11 +17142,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 121,
+          "line": 123,
           "column": 1
         },
         "end": {
-          "line": 124,
+          "line": 126,
           "column": 48
         }
       }
@@ -17140,11 +17180,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 289,
+          "line": 306,
           "column": 1
         },
         "end": {
-          "line": 314,
+          "line": 331,
           "column": 56
         }
       }
@@ -17181,11 +17221,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 241,
+          "line": 258,
           "column": 1
         },
         "end": {
-          "line": 248,
+          "line": 265,
           "column": 53
         }
       }
@@ -19674,15 +19714,15 @@ export const leanTypes = Object.freeze({
   "Swf.Gesture.GesturePhase": Object.freeze({ fingerprint: "ad5567b9006b8f20dd9e098f913bb4a505e973a73a270514fc2b943c3c3e0425", type: gesturePhaseType }),
   "Swf.Gesture.GestureEvent": Object.freeze({ fingerprint: "cc5492e8404f8929f6763ca9a42ca859c5ae98a27dab6ae82d15c42064881c69", type: gestureEventType }),
   "Swf.Gesture.HoldGate": Object.freeze({ fingerprint: "106e2878c9a0e9bcc286c85311a364982c84b92362b93dc805563ecab5c1b74d", type: holdGateType }),
-  "Swf.Gesture.PressFacts": Object.freeze({ fingerprint: "69f1aec70c15e63586c5899a4a504791615b09ae50666874428313a3a219d1d3", type: pressFactsType }),
-  "Swf.Gesture.HoverShows": Object.freeze({ fingerprint: "d3d3ae7dc1728678d34c1b58967d27b8327c10a58fba911390b4e6cb88524c10", type: hoverShowsType }),
+  "Swf.Gesture.PressFacts": Object.freeze({ fingerprint: "738c4c420722605ff56d4ad91ede822ab2f76ec0d0b9977d3a3e552a2861064f", type: pressFactsType }),
+  "Swf.Gesture.HoverShows": Object.freeze({ fingerprint: "a4d9e38d638c14f66fd22f05f08d16f6409dc29f43c738722a5ffb9bd5dac2fc", type: hoverShowsType }),
   "Swf.Gesture.KeyFacts": Object.freeze({ fingerprint: "7d93938d1bdec39534990a1db56c456a245ca3ddf4dbc91baaff8240512e33d0", type: keyFactsType }),
   "Swf.Gesture.KeyRoute": Object.freeze({ fingerprint: "6c54b50780a6d623eba88b1326e6b5671355d21b735fb8df2a6de7d247272dfa", type: keyRouteType }),
   "Swf.Gesture.PointerPhase": Object.freeze({ fingerprint: "51431e1284769c10fdfd4164d80fa685e7003938a1275d8e5fc2f1eba499aeb7", type: pointerPhaseType }),
   "Swf.Gesture.PointerRoute": Object.freeze({ fingerprint: "c209a115fb51cbc22bbcbabd45a78f3faa37c5f9cf5016debca4146c67f6e2f9", type: pointerRouteType }),
   "Swf.Gesture.PressRoute": Object.freeze({ fingerprint: "601b56817c509f3faa4fee1acdca2048593e347b08b499b2639cc71e5e1fe7dc", type: pressRouteType }),
   "Swf.Gesture.Tap": Object.freeze({ fingerprint: "a2b9c444ef203cf24bd74637eef133b4b208a52996720ac69b3342f185190ed5", type: tapType }),
-  "Swf.Gesture.WheelFacts": Object.freeze({ fingerprint: "0dea71b9cdf872abed0e49a98ec92c98c121d74b6ce2cfdf4bcc7e1f9fab7df9", type: wheelFactsType }),
+  "Swf.Gesture.WheelFacts": Object.freeze({ fingerprint: "5f2197796d9b62c4738522c271dfa39765b89900f60db9b9f46c6f2885bdcc29", type: wheelFactsType }),
   "Swf.Gesture.WheelRoute": Object.freeze({ fingerprint: "cbdca835c3f02168f3267e50f902acc326c154e9ff63ec481fa5bc21fc13c9e1", type: wheelRouteType }),
   "Swf.Handoff.ViewportState": Object.freeze({ fingerprint: "d48034198877ad49b1509eb60cee794fd46e222a1b8d66a43bc44948b1d0d7ba", type: viewportStateType }),
   "Swf.Handoff.HandoffEvent": Object.freeze({ fingerprint: "1003345b43c4439a0986800a75279cc5e04f9b1f5cff95ffadf57abf0f0823e3", type: handoffEventType }),
@@ -19767,7 +19807,7 @@ export const leanTypes = Object.freeze({
   "Swf.Fallback.LayerCategory": Object.freeze({ fingerprint: "788c488edf4c7b129570b4f461f7b3e151071a333afe6482e10564ac989bb2b4", type: layerCategoryType }),
   "Swf.Gesture.Finish": Object.freeze({ fingerprint: "ca32538ae33ef449507e1483c6568068c91257672af1492e656c50ab2ef98f47", type: finishType }),
   "Swf.Gesture.PressPick": Object.freeze({ fingerprint: "17188783e5dd9891066cbbb5c8edff56d6335019893e989fd2a85ad5126a8254", type: pressPickType }),
-  "Swf.Gesture.Region": Object.freeze({ fingerprint: "299e1200b6af17eaa84f3b2b4309ca93996bfe67f7c1939b5646e0f08db2ca38", type: regionType }),
+  "Swf.Gesture.Region": Object.freeze({ fingerprint: "6d9a4d1531023237a4d9473771a337461712e129a25ce341423d39eeaccaffc8", type: regionType }),
   "Swf.Gesture.KeyPhase": Object.freeze({ fingerprint: "1a330dc160307ae344d0f729d5712d142db8b6edc53762193a86007f8171c1fd", type: keyPhaseType }),
   "Swf.Handoff.SwapUndo": Object.freeze({ fingerprint: "a331502436983228bd62cfdc240724cff0485ef3726020d7fe05d50a3b41abc3", type: swapUndoType }),
   "Swf.Save.SaveState": Object.freeze({ fingerprint: "ae6ddcd17f2d87663d31fb876b46dd9ea0372d089378bd4509e4e6fae3d9770d", type: saveStateType }),

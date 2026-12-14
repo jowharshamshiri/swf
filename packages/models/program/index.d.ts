@@ -1580,6 +1580,10 @@ export type HoverShows =
       readonly kind: "grab";
     }
   | {
+      /** A button on a window's title bar, which a press would press. */
+      readonly kind: "press";
+    }
+  | {
       /** A window's resize band, which a press would resize by. */
       readonly kind: "resize";
     }
@@ -3646,6 +3650,10 @@ export type Region =
       readonly kind: "titleBar";
     }
   | {
+      /** A button on a window's title bar: its close, or an action its host gives the window. */
+      readonly kind: "titleButton";
+    }
+  | {
       /** The band round a resizable window's outline. */
       readonly kind: "resizeHandle";
     }
@@ -4422,7 +4430,7 @@ export class SwfModels {
   holdGate(holding: boolean, viewportKnown: boolean, nodeActive: boolean, inGesture: boolean): HoldGate;
   /**
    * What a pointer hovering shows: what `pressRoute` would do with a press there, the region telling
-   * a resize band and taken-over content from the rest.
+   * a resize band, a title bar's button and taken-over content from the rest.
    *
    * Lean's Swf.Gesture.hoverShows : Swf.Gesture.PressFacts → Swf.Gesture.HoverShows
    */
@@ -4488,9 +4496,9 @@ export class SwfModels {
    * a gesture with no use for the wheel (a resize, a turn, a pinch, or a press not yet a drag) takes
    * it as nothing, just as a move takes every wheel as its depth. With no press held, the wheel goes by
    * what is under it. Live content keeps every wheel (`native`), whatever is held: it scrolls, or the
-   * page zooms. Over a window's title bar, its frame or a picture of its content, the wheel moves the
-   * window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`); over its resize
-   * band nothing takes it (`ignored`). Over the background, an upright scroll zooms the view's field of
+   * page zooms. Over a window's title bar or a button on it, its frame or a picture of its content, the
+   * wheel moves the window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`);
+   * over its resize band nothing takes it (`ignored`). Over the background, an upright scroll zooms the view's field of
    * view (`zoomView`), as map and 3D viewers zoom by the wheel, and so does a scroll with Ctrl (a
    * mouse's zoom, or a trackpad's pinch) whichever way it goes; a scroll sideways without Ctrl turns
    * the view (`turnView`), as a drag across there does. No wheel looks up or down: that is a drag up

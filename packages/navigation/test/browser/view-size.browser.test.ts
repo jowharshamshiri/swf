@@ -107,7 +107,14 @@ async function startIn(
       role: 'workspace',
       label: 'The workspace',
       keys: 'Arrows turn the view',
+      close: 'Remove from the workspace',
       standIn: (reason) => `Not shown: ${reason}`,
+    },
+    icons: {
+      close: [
+        { kind: 'path', d: 'M18 6 6 18' },
+        { kind: 'path', d: 'm6 6 12 12' },
+      ],
     },
   });
   started.push({ navigation, box });

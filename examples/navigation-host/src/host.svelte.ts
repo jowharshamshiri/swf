@@ -2,6 +2,7 @@ import type { BackendId, Navigation } from '@swf/navigation';
 import { createNavigation, createNavigationCommands } from '@swf/navigation';
 import {
   KIT_CHROME,
+  kitNavigationIcons,
   NAVIGATION_COMMAND_NAMES,
   NavigationModel,
   navigationWords,
@@ -93,6 +94,7 @@ export class Host {
         backend: this.#backend,
         chrome: KIT_CHROME,
         words: navigationWords(this.messages),
+        icons: kitNavigationIcons(surface.ownerDocument),
         // The host opens on the views round the reader, wide enough to read, where its cards take
         // their own sizes: the whole circle is a turn of the view's width away.
         readingFieldOfView: OPENING_FIELD_OF_VIEW,

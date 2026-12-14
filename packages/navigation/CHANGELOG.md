@@ -117,3 +117,12 @@ of the reading distance.
 A map or radar marker and an overview entry carry their window's attention mark
 (`MapMarker.attention`, `OverviewEntry.attention`), and `ChromeTokens` names the inks of its tones
 (`waiting`, `alert`), which the window chrome draws it in.
+
+A window's title bar carries the host's actions on it (`WindowTraits.actions`, `WindowAction`),
+then navigation's own close (`CLOSE_BUTTON_ID`), which removes the window as `removeWindows` does;
+a tap on one presses it (`titleButtonPolicy`), and so does the command `window.press`
+(`PRESS_COMMAND_ID`, `pressCommand`), which refuses a window or a button that is not there, naming
+the argument. A hovered button's label is the view's tooltip. `Navigation.onRemoved` says each
+removal of windows (`WindowsRemoved`). A host gives `NavigationWords.close` and
+`NavigationOptions.icons` (`NavigationIcons`). The button the pointer hovers is grounded in its
+own ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a bar of any colour.

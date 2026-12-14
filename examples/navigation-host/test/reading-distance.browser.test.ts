@@ -9,7 +9,7 @@ import {
   createNavigationCommands,
   fieldOfViewOf,
 } from '@swf/navigation';
-import { KIT_CHROME, navigationWords } from '@swf/navigation-ui';
+import { KIT_CHROME, kitNavigationIcons, navigationWords } from '@swf/navigation-ui';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHostViews, openingCommands } from '../src/content.js';
 import { hostMessages } from '../src/messages.js';
@@ -52,6 +52,7 @@ function hostPage() {
       backend: 'dom' as const,
       chrome: KIT_CHROME,
       words: navigationWords(hostMessages()),
+      icons: kitNavigationIcons(document),
     },
   };
 }

@@ -496,6 +496,7 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     expect(app.router.policyIds().filter((id) => id.startsWith('swf.navigation.'))).toEqual([
       'swf.navigation.magnetic-move/1',
       'swf.navigation.select-toggle/1',
+      'swf.navigation.title-button/1',
     ]);
     const pose = () =>
       app.poseOf(FIRST.id) ??
@@ -551,6 +552,17 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     driver.act('page.experiments.orbit.right', 'press');
     await settle();
     expect(app.workspace.history().length).toBe(turned + 1);
+    // A title bar's ×: the command list's removal of the window selected.
+    driver.act('workshop.view#windows', 'press');
+    await settle();
+    driver.act(`page.windows.window#${FIRST.id}`, 'press');
+    await settle();
+    expect(model.selection).toEqual([FIRST.id]);
+    driver.act('editor.actions.commands', 'press');
+    await settle();
+    driver.act('application.palette.list#window.remove', 'press');
+    await settle();
+    expect(app.poseOf(FIRST.id)).toBeNull();
   });
 
   it('gives an overview and selection at 320 CSS pixels, with nothing beyond the window (NFR-023, WCAG 1.4.10)', async () => {

@@ -1,8 +1,26 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
+import { TITLE_BUTTON_HOVER, type TitleBarButton, type WindowHover } from '@swf/presentation';
 import { DEFAULT_CHROME_INKS, DOM_ATTRIBUTES } from '../../src/index.js';
 import type { Stage } from './fixture.js';
 import { drag, onCard, pageOf, stage, W } from './fixture.js';
+
+/**
+ * A computed CSS colour as its red, green and blue, 0 to 255, and its alpha, 0 to 1: written
+ * `rgb()`, `rgba()` or `color(srgb …)`, as the page computes a colour mixed with `color-mix()`.
+ */
+function rgba(colour: string): [number, number, number, number] {
+  const legacy = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/u.exec(colour);
+  if (legacy !== null) {
+    return [Number(legacy[1]), Number(legacy[2]), Number(legacy[3]), Number(legacy[4] ?? 1)];
+  }
+  const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/u.exec(colour);
+  if (srgb !== null) {
+    const channel = (text: string | undefined) => Math.round(Number(text) * 255);
+    return [channel(srgb[1]), channel(srgb[2]), channel(srgb[3]), Number(srgb[4] ?? 1)];
+  }
+  throw new Error(`not a colour this test reads: ${colour}`);
+}
 
 let current: Stage | null = null;
 afterEach(async () => {
@@ -317,6 +335,139 @@ describe('chrome on its own layers (FR-054, FR-089)', () => {
     current.ws.dispatch({ type: 'attention.set', id: 'a', attention: null });
     await view.update();
     expect(shown()).toMatchObject({ text: 'Notes', name: 'Notes', tone: '', sentence: null });
+  });
+
+  it('stands the buttons on a title bar at its right end, each its icon in the name’s ink and named, the name given the rest', async () => {
+    const close: TitleBarButton = {
+      id: 'close',
+      label: 'Remove from workspace',
+      icon: [
+        { kind: 'path', d: 'M18 6 6 18' },
+        { kind: 'line', x1: 6, y1: 6, x2: 18, y2: 18 },
+      ],
+    };
+    const jolt: TitleBarButton = {
+      id: 'jolt',
+      label: 'Jolt',
+      icon: [
+        {
+          kind: 'polygon',
+          points: [
+            [13, 2],
+            [3, 14],
+            [12, 14],
+            [11, 22],
+          ],
+        },
+      ],
+    };
+    let hover: WindowHover | null = null;
+    current = await stage([{ ...framed, label: 'A window named at length, longer than its bar' }], {
+      inks: { ...DEFAULT_CHROME_INKS, text: 'rgb(20, 20, 20)' },
+      buttons: (nodeId) => (nodeId === 'a' ? [jolt, close] : []),
+      hover: () => hover,
+    });
+    const view = current.views.get('v');
+    if (view === undefined) {
+      throw new Error('no view');
+    }
+    const bar = view.root.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.titleBar}="a"]`);
+    const name = bar?.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.titleName}]`);
+    const shown = (id: string) => {
+      const button = bar?.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.titleButton}="${id}"]`);
+      if (bar == null || button == null) {
+        throw new Error(`no title bar, or one without its button "${id}"`);
+      }
+      return {
+        box: button.getBoundingClientRect(),
+        label: button.getAttribute('aria-label'),
+        colour: getComputedStyle(button).color,
+        ground: getComputedStyle(button).backgroundColor,
+        hovered: button.hasAttribute(DOM_ATTRIBUTES.hovered),
+        parts: [...(button.querySelector('svg')?.children ?? [])].map((part) => part.tagName),
+      };
+    };
+    if (bar == null || name == null) {
+      throw new Error('no title bar, or one without its name');
+    }
+    const barBox = bar.getBoundingClientRect();
+    const [first, last] = [shown('jolt'), shown('close')];
+    // Squares as high as the bar, side by side, the close at the bar's right end.
+    expect(last.box.height).toBeCloseTo(barBox.height, 0);
+    expect(last.box.width).toBeCloseTo(barBox.height, 0);
+    expect(last.box.right).toBeCloseTo(barBox.right, 0);
+    expect(first.box.right).toBeCloseTo(last.box.left, 0);
+    expect(last.box.top).toBeCloseTo(barBox.top, 0);
+    // Named, drawn in the name's ink, on no ground of their own until hovered.
+    expect([first.label, last.label]).toEqual(['Jolt', 'Remove from workspace']);
+    expect(last.colour).toBe('rgb(20, 20, 20)');
+    expect(last.parts).toEqual(['path', 'line']);
+    expect(first.parts).toEqual(['polygon']);
+    expect(last.ground).toBe('rgba(0, 0, 0, 0)');
+    // The name stops short of the buttons.
+    expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(first.box.left + 0.5);
+    // The close hovered: grounded in its own ink, faint, so it reads on a bar of any colour; the
+    // other as it was.
+    hover = { nodeId: 'a', edge: null, button: 'close' };
+    await view.update();
+    expect(shown('close').hovered).toBe(true);
+    expect(rgba(shown('close').ground)).toEqual([20, 20, 20, TITLE_BUTTON_HOVER]);
+    expect(shown('jolt')).toMatchObject({ ground: 'rgba(0, 0, 0, 0)', hovered: false });
+    // On a bar in a host's colour, its name in white: the ground is white, faint, never a colour
+    // of its own that the white icon would vanish on.
+    await current.dispose();
+    current = await stage([{ ...framed, label: 'A window' }], {
+      inks: { ...DEFAULT_CHROME_INKS, text: 'rgb(20, 20, 20)' },
+      buttons: (nodeId) => (nodeId === 'a' ? [jolt, close] : []),
+      hover: () => hover,
+      titleBars: () => ({ fill: 'rgb(37, 99, 235)', text: 'rgb(255, 255, 255)' }),
+    });
+    const tinted = current.views
+      .get('v')
+      ?.root.querySelector<HTMLElement>(
+        `[${DOM_ATTRIBUTES.titleBar}="a"] [${DOM_ATTRIBUTES.titleButton}="close"]`,
+      );
+    if (tinted == null) {
+      throw new Error('no close on the tinted bar');
+    }
+    expect(getComputedStyle(tinted).color).toBe('rgb(255, 255, 255)');
+    expect(rgba(getComputedStyle(tinted).backgroundColor)).toEqual([
+      255,
+      255,
+      255,
+      TITLE_BUTTON_HOVER,
+    ]);
+  });
+
+  it('keeps only the buttons a title bar has room for, the last ones first', async () => {
+    const button = (id: string): TitleBarButton => ({
+      id,
+      label: id,
+      icon: [{ kind: 'circle', cx: 12, cy: 12, r: 4 }],
+    });
+    // A window far off, its card narrow: room for a few buttons only.
+    current = await stage([{ ...framed, distance: 30 }], {
+      buttons: () => Array.from({ length: 12 }, (_, i) => button(`b${String(i)}`)),
+    });
+    const view = current.views.get('v');
+    const bar = view?.root.querySelector<HTMLElement>(`[${DOM_ATTRIBUTES.titleBar}="a"]`);
+    if (bar == null) {
+      throw new Error('no title bar');
+    }
+    const shown = [...bar.querySelectorAll<HTMLElement>(`[${DOM_ATTRIBUTES.titleButton}]`)].map(
+      (element) => element.getBoundingClientRect().width > 0,
+    );
+    expect(shown).toHaveLength(12);
+    expect(shown.at(-1)).toBe(true);
+    expect(shown[0]).toBe(false);
+    // Hidden ones come first, then those shown, every one shown inside the bar.
+    expect(shown).toEqual([...shown].sort((a, b) => Number(a) - Number(b)));
+    for (const element of bar.querySelectorAll<HTMLElement>(`[${DOM_ATTRIBUTES.titleButton}]`)) {
+      const box = element.getBoundingClientRect();
+      if (box.width > 0) {
+        expect(box.left).toBeGreaterThanOrEqual(bar.getBoundingClientRect().left - 0.5);
+      }
+    }
   });
 
   it('draws in inks that stand out on a light page by default', () => {

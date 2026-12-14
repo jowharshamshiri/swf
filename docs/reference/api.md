@@ -86,6 +86,20 @@ drawn and hiding nothing, so it never takes a press from another window's conten
 picks as the window's card (`chrome`). A host colours each window's bar (`TitleBarColouring`;
 `WindowTraits.titleBar` in `@swf/navigation`).
 
+A title bar carries buttons at its right end ([ADR 0024](../adr/0024-buttons-on-a-windows-title-bar.md)):
+squares as high as the bar (`titleButtonsOf`, `titleButtonsWidth`), each a `TitleBarButton` (an ID,
+a label and an `IconDrawing` on lucide's 24-unit grid, checked by `iconDrawingIssue`), which both
+backends draw from `chrome.buttons` (`TitleBarButtons`) in the name's ink, the one hovered
+(`WindowHover.button`) grounded in that ink at `TITLE_BUTTON_HOVER`'s opacity; the DOM backend marks each `data-swf-title-button` with its ID.
+Picking reports a press on one in the `title-button` region with the button's ID
+(`PickCandidate.button`), ahead of the resize band's corner it lies in, given each window's buttons
+by the router's `titleButtons`; the hover says `press` there, which the DOM input shows as a pointer.
+In `@swf/navigation`, a window's buttons are the host's actions (`WindowTraits.actions`,
+`WindowAction`), then navigation's own close (`CLOSE_BUTTON_ID`), drawn with `NavigationIcons.close`
+and said by `NavigationWords.close`; a tap on one presses it (`titleButtonPolicy`), as does the
+command `window.press` (`PRESS_COMMAND_ID`, `pressCommand`). The close removes the window
+(`removeWindows`), and `Navigation.onRemoved` hears every removal (`WindowsRemoved`).
+
 A window's attention mark (`Attention`: an `AttentionTone` and a sentence) is set and cleared with
 the scene command `SetAttentionCommand` (`attention.set`), held in `SceneState.attention` while its
 node is active, and announced by `attention.changed`

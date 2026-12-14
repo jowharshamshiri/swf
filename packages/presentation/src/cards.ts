@@ -454,14 +454,16 @@ export type TitleBarColouring = (nodeId: Id) => TitleBarColours | null;
 
 /**
  * A window the pointer hovers over where a press would take it, as a renderer shows it before
- * anything is pressed: its title bar, its card or its content with the takeover held (`edge`
- * null), or the edge or corner of its resize band.
+ * anything is pressed: its title bar, its card or its content with the takeover held (`edge` and
+ * `button` null), the edge or corner of its resize band, or a button on its title bar.
  */
 export interface WindowHover {
   /** The window. */
   readonly nodeId: Id;
-  /** The edge or corner of its resize band hovered, or null for the window itself. */
+  /** The edge or corner of its resize band hovered, or null for none. */
   readonly edge: ResizeEdge | null;
+  /** The button on its title bar hovered, by its ID, or null for none. */
+  readonly button: string | null;
 }
 
 /** The window hovered in a viewport, as a host keeps it from its input, or null for none. */

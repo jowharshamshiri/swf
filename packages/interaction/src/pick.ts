@@ -11,7 +11,13 @@ import type {
   ScreenRect,
   ViewGeometry,
 } from '@swf/presentation';
-import { bandEdgeAt, outlineOf, titleBarOf, WINDOW_HANDLES } from '@swf/presentation';
+import {
+  bandEdgeAt,
+  outlineOf,
+  titleBarOf,
+  titleButtonsOf,
+  WINDOW_HANDLES,
+} from '@swf/presentation';
 import type { Continuity, Projection } from '@swf/projections';
 
 /**
@@ -21,12 +27,19 @@ import type { Continuity, Projection } from '@swf/projections';
  *   something, or a picture of content (a copy of a card across a seam);
  * - `title-bar`: the bar across the top of a window's card, at its window's depth and its card's
  *   scale;
+ * - `title-button`: a button on a window's title bar (its close, or an action its host gives it);
  * - `resize-handle`: the band round a window's outline;
  * - `background`: no window;
  * - `modal-overlay`: anything outside an active modal, which takes no input.
  */
 export type InputRegion =
-  'content' | 'chrome' | 'title-bar' | 'resize-handle' | 'background' | 'modal-overlay';
+  | 'content'
+  | 'chrome'
+  | 'title-bar'
+  | 'title-button'
+  | 'resize-handle'
+  | 'background'
+  | 'modal-overlay';
 
 export type { ResizeEdge } from '@swf/presentation';
 
@@ -41,10 +54,12 @@ export interface PickCandidate {
   readonly surfaceId: Id | null;
   /**
    * What was hit: a surface whose interaction is `content`, a surface that only shows something, a
-   * picture of a surface's content or a node's frame (`chrome`), a window's title bar, or the
-   * resize band round a resizable node's outline.
+   * picture of a surface's content or a node's frame (`chrome`), a window's title bar, a button on
+   * it, or the resize band round a resizable node's outline.
    */
-  readonly region: 'content' | 'chrome' | 'title-bar' | 'resize-handle';
+  readonly region: 'content' | 'chrome' | 'title-bar' | 'title-button' | 'resize-handle';
+  /** The button on the window's title bar hit, by its ID, for a `title-button` hit; else null. */
+  readonly button: string | null;
   /**
    * The edge or corner whose resize band the hit lies in, for a resizable node's frame; null for
    * a surface, the frame's interior, or a node that is not resizable.
@@ -184,6 +199,11 @@ export interface PickOptions {
   readonly presentation: PresentationLookup;
   /** Which hits hide what lies behind them. */
   readonly occlusion: OcclusionLookup;
+  /**
+   * The buttons on each window's title bar, by their IDs, in the order they stand
+   * (`titleButtonsOf` of `@swf/presentation`). Default: none on any window.
+   */
+  readonly buttons?: (nodeId: Id) => readonly string[];
 }
 
 /** What {@link pick} picks in. It reads all of it and changes none. */
@@ -209,6 +229,8 @@ export interface PickContext {
 const HIT_REGIONS: Readonly<Record<PickCandidate['region'], HitRegion['kind']>> = Object.freeze({
   'resize-handle': 'resizeHandle',
   'title-bar': 'titleBar',
+  // A button lies on its window's title bar, at its depth, ordered and occluded as the bar is.
+  'title-button': 'titleBar',
   content: 'content',
   chrome: 'chrome',
 });
@@ -267,7 +289,8 @@ export function pick(
     const copy = `${nodeId}\u0000${String(fragment.ordinal)}`;
     if (!framed.has(copy)) {
       framed.add(copy);
-      const hit = nodeHit(scene, nodeId, fragment, x, y, options.precision);
+      const buttons = options.buttons?.(nodeId) ?? [];
+      const hit = nodeHit(scene, nodeId, fragment, x, y, options.precision, buttons);
       if (hit !== null) {
         raw.push(hit);
       }
@@ -372,6 +395,7 @@ function surfaceHit(ctx: PickContext, fragment: ProjectedFragment, x: number, y:
     nodeId: surface.ownerNodeId,
     surfaceId,
     region: live ? ('content' as const) : ('chrome' as const),
+    button: null,
     edge: null,
     distance: fragment.depth,
     worldPoint: mat4TransformPoint(geometry.world, localPoint),
@@ -396,10 +420,12 @@ function takesPointer(scene: SceneState, nodeId: Id): boolean {
 }
 
 /**
- * A hit at (`x`, `y`) on a window's handles or its card: the resize band round a resizable window's
- * outline first, then its title bar, then its card (its frame), each sized for the pointer's
- * precision (`WINDOW_HANDLES`); null where the point is on none of them. A handle's part beyond
- * what the window draws (its outline, with its title bar as drawn) is its reach.
+ * A hit at (`x`, `y`) on a window's handles or its card: a button on its title bar first, where it
+ * is drawn and, for a coarse pointer, above it as far as the bar reaches (`titleButtonsOf`), so a
+ * resize band's corner never takes a press on the button it lies over; then the resize band round a
+ * resizable window's outline, then its title bar, then its card (its frame), each sized for the
+ * pointer's precision (`WINDOW_HANDLES`); null where the point is on none of them. A handle's part
+ * beyond what the window draws (its outline, with its title bar and buttons as drawn) is its reach.
  */
 function nodeHit(
   scene: SceneState,
@@ -408,6 +434,7 @@ function nodeHit(
   x: number,
   y: number,
   precision: PointerPrecision,
+  buttons: readonly string[],
 ) {
   const node = scene.nodes.get(nodeId);
   const world = worldMatrix(scene.nodes, nodeId);
@@ -415,23 +442,33 @@ function nodeHit(
     return null;
   }
   const { card } = fragment;
-  const edge = node.flags.resizable ? bandEdgeAt(fragment, precision, x, y) : null;
-  const bar = titleBarOf(fragment, WINDOW_HANDLES[precision].barReach);
+  const { barReach } = WINDOW_HANDLES[precision];
+  const places = titleButtonsOf(fragment, buttons.length, barReach);
+  const at = places.findIndex((place) => place !== null && inside(place, x, y));
+  const button = at === -1 ? null : (buttons[at] ?? null);
+  const edge =
+    button === null && node.flags.resizable ? bandEdgeAt(fragment, precision, x, y) : null;
+  const bar = titleBarOf(fragment, barReach);
   const region =
-    edge !== null
-      ? ('resize-handle' as const)
-      : inside(bar, x, y)
-        ? ('title-bar' as const)
-        : inside(card, x, y)
-          ? ('chrome' as const)
-          : null;
+    button !== null
+      ? ('title-button' as const)
+      : edge !== null
+        ? ('resize-handle' as const)
+        : inside(bar, x, y)
+          ? ('title-bar' as const)
+          : inside(card, x, y)
+            ? ('chrome' as const)
+            : null;
   if (region === null) {
     return null;
   }
+  const drawn = titleButtonsOf(fragment, buttons.length)[at] ?? null;
   const reach =
-    region === 'resize-handle'
-      ? !inside(outlineOf(fragment), x, y)
-      : region === 'title-bar' && !inside(titleBarOf(fragment), x, y);
+    region === 'title-button'
+      ? drawn === null || !inside(drawn, x, y)
+      : region === 'resize-handle'
+        ? !inside(outlineOf(fragment), x, y)
+        : region === 'title-bar' && !inside(titleBarOf(fragment), x, y);
   const [cx, cy, cw, ch] = card;
   const [w, h] = node.bounds;
   const localPoint: Vec3 = [((x - cx) / cw - 0.5) * w, (0.5 - (y - cy) / ch) * h, 0];
@@ -439,6 +476,7 @@ function nodeHit(
     nodeId,
     surfaceId: null,
     region,
+    button,
     edge,
     distance: fragment.depth,
     worldPoint: mat4TransformPoint(world, localPoint),

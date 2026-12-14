@@ -4,9 +4,11 @@ import type {
   CompositionLayer,
   RenderedFrame,
   RepresentationPolicy,
+  TitleBarButton,
   WindowHover,
 } from '@swf/presentation';
-import { describe, expect, it } from 'vitest';
+import { TITLE_BUTTON_HOVER } from '@swf/presentation';
+import { describe, expect, it, vi } from 'vitest';
 import type { GeometryInks } from '../src/index.js';
 import {
   DEFAULT_GEOMETRY_INKS,
@@ -262,7 +264,7 @@ describe('geometry renderer', () => {
       return (id: string) => inked(rendered.layers.find((l) => l.id === id));
     };
     // Each chrome: its bar (filled, edged where it is, named), then its frame.
-    let layer = await hovered({ nodeId: 'b', edge: null });
+    let layer = await hovered({ nodeId: 'b', edge: null, button: null });
     // B's bar and frame edged in the selection's ink, A's not.
     expect(layer('chrome:b')).toEqual([
       'fill rgb(5, 5, 5)',
@@ -276,7 +278,7 @@ describe('geometry renderer', () => {
       'stroke rgb(1, 1, 1)',
     ]);
     // The east edge of A's band hovered: its frame as it is, the edge drawn over it.
-    layer = await hovered({ nodeId: 'a', edge: 'e' });
+    layer = await hovered({ nodeId: 'a', edge: 'e', button: null });
     expect(layer('chrome:a')).toEqual([
       'fill rgb(5, 5, 5)',
       'fillText:A rgb(4, 4, 4)',
@@ -288,6 +290,122 @@ describe('geometry renderer', () => {
       'fillText:B rgb(4, 4, 4)',
       'stroke rgb(1, 1, 1)',
     ]);
+  });
+
+  it('draws the buttons on a title bar at its right end in the name’s ink, the one hovered on that ink, faint, the name given the rest', async () => {
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        constructor(readonly d: string) {}
+      },
+    );
+    const inks: GeometryInks = {
+      frame: 'rgb(1, 1, 1)',
+      selected: 'rgb(2, 2, 2)',
+      focused: 'rgb(3, 3, 3)',
+      text: 'rgb(4, 4, 4)',
+      ground: 'rgb(5, 5, 5)',
+      waiting: 'rgb(6, 6, 6)',
+      alert: 'rgb(7, 7, 7)',
+    };
+    const close: TitleBarButton = {
+      id: 'close',
+      label: 'Close',
+      icon: [
+        { kind: 'path', d: 'M18 6 6 18' },
+        { kind: 'line', x1: 6, y1: 6, x2: 18, y2: 18 },
+      ],
+    };
+    const jolt: TitleBarButton = {
+      id: 'jolt',
+      label: 'Jolt',
+      icon: [
+        {
+          kind: 'polygon',
+          points: [
+            [13, 2],
+            [3, 14],
+            [12, 14],
+            [11, 22],
+          ],
+        },
+      ],
+    };
+    const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' }] as const;
+    const drawn = async (hover: WindowHover | null) => {
+      const { rendered } = await render(placed, {
+        inks: () => inks,
+        hover: () => hover,
+        buttons: (nodeId) => (nodeId === 'a' ? [jolt, close] : []),
+      });
+      return inked(rendered.layers.find((l) => l.id === 'chrome:a'));
+    };
+    // The bar, its name, each button's strokes in the name's ink, then the frame.
+    expect(await drawn(null)).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    // The close hovered: grounded in the name's own ink, faint, under its strokes, so it reads on a
+    // bar of any colour; the window not edged, as the button and not the window is what a press
+    // there takes.
+    expect(await drawn({ nodeId: 'a', edge: null, button: 'close' })).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      `fill rgb(4, 4, 4) at ${String(TITLE_BUTTON_HOVER)}`,
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it('writes a window’s name short of the buttons on its bar', async () => {
+    const long = 'A window named at length '.repeat(4).trim();
+    const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance: 3, label: long }] as const;
+    const button = (id: string): TitleBarButton => ({
+      id,
+      label: id,
+      icon: [{ kind: 'circle', cx: 12, cy: 12, r: 4 }],
+    });
+    const name = async (count: number) => {
+      const { rendered } = await render(placed, {
+        buttons: () => Array.from({ length: count }, (_, i) => button(`b${String(i)}`)),
+      });
+      const text = inked(rendered.layers.find((l) => l.id === 'chrome:a')).find((call) =>
+        call.startsWith('fillText:'),
+      );
+      return text?.slice('fillText:'.length, text.lastIndexOf(' rgb(')) ?? '';
+    };
+    const none = await name(0);
+    const three = await name(3);
+    expect(none.endsWith('…')).toBe(true);
+    // Three buttons, three bars' heights of the bar: three letters of 7 px each in 24 px, at least.
+    expect(none.length - three.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('refuses a button it cannot draw, naming the window and the button', async () => {
+    const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' }] as const;
+    const buttons = (given: TitleBarButton[]) => () => given;
+    const icon = [{ kind: 'circle' as const, cx: 12, cy: 12, r: 4 }];
+    await expect(
+      render(placed, { buttons: buttons([{ id: 'x', label: ' ', icon }]) }),
+    ).rejects.toThrow('button 0 ("x") on the title bar of window "a": its label says what it does');
+    await expect(
+      render(placed, {
+        buttons: buttons([
+          { id: 'x', label: 'X', icon },
+          { id: 'x', label: 'Y', icon },
+        ]),
+      }),
+    ).rejects.toThrow('button 1 ("x") on the title bar of window "a": its ID is not empty');
+    await expect(
+      render(placed, { buttons: buttons([{ id: 'x', label: 'X', icon: [] }]) }),
+    ).rejects.toThrow('button 0 ("x") on the title bar of window "a": its icon: ');
   });
 
   it('draws a window the view brings in front over every other window, title bars and all', async () => {
@@ -563,11 +681,22 @@ function inked(layer: CompositionLayer | undefined): string[] {
     throw new Error('not a drawn layer');
   }
   const calls: string[] = [];
-  const style = { fillStyle: '', strokeStyle: '' };
+  const style = { fillStyle: '', strokeStyle: '', globalAlpha: 1 };
+  const saved: (typeof style)[] = [];
   const ctx = new Proxy(style, {
     get(target, name) {
+      if (name === 'save') {
+        return () => saved.push({ ...target });
+      }
+      if (name === 'restore') {
+        return () => Object.assign(target, saved.pop());
+      }
       if (name === 'fill') {
-        return () => calls.push(`fill ${target.fillStyle}`);
+        // A fill at less than full opacity says it.
+        return () =>
+          calls.push(
+            `fill ${target.fillStyle}${target.globalAlpha === 1 ? '' : ` at ${String(target.globalAlpha)}`}`,
+          );
       }
       if (name === 'fillRect') {
         // Handles are drawn as squares, one ink for all of them.
@@ -586,9 +715,12 @@ function inked(layer: CompositionLayer | undefined): string[] {
       }
       return () => undefined;
     },
-    set(target, name, value: string) {
-      if (name === 'fillStyle' || name === 'strokeStyle') {
+    set(target, name, value: string | number) {
+      if ((name === 'fillStyle' || name === 'strokeStyle') && typeof value === 'string') {
         target[name] = value;
+      }
+      if (name === 'globalAlpha' && typeof value === 'number') {
+        target.globalAlpha = value;
       }
       return true;
     },

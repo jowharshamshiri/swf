@@ -261,10 +261,12 @@ const navigation = await createNavigation({
     category: (node) => kindOf(node), // the overview's grouping
     arrangeKey: (node) => kindOf(node) ?? '', // what arranging round the camera orders by
     newWindowFor: (surface) => ({ tags: [], metadata: {} }), // a composed window's own
+    actions: (node) => actionsOf(node), // buttons on a window's title bar, before its close
   },
   backend: 'geometry',
   chrome: KIT_CHROME, // the custom properties window chrome is drawn in
   words: navigationWords(messages), // what the viewport says, in the host's language
+  icons: kitNavigationIcons(document), // the kit's icons for navigation's own controls
 });
 navigation.workspace.transaction(myOpeningCommands);
 const commands = createNavigationCommands(() => navigation); // every swf.* command
@@ -330,6 +332,23 @@ to the navigation, and the components it wants, each taking only that model.
 - **Give them the host's words** for its content in `HostContent` (what a surface and a window show,
   and the strip's pictures), its own notices, bars and empty state through `Panorama`'s snippets,
   and navigation's keys through `navigationKey(model, event)` in its page's key handler.
+- **Act on a window from its title bar**: `WindowTraits.actions` gives each window the host's
+  actions (`WindowAction`: an ID, a label said as its tooltip and its name to assistive
+  technology, an icon, such as `kitIcon(name)` draws from the kit, and what it does), shown as
+  buttons on its title bar before navigation's own close, which removes the window from the
+  workspace and leaves its content as it is. A tap on a button presses it and nothing else; the
+  command `window.press` `{ nodeId, button }` presses it from a key or a program
+  ([ADR 0024](../adr/0024-buttons-on-a-windows-title-bar.md)). The actions are read at every
+  frame: when what they rest on changes outside the scene, ask for a frame with
+  `navigation.viewport.invalidate()` so the bars show them as they now are:
+
+  ```ts
+  actions: (node) =>
+    isSession(node)
+      ? [{ id: 'host.restart', label: 'Restart', icon: kitIcon('refresh'), run: () => restart(node) }]
+      : [],
+  ```
+
 - **Mark a window that needs its reader** with `attention.set`, kept outside the reader's history,
   and clear it with `attention: null` once what it said has passed; its title bar, its dot on the
   radar and the map, and its overview card and row show it, in `ChromeTokens.waiting` or

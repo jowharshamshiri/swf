@@ -10,7 +10,7 @@ import {
   roomPlaceOf,
 } from '../src/index.js';
 import type { World } from './fixtures.js';
-import { cardOf, contentOf, H, onCard, titleBar, W, world } from './fixtures.js';
+import { barOf, cardOf, contentOf, H, onCard, titleBar, W, world } from './fixtures.js';
 
 const ahead = { id: 'a', heading: 0, distance: 3 } as const;
 
@@ -746,6 +746,66 @@ describe('gesture arena (FR-113)', () => {
     expect(twice()).toHaveLength(3);
   });
 
+  it('presses a button on a window’s title bar alone: never a move of the window, nor half of a double press', () => {
+    const w = world([ahead], { router: { titleButtons: () => ['swf.close'] } });
+    // A button's own policy, as its host registers one: a tap on it presses it.
+    const pressed: string[] = [];
+    const buttons: InteractionPolicy = {
+      id: 'test.buttons/1',
+      apiVersion: INTERACTION_API_VERSION,
+      priority: 10,
+      operations: ['selection.set'],
+      claim(context) {
+        const { pick } = context;
+        if (context.region !== 'title-button' || pick.kind !== 'hit') {
+          return null;
+        }
+        return {
+          kind: 'tap',
+          pointers: 1,
+          operation: 'selection.set',
+          nodeId: pick.target.nodeId,
+          begin: () => ({
+            update: () => undefined,
+            finish: () => {
+              pressed.push(pick.target.button ?? '');
+              return { outcome: 'unchanged' };
+            },
+            cancel: () => undefined,
+          }),
+        };
+      },
+    };
+    w.router.registerPolicy(buttons);
+    let clock = 1000;
+    const input = createSyntheticInput({ id: 'test.clocked/1', now: () => clock });
+    w.router.registerInputAdapter(input);
+    const [x, y, cw] = cardOf(w.ws, 'a');
+    const bar = barOf(w.ws, 'a');
+    const [bx, by] = [x + cw - bar / 2, y - bar / 2];
+    const tap = (px: number, py: number, after: number) => {
+      clock += after;
+      input.pointer('down', 'v', px, py);
+      input.pointer('up', 'v', px, py);
+    };
+    tap(bx, by, 0);
+    tap(bx, by, 100);
+    // Nor does a press on the bar beside it pair with a press on the button.
+    tap(bx - bar, by, 100);
+    expect(pressed).toEqual(['swf.close', 'swf.close']);
+    expect(w.events.filter((e) => e.type === 'pointer.doublePressed')).toEqual([]);
+    // A drag from the button takes nothing: the window stays where it stands.
+    const before = transformOf(w.ws, 'a');
+    const heard = w.events.length;
+    clock += 1000;
+    input.pointer('down', 'v', bx, by);
+    input.pointer('move', 'v', bx + 40, by + 10);
+    input.pointer('up', 'v', bx + 40, by + 10);
+    expect(transformOf(w.ws, 'a')).toEqual(before);
+    expect(story(w.events.slice(heard))).toEqual([]);
+    expect(pressed).toHaveLength(2);
+  });
+
   it('does not move a locked window', () => {
     const w = world([ahead]);
     expect(w.ws.dispatch({ type: 'node.patch', id: 'a', flags: { locked: true } }).status).toBe(
@@ -979,6 +1039,28 @@ describe('hovering', () => {
     // So does the named takeover control, for the pointer where it hovers.
     w.router.setTakeover(true);
     expect(said(w).at(-1)?.[0]).toBe('takeover');
+  });
+
+  it('says a press would press a button on a window’s title bar, and which', () => {
+    const w = world([ahead], { router: { titleButtons: () => ['jolt', 'swf.close'] } });
+    const [x, y, cw] = cardOf(w.ws, 'a');
+    const bar = barOf(w.ws, 'a');
+    const button = (event: InteractionEvent) =>
+      event.type === 'pointer.hovered' ? event.button : undefined;
+    w.input.pointer('move', 'v', x + cw - bar / 2, y - bar / 2);
+    w.input.pointer('move', 'v', x + cw - bar / 2 - 2, y - bar / 2);
+    w.input.pointer('move', 'v', x + cw - bar * 1.5, y - bar / 2);
+    w.input.pointer('move', 'v', x + cw / 2, y - bar / 2);
+    expect(said(w)).toEqual([
+      ['press', 'a', 'title-button', null],
+      ['press', 'a', 'title-button', null],
+      ['grab', 'a', 'title-bar', null],
+    ]);
+    expect(w.events.map(button).filter((b) => b !== undefined)).toEqual([
+      'swf.close',
+      'jolt',
+      null,
+    ]);
   });
 
   it('says again what lies under a pointer let go where its gesture moved things', () => {

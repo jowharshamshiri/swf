@@ -48,3 +48,9 @@ The view's switcher can be listed in a menu, for a host whose head folds it away
 narrow (the kit's centre actions): `modeSwitcherEntry` gives it as a menu entry, the view modes and,
 while workspace orbit is on, what a background drag turns, each a choice; `chooseInModeSwitcher`
 runs what is chosen there as the switcher does.
+
+The inspector no longer removes a window: the close on the window's title bar does, and the removal
+notice with its undo says every removal, by the close, by Delete or by a control.
+`navigationWords` gives the close's words (`window.close`; `inspector.remove` and
+`inspector.remove.detail` are gone), and
+`kitIcon` and `kitNavigationIcons` read the kit's icons as drawings for a title bar's buttons.

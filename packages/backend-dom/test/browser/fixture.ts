@@ -6,9 +6,12 @@ import { ManualFrames } from '@swf/conformance';
 import type { ProjectionRegistry } from '@swf/projections';
 import type {
   FrameSource,
+  HoverLookup,
   PresentationRegistry,
   PresentedViewport,
   Presenter,
+  TitleBarButtons,
+  TitleBarColouring,
   ViewportFrame,
 } from '@swf/presentation';
 import { createPresentationRegistry, createPresenter, viewGeometryOf } from '@swf/presentation';
@@ -213,6 +216,12 @@ export async function stage(
     readonly animationFrames?: boolean;
     /** The inks window chrome is drawn in; default the renderer's own. */
     readonly inks?: ChromeInks;
+    /** The buttons on each window's title bar; default none. */
+    readonly buttons?: TitleBarButtons;
+    /** The window hovered where a press would take it; default none. */
+    readonly hover?: HoverLookup;
+    /** The colours of each window's title bar; default the inks'. */
+    readonly titleBars?: TitleBarColouring;
   } = {},
 ): Promise<Stage> {
   const viewports = options.viewports ?? ['v'];
@@ -262,7 +271,12 @@ export async function stage(
   }
   const renderer = new DomRenderer({
     document,
-    chrome: options.inks === undefined ? {} : { inks: options.inks },
+    chrome: {
+      ...(options.inks === undefined ? {} : { inks: options.inks }),
+      ...(options.buttons === undefined ? {} : { buttons: options.buttons }),
+      ...(options.hover === undefined ? {} : { hover: options.hover }),
+      ...(options.titleBars === undefined ? {} : { titleBars: options.titleBars }),
+    },
   });
   const unregister = presentation.registerRenderer(renderer);
   presentation.registerCompositor(new DomCompositor());

@@ -38,3 +38,8 @@ pitch, measured from the camera's heading and the horizon.
 A window's attention mark is drawn on its title bar after its name, its sentence in the ground
 ink on its tone's (`GeometryInks.waiting`, `GeometryInks.alert`), each cut short with an ellipsis
 by `titleBarShares` where the bar is too narrow. A host's `GeometryInks` gives the two new inks.
+
+A title bar carries buttons at its right end (`GeometryRendererOptions.buttons`), each its icon
+stroked in the name's ink, the one hovered (`WindowHover.button`) grounded in that ink, faint,
+the name written in the rest of the bar; a button the renderer cannot draw fails the frame, naming
+the window and the button. A window whose button is hovered is not edged as one a press would take.

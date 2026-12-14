@@ -161,6 +161,8 @@ export type InteractionEvent =
       readonly region: InputRegion | null;
       /** The edge or corner of the resize band under it, or null for none. */
       readonly edge: ResizeEdge | null;
+      /** The button on a window's title bar under it, by its ID, or null for none. */
+      readonly button: string | null;
     }
   | {
       /**
@@ -290,6 +292,12 @@ export interface InteractionRouterOptions {
   readonly representation?: (viewportId: Id) => RepresentationPolicy | null;
   /** Which hits hide what lies behind them. Default: all of them. */
   readonly occlusion?: OcclusionLookup;
+  /**
+   * The buttons on each window's title bar, by their IDs, in the order they stand, as the host's
+   * renderers draw them: a press there is the region `title-button`, telling which. Default: none
+   * on any window.
+   */
+  readonly titleButtons?: (nodeId: Id) => readonly string[];
   /**
    * Whether the takeover modifier takes a press on a surface's content over: false for content
    * that keeps Alt and a press as its own (a terminal, an editor), as its handle's `takeover`
@@ -447,6 +455,7 @@ export class InteractionRouter {
   >();
   readonly #presentation: PresentationLookup;
   readonly #occlusion: OcclusionLookup;
+  readonly #titleButtons: (nodeId: Id) => readonly string[];
   readonly #takeoverOn: TakeoverLookup;
   readonly #timer: () => number;
   /** The hit query of the dispatch under way, once it has made one. */
@@ -477,6 +486,7 @@ export class InteractionRouter {
     this.#representation = options.representation ?? (() => null);
     this.#presentation = options.presentation ?? (() => 'live');
     this.#occlusion = options.occlusion ?? (() => 'occluding');
+    this.#titleButtons = options.titleButtons ?? (() => []);
     this.#takeoverOn = options.takeover ?? (() => true);
     if (options.timer !== undefined && typeof options.timer !== 'function') {
       throw failure('INVALID_INPUT', 'timer must be a function');
@@ -1087,11 +1097,12 @@ export class InteractionRouter {
 
   /**
    * A tap on a window is a double press's first, or its second when it pairs with the tap before
-   * it there (`pressedTwice` of `@swf/models`); a tap on the background pairs with nothing.
+   * it there (`pressedTwice` of `@swf/models`); a tap on the background, or on a button of a
+   * window's title bar, which presses the button and not the window, pairs with nothing.
    */
   #tapped(arena: Arena, down: PointerIntent): void {
     const target = arena.pick?.kind === 'hit' ? arena.pick.target : null;
-    if (target === null) {
+    if (target === null || arena.region === 'title-button') {
       this.#taps.delete(arena.viewportId);
       return;
     }
@@ -1466,8 +1477,9 @@ export class InteractionRouter {
       nodeId: target?.nodeId ?? null,
       region: picked?.region ?? null,
       edge: target?.edge ?? null,
+      button: target?.button ?? null,
     };
-    const said = JSON.stringify([shows, event.nodeId, event.region, event.edge]);
+    const said = JSON.stringify([shows, event.nodeId, event.region, event.edge, event.button]);
     const before = this.#hovering.get(intent.viewportId);
     this.#hovering.set(intent.viewportId, { pointer: intent, said });
     if (before?.said !== said) {
@@ -1509,6 +1521,7 @@ export class InteractionRouter {
         nodeId: null,
         region: null,
         edge: null,
+        button: null,
       });
     }
   }
@@ -1823,6 +1836,7 @@ export class InteractionRouter {
           modal,
           presentation: this.#presentation,
           occlusion: this.#occlusion,
+          buttons: this.#titleButtons,
         },
       },
       x,
@@ -1982,6 +1996,7 @@ const REGIONS: Readonly<Record<InputRegion, Region['kind']>> = Object.freeze({
   content: 'content',
   chrome: 'chrome',
   'title-bar': 'titleBar',
+  'title-button': 'titleButton',
   'resize-handle': 'resizeHandle',
   background: 'background',
   'modal-overlay': 'modalOverlay',

@@ -112,3 +112,7 @@ to the marks, setting a mark only on an active node with a sentence a mark can s
 of any it had (`unknown_refused`, `set_only_valid`, `set_marks`, `clear_clears`,
 `one_mark_each`), and `attentionSettle`, which marks a commit keeps: those of active nodes, in
 order (`settle_keeps_active`, `settle_one_each`).
+
+`Swf.Gesture` knows a button on a window's title bar (`Region.titleButton`): a press there is
+routed as a bar's, hovering it says `press` (`a_button_shows_its_press`), and the wheel over it
+moves the window nearer or farther as over its bar.

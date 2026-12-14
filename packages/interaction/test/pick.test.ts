@@ -309,6 +309,66 @@ describe('input regions (FR-103)', () => {
   });
 });
 
+describe('buttons on a title bar', () => {
+  const buttons = (nodeId: string) => (nodeId === 'a' ? ['jolt', 'swf.close'] : []);
+
+  it('picks a button where it stands at the bar’s right end, telling which, over the band’s corner it lies in', () => {
+    const { ws, router } = world([{ id: 'a', heading: 0, distance: 3 }], {
+      router: { titleButtons: buttons },
+    });
+    const [x, y, w] = cardOf(ws, 'a');
+    const bar = barOf(ws, 'a');
+    // The close, last at the bar's right end: its top right lies in the band's corner, which a
+    // window with no buttons is resized by there.
+    expect(hit(router.pick('v', x + w - 2, y - bar + 2))).toMatchObject({
+      region: 'title-button',
+      target: { nodeId: 'a', surfaceId: null, button: 'swf.close', edge: null, reach: false },
+    });
+    const plain = world([{ id: 'a', heading: 0, distance: 3 }]);
+    expect(hit(plain.router.pick('v', x + w - 2, y - bar + 2)).target).toMatchObject({
+      edge: 'ne',
+      button: null,
+    });
+    // The host's action before it, a bar's height to its left.
+    expect(hit(router.pick('v', x + w - bar * 1.5, y - bar / 2))).toMatchObject({
+      region: 'title-button',
+      target: { button: 'jolt' },
+    });
+    // Left of the buttons, the bar; above them, past what is drawn, the band's corner.
+    expect(hit(router.pick('v', x + w - bar * 2 - 2, y - bar / 2))).toMatchObject({
+      region: 'title-bar',
+      target: { button: null },
+    });
+    expect(hit(router.pick('v', x + w - 2, y - bar - 4)).target).toMatchObject({
+      edge: 'ne',
+      button: null,
+    });
+  });
+
+  it('lets a coarse pointer press a button from above it, as far as the bar reaches, and says it is the reach', () => {
+    const { ws, router } = world([{ id: 'a', heading: 0, distance: 3 }], {
+      router: { titleButtons: buttons },
+    });
+    const [x, y, w] = cardOf(ws, 'a');
+    const above = y - barOf(ws, 'a') - 14;
+    expect(hit(router.pick('v', x + w - 4, above, undefined, 'coarse'))).toMatchObject({
+      region: 'title-button',
+      target: { button: 'swf.close', reach: true },
+    });
+    // A fine pointer there is past the bar and its band.
+    expect(router.pick('v', x + w - 4, above)).toMatchObject({ kind: 'background' });
+  });
+
+  it('gives a button no press on a window shown by its label alone, the label standing for the window', () => {
+    const label = { id: 'test.label/1', representationOf: () => 'label' as const };
+    const { ws, router } = world([{ id: 'a', heading: 0, distance: 3 }], {
+      router: { titleButtons: buttons, representation: () => label },
+    });
+    const [x, y, w, h] = cardOf(ws, 'a', 'v', label);
+    expect(hit(router.pick('v', x + w - 2, y + h / 2)).target.button).toBeNull();
+  });
+});
+
 describe('picking order and reporting (FR-102)', () => {
   const pair = (extra: { far?: number; priority?: number } = {}) =>
     world([

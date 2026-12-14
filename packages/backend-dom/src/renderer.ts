@@ -4,6 +4,7 @@ import type {
   CardPlace,
   CompositionLayer,
   HoverLookup,
+  IconDrawing,
   PlannedFragment,
   PointerPrecision,
   ProjectedFragment,
@@ -14,12 +15,17 @@ import type {
   RenderFrame,
   ScreenRect,
   StandInReason,
+  TitleBarButton,
+  TitleBarButtons,
   TitleBarColouring,
   ViewGeometry,
   WindowHover,
 } from '@swf/presentation';
 import {
   bandZones,
+  ICON_GRID,
+  ICON_STROKE,
+  iconDrawingIssue,
   NAME_MARK,
   outlineOf,
   placeNames,
@@ -27,7 +33,12 @@ import {
   STAND_IN_TEXT,
   standInReason,
   TITLE_BAR_HEIGHT,
+  TITLE_BUTTON_ICON,
+  TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_RADIUS,
   titleBarShares,
+  titleButtonsOf,
+  titleButtonsWidth,
   viewGeometryIssue,
   windowNames,
   windowTitle,
@@ -150,9 +161,15 @@ export interface ChromeOptions {
   /**
    * The window the pointer hovers over where a press would take it, read at every frame: its
    * outline and title bar are edged in the `selected` ink, or the edge of its resize band hovered
-   * drawn in it. Default: none.
+   * drawn in it, or the button on its bar hovered grounded in its own ink, faint. Default: none.
    */
   readonly hover?: HoverLookup;
+  /**
+   * The buttons on each window's title bar, read at every frame, drawn at the bar's right end
+   * (`titleButtonsOf` of `@swf/presentation`), each its icon in the bar's name's ink, named to
+   * assistive technology by its label. Default: none on any window.
+   */
+  readonly buttons?: TitleBarButtons;
 }
 
 /** What a DOM renderer realizes views in, and how. Checked when the renderer is made. */
@@ -200,6 +217,12 @@ export const DOM_ATTRIBUTES = Object.freeze({
   titleBar: 'data-swf-title-bar',
   /** On the name a title bar writes, in the bar. */
   titleName: 'data-swf-title-name',
+  /** On the row of buttons at a title bar's right end, in the bar. */
+  titleButtons: 'data-swf-title-buttons',
+  /** On each button on a title bar, in its row: the button's ID. */
+  titleButton: 'data-swf-title-button',
+  /** On the button on a title bar the pointer hovers over, present while it does. */
+  hovered: 'data-swf-hovered',
   /**
    * On the attention mark a title bar writes after the name: the mark's tone (`waiting`, `alert`),
    * or empty while the window has none, when the mark is not shown.
@@ -266,6 +289,7 @@ export class DomRenderer implements RendererBackend {
           : {
               titleBars: options.chrome.titleBars ?? (() => null),
               hover: options.chrome.hover ?? (() => null),
+              buttons: options.chrome.buttons ?? (() => []),
               inks: Object.freeze({
                 frame: inks.frame,
                 selected: inks.selected,
@@ -326,6 +350,8 @@ export class DomRendererSession implements RendererSession {
   readonly #slots = new Map<Id, NativeSlot>();
   readonly #elements = new Map<string, HTMLElement>();
   readonly #write = new DomWriter();
+  /** What each title bar's row of buttons was made for, so it is made again only when that changes. */
+  readonly #buttonsMade = new WeakMap<HTMLElement, string>();
   /** The font family names are written in, once read from the view in its document. */
   #family: string | null = null;
   /** The 2D context names are measured with, once made. */
@@ -861,7 +887,11 @@ export class DomRendererSession implements RendererSession {
         'text-overflow': 'ellipsis',
       });
     }
-    bar.append(name, mark);
+    // The buttons, at the bar's right end, squares as high as the bar (`titleButtonsOf`).
+    const buttons = this.#document.createElement('span');
+    buttons.setAttribute(DOM_ATTRIBUTES.titleButtons, '');
+    style(buttons, { position: 'absolute', top: '0px', right: '0px', display: 'flex' });
+    bar.append(name, mark, buttons);
     e.append(outline, bar);
     for (const edge of Object.keys(RESIZE_EDGES)) {
       const handle = this.#document.createElement('div');
@@ -871,6 +901,94 @@ export class DomRendererSession implements RendererSession {
       e.append(handle);
     }
     return e;
+  }
+
+  /**
+   * The buttons on window `nodeId`'s title bar, in `row` at the bar's right end: made again only
+   * when what they are changes (their IDs, labels or icons), and placed every frame at the card's
+   * scale where `titleButtonsOf` stands them, a button the bar is too narrow for hidden. Each is its
+   * icon, drawn as SVG in the bar's name's ink, named to assistive technology by its label; the one
+   * the pointer hovers is grounded in that ink at `TITLE_BUTTON_HOVER`'s opacity. A press on one is the router's, which picks it
+   * as the bar's `title-button` region; its tooltip is the host's to show, from the router's hover.
+   *
+   * @throws Error naming the window and the button for an ID given twice, a blank label or an icon
+   *   that is not a drawing (`iconDrawingIssue`).
+   */
+  #titleButtons(
+    row: HTMLElement,
+    nodeId: Id,
+    buttons: readonly TitleBarButton[],
+    place: CardPlace,
+    hover: WindowHover | null,
+  ): void {
+    const made = JSON.stringify(buttons.map((button) => [button.id, button.label, button.icon]));
+    if (this.#buttonsMade.get(row) !== made) {
+      const seen = new Set<string>();
+      for (const [at, button] of buttons.entries()) {
+        const which = `button ${String(at)} (${JSON.stringify(button.id)}) on the title bar of window "${nodeId}"`;
+        if (typeof button.id !== 'string' || button.id === '' || seen.has(button.id)) {
+          throw new Error(
+            `${which}: its ID is not empty and no other button of the window's has it`,
+          );
+        }
+        seen.add(button.id);
+        if (typeof button.label !== 'string' || button.label.trim() === '') {
+          throw new Error(`${which}: its label says what it does, and is not blank`);
+        }
+        const issue = iconDrawingIssue(button.icon);
+        if (issue !== null) {
+          throw new Error(`${which}: its icon: ${issue}`);
+        }
+      }
+      row.replaceChildren(...buttons.map((button) => this.#titleButton(button)));
+      this.#buttonsMade.set(row, made);
+      this.#write.structure();
+    }
+    const places = titleButtonsOf(place, buttons.length);
+    const iconSide = `${String(TITLE_BUTTON_ICON * place.scale)}px`;
+    for (const [at, element] of [...row.children].entries()) {
+      const spot = places[at];
+      const button = buttons[at];
+      if (!(element instanceof HTMLElement) || button === undefined || spot === undefined) {
+        throw new Error(`the title bar of window "${nodeId}" lost its button ${String(at)}`);
+      }
+      if (spot === null) {
+        this.#write.style(element, { display: 'none' });
+        continue;
+      }
+      const hovered = hover?.nodeId === nodeId && hover.button === button.id;
+      this.#write.style(element, {
+        display: 'flex',
+        width: `${String(spot[2])}px`,
+        height: `${String(spot[3])}px`,
+        'border-radius': `${String(TITLE_BUTTON_RADIUS * place.scale)}px`,
+        background: hovered
+          ? `color-mix(in srgb, currentColor ${String(TITLE_BUTTON_HOVER * 100)}%, transparent)`
+          : 'transparent',
+      });
+      this.#write.toggle(element, DOM_ATTRIBUTES.hovered, hovered);
+      const icon = element.firstElementChild;
+      if (icon !== null) {
+        this.#write.attribute(icon, 'width', iconSide);
+        this.#write.attribute(icon, 'height', iconSide);
+      }
+    }
+  }
+
+  /** A button of a title bar, made once: its icon as SVG, in the ink of the bar's name. */
+  #titleButton(button: TitleBarButton): HTMLElement {
+    const element = this.#document.createElement('span');
+    element.setAttribute(DOM_ATTRIBUTES.titleButton, button.id);
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', button.label);
+    style(element, {
+      'align-items': 'center',
+      'justify-content': 'center',
+      flex: '0 0 auto',
+      color: 'inherit',
+    });
+    element.append(iconElement(this.#document, button.icon));
+    return element;
   }
 
   /**
@@ -988,6 +1106,7 @@ export class DomRendererSession implements RendererSession {
     const bar = outline?.nextElementSibling as HTMLElement | null | undefined;
     const name = bar?.firstElementChild as HTMLElement | null | undefined;
     const mark = name?.nextElementSibling as HTMLElement | null | undefined;
+    const row = mark?.nextElementSibling as HTMLElement | null | undefined;
     if (
       outline === null ||
       bar === null ||
@@ -995,7 +1114,9 @@ export class DomRendererSession implements RendererSession {
       name === null ||
       name === undefined ||
       mark === null ||
-      mark === undefined
+      mark === undefined ||
+      row === null ||
+      row === undefined
     ) {
       throw new Error(`the chrome of window "${nodeId}" lost its frame or its title bar`);
     }
@@ -1019,9 +1140,12 @@ export class DomRendererSession implements RendererSession {
     const colours = chrome.titleBars(nodeId);
     const ink = focused
       ? chrome.inks.focused
-      : selected || (hover?.nodeId === nodeId && hover.edge === null)
+      : selected || (hover?.nodeId === nodeId && hover.edge === null && hover.button === null)
         ? chrome.inks.selected
         : null;
+    const buttons = chrome.buttons(nodeId);
+    this.#titleButtons(row, nodeId, buttons, place, hover);
+    const buttonsWidth = titleButtonsWidth(place, buttons.length);
     // Names and marks are text, never markup.
     const title = windowTitle(scene, nodeId) ?? '';
     this.#write.text(name, title);
@@ -1029,7 +1153,7 @@ export class DomRendererSession implements RendererSession {
     this.#write.text(mark, attention?.sentence ?? '');
     this.#write.attribute(mark, DOM_ATTRIBUTES.attention, attention?.tone ?? '');
     const font = `${String(BAR.size * scale)}px ${this.#fontFamily()}`;
-    const room = Math.max(0, w - 2 * BAR.margin * scale);
+    const room = Math.max(0, w - 2 * BAR.margin * scale - buttonsWidth);
     const around = (MARK.gap + 2 * MARK.margin) * scale;
     if (attention === null || room <= around) {
       this.#write.style(name, { 'max-width': 'none' });
@@ -1060,7 +1184,7 @@ export class DomRendererSession implements RendererSession {
       top: `${String(-barHeight)}px`,
       width: `${String(w)}px`,
       height: `${String(barHeight)}px`,
-      padding: `0 ${String(BAR.margin * scale)}px`,
+      padding: `0 ${String(BAR.margin * scale + buttonsWidth)}px 0 ${String(BAR.margin * scale)}px`,
       font: `${String(BAR.size * scale)}px ${this.#fontFamily()}`,
       'line-height': `${String(barHeight)}px`,
       color: colours?.text ?? chrome.inks.text,
@@ -1128,7 +1252,7 @@ function outlineBorders(
       ? `3px solid ${inks.focused}`
       : state === 'selected'
         ? `3px solid ${inks.selected}`
-        : hover !== null && hover.edge === null
+        : hover !== null && hover.edge === null && hover.button === null
           ? `2px solid ${inks.selected}`
           : `1px solid ${inks.frame}`;
   const edge = hover?.edge ?? '';
@@ -1139,6 +1263,48 @@ function outlineBorders(
     'border-left': side('w'),
     'border-right': side('e'),
   };
+}
+
+/** The SVG namespace, which an icon's elements are made in. */
+const SVG = 'http://www.w3.org/2000/svg';
+
+/**
+ * An icon as SVG, on its grid ({@link ICON_GRID}), stroked in the current colour
+ * ({@link ICON_STROKE} wide, round caps and joins) and never filled, as the kit's icons are drawn.
+ * Each part is an element of its kind with its numbers as attributes: never markup.
+ */
+function iconElement(document: Document, drawing: IconDrawing): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  const attributes: Record<string, string> = {
+    viewBox: `0 0 ${String(ICON_GRID)} ${String(ICON_GRID)}`,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': String(ICON_STROKE),
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  };
+  for (const [name, value] of Object.entries(attributes)) {
+    svg.setAttribute(name, value);
+  }
+  for (const part of drawing) {
+    const element = document.createElementNS(SVG, part.kind);
+    const fields: Record<string, string> =
+      part.kind === 'path'
+        ? { d: part.d }
+        : part.kind === 'polyline' || part.kind === 'polygon'
+          ? { points: part.points.map(([px, py]) => `${String(px)},${String(py)}`).join(' ') }
+          : Object.fromEntries(
+              Object.entries(part)
+                .filter(([key]) => key !== 'kind')
+                .map(([key, value]) => [key, String(value)]),
+            );
+    for (const [name, value] of Object.entries(fields)) {
+      element.setAttribute(name, value);
+    }
+    svg.append(element);
+  }
+  return svg;
 }
 
 function boxOf([x, y, w, h]: ScreenRect): Record<string, string> {

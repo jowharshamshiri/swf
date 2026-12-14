@@ -1,6 +1,6 @@
 import type { Workspace } from '@swf/core';
 import type { PresentedViewport } from '@swf/presentation';
-import { TITLE_BAR_HEIGHT, viewGeometryOf } from '@swf/presentation';
+import { TITLE_BAR_HEIGHT, titleButtonsOf, viewGeometryOf } from '@swf/presentation';
 import { equirectangular, projectorOf } from '@swf/projections';
 
 /**
@@ -61,4 +61,33 @@ export function titleBarPoint(
     throw new Error(`${id} has no card in view`);
   }
   return [top[0], top[1] - TITLE_BAR_HEIGHT / 2];
+}
+
+/**
+ * The middle of button `at` of the `count` on a window's title bar in the application's view, as
+ * the bar stands them at its right end (`titleButtonsOf`), on the card the view draws for the
+ * window itself.
+ */
+export function titleButtonPoint(
+  app: { readonly workspace: Workspace; readonly viewport: PresentedViewport },
+  id: string,
+  at: number,
+  count: number,
+): [number, number] {
+  const state = app.workspace.getState();
+  const view = viewGeometryOf(state, app.viewport.viewportId);
+  const own = projectorOf(equirectangular)
+    .project(
+      state,
+      view,
+      (surfaceId) => app.workspace.surfaceGeometry(surfaceId),
+      app.viewport.representation(),
+    )
+    .find((f) => f.nativeOwner && state.surfaces.get(f.surfaceId)?.ownerNodeId === id);
+  const place = own === undefined ? null : (titleButtonsOf(own, count)[at] ?? null);
+  if (place === null) {
+    throw new Error(`${id} shows no button ${String(at)} of ${String(count)} on its title bar`);
+  }
+  const [x, y, w, h] = place;
+  return [x + w / 2, y + h / 2];
 }

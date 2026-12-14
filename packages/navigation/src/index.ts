@@ -117,6 +117,7 @@ export type {
   NavigationStatus,
   NavigationWords,
   ObservedInput,
+  WindowsRemoved,
   WindowTraits,
 } from './navigation.js';
 export {
@@ -126,6 +127,14 @@ export {
   VIEWPORT_ID,
   createNavigation,
 } from './navigation.js';
+export type { NavigationIcons, PressTitleButton, WindowAction } from './title-buttons.js';
+export {
+  CLOSE_BUTTON_ID,
+  PRESS_COMMAND_ID,
+  TITLE_BUTTON_POLICY_ID,
+  pressCommand,
+  titleButtonPolicy,
+} from './title-buttons.js';
 export type { OrbitEvent, OrbitState, OrbitTransition } from './orbit.js';
 export {
   cameraHeading,

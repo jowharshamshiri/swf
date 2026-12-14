@@ -16,7 +16,7 @@ import {
   poseOf,
   VIEWPORT_ID,
 } from '@swf/navigation';
-import { KIT_CHROME, navigationWords } from '@swf/navigation-ui';
+import { KIT_CHROME, kitNavigationIcons, navigationWords } from '@swf/navigation-ui';
 import type { SnapshotStore } from '@swf/persistence';
 import { createWebStorageStore } from '@swf/persistence';
 import type { AppCommands } from './commands.js';
@@ -218,6 +218,7 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
     backend: config.backend,
     chrome: KIT_CHROME,
     words: navigationWords(messages),
+    icons: kitNavigationIcons(root.ownerDocument),
   });
   const { workspace, modes, policies } = navigation;
 

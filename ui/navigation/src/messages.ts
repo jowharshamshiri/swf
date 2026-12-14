@@ -455,9 +455,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
     '{count} windows are selected: {names}. Ctrl+click a window in the panorama, or press Selected along with the others on its row in the Windows view, to add or take one out.',
   'inspector.together.name': 'Name of the new group',
   'inspector.together.group': 'Group them',
-  'inspector.remove': 'Remove from workspace',
-  'inspector.remove.detail':
-    'The window leaves this workspace. Its content is the host’s: it is not deleted or stopped, and undo brings the window back.',
+  'window.close': 'Remove from workspace',
   'removed.text': 'Removed {label} from the workspace. Its content is not deleted or stopped.',
   'removed.windows': '{count} windows',
   'notice.dismiss': 'Dismiss',
@@ -590,6 +588,7 @@ export function navigationWords(messages: NavigationMessages): NavigationWords {
     role: messages.format('panorama.role'),
     label: messages.format('panorama.label'),
     keys: messages.format('panorama.keys'),
+    close: messages.format('window.close'),
     standIn: (reason: StandInReason) => messages.format(`standIn.${reason}`),
   });
 }

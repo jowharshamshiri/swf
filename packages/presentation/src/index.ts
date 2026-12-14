@@ -144,4 +144,21 @@ export {
   WINDOW_HANDLES,
   windowCard,
 } from './cards.js';
+export type {
+  IconDrawing,
+  IconPart,
+  IconPoint,
+  TitleBarButton,
+  TitleBarButtons,
+} from './title-buttons.js';
+export {
+  ICON_GRID,
+  ICON_STROKE,
+  iconDrawingIssue,
+  TITLE_BUTTON_ICON,
+  TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_RADIUS,
+  titleButtonsOf,
+  titleButtonsWidth,
+} from './title-buttons.js';
 export { groupFallbacks, planFrame, PRESENTATION_STAGES } from './stages.js';
