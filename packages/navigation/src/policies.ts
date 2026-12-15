@@ -5,8 +5,11 @@ import type {
   Id,
   NavigationTarget,
   PreviewResult,
+  SceneCommand,
+  SceneState,
   TxResult,
   Workspace,
+  WorldRecord,
 } from '@swf/core';
 import type { CommandOutcome, InputAdapter, InteractionRouter, KeyBinding } from '@swf/interaction';
 import { placementOf, turnedAbout } from '@swf/interaction';
@@ -20,11 +23,13 @@ import { projectionFor } from '@swf/projections';
 import type { FeaturePatch, FeatureSettings } from './features.js';
 import { DEFAULT_FEATURES, SNAP_RINGS, updateFeatures } from './features.js';
 import type { Snap } from './magnetic.js';
-import { cardMeasureOf } from './magnetic.js';
+import { cardMeasureAt, cardMeasureOf } from './magnetic.js';
 import { MAGNETIC_POLICY_ID, magneticMovePolicy } from './magnetic-policy.js';
 import type { OrbitEvent, OrbitState } from './orbit.js';
 import { orbitHeading, orbitKeymap, orbitRepair, orbitStateOf, orbitTransition } from './orbit.js';
 import { focusCards, semanticDepth } from './semantic-depth.js';
+import type { WorldSizeRange } from './world-size.js';
+import { resizeCommands, worldSizeRange } from './world-size.js';
 import type { FocusOptions } from './focus.js';
 import type { WrapFrame } from './wrapped-cursor.js';
 import { createWheelBursts } from './wheel-burst.js';
@@ -146,6 +151,24 @@ export interface Policies {
     degrees: number,
     options: { readonly preview: boolean },
   ): TxResult | PreviewResult | null;
+  /**
+   * The world's size and the sizes it can take: down to the least that brings no two windows to
+   * overlap that do not now, as the viewport draws them (`Swf.World.leastSize`).
+   */
+  worldSize(): WorldSizeRange;
+  /**
+   * Gives the world a new width, a new height or both, each window keeping its place relative to
+   * the world (its heading, and its height's share of the world's height) and the camera its own,
+   * locked windows too: the world changes round them. With `preview` (a control being dragged) it
+   * previews, each preview replacing the last; without, it commits, the preview open included, as
+   * one undoable change, or returns null when the world has that size already (ending any
+   * preview). Throws {@link PolicyRefusal} naming `width` or `height` for a size that is not a
+   * finite number, or one outside {@link Policies.worldSize}'s range.
+   */
+  resizeWorld(
+    size: Partial<WorldRecord>,
+    options: { readonly preview: boolean },
+  ): TxResult | PreviewResult | null;
   /** How the viewport shows a window now (as of its last frame), or null when it is not shown. */
   representationOf(nodeId: Id): Representation | null;
   /**
@@ -261,6 +284,81 @@ export function createPolicies(options: PolicyOptions): Policies {
 
   /** The preview a control turning the workspace has open, by its ID. */
   let turnPreview: string | null = null;
+  /** The preview a control sizing the world has open, by its ID. */
+  let sizePreview: string | null = null;
+
+  /** The viewport's camera in `scene`; throws an Error when it has none. */
+  const cameraIn = (scene: SceneState) => {
+    const record = scene.viewports.get(viewportId);
+    const camera = record === undefined ? undefined : scene.cameras.get(record.cameraId);
+    if (camera === undefined) {
+      throw new Error(`viewport "${viewportId}" has no camera`);
+    }
+    return camera;
+  };
+  /**
+   * How the viewport's panorama draws the cards of `scene`, whatever the viewport shows now: what
+   * the world's size measures the windows by. A world unit is the same on the world at any lens, so
+   * only how semantic depth represents a window depends on the panorama's field of view.
+   */
+  const measureIn = (scene: SceneState) => {
+    const panorama = modes.panorama();
+    const horizontal = (panorama.config as Readonly<Record<string, unknown>>)['horizontal'];
+    if (panorama.id !== 'torus/1' || typeof horizontal !== 'number') {
+      throw new Error(`viewport "${viewportId}" has no torus panorama`);
+    }
+    return cardMeasureAt(
+      scene,
+      horizontal,
+      features.enabled.depth ? features.depth : null,
+      reading,
+    );
+  };
+  /**
+   * The sizes the world of `scene` can take, kept for the scene parts they are read from (the
+   * windows, their surfaces, the world, the camera's place) and how the
+   * panorama draws them: measuring every pair of windows is the work of a commit, never of each
+   * preview a drag shows, nor of a control drawn again.
+   */
+  let sizes: {
+    readonly from: readonly unknown[];
+    readonly range: WorldSizeRange;
+  } | null = null;
+  const sizesOf = (scene: SceneState): WorldSizeRange => {
+    const camera = cameraIn(scene);
+    const panorama = modes.panorama();
+    const from = [
+      scene.nodes,
+      scene.surfaces,
+      scene.world,
+      ...camera.position,
+      panorama.id,
+      (panorama.config as Readonly<Record<string, unknown>>)['horizontal'],
+      features,
+    ];
+    if (sizes?.from.every((part, i) => part === from[i]) === true) {
+      return sizes.range;
+    }
+    const range = worldSizeRange(scene, camera.position, measureIn(scene));
+    sizes = { from, range };
+    return range;
+  };
+  /**
+   * The command that keeps the camera at its height's share of the world's height as the world
+   * goes from `before` high to `after` high; null when the height does not change.
+   */
+  const cameraFollows = (scene: SceneState, before: number, after: number): SceneCommand | null => {
+    if (before === after) {
+      return null;
+    }
+    const camera = cameraIn(scene);
+    const [x, y, z] = camera.position;
+    return {
+      type: 'camera.patch',
+      id: camera.id,
+      position: [x, models.resizedHeight(before, after, y), z],
+    };
+  };
 
   /** Commits an orbit transition, or throws its refusal. */
   const transit = (event: OrbitEvent, source: 'user' | 'system' = 'user'): TxResult | null => {
@@ -331,6 +429,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   const bursts = createWheelBursts({
     workspace,
     router,
+    projections,
     viewportId,
     gestureHeld: () =>
       (gesture !== null && !gesture.wheel) ||
@@ -420,9 +519,22 @@ export function createPolicies(options: PolicyOptions): Policies {
   });
   // A scene changed by another route (a scene loaded, a group removed) can leave background drags
   // turning a root that is gone: they go back to the camera.
+  // An undo or redo of a change of the world's size takes the windows back or forward with the
+  // world; the camera, view state the history does not hold, follows them, keeping its share of the
+  // world's height as the change itself kept it.
+  let world: WorldRecord = workspace.getState().world;
   const stopScene = workspace.subscribe((event) => {
     if (event.type !== 'transaction.committed') {
       return;
+    }
+    const scene = workspace.getState();
+    const before = world;
+    world = scene.world;
+    if (event.payload.history !== null) {
+      const follow = cameraFollows(scene, before.height, scene.world.height);
+      if (follow !== null) {
+        workspace.transaction([follow], { source: 'system' });
+      }
     }
     const repair = orbitRepair(orbit(), viewportId);
     if (repair.length > 0) {
@@ -535,6 +647,54 @@ export function createPolicies(options: PolicyOptions): Policies {
       turnPreview = null;
       return workspace.transaction(commands, {
         source: 'user',
+        ...(open === null ? {} : { previewId: open }),
+      });
+    },
+    worldSize() {
+      return sizesOf(workspace.getState());
+    },
+    resizeWorld(size: Partial<WorldRecord>, { preview }: { readonly preview: boolean }) {
+      const scene = workspace.getState();
+      const range = sizesOf(scene);
+      const asked = {
+        width: size.width ?? scene.world.width,
+        height: size.height ?? scene.world.height,
+      };
+      for (const axis of ['width', 'height'] as const) {
+        const value: unknown = asked[axis];
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          throw new PolicyRefusal(axis, `the world's ${axis} is a finite number of world units`);
+        }
+        if (value < range.least[axis] || value > range.most[axis]) {
+          throw new PolicyRefusal(
+            axis,
+            `the world's ${axis} is from ${String(range.least[axis])} to ${String(range.most[axis])} world units, so no window overlaps another it does not now (got ${String(value)})`,
+          );
+        }
+      }
+      const open = sizePreview;
+      if (
+        !preview &&
+        open === null &&
+        asked.width === scene.world.width &&
+        asked.height === scene.world.height
+      ) {
+        return null;
+      }
+      const camera = cameraIn(scene);
+      const commands = resizeCommands(scene, camera.position, asked);
+      const follow = cameraFollows(scene, scene.world.height, asked.height);
+      if (follow !== null) {
+        commands.push(follow);
+      }
+      if (preview) {
+        const id = open ?? `swf.world.size/${String(scene.revision)}`;
+        sizePreview = id;
+        return workspace.preview(id, commands, { source: 'policy' });
+      }
+      sizePreview = null;
+      return workspace.transaction(commands, {
+        source: 'policy',
         ...(open === null ? {} : { previewId: open }),
       });
     },

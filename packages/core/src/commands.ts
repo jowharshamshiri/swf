@@ -570,13 +570,16 @@ export interface SetOrbitRootCommand {
 }
 
 /**
- * Sets the world's size: its height, in world units, which heights wrap by. It is layout, recorded
- * for undo with the nodes it moves in the same transaction. A height that is not positive and
- * finite fails the transaction with `INVALID_INPUT`, naming `height`.
+ * Sets the world's size: its width, the world units a whole turn spans, and its height, in world
+ * units, which heights wrap by. It is layout, recorded for undo with the nodes it moves in the same
+ * transaction. A width or a height that is not positive and finite fails the transaction with
+ * `INVALID_INPUT`, naming `width` or `height`.
  */
 export interface SetWorldCommand {
   /** The discriminant that selects this command. */
   readonly type: 'world.set';
+  /** The world units a whole turn spans: positive and finite. */
+  readonly width: number;
   /** The world's height, in world units: positive and finite. */
   readonly height: number;
 }

@@ -5,8 +5,9 @@ import { roomPlaceOf } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
-import type { CardReading, Representation } from '@swf/presentation';
+import type { CardReading, Representation, WindowCard } from '@swf/presentation';
 import { windowCard } from '@swf/presentation';
+import { torusUnit } from '@swf/projections';
 import type { DepthBands, SnapSettings } from './features.js';
 import { SNAP_SPACING } from './features.js';
 import { representationAt } from './semantic-depth.js';
@@ -50,17 +51,16 @@ export interface SnapBox {
 }
 
 /**
- * How the view a window is snapped in draws its cards: its size in CSS pixels, the angle it spans
- * across in degrees and the pixels it draws down a world unit of height, and semantic depth's
- * bands when the view represents windows by distance (null when it shows every window in full).
+ * How the view a window is snapped in draws its cards: its size in CSS pixels, its field of view in
+ * degrees, the pixels a whole turn spans across it and the pixels it draws a world unit of height,
+ * and semantic depth's bands when the view represents windows by distance (null when it shows
+ * every window in full).
  */
 export interface CardMeasure {
-  /** The view's width, in CSS pixels. */
-  readonly width: number;
-  /** The view's height, in CSS pixels. */
-  readonly height: number;
-  /** The angle the view spans across, in degrees. */
+  /** The view's field of view, the lens, in degrees. */
   readonly horizontal: number;
+  /** The CSS pixels a whole turn spans across the view: the world's width, drawn at its lens. */
+  readonly across: number;
   /** The CSS pixels the view draws down a world unit of height. */
   readonly heightScale: number;
   /** Semantic depth's bands, or null when every window is shown in full. */
@@ -277,10 +277,11 @@ export function spacedPlace(
 }
 
 /**
- * How a viewport draws its cards: its size, the angle its torus panorama spans across and the
- * pixels it draws a unit of height (the same share of the world's height as of the turn), with semantic depth's `depth` bands when it represents windows
- * by distance, and the host's `reading`. Throws an Error for a viewport that is not there or not
- * shown by the torus panorama.
+ * How a viewport draws its cards: its torus panorama's field of view, and the pixels a whole turn
+ * and a world unit span on it (`torusUnit`, read at the host's `reading`), with semantic depth's
+ * `depth` bands when it represents windows by distance. None of it depends on the view's size: a
+ * larger view shows more of the world, drawn at the same scale. Throws an Error for a viewport that
+ * is not there or not shown by the torus panorama.
  */
 export function cardMeasureOf(
   scene: SceneState,
@@ -294,12 +295,24 @@ export function cardMeasureOf(
   if (viewport?.projection.id !== 'torus/1' || typeof horizontal !== 'number') {
     throw new Error(`viewport "${viewportId}" is not shown by the torus panorama`);
   }
+  return cardMeasureAt(scene, horizontal, depth, reading);
+}
+
+/**
+ * How a view shows the cards of `scene` through the torus panorama `horizontal` degrees across, as
+ * {@link cardMeasureOf} says.
+ */
+export function cardMeasureAt(
+  scene: SceneState,
+  horizontal: number,
+  depth: DepthBands | null,
+  reading: CardReading,
+): CardMeasure {
+  const unit = torusUnit(horizontal, reading.fieldOfView);
   return Object.freeze({
-    width: viewport.size.width,
-    height: viewport.size.height,
     horizontal,
-    // The same share of the world's height down as of the turn across.
-    heightScale: (viewport.size.height * 360) / (horizontal * scene.world.height),
+    across: scene.world.width * unit,
+    heightScale: unit,
     depth,
     reading,
   });
@@ -336,18 +349,28 @@ export function snapNeighbours(
   return boxes;
 }
 
+/** A window's card as a view draws it where it stands: its place, how it is represented and its card. */
+export interface DrawnCard {
+  /** Where the window stands in the room. */
+  readonly place: RoomPlace;
+  /** How the view represents it there. */
+  readonly representation: Representation;
+  /** Its card there, in CSS pixels. */
+  readonly card: WindowCard;
+}
+
 /**
- * A window as snapping sees it round `eye`: at `place` (where it stands, when not given), its card
- * as `measure` draws it there (represented by semantic depth's bands by its apparent distance,
- * when the view represents windows by distance); null when it has no placement.
+ * A window's card round `eye` as `measure` draws it at `place` (where it stands, when not given),
+ * represented by semantic depth's bands by its apparent distance when the view represents windows
+ * by distance; null when it has no placement.
  */
-export function boxOf(
+export function drawnCard(
   scene: SceneState,
   id: Id,
   eye: Vec3,
   measure: CardMeasure,
   place?: RoomPlace,
-): SnapBox | null {
+): DrawnCard | null {
   const node = scene.nodes.get(id);
   const world = worldMatrix(scene.nodes, id);
   if (node === undefined || world === undefined) {
@@ -373,13 +396,31 @@ export function boxOf(
     // As the view draws it: by the card rules at the host's reading.
     reading: measure.reading,
   });
-  const radians = Math.PI / 180;
+  return Object.freeze({ place: at, representation, card });
+}
+
+/**
+ * A window as snapping sees it round `eye`: at `place` (where it stands, when not given), its card
+ * as `measure` draws it there (`drawnCard`); null when it has no placement.
+ */
+export function boxOf(
+  scene: SceneState,
+  id: Id,
+  eye: Vec3,
+  measure: CardMeasure,
+  place?: RoomPlace,
+): SnapBox | null {
+  const drawn = drawnCard(scene, id, eye, measure, place);
+  if (drawn === null) {
+    return null;
+  }
   return Object.freeze({
     id,
-    label: node.label ?? id,
-    place: at,
-    halfWidth: ((card.width / 2) * measure.horizontal * radians) / measure.width,
-    halfHeight: card.height / 2 / measure.heightScale,
+    label: scene.nodes.get(id)?.label ?? id,
+    place: drawn.place,
+    // A turn for the pixels a turn spans.
+    halfWidth: ((drawn.card.width / 2) * 2 * Math.PI) / measure.across,
+    halfHeight: drawn.card.height / 2 / measure.heightScale,
   });
 }
 

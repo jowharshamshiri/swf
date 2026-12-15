@@ -8,8 +8,15 @@ import { torus } from '../src/index.js';
 
 export const W = 800;
 export const H = 400;
-/** The world's height in the fixture's views, in world units: at 360° across, 20 pixels a unit down. */
-export const WORLD = 20;
+/**
+ * The field of view at which `torus` reads cards at their own size (`DEFAULT_READING`'s): a world
+ * unit is 80 pixels at the full circle.
+ */
+export const READING = 360;
+/** The world's height in the fixture's views, in world units: 400 pixels down at the full circle. */
+export const WORLD = 5;
+/** The world's width in the fixture's views, in world units: 800 pixels a turn at the full circle. */
+export const WORLD_WIDTH = 10;
 
 export interface ViewOptions {
   readonly width?: number;
@@ -20,6 +27,7 @@ export interface ViewOptions {
   readonly far?: number | null;
   readonly config?: { horizontal: number };
   readonly worldHeight?: number;
+  readonly worldWidth?: number;
 }
 
 /** A torus panorama and a view using it. */
@@ -41,6 +49,7 @@ export function setup(options: ViewOptions = {}): { projection: Projection; view
       far: options.far ?? null,
       projectionId: 'torus/1',
       projectionConfig: config,
+      worldWidth: options.worldWidth ?? WORLD_WIDTH,
       worldHeight: options.worldHeight ?? WORLD,
     },
   };

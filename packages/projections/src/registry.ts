@@ -205,6 +205,7 @@ export function validateProjectionModule(module: ProjectionModule): void {
       far: null,
       projectionId: module.id,
       projectionConfig: module.defaultConfig,
+      worldWidth: 80,
       worldHeight: 40,
     };
     const place = created.unprojectPoint(200, 100, view);
@@ -227,8 +228,8 @@ export function validateProjectionModule(module: ProjectionModule): void {
       );
     }
     const periods = created.periods(view);
-    if (!(periods.across >= view.width - 1e-9 && Number.isFinite(periods.across))) {
-      throw new Error(`a turn spans ${String(periods.across)} pixels, less than the view's width`);
+    if (!(periods.across > 0 && Number.isFinite(periods.across))) {
+      throw new Error(`a turn spans ${String(periods.across)} pixels`);
     }
     if (!(periods.down > 0 && Number.isFinite(periods.down))) {
       throw new Error(`the world's height spans ${String(periods.down)} pixels`);
@@ -243,30 +244,19 @@ function domainIssue(domain: ProjectionDomain, module: ProjectionModule): string
   }
   const angle = (value: number, max: number) =>
     typeof value === 'number' && value > 0 && value <= max + 1e-12;
-  if (!angle(domain.horizontalCoverage, 2 * Math.PI)) {
-    return 'horizontalCoverage must be in (0, 2π]';
+  if (!angle(domain.fieldOfView, 2 * Math.PI)) {
+    return 'fieldOfView must be in (0, 2π]';
   }
-  if (!angle(domain.verticalShare, 1)) {
-    return 'verticalShare must be in (0, 1]';
-  }
-  for (const key of [
-    'seamWrapping',
-    'fullCircle',
-    'orientationDependent',
-    'nonInjective',
-  ] as const) {
+  for (const key of ['orientationDependent', 'nonInjective'] as const) {
     if (typeof domain[key] !== 'boolean') {
       return `${key} must be a boolean`;
     }
   }
-  if (domain.fullCircle !== domain.horizontalCoverage >= 2 * Math.PI - 1e-12) {
-    return 'fullCircle must hold exactly when horizontalCoverage is 2π';
-  }
-  if (domain.seamWrapping && !module.profile.seamWrapping) {
-    return 'the domain wraps at a seam but the profile says it does not';
-  }
   if (!domain.nonInjective) {
     return "the room repeats a world's height up and down, which makes the mapping non-injective, but nonInjective is false";
+  }
+  if (!module.profile.seamWrapping) {
+    return "the room repeats a world's width across, so the view wraps at a seam, but the profile says it does not";
   }
   // Modules may be plain JavaScript, so the declared kind is checked, not assumed.
   const inverse: unknown = domain.inverse;

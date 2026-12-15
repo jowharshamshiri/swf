@@ -2,7 +2,9 @@
 
 - **Status:** Accepted; supersedes [0021](0021-the-camera-looks-up-and-down.md), the room's
   bounded heights of [0015](0015-one-room-with-windows-drawn-as-flat-cards.md) and the span down
-  of [0022](0022-the-field-of-view-zooms-as-a-lens.md)
+  of [0022](0022-the-field-of-view-zooms-as-a-lens.md); its periods amended by
+  [0026](0026-the-world-has-a-width-and-a-height.md), the world having a width and a unit the same
+  at every view
 - **Date:** 2026-12-14
 - **Requirements:** FR-106, FR-107, FR-109, FR-122, FR-123, FR-125
 

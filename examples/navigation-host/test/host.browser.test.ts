@@ -53,7 +53,7 @@ afterEach(async () => {
 });
 
 /** Mounts the host page at a size, as its page does, and waits for its navigation. */
-async function visit(size = { width: 1280, height: 900 }): Promise<Visit> {
+async function visit(size = { width: 1512, height: 949 }): Promise<Visit> {
   const html = document.documentElement;
   html.classList.add(ROOT_CLASS);
   setAppearance(html, 'light');

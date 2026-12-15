@@ -1284,7 +1284,7 @@ class WorkspaceImpl implements Workspace {
       viewports: viewports.table,
       orbitRootId: scene.orbitRootId,
       world:
-        before.world.height === scene.world.height
+        before.world.width === scene.world.width && before.world.height === scene.world.height
           ? before.world
           : Object.freeze({ ...scene.world }),
       rootIds: sameRoots ? before.rootIds : scene.rootIds,
@@ -2146,6 +2146,7 @@ function layoutChanged(before: SceneState, outcome: ApplyOutcome): boolean {
     outcome.touched.length > 0 ||
     outcome.touchedSurfaces.length > 0 ||
     before.rootIds !== outcome.rootIds ||
+    before.world.width !== outcome.world.width ||
     before.world.height !== outcome.world.height
   );
 }

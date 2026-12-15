@@ -170,11 +170,17 @@ const VIEWS: readonly View[] = Object.freeze([
   },
 ]);
 
+/** The world the host opens with, in world units: 20 round and 10 high. */
+export const OPENING_WORLD = Object.freeze({ width: 20, height: 10 });
+
 /** The commands that open the host's views round the camera, in a group orbit turns: one transaction. */
 export function openingCommands(): SceneCommand[] {
   // The group's box holds every window wherever it is turned: a cube round the camera.
   const reach = Math.max(...VIEWS.map((view) => view.distance + 1.5));
   const commands: SceneCommand[] = [
+    // A turn of the world spans 1600 pixels at the host's reading, 160°: a panorama 800 pixels wide
+    // shows half a turn, which holds every view the host opens.
+    { type: 'world.set', width: OPENING_WORLD.width, height: OPENING_WORLD.height },
     { type: 'camera.patch', id: CAMERA_ID, position: [0, 0, 0], rotation: [0, 0, 0, 1] },
     {
       type: 'node.create',

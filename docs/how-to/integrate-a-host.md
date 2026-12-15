@@ -84,10 +84,15 @@ workspace.transaction([
 ```
 
 A viewport's `size` is its container's size in CSS pixels: when the container resizes, patch the
-viewport (`viewport.patch`) with the new size. The torus shows the share of the world's height down
-that it shows of the turn across; size the world to the host's cards with `world.set` (its height
-in world units, `DEFAULT_WORLD` by default). Several viewports can show the same scene, each
-through its own camera and projection.
+viewport (`viewport.patch`) with the new size. The torus draws a world unit the same pixels across
+and down, `CARD_PIXELS_PER_UNIT` at the host's reading field of view (register `torusAt(reading)`,
+as navigation does with its `readingFieldOfView`), zoomed by the field of view as a lens: a turn
+spans the world's width in units, and its height the world's height. Size the world with
+`world.set` (its width and height in world units, `DEFAULT_WORLD` 80 by 40 by default), or let the
+reader size it through navigation's `swf.world.size` (the `WorldControls` sliders), which keeps
+every window at its place relative to the world and refuses a size that would bring two windows to
+overlap. Several
+viewports can show the same scene, each through its own camera and projection.
 
 ## 3. Bind the host's content
 
@@ -320,8 +325,12 @@ to the navigation, and the components it wants, each taking only that model.
 <ModeSwitcher {model} />
 <Radar {model} open ontoggle={…} />
 <Inspector {model} />
+<WorldControls {model} />
 <ExperimentPanel {model} />
 ```
+
+`WorldControls` holds the world's width and height sliders, which run `swf.world.size`; place it
+where the host has room for two more sliders, beside the inspector or under the view's controls.
 
 - **Turn one off** by not mounting it; the rest work on. `NavigationCentre` takes `strip`, `map`
   and `overview` as `null` to leave each out (its mode then shows the panorama whole), and

@@ -47,9 +47,9 @@
             "id": "window-01",
             "transform": {
               "position": [
-                -2.128217224,
+                -3,
                 0,
-                2.114400966
+                0
               ],
               "rotation": [
                 0,
@@ -96,9 +96,9 @@
         ],
         "transform": {
           "position": [
-            -2.128217224,
+            -3,
             0,
-            2.114400966
+            0
           ],
           "rotation": [
             0,
@@ -878,7 +878,7 @@
         "mode": "panorama",
         "size": {
           "width": 800,
-          "height": 400,
+          "height": 480,
           "devicePixelRatio": 1
         },
         "navigation": "camera",
@@ -892,7 +892,8 @@
     ],
     "orbitRootId": "workspace",
     "world": {
-      "height": 12
+      "width": 10,
+      "height": 6
     },
     "selection": [
       "window-01"

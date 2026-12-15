@@ -74,7 +74,7 @@ export async function start(
   search: string,
   appOptions: ShellAppOptions,
   {
-    size = { width: 1280, height: 760 },
+    size = { width: 1512, height: 949 },
     experiments = true,
   }: {
     readonly size?: { readonly width: number; readonly height: number };

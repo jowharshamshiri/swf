@@ -198,15 +198,20 @@ export interface CameraRecord {
 /**
  * The world the scene's windows stand in: a room round the camera that wraps round by a whole turn
  * and up and down by its height, so it has no top or bottom, as it has no left or right end. A
- * window's height, and a camera's, is taken modulo the world's height wherever it is read.
+ * window's height, and a camera's, is taken modulo the world's height wherever it is read. Its
+ * width is how many world units a whole turn spans as the view draws it: a view draws a world unit
+ * the same pixels across and down, so the world's width and height are how much room its windows
+ * have round the turn and up and down.
  */
 export interface WorldRecord {
+  /** How many world units a whole turn spans across: positive and finite. */
+  readonly width: number;
   /** The world's height, in world units: positive and finite. Heights wrap by it. */
   readonly height: number;
 }
 
-/** The world a new workspace starts with: 40 world units high. Frozen. */
-export const DEFAULT_WORLD: WorldRecord = Object.freeze({ height: 40 });
+/** The world a new workspace starts with: 80 world units round and 40 high. Frozen. */
+export const DEFAULT_WORLD: WorldRecord = Object.freeze({ width: 80, height: 40 });
 
 /** A viewport's projection: a registered projection kind and its JSON configuration. */
 export interface ProjectionSetting {
@@ -285,7 +290,8 @@ export interface SceneState {
    */
   readonly orbitRootId: Id | null;
   /**
-   * The world the windows stand in: its height, which heights wrap by. Changed by `world.set`, as
+   * The world the windows stand in: its width round the turn and its height, which heights wrap by.
+   * Changed by `world.set`, as
    * part of the layout: undone and redone with it.
    */
   readonly world: WorldRecord;

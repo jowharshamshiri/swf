@@ -126,14 +126,14 @@ describe('every part of a window at its depth (FR-102, ARCH-013)', () => {
     }
     expect(partOf(view, 'far', 'bar').height).toBeLessThan(partOf(view, 'near', 'bar').height);
 
-    // The farther window brought nearer than the other, and 2.2 units lower (22 px in a view that
-    // shows the world's 40 units in its 400 px): now it covers the other, bar and all, its card's
-    // margin over the other's content.
+    // The farther window brought nearer than the other, and 0.275 units lower (22 px, at the view's
+    // 80 px a unit): now it covers the other, bar and all, its card's margin over the other's
+    // content.
     s.ws.dispatch({
       type: 'node.patch',
       id: 'far',
       transform: {
-        position: [2 * Math.sin(0.15), -2.2, -2 * Math.cos(0.15)],
+        position: [2 * Math.sin(0.15), -0.275, -2 * Math.cos(0.15)],
         rotation: [0, 0, 0, 1],
         scale: [1, 1, 1],
       },

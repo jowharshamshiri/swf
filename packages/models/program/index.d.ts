@@ -2332,8 +2332,8 @@ export function roomPaceType(): L.Type<RoomPace>;
 
 /**
  * A pointer's motion over the view since a window was taken: across and down in pixels, the
- * view's width in pixels and its horizontal field of view in radians, the rows it draws a world unit
- * of height in, and whether Shift moves it along the floor.
+ * pixels a whole turn spans across the view (the world's width, drawn at the view's zoom), the rows it
+ * draws a world unit of height in, and whether Shift moves it along the floor.
  */
 export interface RoomDrag {
   /** Where the window stood when it was taken. */
@@ -2342,10 +2342,8 @@ export interface RoomDrag {
   readonly dx: number;
   /** Pixels down since it was taken. */
   readonly dy: number;
-  /** The view's width, in pixels. */
-  readonly width: number;
-  /** The view's horizontal field of view, in radians. */
-  readonly fieldOfView: number;
+  /** The pixels a whole turn spans across the view. */
+  readonly across: number;
   /** The view's pixels down for each world unit of height. */
   readonly perUnit: number;
   /** Shift is held: up and down move it along the floor. */
@@ -2894,6 +2892,43 @@ export type ModeTransition =
 ;
 /** The descriptor of Swf.ViewMode.ModeTransition: how its values cross the boundary. */
 export function modeTransitionType(): L.Type<ModeTransition>;
+
+/** The sizes a control offers along one axis, on a grid of steps from its least. */
+export interface AxisRange {
+  /** The least size offered. */
+  readonly least: number;
+  /** The most size offered: a whole number of steps, at least one, above the least. */
+  readonly most: number;
+}
+/** The descriptor of Swf.World.AxisRange: how its values cross the boundary. */
+export function axisRangeType(): L.Type<AxisRange>;
+
+/** The world's size, in world units. */
+export interface WorldSize {
+  /** How far a whole turn spans across, in world units. */
+  readonly width: number;
+  /** The world's height, in world units: heights wrap by it. */
+  readonly height: number;
+}
+/** The descriptor of Swf.World.WorldSize: how its values cross the boundary. */
+export function worldSizeType(): L.Type<WorldSize>;
+
+/**
+ * A window as the world's size sees it: where it stands, and the room its outline (its card with
+ * its title bar) takes along each axis, as the view draws it, in world units.
+ */
+export interface Footprint {
+  /** Its heading round the camera, in radians. */
+  readonly heading: number;
+  /** Its height in the world, in world units. */
+  readonly height: number;
+  /** Its outline's width, in world units. */
+  readonly across: number;
+  /** Its outline's height, in world units. */
+  readonly down: number;
+}
+/** The descriptor of Swf.World.Footprint: how its values cross the boundary. */
+export function footprintType(): L.Type<Footprint>;
 
 /** A run under way. */
 export interface ChallengeRun {
@@ -4976,6 +5011,30 @@ export class SwfModels {
    * Lean's Swf.ViewMode.transition : Swf.ViewMode.ModeMachine → Swf.ViewMode.ModeEvent → Swf.ViewMode.ViewSettings → Bool → Swf.ViewMode.ModeTransition
    */
   transition(m: ModeMachine, e: ModeEvent, current: ViewSettings, leavingRestores: boolean): ModeTransition;
+  /**
+   * The sizes a control offers along one axis whose size is `now`, whose windows need at least
+   * `need` (`leastSize`), in steps of `step`, up to about `most`: from `need` brought up to a whole step,
+   * or from `now` when that is less (a world whose windows need more than it has never has to grow), to
+   * the most whole number of steps above that the host allows, one step at least, and at least `now`.
+   *
+   * Lean's Swf.World.axisRange : Float → Float → Float → Float → Swf.World.AxisRange
+   */
+  axisRange(most: number, step: number, now: number, need: number): AxisRange;
+  /**
+   * The smallest size a world `w` holding the windows `ws` can take, along each axis, `floor` the
+   * least the host allows: the largest of the floor and of what each window and each pair needs
+   * (`widthNeeds`, `heightNeeds`, as `leastSize_is_the_largest_need` says).
+   *
+   * Lean's Swf.World.leastSize : Swf.World.WorldSize → Swf.World.WorldSize → List Swf.World.Footprint → Swf.World.WorldSize
+   */
+  leastSize(floor: WorldSize, w_: WorldSize, ws: Array<Footprint>): WorldSize;
+  /**
+   * A height in a world `old` high, in a world `new` high: at the same share of the world's height,
+   * wrapped by the new height.
+   *
+   * Lean's Swf.World.resizedHeight : Float → Float → Float → Float
+   */
+  resizedHeight(old: number, new_: number, y: number): number;
 }
 
 /** The program's assurance document. */

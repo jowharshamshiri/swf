@@ -95,7 +95,7 @@ describe('projection validation (API-006)', () => {
     unsupported(variant({ profile: torus.profile }), /profile ID "torus\/1"/);
     unsupported(
       variant({ profile: { ...torus.profile, id: 'variant/1', seamWrapping: false } }),
-      /wraps at a seam but the profile/,
+      /wraps at a seam, but the profile/,
     );
     unsupported(
       variant({ profile: { ...torus.profile, id: 'variant/1', exactInverse: false } }),
@@ -111,16 +111,12 @@ describe('projection validation (API-006)', () => {
       /maxInverseError must be 0 exactly when/,
     );
     unsupported(
-      variant({}, { describeDomain: () => ({ ...domain, fullCircle: false }) }),
-      /fullCircle/,
+      variant({}, { describeDomain: () => ({ ...domain, fieldOfView: 7 }) }),
+      /fieldOfView must be in \(0, 2π\]/,
     );
     unsupported(
-      variant({}, { describeDomain: () => ({ ...domain, horizontalCoverage: 7 }) }),
-      /horizontalCoverage/,
-    );
-    unsupported(
-      variant({}, { describeDomain: () => ({ ...domain, verticalShare: 1.5 }) }),
-      /verticalShare must be in \(0, 1\]/,
+      variant({}, { describeDomain: () => ({ ...domain, fieldOfView: 0 }) }),
+      /fieldOfView must be in \(0, 2π\]/,
     );
     unsupported(
       variant({}, { describeDomain: () => ({ ...domain, inverse: 'perfect' }) }),

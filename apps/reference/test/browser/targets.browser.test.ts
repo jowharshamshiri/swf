@@ -2,7 +2,7 @@ import { worldMatrix } from '@swf/core';
 import { createMemoryStore } from '@swf/persistence';
 import type { Representation } from '@swf/presentation';
 import { outlineOf, TITLE_BAR_HEIGHT, titleBarOf, viewGeometryOf } from '@swf/presentation';
-import { projectorOf, torus } from '@swf/projections';
+import { projectionFor, projectorOf, torus } from '@swf/projections';
 import { RADAR_GAUGE } from '@swf/navigation-ui';
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
@@ -35,9 +35,10 @@ declare module 'vitest/browser' {
 
 /**
  * Every window's hit targets, pressed, dragged and double pressed with the real mouse at their
- * edges in the studio scene as it first opens, on a 1512 by 949 page: each target is the size its
- * rule gives (a title bar at its card's scale, a resize band a mouse's size), and does what it says
- * wherever on it the pointer lands.
+ * edges in the studio scene, on a 1512 by 949 page, its world as wide and as high as the panorama
+ * (a turn across the view's width, the world's height down it), so each window is drawn once: each
+ * target is the size its rule gives (a title bar at its card's scale, a resize band a mouse's
+ * size), and does what it says wherever on it the pointer lands.
  */
 
 type Rect = readonly [number, number, number, number];
@@ -58,6 +59,16 @@ async function visit(backend: 'geometry' | 'dom' = 'geometry') {
   }
   // Each move exactly as the pointer takes it, with no snap when it is let go.
   app.policies.configure({ enabled: { snap: false } });
+  // The world the panorama's size, at a world unit's pixels at the whole circle: no window drawn
+  // twice where the world would repeat in a view larger than it.
+  const view = viewGeometryOf(app.workspace.getState(), app.viewport.viewportId);
+  const unit = projectionFor(torus, view).periods(view).heightScale;
+  expect(
+    app.workspace.transaction(
+      [{ type: 'world.set', width: view.width / unit, height: view.height / unit }],
+      { source: 'host', history: 'outside' },
+    ).status,
+  ).toBe('committed');
   await m.settle();
   return { ...m, app };
 }
@@ -141,6 +152,20 @@ function barHeightOf(app: ReferenceApp, id: string): number {
  * `TITLE_BAR_HEIGHT` pixels high at the card's scale, or the whole card of a window shown by its
  * label alone.
  */
+/**
+ * Raises or lowers the camera to a window's height, so the window stands across the middle of the
+ * view: a world unit is drawn 80 px high, so a window standing a few units up is past the view's
+ * top until the camera rises to it.
+ */
+async function standAt(m: Awaited<ReturnType<typeof visit>>, id: string): Promise<void> {
+  const height = worldMatrix(m.app.workspace.getState().nodes, id)?.[13];
+  if (height === undefined) {
+    throw new Error(`no ${id}`);
+  }
+  expect(await m.model.run('swf.view.height', { height })).toBe(true);
+  await m.settle();
+}
+
 function barOf(app: ReferenceApp, id: string, copy = 0): Rect {
   const { cards, representation, scale } = cardsOf(app, id);
   const card = cards[copy];
@@ -286,8 +311,9 @@ describe('title bars', () => {
     it(`moves ${kind} round the room dragged by its title bar from its middle or any edge`, async () => {
       const m = await visit();
       const view = viewGeometryOf(m.app.workspace.getState(), m.app.viewport.viewportId);
-      // 40 px to the left in a view showing 360° across its width.
-      const turned = (-40 * 360) / view.width;
+      // 40 px to the left, of a turn as many pixels as the torus draws it.
+      const turned = (-40 * 360) / projectionFor(torus, view).periods(view).across;
+      await standAt(m, id);
       for (const [where, x, y] of edgesOf(m.app, id)) {
         const before = headingOf(m.app, id);
         await dragAt(m, x, y);
@@ -301,7 +327,10 @@ describe('title bars', () => {
 
   it('hides a window’s title bar behind a nearer one’s card, which takes the press there', async () => {
     const m = await visit();
-    // Code Review stands behind Calendar: its bar's left end lies under Calendar's content.
+    // Code Review stands behind Calendar, which is lowered to stand over it: Code Review's bar's
+    // left end lies under Calendar's content.
+    m.app.poseWindow('calendar', { y: 0.9 }, { preview: false });
+    await m.settle();
     const [cx, cy, cw, ch] = cardsOf(m.app, 'calendar').cards[0] ?? [0, 0, 0, 0];
     const [bx, by, bw, bh] = barOf(m.app, 'review');
     const x = Math.max(bx, cx) + 30;
@@ -360,6 +389,7 @@ describe('resize bands round the outline', () => {
     const m = await visit();
     // Build Status: a live note with nothing else round it.
     const id = 'builds';
+    await standAt(m, id);
     const [x, y, w, h] = cardsOf(m.app, id).cards[0] ?? [0, 0, 0, 0];
     const top = y - barHeightOf(m.app, id);
     // 4 px outside the outline (the card with its title bar), dragged 30 px outward.
@@ -915,8 +945,8 @@ describe('fingers, pens and the mouse', () => {
 
   it('leaves a press just outside a window’s edge to the content of the window drawn there', async () => {
     const m = await visit();
-    // Build Status stood nearer than the Desk note, as high in view, its right edge over the
-    // middle of the note.
+    // Build Status stood nearer than the Desk note, as high in view (the torus draws a height the
+    // same at any reach), its right edge over the middle of the note.
     const desk = m.app.poseOf('desk');
     const builds = m.app.poseOf('builds');
     if (desk === null || builds === null) {
@@ -930,11 +960,12 @@ describe('fingers, pens and the mouse', () => {
       {
         heading: desk.heading - half,
         reach,
-        y: desk.position[1] - desk.above * (1 - nearer),
+        y: desk.position[1],
       },
       { preview: false },
     );
     await m.settle();
+    await standAt(m, 'desk');
     const [x, y, w, h] = cardsOf(m.app, 'builds').cards[0] ?? [0, 0, 0, 0];
     // 5 px past its right edge: in its resize band, past what it draws, on the note.
     const [px, py] = [x + w + 5, y + h / 2];

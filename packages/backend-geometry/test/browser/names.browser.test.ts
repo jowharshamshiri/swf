@@ -185,8 +185,9 @@ async function rendered(
   placed: readonly Placed[],
   horizontal: number,
   representation?: RepresentationPolicy,
+  world?: { readonly width: number; readonly height: number },
 ): Promise<RenderedFrame> {
-  const { ws, projections, kinds } = scene(placed, horizontal);
+  const { ws, projections, kinds } = scene(placed, horizontal, world);
   const renderer = new GeometryRenderer({ drawables: () => drawable, projections });
   const frame = plan(
     ws,
@@ -270,9 +271,9 @@ describe('names over a drawn view', () => {
 
   it('keeps every name beside a mark clear of every other window’s frame as drawn, in a narrow view', async () => {
     // Near windows in a narrow view, each surface smaller than its window, the middle row shown by
-    // its label alone: each other window's frame is drawn round its card and title bar. The rows
-    // stand 1.8 units apart, the view's height a share of the world's like its width of the turn,
-    // so a name has room beside its mark between them.
+    // its label alone: each other window's frame is drawn round its card and title bar. The view
+    // shows 10 by 5 world units of a world 50 round, 72° of its turn; the rows stand 1.8 units
+    // apart, so a name has room beside its mark between them.
     const placed: Placed[] = [];
     for (let i = 0; i < 4; i++) {
       for (let j = 0; j < 3; j++) {
@@ -288,10 +289,15 @@ describe('names over a drawn view', () => {
         });
       }
     }
-    const frame = await rendered(placed, 70, {
-      id: 'test.rows/1',
-      representationOf: ({ nodeId }) => (nodeId.endsWith('-1') ? 'label' : 'full'),
-    });
+    const frame = await rendered(
+      placed,
+      360,
+      {
+        id: 'test.rows/1',
+        representationOf: ({ nodeId }) => (nodeId.endsWith('-1') ? 'label' : 'full'),
+      },
+      { width: 50, height: 25 },
+    );
     // The names written beside marks and at the view's edge; each title bar, which names its own
     // window in that window's chrome, is left out.
     const written = writtenIn({

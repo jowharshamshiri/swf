@@ -205,6 +205,14 @@
   const canSize = $derived(selected !== null && selected.resizable && !selected.locked);
 
   type PoseField = 'heading' | 'reach' | 'y' | 'width' | 'height';
+  /** The step a window's height moves by, in world units. */
+  const HEIGHT_STEP = 0.1;
+  /**
+   * Half a world `world` high, rounded out to a whole number of height steps: a world of any height
+   * gives its height slider ends a key reaches. A height past half the world goes round it.
+   */
+  const halfHeight = (world: number): number =>
+    Number((Math.ceil(world / 2 / HEIGHT_STEP - 1e-9) * HEIGHT_STEP).toFixed(1));
   /**
    * Each slider's range and step for a window in a world `world` high. Distances and sizes reach
    * past their usual range when the window already stands beyond it, to the step past where it is,
@@ -215,7 +223,7 @@
   ): Readonly<Record<PoseField, { min: number; max: number; step: number; degrees: boolean }>> => ({
     heading: { min: -180, max: 180, step: 1, degrees: true },
     reach: { min: ROOM_FLOOR.nearest, max: ROOM_FLOOR.farthest, step: 0.1, degrees: false },
-    y: { min: -world / 2, max: world / 2, step: 0.1, degrees: false },
+    y: { min: -halfHeight(world), max: halfHeight(world), step: HEIGHT_STEP, degrees: false },
     width: { min: 0.1, max: 8, step: 0.05, degrees: false },
     height: { min: 0.1, max: 8, step: 0.05, degrees: false },
   });

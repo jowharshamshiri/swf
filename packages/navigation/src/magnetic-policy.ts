@@ -108,8 +108,7 @@ class MagneticMove implements GestureHandler {
     this.#propose(
       this.#motion.moved(
         pointer,
-        view.width,
-        projection.describeDomain().horizontalCoverage,
+        projection.periods(view).across,
         projection.periods(view).heightScale,
       ),
     );

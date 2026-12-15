@@ -101,7 +101,7 @@ function samePoses(a: Poses, b: Poses): boolean {
   return true;
 }
 
-/** A torus panorama's angle across, or null for any other projection. */
+/** A torus panorama's field of view, or null for any other projection. */
 function coverageOf(projection: ProjectionSetting): number | null {
   const config = projection.config as Readonly<Record<string, unknown>> | null;
   const horizontal = config?.['horizontal'];

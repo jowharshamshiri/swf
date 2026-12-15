@@ -790,16 +790,23 @@ const surfaceSize = (window: PlannedWindow): readonly [number, number] => [
 ];
 
 /**
- * The world's height every preset's scene has, in world units. The panorama shows the world's
- * whole height down as it shows the whole circle across, so the world's height sets how far apart
- * the rows of windows stand on screen: at 12 units, rows a unit or so apart stand about as far
- * apart as their windows are drawn high at the middle of the floor, and the presets' highest and
- * lowest windows (3.6 units from the camera's height) keep well inside the world.
+ * The world's height every preset's scene has, in world units: 480 CSS pixels at the whole circle,
+ * where the application reads (a world unit is 80 pixels there), so a panorama 480 pixels high
+ * shows all of it. The dense preset's five rows, 1.2 units apart, stand as far apart across the
+ * world's top and bottom as between each other, and a window standing higher than its top, as the
+ * studio's highest does at 3.6 units, is drawn the world's height lower.
  */
-export const PRESET_WORLD_HEIGHT = 12;
+export const PRESET_WORLD_HEIGHT = 6;
 
 /**
- * The commands that seed a scene with planned windows: the world at {@link PRESET_WORLD_HEIGHT},
+ * The world's width the presets give it, in world units: a turn of 800 CSS pixels at the whole
+ * circle, so a panorama 800 pixels wide, a laptop's with both sides open, shows the whole circle.
+ */
+export const PRESET_WORLD_WIDTH = 10;
+
+/**
+ * The commands that seed a scene with planned windows: the world {@link PRESET_WORLD_WIDTH} by
+ * {@link PRESET_WORLD_HEIGHT},
  * the workspace group, the windows in it (each composed window holding its parts' surfaces side by
  * side), and the group designated as the orbit root.
  */
@@ -811,7 +818,7 @@ export function presetCommands(windows: readonly PlannedWindow[]): SceneCommand[
     return Math.max(most, Math.hypot(w.place.reach, w.place.y) + Math.hypot(width, height) / 2);
   }, 1);
   return [
-    { type: 'world.set', height: PRESET_WORLD_HEIGHT },
+    { type: 'world.set', width: PRESET_WORLD_WIDTH, height: PRESET_WORLD_HEIGHT },
     {
       type: 'node.create',
       node: {

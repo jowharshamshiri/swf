@@ -63,7 +63,7 @@ function scene(motion = true) {
   ).toBe('committed');
   const modes = createModes(ws, 'v');
   modes.register(PANORAMA);
-  modes.register(createFocusMode({ fill: 0.75, maxMagnification: 2.5 }));
+  modes.register(createFocusMode({ fill: 0.75, maxMagnification: 2.5, readingFieldOfView: 360 }));
   const frames = new Frames();
   const clock = { now: 1000 };
   const transitions: ViewTransitions = createViewTransitions({

@@ -18,7 +18,8 @@ import {
 import { CAMERA_ID } from '@swf/navigation';
 import { MAX_SEED } from '@swf/math';
 
-const W = 1440;
+/** A turn of the presets' world (10 units, 80 pixels each at the full circle) across the view. */
+const W = 800;
 const H = 480;
 
 /** A workspace holding a preset's windows, with a panorama viewport `v` at W×H. */

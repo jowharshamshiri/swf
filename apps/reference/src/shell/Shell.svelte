@@ -26,6 +26,7 @@
     Panorama,
     Radar,
     takesTyping,
+    WorldControls,
   } from '@swf/navigation-ui';
   import { DEFAULT_CONFIG } from '../config.js';
   import { FOCUS_ID } from '@swf/navigation';
@@ -251,7 +252,7 @@
 
 {#snippet rightContent(view: string)}
   {#if view === 'inspector'}
-    <!-- The radar first, then what is selected: the two share the side's height. -->
+    <!-- The radar first, then what is selected: the two share the side's height, the world's size under them. -->
     <Stack fill gap="small">
       <Radar
         {model}
@@ -263,6 +264,7 @@
       <Stack grow>
         <Inspector {model} />
       </Stack>
+      <WorldControls {model} />
     </Stack>
   {:else if developer !== null && view === 'developer'}
     {@const Developer = developer}

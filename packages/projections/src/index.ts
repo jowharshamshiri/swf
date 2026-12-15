@@ -15,7 +15,7 @@ export type {
 } from './contract.js';
 export { PROJECTION_API_VERSION } from './contract.js';
 export type { TorusConfig } from './torus.js';
-export { DEFAULT_TORUS_CONFIG, torus } from './torus.js';
+export { DEFAULT_TORUS_CONFIG, torus, torusAt, torusUnit } from './torus.js';
 export type { GeometryOf } from './projector.js';
 export { projectionFor, projectorOf } from './projector.js';
 export type { ProjectionRegistry, ProjectionTargets } from './registry.js';

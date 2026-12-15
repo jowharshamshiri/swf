@@ -61,7 +61,7 @@ export interface SceneSnapshot {
   readonly viewports: readonly ViewportRecord[];
   /** The node that workspace orbit rotates, or null. */
   readonly orbitRootId: Id | null;
-  /** The world the windows stand in: its height, which heights wrap by. */
+  /** The world the windows stand in: its width round the turn and its height. */
   readonly world: WorldRecord;
   /** Selected nodes in selection order. */
   readonly selection: readonly Id[];
@@ -161,7 +161,7 @@ export function serializeScene(state: SceneState): SceneSnapshot {
     cameras: [...state.cameras.values()].sort(byId).map(cameraSnapshot),
     viewports: [...state.viewports.values()].sort(byId).map(viewportSnapshot),
     orbitRootId: state.orbitRootId,
-    world: { height: state.world.height },
+    world: { width: state.world.width, height: state.world.height },
     selection: [...state.selection],
     focusedId: state.focusedId,
   });
@@ -362,8 +362,11 @@ function checkSurface(value: unknown, path: string): SurfaceRecord {
 }
 
 function checkWorld(value: unknown, path: string): WorldRecord {
-  const r = expectFields(value, path, ['height']);
-  return { height: expectPositive(r['height'], `${path}.height`) };
+  const r = expectFields(value, path, ['width', 'height']);
+  return {
+    width: expectPositive(r['width'], `${path}.width`),
+    height: expectPositive(r['height'], `${path}.height`),
+  };
 }
 
 function checkCamera(value: unknown, path: string): CameraRecord {

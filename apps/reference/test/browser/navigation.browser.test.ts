@@ -1,7 +1,7 @@
 import { worldMatrix } from '@swf/core';
 import { createMemoryStore } from '@swf/persistence';
 import { viewGeometryOf } from '@swf/presentation';
-import { headingOf as headingOfRotation, torus } from '@swf/projections';
+import { headingOf as headingOfRotation, projectionFor, torus } from '@swf/projections';
 import type { Vec3 } from '@swf/math';
 import { resolvePalette } from '@wsb/uikit/primitives';
 import { describe, expect, it } from 'vitest';
@@ -14,16 +14,16 @@ import {
   MAP,
   OVERVIEW,
   VIEWPORT_ID,
-  inView,
+  windowsInView,
   mapScene,
   orbitHeading,
   radarView,
   toMap,
 } from '@swf/navigation';
-import { PART_OF_KEY } from '../../src/presets.js';
+import { PART_OF_KEY, PRESET_WORLD_HEIGHT, PRESET_WORLD_WIDTH } from '../../src/presets.js';
 import type { ShellModel } from '../../src/shell/model.svelte.js';
 import { PanoramaGuides, RADAR_GAUGE, RADAR_MARGIN } from '@swf/navigation-ui';
-import { layout, start } from './shell-harness.js';
+import { endVisits, layout, start } from './shell-harness.js';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -220,6 +220,11 @@ describe('the panorama’s guides', () => {
     // An empty room: no window's card keeps a word from being written.
     const { model, settle } = await visit('?preset=empty');
     const a = app(model);
+    // A world 4 units high, 320 pixels at the whole circle: lower than the view, so the view
+    // shows its whole height there.
+    expect(
+      a.workspace.transaction([{ type: 'world.set', width: PRESET_WORLD_WIDTH, height: 4 }]).status,
+    ).toBe('committed');
     const guides = new PanoramaGuides({ app: a, messages: model.messages, container: a.root });
     try {
       const drawn = async () => {
@@ -240,6 +245,11 @@ describe('the panorama’s guides', () => {
       );
       expect(layout.headings.every((l) => l.runs.length > 0)).toBe(true);
       const view = viewGeometryOf(a.workspace.getState(), VIEWPORT_ID);
+      /** The pixels a turn and the world's height span now, at the field of view the view has. */
+      const periods = () => {
+        const now = viewGeometryOf(a.workspace.getState(), VIEWPORT_ID);
+        return projectionFor(torus, now).periods(now);
+      };
       // A heading's line is a column from the view's top to its bottom: where it stands across.
       const xOf = (degrees: number) => {
         const line = layout.headings.find((l) => l.degrees === degrees);
@@ -248,11 +258,11 @@ describe('the panorama’s guides', () => {
           .map(([x]) => x)
           .find((x) => x >= 0 && x <= view.width);
       };
-      // Straight ahead in the middle, where the camera faces; 90° to its right a quarter round.
+      // Straight ahead in the middle, where the camera faces; 90° to its right a quarter of a turn.
       expect(layout.facing?.degrees).toBe(0);
       expect(layout.facing?.x).toBeCloseTo(view.width / 2, 0);
       expect(xOf(0)).toBeCloseTo(view.width / 2, 0);
-      expect(xOf(90)).toBeCloseTo((3 * view.width) / 4, 0);
+      expect(xOf(90)).toBeCloseTo(view.width / 2 + periods().across / 4, 0);
       const words = (l: typeof layout) => l.words.map((w) => w.text);
       expect(words(layout)).toContain(ENGLISH['guides.facing'].replace('{value}', '0'));
       expect(words(layout)).toEqual(expect.arrayContaining(['90°', '45°']));
@@ -280,39 +290,56 @@ describe('the panorama’s guides', () => {
       expect(words(layout)).toContain(ENGLISH['guides.facing'].replace('{value}', '45'));
       expect(words(layout)).not.toContain('45°');
       expect(overlaps(layout)).toEqual([]);
-      // Narrower, the grid follows the field of view: 45° is now a quarter of the way across.
+      // Narrower, the grid follows the field of view: the turn twice as wide, 45° as far from the
+      // middle as 90° was.
       await model.run('swf.view.heading', { degrees: 0 });
+      const whole = periods();
       await model.run('swf.view.fov', { degrees: 180 });
       layout = await drawn();
-      expect(xOf(45)).toBeCloseTo((3 * view.width) / 4, 0);
+      expect(periods().across).toBeCloseTo(2 * whole.across, 6);
+      expect(xOf(45)).toBeCloseTo(view.width / 2 + whole.across / 4, 0);
       expect(overlaps(layout)).toEqual([]);
-      // The rows follow the field of view too: the view shows the share of the world's height
-      // down that it shows of the turn across, so half of it at 180°.
+      // The rows follow the field of view too: a unit is drawn the same down as across, so the
+      // world's height spreads as the turn does.
       const rowOf = (l: typeof layout, height: number) =>
         l.heights.find((h) => h.height === height)?.runs[0]?.[0]?.[1];
       expect(rowOf(layout, 0)).toBeCloseTo(view.height / 2, 0);
-      expect(rowOf(layout, world / 8)).toBeCloseTo(view.height / 2 - view.height / 4, 0);
+      expect(rowOf(layout, world / 8)).toBeCloseTo(view.height / 2 - periods().down / 8, 0);
       // Less than the world's whole height shown: no seam at the top and bottom.
+      expect(periods().down).toBeGreaterThan(view.height);
       expect(layout.seamRows).toEqual([]);
-      // The whole of it shown: the world's top and bottom meet at the view's.
+      // The whole of it shown, and more: the world's top meets its bottom half its height above
+      // and below the camera's level.
       await model.run('swf.view.fov', { degrees: 360 });
       layout = await drawn();
-      expect(layout.seamRows).toEqual([0, view.height]);
+      const { down } = periods();
+      expect(down).toBeLessThan(view.height);
+      expect(layout.seamRows.length).toBeGreaterThan(0);
+      for (const [i, row] of layout.seamRows.entries()) {
+        expect(row).toBeCloseTo(view.height / 2 - down / 2 + i * down, 0);
+      }
       expect(rowOf(layout, 0)).toBeCloseTo(view.height / 2, 0);
-      // Raised a quarter of the world, the camera sees its level a quarter of the view lower.
+      // Raised a quarter of the world, the camera sees its level a quarter of the world lower.
       await model.run('swf.view.height', { height: world / 4 });
       layout = await drawn();
-      expect(rowOf(layout, 0)).toBeCloseTo((3 * view.height) / 4, 0);
+      expect(rowOf(layout, 0)).toBeCloseTo(view.height / 2 + down / 4, 0);
       // The world's level is drawn stronger than another line of height.
       const canvas = a.root.querySelectorAll<HTMLCanvasElement>(
         '[data-swf-layer="swf-guides"] canvas',
       );
       const ours = there(canvas[0], 'the guides’ canvas');
-      // A line of height runs across the whole view: read it a little right of a quarter across,
-      // between two lines of heading.
+      // A line of height runs across the whole view: read it 45° left of where the camera faces, in
+      // front of it (what lies behind is shaded over the lines), halfway between the two lines of
+      // heading either side.
+      const columns = layout.headings
+        .flatMap((l) => l.runs.flat().map(([x]) => x))
+        .filter((x) => x >= 0 && x <= view.width)
+        .sort((p, q) => p - q);
+      const right = columns.findIndex((x) => x >= view.width / 2 - periods().across / 8);
+      const between = ((columns[right - 1] ?? 0) + (columns[right] ?? 0)) / 2;
       const across = (height: number) => {
         const y = layout.heights.find((l) => l.height === height)?.runs[0]?.[0]?.[1];
-        return y === undefined ? undefined : [view.width / 4 + 7, y];
+        return y === undefined ? undefined : [between, y];
       };
       const level = across(0);
       const eighth = across(world / 8);
@@ -424,13 +451,9 @@ describe('the radar beside the panorama', () => {
     // Behind and out of view: hollow, its centre the ground behind the camera.
     const [bx, by] = dotOf(model, root, 'window-01');
     expect(
-      inView(
-        a.workspace.getState(),
-        VIEWPORT_ID,
-        a.projections,
-        (id) => a.workspace.surfaceGeometry(id),
-        'window-01',
-      ),
+      windowsInView(a.workspace.getState(), VIEWPORT_ID, a.projections, (id) =>
+        a.workspace.surfaceGeometry(id),
+      ).has('window-01'),
     ).toBe(false);
     expect(near(pixel(canvas, bx, by), behindInk, 20)).toBe(true);
     // Focused: ringed in the warning colour, ten pixels out from its dot.
@@ -500,6 +523,9 @@ describe('the view’s controls', () => {
   it('sets the field of view, which the panorama re-projects at once and every panoramic view keeps', async () => {
     // It reads the DOM backend's own elements: the DOM backend, by name.
     const { model, root, driver, settle } = await visit('?preset=sparse&backend=dom');
+    // The camera at the window's height, so zoomed in it stays in the middle of the view down.
+    await model.run('swf.view.height', { height: centreOf(model, 'window-01')[1] });
+    await settle();
     const box = () => chromeOf(root, 'window-01')?.getBoundingClientRect();
     const view = () => app(model).root.getBoundingClientRect();
     /** How far the window's card is from the middle of the view, across. */
@@ -561,6 +587,67 @@ describe('the view’s controls', () => {
     expect(centreOf(model, 'window-02')[0]).toBeCloseTo(before[0], 9);
   });
 
+  it('sizes the world with its width and height sliders, live, one undoable change each, every window kept in its place, and the size kept on the next visit', async () => {
+    const store = createMemoryStore();
+    const { model, driver, settle } = await start('?preset=sparse', { store, autosaveDelayMs: 0 });
+    const a = app(model);
+    const world = () => a.workspace.getState().world;
+    const ids = [...a.workspace.getState().nodes.values()]
+      .filter((n) => n.kind === 'window')
+      .map((n) => n.id);
+    const places = () => ids.map((id) => centreOf(model, id));
+    const opened = { width: PRESET_WORLD_WIDTH, height: PRESET_WORLD_HEIGHT };
+    expect(world()).toEqual(opened);
+    expect(driver.read('page.world.width')).toMatchObject({ present: true, enabled: true });
+    expect(driver.read('page.world.height')).toMatchObject({ present: true, enabled: true });
+    const before = places();
+    const history = a.workspace.history().length;
+
+    // Wider by a page of the slider: the same windows at the same headings and heights.
+    driver.act('page.world.width', 'key', 'PageUp');
+    await settle();
+    const widened = world();
+    expect(widened.width).toBeGreaterThan(opened.width);
+    expect(widened.height).toBe(opened.height);
+    expect(a.workspace.history()).toHaveLength(history + 1);
+    for (const [i, p] of places().entries()) {
+      expect(headingOf(p)).toBeCloseTo(headingOf(before[i] ?? [0, 0, 0]), 9);
+      expect(p[1]).toBeCloseTo(before[i]?.[1] ?? NaN, 9);
+    }
+
+    // Dragged higher: each window keeps its share of the world's height; one change for the drag.
+    driver.act('page.world.height', 'dragBy', '40,0');
+    await settle();
+    const raised = world();
+    expect(raised.height).toBeGreaterThan(opened.height);
+    expect(a.workspace.history()).toHaveLength(history + 2);
+    for (const [i, p] of places().entries()) {
+      expect(p[1]).toBeCloseTo(((before[i]?.[1] ?? NaN) * raised.height) / opened.height, 9);
+    }
+
+    // Down to the least it offers: Home, no further.
+    driver.act('page.world.width', 'key', 'Home');
+    await settle();
+    const least = a.policies.worldSize().least.width;
+    expect(world().width).toBe(least);
+    expect(least).toBeLessThan(widened.width);
+    await model.run('swf.history.undo', {});
+    expect(world()).toEqual(raised);
+
+    // Saved with the space, and found as it was left on the next visit.
+    expect(await model.saveAs('Sized')).toBe(true);
+    await expect.poll(() => model.workspaces?.save).toBe('clean');
+    const saved = places();
+    await endVisits();
+    const next = await start('', { store, autosaveDelayMs: 0 });
+    expect(next.model.workspaces?.space).toBe('Sized');
+    expect(app(next.model).workspace.getState().world).toEqual(raised);
+    for (const [i, p] of ids.map((id) => centreOf(next.model, id)).entries()) {
+      expect(p[1]).toBeCloseTo(saved[i]?.[1] ?? NaN, 9);
+    }
+    expect(next.driver.read('page.world.height')).toMatchObject({ present: true });
+  });
+
   it('switching what drags turn, camera or workspace, leaves every scene coordinate as it was', async () => {
     const { model, driver, settle } = await visit();
     driver.act('page.view.heading', 'key', 'PageUp');
@@ -572,6 +659,63 @@ describe('the view’s controls', () => {
       expect(model.policies?.orbit.navigation).toBe(target);
       expect(layout(model)).toEqual(before);
     }
+  });
+});
+
+describe('the panorama’s scale', () => {
+  /**
+   * How the panorama last drew two windows: each one's pieces' widths, and how far apart their
+   * nearest images are, across and down, in pixels.
+   */
+  function drawn(model: ShellModel, a: string, b: string) {
+    const frame = there(app(model).presenter.viewport(VIEWPORT_ID)?.lastFrame(), 'a frame').frame;
+    const pieces = (id: string) =>
+      frame.planned
+        .filter((p) => p.fragment.surfaceId === `${id}-surface`)
+        .map((p) => p.fragment.bounds);
+    const [of, to] = [pieces(a), pieces(b)];
+    const centre = ([x, y, w, h]: readonly number[]) => ({
+      x: (x ?? 0) + (w ?? 0) / 2,
+      y: (y ?? 0) + (h ?? 0) / 2,
+    });
+    // Whole images only: a piece cut by the view's edge is narrower than the window it shows.
+    const widest = (bounds: (readonly number[])[]) => Math.max(...bounds.map((r) => r[2] ?? 0));
+    const whole = (bounds: (readonly number[])[]) =>
+      bounds.filter((r) => Math.abs((r[2] ?? 0) - widest(bounds)) < 0.5).map(centre);
+    const apart = whole(of)
+      .flatMap((p) => whole(to).map((q) => ({ across: q.x - p.x, down: q.y - p.y })))
+      .sort((p, q) => Math.abs(p.across) - Math.abs(q.across))[0];
+    return {
+      view: { width: frame.view.width, height: frame.view.height },
+      widths: { of: widest(of), to: widest(to) },
+      apart: there(apart, `images of ${a} and ${b}`),
+    };
+  }
+
+  it('opening or closing a side panel changes how much of the world shows, never how far apart or how large its windows are drawn', async () => {
+    const { model, driver, settle } = await visit();
+    await settle();
+    const before = drawn(model, 'window-01', 'window-02');
+    // Both sides closed: the panorama's view is wider, by both panels.
+    driver.act('workshop.view#scene', 'press');
+    driver.act('worktree.view#inspector', 'press');
+    await expect
+      .poll(() => drawn(model, 'window-01', 'window-02').view.width)
+      .toBeGreaterThan(before.view.width + 200);
+    await settle();
+    const wider = drawn(model, 'window-01', 'window-02');
+    expect(Math.abs(wider.widths.of - before.widths.of)).toBeLessThan(1);
+    expect(Math.abs(wider.widths.to - before.widths.to)).toBeLessThan(1);
+    expect(Math.abs(wider.apart.across - before.apart.across)).toBeLessThan(1);
+    expect(Math.abs(wider.apart.down - before.apart.down)).toBeLessThan(1);
+    // Opened again, the view is as it was, and so is every window in it.
+    driver.act('workshop.view#scene', 'press');
+    driver.act('worktree.view#inspector', 'press');
+    await expect
+      .poll(() => drawn(model, 'window-01', 'window-02').view.width)
+      .toBe(before.view.width);
+    await settle();
+    expect(drawn(model, 'window-01', 'window-02')).toEqual(before);
   });
 });
 

@@ -126,10 +126,10 @@ export class RoomMotion {
   }
 
   /**
-   * Where the pointer at `pointer` puts the window, in a view `width` CSS pixels across showing
-   * `fieldOfView` radians, and `perUnit` CSS pixels down for each world unit of height.
+   * Where the pointer at `pointer` puts the window, in a view where a whole turn spans `across`
+   * CSS pixels, and `perUnit` CSS pixels down for each world unit of height.
    */
-  moved(pointer: RoomPointer, width: number, fieldOfView: number, perUnit: number): RoomPlace {
+  moved(pointer: RoomPointer, across: number, perUnit: number): RoomPlace {
     if (pointer.modifiers.shift !== this.#alongFloor) {
       // Shift pressed or let go: the motion since the pointer was last seen is the other kind.
       this.#restart();
@@ -140,8 +140,7 @@ export class RoomMotion {
       start: this.#start,
       dx: pointer.x - this.#from[0],
       dy: pointer.y - this.#from[1],
-      width,
-      fieldOfView,
+      across,
       perUnit,
       alongFloor: this.#alongFloor,
     });

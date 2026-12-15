@@ -55,6 +55,18 @@ notice with its undo says every removal, by the close, by Delete or by a control
 `inspector.remove.detail` are gone), and
 `kitIcon` and `kitNavigationIcons` read the kit's icons as drawings for a title bar's buttons.
 
+`WorldControls` sizes the world
+([ADR 0026](../../docs/adr/0026-the-world-has-a-width-and-a-height.md)), wherever a host places
+it: a world width slider (`page.world.width`) and a world height slider (`page.world.height`), the
+kit's sliders with a number to type, from the least size that keeps the room's windows apart to the
+most, previewing as they move and one undoable change when let go (`swf.world.size`; a refusal is
+said under them, `page.world.refusal`). The radar's wedge
+and gauge show the share of the turn and of the world's height the view shows, and the panorama's
+guides dash the seams wherever the view shows the whole turn or the world's whole height. The
+inspector's height slider reaches round a world of any height, its ends the whole steps just past
+half of it. The map, the radar and the overview find the windows the view shows by projecting the
+scene once a drawing, where they projected it once a window.
+
 The world wraps up and down
 ([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). The view's
 controls have a camera height slider (`page.view.height`, half the world's height either way) in

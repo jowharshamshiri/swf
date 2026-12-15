@@ -13,7 +13,7 @@ import {
   orbitStateOf,
   orbitTransition,
 } from '@swf/navigation';
-import { centreOf, drag, policyWorld, VIEWPORT } from './policy-world.js';
+import { centreOf, drag, policyWorld, VIEWPORT, W } from './policy-world.js';
 
 const DEGREES = 180 / Math.PI;
 
@@ -22,6 +22,9 @@ const headingOf = ([x, , z]: readonly number[]) => Math.atan2(x ?? 0, -(z ?? 0))
 
 /** The background, high above every window of the sparse scene. */
 const SKY_Y = 30;
+/** A drag a tenth of the view across the sky: a tenth of a turn, the view showing the whole turn. */
+const FROM = W / 2;
+const TO = W / 2 + W / 10;
 
 describe('workspace orbit as plain transitions', () => {
   const world = policyWorld('sparse');
@@ -110,11 +113,11 @@ describe('workspace orbit at work (FR-068, FR-106, FR-121, ARCH-022)', () => {
     const at = centreOf(w.ws, 'window-01');
     const history = w.ws.history().length;
 
-    drag(w.input, [400, SKY_Y], [480, SKY_Y], 8, false);
+    drag(w.input, [FROM, SKY_Y], [TO, SKY_Y], 8, false);
     // While dragging, the turn is a preview: shown, not committed.
     expect(w.ws.getState()).toBe(before);
     expect(headingOf(centreOf(w.ws, 'window-01', true))).not.toBeCloseTo(headingOf(at), 1);
-    w.input.pointer('up', VIEWPORT, 480, SKY_Y, { buttons: 0 });
+    w.input.pointer('up', VIEWPORT, TO, SKY_Y, { buttons: 0 });
 
     const after = w.ws.getState();
     expect(w.ws.history()).toHaveLength(history + 1);
@@ -140,7 +143,7 @@ describe('workspace orbit at work (FR-068, FR-106, FR-121, ARCH-022)', () => {
     const group = before.nodes.get(WORKSPACE_GROUP_ID)?.transform;
     const history = w.ws.history().length;
     expect(before.viewports.get(VIEWPORT)?.navigation).toBe('camera');
-    drag(w.input, [400, SKY_Y], [480, SKY_Y]);
+    drag(w.input, [FROM, SKY_Y], [TO, SKY_Y]);
     const after = w.ws.getState();
     expect(Math.abs(cameraHeading(after, VIEWPORT) * DEGREES)).toBeGreaterThan(20);
     expect(after.nodes.get(WORKSPACE_GROUP_ID)?.transform).toEqual(group);

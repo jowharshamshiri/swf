@@ -1,5 +1,5 @@
 import type { SwfError } from '@swf/core';
-import { DEFAULT_WORLD, jsonValue, SwfFailure } from '@swf/core';
+import { jsonValue, SwfFailure } from '@swf/core';
 import type { Quat } from '@swf/math';
 import { quatFromAxisAngle, quatRotate } from '@swf/math';
 import { models } from '@swf/models';
@@ -103,13 +103,16 @@ function lookOfRotation(rotation: Quat): { heading: number; pitch: number } {
 /**
  * `swf.workspace/2` to `/3`, the torus: the room wraps up and down by the world's height as it
  * wraps round by a turn, the camera moves up and down in place of looking up and down, and the
- * panorama draws heights in rows. The scene gains its world, `DEFAULT_WORLD`'s height. A viewport
+ * panorama draws heights in rows. The scene gains its world, 40 units high. A viewport
  * shown by the equirectangular panorama (`equirectangular/1`) is shown by the torus panorama
  * (`torus/1`) across the same angle, its vertical angle and horizon left behind: the torus shows
  * the same share of the world's height down as of the turn across.
  * A camera that looked up or down, or was rolled, looks level from where it stands, keeping its
  * heading, each one named in a warning. Windows keep their places: heights wrap where they are read.
  */
+/** The height the torus gave every world it made from a `swf.workspace/2` document, in world units. */
+const TORUS_HEIGHT = 40;
+
 const TORUS: SchemaMigration = Object.freeze({
   from: 'swf.workspace/2',
   to: 'swf.workspace/3',
@@ -146,8 +149,42 @@ const TORUS: SchemaMigration = Object.freeze({
       }
     }
     return {
-      document: { ...document, schema: 'swf.workspace/3', world: { height: DEFAULT_WORLD.height } },
+      document: { ...document, schema: 'swf.workspace/3', world: { height: TORUS_HEIGHT } },
       warnings,
+    };
+  },
+});
+
+/**
+ * How many times its height a world a `swf.workspace/3` document held is wide: twice, a typical
+ * view's shape. A /3 world had no width of its own: a turn spanned as many pixels across as its
+ * height did down, times the view's width over its height, so its windows had about twice as much
+ * room round the turn as up and down in a view twice as wide as it is tall.
+ */
+const WIDTH_FOR_HEIGHT = 2;
+
+/**
+ * `swf.workspace/3` to `/4`, the world's size: the world gains its width, the world units a whole
+ * turn spans, twice its height ({@link WIDTH_FOR_HEIGHT}), so its windows keep about the room round
+ * the turn they had in a typical view. Every window and camera keeps its place.
+ */
+const SIZED: SchemaMigration = Object.freeze({
+  from: 'swf.workspace/3',
+  to: 'swf.workspace/4',
+  migrate(document: Record<string, unknown>) {
+    const world = document['world'] as Record<string, unknown> | undefined;
+    const height = world?.['height'];
+    if (typeof height !== 'number') {
+      throw new Error(
+        `world.height must be the world's height in world units (got ${JSON.stringify(height)})`,
+      );
+    }
+    return {
+      document: {
+        ...document,
+        schema: 'swf.workspace/4',
+        world: { width: height * WIDTH_FOR_HEIGHT, height },
+      },
     };
   },
 });
@@ -155,9 +192,9 @@ const TORUS: SchemaMigration = Object.freeze({
 /**
  * The steps of the snapshot format, oldest first: each later format adds the step from the one
  * before, with fixtures of every format still read. `swf.workspace/2` is the room's (`ROOM`),
- * `swf.workspace/3` the torus's (`TORUS`).
+ * `swf.workspace/3` the torus's (`TORUS`), `swf.workspace/4` the world's size's (`SIZED`).
  */
-export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([ROOM, TORUS]);
+export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([ROOM, TORUS, SIZED]);
 
 /** One migration step that ran, as a restore reports it. Frozen. */
 export interface MigrationStep {

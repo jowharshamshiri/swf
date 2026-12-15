@@ -1,7 +1,10 @@
 import '@wsb/uikit/styles/uikit.scss';
 import '@wsb/uikit/fonts';
 import { worldMatrix } from '@swf/core';
+import { createMemoryStore } from '@swf/persistence';
 import type { ViewportFrame } from '@swf/presentation';
+import { viewGeometryOf } from '@swf/presentation';
+import { projectionFor, torus } from '@swf/projections';
 import { installAutomation } from '@wsb/uikit/automation';
 import type { SurfaceAutomation } from '@wsb/uikit/automation';
 import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
@@ -35,7 +38,7 @@ afterEach(async () => {
   }
 });
 
-async function start(search: string, size = { width: 1280, height: 860 }): Promise<Mounted> {
+async function start(search: string, size = { width: 1512, height: 949 }): Promise<Mounted> {
   const html = document.documentElement;
   html.classList.add(ROOT_CLASS);
   setAppearance(html, 'light');
@@ -46,7 +49,18 @@ async function start(search: string, size = { width: 1280, height: 860 }): Promi
   root.style.setProperty('width', `${String(size.width)}px`);
   root.style.setProperty('height', `${String(size.height)}px`);
   document.body.append(root);
-  const model = new ShellModel(createMessages(), parseConfig(search));
+  // A store and a memory of its own, as a fresh page has: nothing one visit leaves is shown to the
+  // next.
+  let shown: string | null = null;
+  const model = new ShellModel(createMessages(), parseConfig(search), {
+    store: createMemoryStore(),
+    spaceMemory: {
+      get: () => shown,
+      set: (name) => {
+        shown = name;
+      },
+    },
+  });
   const shell = mount(Shell, { target: root, props: { model, developer: null } });
   current = { model, shell, root };
   const driver = installAutomation(root, () => 'reference');
@@ -198,10 +212,12 @@ describe('the spatial map (FR-124, UX-004, WF-05)', () => {
     expect(x).toBeCloseTo(3, 1);
     expect(z).toBeCloseTo(0, 1);
     // The panorama shows it a quarter turn to the right of straight ahead.
-    const size = app.workspace.getState().viewports.get('main')?.size;
-    if (size === undefined) throw new Error('no size');
+    const shown = viewGeometryOf(app.workspace.getState(), 'main');
     const after = fragmentCentre(await frame(app), 'window-07-surface');
-    expect(after).toBeCloseTo(size.width * 0.75, -1);
+    expect(after).toBeCloseTo(
+      shown.width / 2 + projectionFor(torus, shown).periods(shown).across / 4,
+      -1,
+    );
   });
 
   it('selects a window pressed on the map without moving it, even when the pointer stirs (UX-004)', async () => {
@@ -515,10 +531,14 @@ describe('names in the panorama (FR-122)', () => {
         await settle();
         const f = await frame(app);
         // A window drawn with a card is named on its title bar; one shown by its name alone is
-        // marked and named beside the mark, over no other window, name or edge.
+        // marked and named beside the mark, over no other window, name or edge. Under the
+        // overview and the map the panorama is a band, a world unit as many pixels as in the
+        // panorama: it shows the windows near the camera's height.
         const names = panoramaNames(app, f);
         const bars = barNames(app, f);
-        expect(names.length + bars.length, `${backend} ${mode}`).toBeGreaterThan(6);
+        expect(names.length + bars.length, `${backend} ${mode}`).toBeGreaterThan(
+          mode === 'panorama' ? 6 : 2,
+        );
         expect(illegible(f, names), `${backend} ${mode}`).toEqual([]);
       }
     }
@@ -661,6 +681,11 @@ describe('the spatial overview (FR-128, UX-005)', () => {
     await expect
       .poll(() => cardCentre(root, 'reading'), { timeout: 2000 })
       .toBeCloseTo(wasBehind, 0);
+    // The camera at the reading list's height, so the panorama's band under the overview shows
+    // it: a card the panorama does not show is faded whatever the search finds.
+    const reading = worldMatrix(app.workspace.getState().nodes, 'reading');
+    await app.commands.run('swf.view.height', { height: reading?.[13] ?? Number.NaN });
+    await settle();
     // Searching fades the cards it leaves out and never takes one off the board.
     driver.act('page.overview.search.field', 'type', 'research');
     await expect.poll(() => app.search.query().text, { timeout: 2000 }).toBe('research');
@@ -778,6 +803,9 @@ describe('switching every mode over one scene (FR-129, AC-007, §33.2 scenario 3
   it('focus, map, overview, another window, panorama: IDs, attachments and transforms unchanged', async () => {
     // It reads the DOM backend's own elements: the DOM backend, by name.
     const { app, driver, root, settle } = await start('?preset=seam&backend=dom');
+    // Settled as the reader first sees it: every window in view presented.
+    await frame(app);
+    await settle();
     await frame(app);
     const before = layout(app);
     const handles = new Map(

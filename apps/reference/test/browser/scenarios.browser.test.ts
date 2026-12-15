@@ -3,7 +3,7 @@ import type { Vec3 } from '@swf/math';
 import { mat4TransformPoint } from '@swf/math';
 import { createMemoryStore } from '@swf/persistence';
 import { viewGeometryOf } from '@swf/presentation';
-import { cameraRotation, torus } from '@swf/projections';
+import { cameraRotation, projectionFor, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import type { ReferenceApp } from '../../src/app.js';
@@ -187,14 +187,16 @@ describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-00
     driver.act('editor.actions.mode#panorama', 'press');
     await settle();
     expect(app.status().mode).toBe('panorama');
-    const width = app.root.getBoundingClientRect().width;
+    const view = viewGeometryOf(app.workspace.getState(), VIEWPORT_ID);
+    /** Half a turn, in the pixels the panorama draws a turn across. */
+    const half = projectionFor(torus, view).periods(view).across / 2;
 
     // Revealed by panning: the background dragged half round turns the camera to face it.
     const [bx, by] = [
       app.root.getBoundingClientRect().left + 40,
       app.root.getBoundingClientRect().top + 40,
     ];
-    await drag([bx, by], width / 2 - 4);
+    await drag([bx, by], half - 4);
     await settle();
     const centre = pageOf(app, NOTE.id, [0, 0, 0]);
     const rootBox = app.root.getBoundingClientRect();
@@ -205,7 +207,7 @@ describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-00
     // Revealed on the map: panned back to straight ahead, it is behind the camera again; pressed
     // on the map, it is revealed from the windows list. Panned from the right, the drag stays in
     // the view (one reaching its edge would lock the pointer, which automation cannot move).
-    await drag([rootBox.right - 40, by], -(width / 2 - 4));
+    await drag([rootBox.right - 40, by], -(half - 4));
     await settle();
     expect(pageOf(app, NOTE.id, [0, 0, 0])?.[0]).not.toBeCloseTo(
       rootBox.left + rootBox.width / 2,

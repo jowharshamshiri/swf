@@ -15,7 +15,7 @@ import {
   cameraHeight,
   fieldOfViewOf,
 } from '@swf/navigation';
-import { cameraRotation, torus } from '@swf/projections';
+import { cameraRotation, projectionFor } from '@swf/projections';
 import { viewGeometryOf } from '@swf/presentation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
@@ -72,7 +72,7 @@ interface Visit {
 }
 
 /** Mounts the host page with the DOM backend, which draws every part of a window in the page. */
-async function visit(size = { width: 1280, height: 900 }): Promise<Visit> {
+async function visit(size = { width: 1512, height: 949 }): Promise<Visit> {
   const html = document.documentElement;
   html.classList.add(ROOT_CLASS);
   setAppearance(html, 'light');
@@ -100,6 +100,11 @@ async function visit(size = { width: 1280, height: 900 }): Promise<Visit> {
   if (view === undefined) {
     throw new Error('the host has no navigation');
   }
+  // A world 40 units high, as the reader sizes it: a window can stand far out of sight above or
+  // below the camera.
+  const sized = await host.model.runNavigation('swf.world.size', { height: 40 });
+  expect(sized, JSON.stringify(host.model.refusal)).toBe(true);
+  await settle();
   return { host, settle, view };
 }
 
@@ -139,14 +144,18 @@ function worldOf(host: HostState): number {
   return state.world.height;
 }
 
-/** The CSS pixels the panorama draws down a world unit of height now. */
+/** The CSS pixels the panorama draws down a world unit of height now, by the host's own torus. */
 function perUnit(host: HostState): number {
-  const state = host.navigation?.workspace.getState();
-  if (state === undefined) {
+  const navigation = host.navigation;
+  if (navigation === null) {
     throw new Error('the host has no navigation');
   }
-  const view = viewGeometryOf(state, VIEWPORT_ID);
-  return torus.create(view.projectionConfig).periods(view).heightScale;
+  const view = viewGeometryOf(navigation.workspace.getState(), VIEWPORT_ID);
+  const module = navigation.projections.get(view.projectionId);
+  if (module === undefined) {
+    throw new Error(`the host registers no projection ${view.projectionId}`);
+  }
+  return projectionFor(module, view).periods(view).heightScale;
 }
 
 /** The window as the page draws it, its title bar's and its card's rectangles; null when not drawn. */
@@ -349,20 +358,22 @@ describe('moving up and down the world (Chromium)', () => {
   it('moves the camera on past the world’s top into its bottom without limit, the drag and the keys alike', async () => {
     const m = await visit();
     const world = worldOf(m.host);
-    // A window just over the world's bottom: from just under its top it stands a little above
-    // the camera, the short way, through the seam.
-    await stand(m, -world / 2 + 1.5);
-    await run(m.host, 'swf.view.height', { height: world / 2 - 1.5 });
+    // A small window just over the world's bottom: from just under its top it stands a little
+    // above the camera, the short way, through the seam.
+    const small = { width: 2, height: 1 };
+    await stand(m, -world / 2 + 0.25, small);
+    await run(m.host, 'swf.view.height', { height: world / 2 - 0.5 });
     await m.settle();
-    expect(height(m.host)).toBeCloseTo(world / 2 - 1.5, 9);
+    expect(height(m.host)).toBeCloseTo(world / 2 - 0.5, 9);
     expect(onScreen(m.host, m.view)).toEqual({ bar: true, bottom: true });
-    // Dragged down the room by two units, the camera goes up through the top, into the bottom.
+    // Dragged down the room by two units, the camera goes up through the top, into the bottom,
+    // the window now a little below it.
     await dragRoom(m, 2 * perUnit(m.host));
-    expect(height(m.host)).toBeCloseTo(-world / 2 + 0.5, 6);
+    expect(height(m.host)).toBeCloseTo(-world / 2 + 1.5, 6);
     expect(onScreen(m.host, m.view)).toEqual({ bar: true, bottom: true });
     // On round the whole world, a stroke at a time: back where it started, the window in sight.
     await dragRoom(m, world * perUnit(m.host));
-    expect(height(m.host)).toBeCloseTo(-world / 2 + 0.5, 4);
+    expect(height(m.host)).toBeCloseTo(-world / 2 + 1.5, 4);
     expect(onScreen(m.host, m.view)).toEqual({ bar: true, bottom: true });
     // And down through the bottom by the keys, a step at a time.
     m.view.focus();
@@ -370,7 +381,7 @@ describe('moving up and down the world (Chromium)', () => {
       await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
     }
     await m.settle();
-    expect(height(m.host)).toBeCloseTo(world / 2 - 1.5, 6);
+    expect(height(m.host)).toBeCloseTo(world / 2 - 0.5, 6);
   });
 
   it('covers the world’s height on the slider, its top and bottom the same place, and moving is view state, never undone', async () => {
@@ -492,7 +503,6 @@ describe('moving up and down the world (Chromium)', () => {
     if (app === null) {
       throw new Error('the host has no navigation');
     }
-    const world = worldOf(m.host);
     const tall = { width: 5, height: 9 };
     const ways: [string, () => Promise<void>][] = [
       [
@@ -524,9 +534,9 @@ describe('moving up and down the world (Chromium)', () => {
         },
       ],
     ];
-    // High up the world, and a little below the camera: either way the card, drawn more than the
-    // view's height, has its title bar above the view's top.
-    for (const y of [world / 2 - 6, -6]) {
+    // Above the camera, and a little below it: either way the card, drawn more than the view's
+    // height, has its title bar above the view's top, and part of it in the view.
+    for (const y of [3, -1.25]) {
       for (const [way, bring] of ways) {
         if (app.modes.current() === FOCUS_ID) {
           await run(m.host, 'swf.focus.exit', {});

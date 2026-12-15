@@ -16,7 +16,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./schema/swf.workspace-3.schema.json": "./dist/schema/swf.workspace-3.schema.json"
+    "./schema/swf.workspace-4.schema.json": "./dist/schema/swf.workspace-4.schema.json"
   },
   "files": [
     "dist",

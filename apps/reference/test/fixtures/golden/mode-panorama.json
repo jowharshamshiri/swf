@@ -48,7 +48,7 @@
             "transform": {
               "position": [
                 2.934198582,
-                0.3,
+                0.62696,
                 0.184604127
               ],
               "rotation": [
@@ -413,7 +413,7 @@
         "transform": {
           "position": [
             2.934198582,
-            0.3,
+            0.62696,
             0.184604127
           ],
           "rotation": [
@@ -1041,7 +1041,7 @@
         "mode": "panorama",
         "size": {
           "width": 800,
-          "height": 400,
+          "height": 480,
           "devicePixelRatio": 1
         },
         "navigation": "camera",
@@ -1055,7 +1055,8 @@
     ],
     "orbitRootId": "workspace",
     "world": {
-      "height": 12
+      "width": 10,
+      "height": 6
     },
     "selection": [
       "window-02"

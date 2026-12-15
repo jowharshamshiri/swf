@@ -208,28 +208,64 @@ export function mapScene(state: SceneState, viewportId: Id, partKey: string): Ma
   };
 }
 
+/** How much of the world a viewport shows, along each axis. */
+export interface ViewShares {
+  /** The share of a whole turn the view shows across: 0 to 1, 1 when it shows the whole turn. */
+  readonly across: number;
+  /** The share of the world's height the view shows down: 0 to 1, 1 when it shows all of it. */
+  readonly down: number;
+}
+
 /**
- * Whether the viewport shows any of a window now, its card as the projection places it, shown in
- * full: false for one wholly outside the view (behind the camera when the field of view is narrow,
- * say). `geometry` gives each surface's geometry as placed in `state`.
+ * How much of the world the viewport shows now, as its projection draws the world: the view's
+ * width over the pixels a turn spans, and its height over the pixels the world's height spans, each
+ * at most the whole. Throws an Error for a viewport whose projection is not registered.
  */
-export function inView(
+export function viewShares(
+  state: SceneState,
+  viewportId: Id,
+  projections: { get(id: string): ProjectionModule | undefined },
+): ViewShares {
+  const view = viewGeometryOf(state, viewportId);
+  const module = projections.get(view.projectionId);
+  if (module === undefined) {
+    throw new Error(`projection "${view.projectionId}" is not registered`);
+  }
+  const { across, down } = projectionFor(module, view).periods(view);
+  return Object.freeze({
+    across: Math.min(1, view.width / across),
+    down: Math.min(1, view.height / down),
+  });
+}
+
+/**
+ * The windows the viewport shows any of now, each card as the projection places it, shown in full:
+ * none wholly outside the view (behind the camera when the field of view is narrow, say). The scene
+ * is projected once, whatever the number of windows. `geometry` gives each surface's geometry as
+ * placed in `state`.
+ */
+export function windowsInView(
   state: SceneState,
   viewportId: Id,
   projections: { get(id: string): ProjectionModule | undefined },
   geometry: GeometryOf,
-  nodeId: Id,
-): boolean {
+): ReadonlySet<Id> {
   const view = viewGeometryOf(state, viewportId);
   const module = projections.get(view.projectionId);
-  const node = state.nodes.get(nodeId);
-  if (module === undefined || node === undefined) {
-    throw new Error(`window "${nodeId}" cannot be placed in the view`);
+  if (module === undefined) {
+    throw new Error(`projection "${view.projectionId}" is not registered`);
   }
-  const surfaces = new Set(node.surfaceIds);
-  return projectorOf(module)
-    .project(state, view, geometry, null)
-    .some((f) => surfaces.has(f.surfaceId));
+  const shown = new Set<Id>();
+  for (const fragment of projectorOf(module).project(state, view, geometry, null)) {
+    const surface = state.surfaces.get(fragment.surfaceId);
+    if (surface === undefined) {
+      throw new Error(
+        `the view shows surface "${fragment.surfaceId}", which the scene does not hold`,
+      );
+    }
+    shown.add(surface.ownerNodeId);
+  }
+  return shown;
 }
 
 /**
@@ -644,7 +680,7 @@ export interface PartLink {
 /**
  * The runs a line through these places (offsets from the camera), in order, is drawn in, in view
  * pixels: each place at its image nearest the one before, a run broken where the line leaves the
- * view or jumps across it (at a seam: more than half the view across, or half the world's height
+ * view or jumps across it (at a seam: more than half a turn across, or half the world's height
  * down).
  */
 export function traced(
@@ -654,7 +690,7 @@ export function traced(
 ): [number, number][][] {
   const runs: [number, number][][] = [];
   let run: [number, number][] = [];
-  const { down } = projection.periods(view);
+  const { across, down } = projection.periods(view);
   for (const offset of offsets) {
     const images = projection.projectOffset(offset, view).images;
     const last = run.at(-1);
@@ -669,7 +705,7 @@ export function traced(
     if (
       image === undefined ||
       (last !== undefined &&
-        (Math.abs(image[0] - last[0]) > view.width / 2 || Math.abs(image[1] - last[1]) > down / 2))
+        (Math.abs(image[0] - last[0]) > across / 2 || Math.abs(image[1] - last[1]) > down / 2))
     ) {
       if (run.length > 1) {
         runs.push(run);

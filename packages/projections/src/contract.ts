@@ -3,25 +3,20 @@ import type { Vec3 } from '@swf/math';
 import type { ProjectionProfile, ScreenPoint, ViewGeometry } from '@swf/presentation';
 
 /** The version of the projection contract this package defines. */
-export const PROJECTION_API_VERSION = 2;
+export const PROJECTION_API_VERSION = 3;
 
 /**
- * What a projection covers and how its mapping behaves, for a given configuration. The room it
- * shows wraps round by a whole turn and up and down by the world's height (the view's
- * `worldHeight`): headings map across the image, heights down it, the same share of each.
+ * How a projection's mapping behaves, for a given configuration. The room it shows wraps round by
+ * a whole turn and up and down by the world's height: headings map across the image, heights down
+ * it, a world unit the same pixels each way, so how much of the room a view shows depends on the
+ * view and the world's size ({@link Projection.periods}).
  */
 export interface ProjectionDomain {
-  /** Horizontal angle covered, in radians: in (0, 2π]. */
-  readonly horizontalCoverage: number;
   /**
-   * The share of the world's height covered down the image: in (0, 1], the share of a turn
-   * covered across.
+   * The field of view the image is drawn through, in radians, in (0, 2π]: the lens, which
+   * magnifies the room and its windows alike as it narrows.
    */
-  readonly verticalShare: number;
-  /** The left and right edges meet, so content crossing them wraps around. */
-  readonly seamWrapping: boolean;
-  /** The full 360° around the camera is shown. */
-  readonly fullCircle: boolean;
+  readonly fieldOfView: number;
   /** The image depends on the camera's orientation, not only its position. */
   readonly orientationDependent: boolean;
   /** Some places have several images on screen (across a seam, or a world's height apart). */
@@ -32,13 +27,20 @@ export interface ProjectionDomain {
   readonly maxInverseError: number;
 }
 
-/** How many CSS pixels a whole period of the room spans on a view's image, along each axis. */
+/**
+ * How many CSS pixels a whole period of the room spans on a view's image, along each axis: the view
+ * shows the whole turn when `across` is no more than its width, and the world's whole height when
+ * `down` is no more than its height.
+ */
 export interface ProjectionPeriods {
-  /** CSS pixels across for a whole turn: the view's width exactly when it shows the full circle. */
+  /** CSS pixels across for a whole turn: the world's width in world units. */
   readonly across: number;
-  /** CSS pixels down for the world's height: the view's height exactly when it shows all of it. */
+  /** CSS pixels down for the world's height. */
   readonly down: number;
-  /** CSS pixels down for each world unit of height: `down` over the world's height. */
+  /**
+   * CSS pixels for each world unit, down and across alike: `down` over the world's height, and
+   * `across` over the world's width.
+   */
   readonly heightScale: number;
 }
 
@@ -110,8 +112,8 @@ export interface Projection {
   /** The versioned ID of the module that created it; registration refuses any other. */
   readonly id: string;
   /**
-   * What this configuration covers and how its mapping behaves. Registration checks it against
-   * the module's profile (seam wrapping, exact inverse) and refuses a contradiction.
+   * How this configuration's mapping behaves. Registration checks it against the module's profile
+   * (exact inverse) and refuses a contradiction.
    */
   describeDomain(): ProjectionDomain;
   /** How many CSS pixels a whole turn and the world's height span on the view's image. */

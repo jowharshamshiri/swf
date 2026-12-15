@@ -117,10 +117,8 @@ export function diffScenes(
       pending('orbitRoot.changed', { nodeId: after.orbitRootId, previous: before.orbitRootId }),
     );
   }
-  if (before.world.height !== after.world.height) {
-    events.push(
-      pending('world.changed', { height: after.world.height, previous: before.world.height }),
-    );
+  if (before.world.width !== after.world.width || before.world.height !== after.world.height) {
+    events.push(pending('world.changed', { world: after.world, previous: before.world }));
   }
   if (!sameList(before.selection, after.selection)) {
     events.push(

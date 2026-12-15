@@ -51,7 +51,7 @@ import type {
 } from '@swf/presentation';
 import { createPresentationRegistry, createPresenter, iconDrawingIssue } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { cameraRotation, createProjectionRegistry, torus } from '@swf/projections';
+import { cameraRotation, createProjectionRegistry, torusAt } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceRuntime } from '@swf/surfaces';
 import { createSurfaceRuntime } from '@swf/surfaces';
 import type { CompositionPlan, GroupTarget } from './composition.js';
@@ -81,7 +81,7 @@ import {
   titleButtonPolicy,
 } from './title-buttons.js';
 import type { AroundSide } from './map.js';
-import { aroundCamera, arrangedAround, inView, placedAt } from './map.js';
+import { aroundCamera, arrangedAround, placedAt, windowsInView } from './map.js';
 import type { Modes } from './modes.js';
 import {
   createModes,
@@ -722,7 +722,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     kinds: workspace.mutator(),
     projectors: presentation.registrar(),
   });
-  projections.register(torus);
+  projections.register(torusAt(readingFieldOfView));
 
   // The viewport is exactly its element's size, fractions of a pixel included, so the scene laid out
   // at it ends at the element's edge. A size rounded up would lay it out past that edge, which a
@@ -960,6 +960,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       },
     ],
   });
+  const focusOptions = Object.freeze({ ...FOCUS, readingFieldOfView });
   /** The pose the inspector's controls show and have not committed yet, by window. */
   let posePreview: { readonly nodeId: Id; readonly previewId: string } | null = null;
   const modes = createModes(workspace, VIEWPORT_ID);
@@ -972,8 +973,8 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     projections,
     viewportId: VIEWPORT_ID,
     modes,
-    focusMode: createFocusMode(FOCUS),
-    focusOptions: FOCUS,
+    focusMode: createFocusMode(focusOptions),
+    focusOptions,
     reading,
     mapMode: MAP,
     homeModeId: PANORAMA.id,
@@ -1092,10 +1093,19 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         return 'unbound';
     }
   };
-  const coverageOf = (state: SceneState, nodeId: string) =>
-    inView(state, VIEWPORT_ID, projections, (id) => workspace.presentedGeometry(id), nodeId)
-      ? ('in-view' as const)
-      : ('out-of-view' as const);
+  /** The windows the view shows in a scene state, kept for that state: a search asks for each. */
+  let covered: { readonly state: SceneState; readonly shown: ReadonlySet<string> } | null = null;
+  const coverageOf = (state: SceneState, nodeId: string) => {
+    if (covered?.state !== state) {
+      covered = {
+        state,
+        shown: windowsInView(state, VIEWPORT_ID, projections, (id) =>
+          workspace.presentedGeometry(id),
+        ),
+      };
+    }
+    return covered.shown.has(nodeId) ? ('in-view' as const) : ('out-of-view' as const);
+  };
   const search = createSearch({
     workspace,
     viewportId: VIEWPORT_ID,

@@ -2,7 +2,7 @@ import type { Id, SceneCommand, SceneState } from '@swf/core';
 import { effectiveState, worldTransform } from '@swf/core';
 import type { Vec3 } from '@swf/math';
 import { models } from '@swf/models';
-import { cameraRotation } from '@swf/projections';
+import { cameraRotation, torusUnit } from '@swf/projections';
 import { CARD_PIXELS_PER_UNIT, TITLE_BAR_HEIGHT } from '@swf/presentation';
 import type { ViewMode } from './modes.js';
 import { fieldOfViewOf, ModeRefusal, PANORAMA } from './modes.js';
@@ -28,6 +28,12 @@ export interface FocusOptions {
    * (`CARD_PIXELS_PER_UNIT` a world unit): content larger than this reads no better.
    */
   readonly maxMagnification: number;
+  /**
+   * The field of view the host reads its windows at, in degrees (`NavigationOptions`'
+   * `readingFieldOfView`): focus draws the world through the panorama's widest lens, a world unit
+   * of height `torusUnit` of it.
+   */
+  readonly readingFieldOfView: number;
 }
 
 /** How the viewport shows a focused window. */
@@ -98,10 +104,9 @@ export function focusFrame(
   );
   // How far below the view's middle its card's middle stands for the outline (the card with its
   // title bar above it) to be in the middle: half a bar, in world units of height as focus draws
-  // them, the camera standing that much above the window's centre. The panorama shows the share of
-  // the world's height down that it shows of the turn across.
-  const share = fieldOfViewOf(PANORAMA.projection) / 360;
-  const lift = (TITLE_BAR_HEIGHT * scale) / 2 / (size.height / (share * state.world.height));
+  // them, the camera standing that much above the window's centre.
+  const perUnit = torusUnit(fieldOfViewOf(PANORAMA.projection), options.readingFieldOfView);
+  const lift = (TITLE_BAR_HEIGHT * scale) / 2 / perUnit;
   return {
     heading: Math.atan2(offset[0], -offset[2]),
     height: models.wrap(centre + lift, state.world.height),

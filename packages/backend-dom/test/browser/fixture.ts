@@ -14,7 +14,12 @@ import type {
   TitleBarColouring,
   ViewportFrame,
 } from '@swf/presentation';
-import { createPresentationRegistry, createPresenter, viewGeometryOf } from '@swf/presentation';
+import {
+  CARD_PIXELS_PER_UNIT,
+  createPresentationRegistry,
+  createPresenter,
+  viewGeometryOf,
+} from '@swf/presentation';
 import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities, SurfaceRuntime } from '@swf/surfaces';
 import { createSurfaceRuntime } from '@swf/surfaces';
@@ -202,7 +207,9 @@ export interface Stage {
 
 /**
  * A workspace with the torus panorama, the given windows bound to live DOM endpoints, and one
- * viewport (each 800×400, the whole circle and the world's whole height) presented with the DOM backend in its own container
+ * viewport (each 800×400, its world the view's size at the whole circle: 10 by 5 world units of 80
+ * px, so it shows the whole circle and the world's whole height) presented with the DOM backend in
+ * its own container
  * on the page. Frames come only when the test asks (`update` or `frames.flush`). The router
  * takes input from viewport `v` only.
  */
@@ -255,6 +262,7 @@ export async function stage(
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     })),
+    { type: 'world.set', width: W / CARD_PIXELS_PER_UNIT, height: H / CARD_PIXELS_PER_UNIT },
     ...windowCommands(placements),
   ]);
   if (result.status !== 'committed') {

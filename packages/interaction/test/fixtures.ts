@@ -5,7 +5,7 @@ import { mat4TransformPoint } from '@swf/math';
 import type { RepresentationPolicy, ScreenRect } from '@swf/presentation';
 import { createPresentationRegistry, TITLE_BAR_HEIGHT, viewGeometryOf } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
+import { createProjectionRegistry, projectorOf, torusAt } from '@swf/projections';
 import type {
   InteractionEvent,
   InteractionRouter,
@@ -18,6 +18,13 @@ export const W = 800;
 export const H = 400;
 /** The world's height in the fixture's workspace: at 360° across, {@link H} / 20 pixels a unit down. */
 export const WORLD = 20;
+/** The world's width in the fixture's workspace: at 360° across, a turn spans {@link W}. */
+export const WORLD_WIDTH = 40;
+/**
+ * The torus panorama read at 90°, so a world unit is 80 × 90 / 360 = 20 pixels at the full circle:
+ * the fixture's world a turn across and its height down.
+ */
+export const torus = torusAt(90);
 
 /** A window: a node with one content surface inset from its frame. */
 export interface WindowPlacement {
@@ -104,7 +111,7 @@ export function world(
   });
   projections.register(torus);
   const result = ws.transaction([
-    { type: 'world.set', height: WORLD },
+    { type: 'world.set', width: WORLD_WIDTH, height: WORLD },
     { type: 'camera.create', camera: { id: 'cam' } },
     {
       type: 'viewport.create',

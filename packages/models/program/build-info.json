@@ -1,5 +1,5 @@
 {
-  "build_key": "698a512229421168bef30c484166431bd7404bc875877f8bb24509c402bbb048",
+  "build_key": "9d0a500a1c9338b4b6d654309a4788981f3e263430f4054cb9ad4111e2399d25",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
@@ -8,7 +8,7 @@
   "runtime_abi": 3,
   "worker_identity": "72c9b8a91fbad12998aaf7450234ae878b899b71569b19557121bfd28b049463",
   "input_digests": {
-    "Swf.lean": "6f7b152c1541ea7f3b8e90c08a3c797d3e76ed8d8bb8e3bb5b156965a4e18d8e",
+    "Swf.lean": "e251519fbf8f10191b3de895b4fc350fb1af8e9b7773e9d2b5df75c2ee72193b",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
     "Swf/AppComposition.lean": "7a6a673922943cc4f59b08b897196736d7263797709ddad1740240cb667b22db",
     "Swf/AppCursor.lean": "6f33def074f4dd22d0d8e7ac121a1d1ba16dfea79a67a4433854e8f2a522884a",
@@ -35,11 +35,12 @@
     "Swf/Names.lean": "bd0519c15aab9b25beb80e2b3691fb0aff5d893445674d42c07ec1fc6ad65cc8",
     "Swf/Order.lean": "d65ee8fdfc534b32123a8c89e1ddf90e2bdc588e7a473762641a11d28c09311b",
     "Swf/Presenter.lean": "2cb636c9d1268450cd84cde787c2f827157dc79eaed929594ef42024cebdf790",
-    "Swf/Room.lean": "c9c231570fb72157002ca66b6d83bc0f30133326ff94b7c0e2b788142c00519b",
+    "Swf/Room.lean": "b6c44fce521d8ca67c5e8a07f5d5a150168a7dc9f5133e429771a27861adb8d3",
     "Swf/Save.lean": "232b29c02db841a7675e740890576313a54c8d4c8e384d7065cd33795fc8af00",
     "Swf/Spaces.lean": "3fe23a7bd2ce9cf8cd3d97c3cb78809063f6a8b11a54e6aadc3f99ac8e4be59e",
     "Swf/Surface.lean": "d0989ad8f8807f4c035b196143887112cea53c25c324626e796d8aeb6683dee9",
     "Swf/ViewMode.lean": "8434ddb64a6d9e9edf6f27677c87b9cb0960347565f63d19381e502aa9b1492c",
+    "Swf/World.lean": "a5b36864f963564f3ecfe2edf97193dac4c1d29d0f967b36de943e272c2040e7",
     "lake-manifest.json": "e920afea00424d25243505df8ffefab39b5d72556c2e1fe1932fbea1ac1e8d49",
     "lakefile.toml": "631d9fbb111f105e05bf63939971b7c6703efdaff3fdbc38bd8ec75bc6b96edd",
     "lean-toolchain": "7d198f1c652dedd9eeb8206a56c9c3b88a4a2a1aeddcffc5d30dd7c587b1db78"
@@ -47,9 +48,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "38f373fca5ef9439df9e2a96ebb82a6268a5389c532e34afdf6d10e9ee794676",
-    "index.d.ts": "d1d55f90bf96d88fea3bbee4e0498cdefb528ab5b896d0ffeaa48eafebbd01bd",
-    "index.js": "a74696ce93906667dd8714d903da6884ee5a85a0fa571dca1eca4052444c4622"
+    "assurance.json": "ba464ee512f15872bb18e8f16470036fadc88313216a2afa0f06bb679dcbd26f",
+    "index.d.ts": "f043bcdcb6a551de870c7f8c5a4ca0e91dab316ac7653793f9ebafa22eccba96",
+    "index.js": "ceb42ed3717c71036f072acd9ae61341c5811eb2c13b41b805142b381ba529f3"
   },
   "platform_products": [
     "program.wasm"

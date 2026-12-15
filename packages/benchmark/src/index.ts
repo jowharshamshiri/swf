@@ -14,6 +14,7 @@ export type {
 export {
   DRAWN_ADAPTER,
   FIXTURE_WORLD_HEIGHT,
+  FIXTURE_WORLD_WIDTH,
   LIVE_ADAPTER,
   PAGE,
   planFixture,

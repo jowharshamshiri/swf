@@ -57,7 +57,8 @@ Each package has one entry point, its name; nothing is imported from a package's
 
 A window stands in one world round the viewport's camera: its heading, its distance along the
 floor and its height (`RoomPlace`), the heading wrapping by a turn and the height by the world's
-height (`SceneState.world.height`, set by `world.set`), the distance kept within `ROOM_FLOOR`, as
+height (`SceneState.world`, its width and height, set by `world.set`), the distance kept within
+`ROOM_FLOOR`, as
 [ADR 0015](../adr/0015-one-room-with-windows-drawn-as-flat-cards.md) and
 [ADR 0025](../adr/0025-the-world-wraps-up-and-down-as-it-does-round.md) decide. Each view draws every
 window as a card: a flat, upright rectangle centred where its projection places the window's
@@ -117,6 +118,6 @@ upright as its rectangle, and the framework says so: the fragment's `geometricFi
 `approximate`, its negotiation is `approximated`, and the DOM backend writes it on the element
 (`data-swf-anchor`, `data-swf-shape`). A group's rotation moves the windows in it round the
 camera. Snapshots of format `swf.workspace/1` are migrated to `swf.workspace/2`, which stands every
-window and surface upright and names each in a warning, and those to `swf.workspace/3`, which draws
-every panorama as the torus, levels every camera that looked up or down and gives the scene the
-default world.
+window and surface upright and names each in a warning, those to `swf.workspace/3`, which draws
+every panorama as the torus, levels every camera that looked up or down and gives the scene a world
+40 units high, and those to `swf.workspace/4`, which gives the world a width of twice its height.

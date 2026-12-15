@@ -636,6 +636,27 @@ describe('the inspector’s sliders', () => {
     expect(slider(m, 'y')).toBe(Number(poseIn(before, 'window-01').position[1].toFixed(1)));
   });
 
+  it('offers a window’s height round a world of any height, its ends a whole number of steps from its middle', async () => {
+    const m = await visit();
+    const { app } = m;
+    // A world a host made 6.625 units high: half of it is no whole number of the slider's steps.
+    expect(
+      app.workspace.transaction([{ type: 'world.set', width: 10, height: 6.625 }], {
+        source: 'host',
+        history: 'outside',
+      }).status,
+    ).toBe('committed');
+    await m.model.select('window-01');
+    await m.settle();
+    const height = m.root.querySelector('[data-wsb="page.inspector.pose#y"]');
+    expect(height?.getAttribute('aria-valuemin')).toBe('-3.4');
+    expect(height?.getAttribute('aria-valuemax')).toBe('3.4');
+    // And a typed height puts the window there.
+    m.driver.act('page.inspector.pose.number#y', 'set', '1.5');
+    await m.settle();
+    expect(poseIn(app.workspace.getState(), 'window-01').position[1]).toBeCloseTo(1.5, 9);
+  });
+
   it('shows in front or behind, and offers no slider a window’s host or its lock forbids', async () => {
     const m = await visit();
     const { app, driver } = m;

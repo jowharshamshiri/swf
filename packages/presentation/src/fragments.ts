@@ -39,6 +39,8 @@ export interface ViewGeometry {
   readonly projectionId: string;
   /** The projection's configuration, as the viewport's projection setting holds it. */
   readonly projectionConfig: JsonValue;
+  /** The world's width, the world units a whole turn spans, positive and finite. */
+  readonly worldWidth: number;
   /**
    * The world's height, in world units, positive and finite: heights wrap by it, so what stands
    * a world's height above or below another stands in the same place.
@@ -308,6 +310,9 @@ export function viewGeometryIssue(view: ViewGeometry): string | null {
   if (view.far !== null && !(view.far > view.near && Number.isFinite(view.far))) {
     return 'far must be null or a finite number greater than near';
   }
+  if (!(view.worldWidth > 0 && Number.isFinite(view.worldWidth))) {
+    return 'worldWidth must be a positive finite number';
+  }
   if (!(view.worldHeight > 0 && Number.isFinite(view.worldHeight))) {
     return 'worldHeight must be a positive finite number';
   }
@@ -348,6 +353,7 @@ export function viewGeometryOf(scene: SceneState, viewportId: Id): ViewGeometry 
     far: camera.far,
     projectionId: viewport.projection.id,
     projectionConfig: viewport.projection.config,
+    worldWidth: scene.world.width,
     worldHeight: scene.world.height,
   });
 }

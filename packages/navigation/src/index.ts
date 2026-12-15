@@ -62,6 +62,8 @@ export {
 export type { FocusContext, FocusFrame, FocusOptions, Neighbour } from './focus.js';
 export { FOCUS_ID, createFocusMode, focusContext, focusFrame } from './focus.js';
 export { MAGNETIC_POLICY_ID } from './magnetic-policy.js';
+export type { WorldSizeRange } from './world-size.js';
+export { WORLD_SIZE } from './world-size.js';
 export type { CardMeasure, Snap, SnapBox, SnapConstraint, SnappedPlace } from './magnetic.js';
 export { cardMeasureOf, NO_SNAP, resolveSnap, snappedPlace, spacedPlace } from './magnetic.js';
 export type {
@@ -72,13 +74,15 @@ export type {
   MapView,
   MarkerSnap,
   PartLink,
+  ViewShares,
 } from './map.js';
 export {
   MAP_SCALE,
   MarkerDrag,
   aroundCamera,
   arrangedAround,
-  inView,
+  windowsInView,
+  viewShares,
   mapScene,
   markerAt,
   partLinks,

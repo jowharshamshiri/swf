@@ -5,7 +5,8 @@
   // the workspace is turned about the camera. Each is the kit's slider with a number to type, and a
   // row too narrow for them all goes on to the next line; the camera's heading and height and the
   // field of view are view state, never undone, while turning the workspace changes the scene: it
-  // previews as the slider moves and is one undoable change when let go.
+  // previews as the slider moves and is one undoable change when let go. The world's size has
+  // controls of its own (WorldControls), which a host places where it has room.
   import { Button, Columns, Notice, Slider, Stack, Text, Toolbar } from '@wsb/uikit/components';
   import { handleOf } from '@wsb/uikit/handles';
   import {

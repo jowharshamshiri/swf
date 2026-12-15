@@ -1,6 +1,7 @@
 import type { SceneCommand } from '@swf/core';
 import type { Random } from '@swf/math';
 import { createRandom, quatFromAxisAngle } from '@swf/math';
+import { CARD_PIXELS_PER_UNIT } from '@swf/presentation';
 import { cameraRotation } from '@swf/projections';
 
 /**
@@ -54,10 +55,25 @@ export const DRAWN_ADAPTER = 'swf.bench.drawn/1';
 const ROWS = Object.freeze([-2.8, -1.4, 0, 1.4, 2.8]);
 
 /**
- * The world's height, in world units: a viewport 64° across shows 64/360 of it down, 4.3 units,
- * which holds the middle three rows and leaves the outer two out.
+ * The world's height, in world units: a viewport shows 64/360 of it down, 4.3 units, which holds
+ * the middle three rows and leaves the outer two out.
  */
 export const FIXTURE_WORLD_HEIGHT = 24;
+
+/** The share of the turn each viewport shows across, and of the world's height down: 64°. */
+const SHOWN = 64 / 360;
+
+/** The viewports' size on the page, in CSS pixels: each half of it. */
+const VIEW = Object.freeze({ width: 960, height: 1080 });
+
+/** The CSS pixels a world unit spans in each viewport: its height over the world's height it shows. */
+const UNIT = VIEW.height / (FIXTURE_WORLD_HEIGHT * SHOWN);
+
+/** The world's width in the fixture's scene, in world units: a viewport shows 64° of the turn. */
+export const FIXTURE_WORLD_WIDTH = VIEW.width / SHOWN / UNIT;
+
+/** The torus panorama's field of view that draws a world unit {@link UNIT} pixels each way. */
+const LENS = (CARD_PIXELS_PER_UNIT * 360) / UNIT;
 
 /** How far each nested group is turned within its parent, about the vertical, in degrees. */
 const GROUP_TURN = 3;
@@ -81,8 +97,8 @@ export interface FixtureViewport {
   /** Degrees to the right of straight ahead (-Z) its camera starts turned. */
   readonly heading: number;
   /**
-   * The angle the torus panorama shows across, in degrees; it shows the same share of the world's
-   * height down ({@link FIXTURE_WORLD_HEIGHT}).
+   * The torus panorama's field of view across, in degrees: the lens it zooms the world by (a world
+   * unit drawn 80 × 360 / horizontal pixels each way).
    */
   readonly horizontal: number;
 }
@@ -143,7 +159,8 @@ export interface Fixture {
 
 /**
  * The fixture's two viewports, side by side on the 1920×1080 page: one looking ahead, the other
- * behind, each 64° across and 64/360 of the world's height down, which shows the middle three rows.
+ * behind, each showing 64° of the turn across and 64/360 of the world's height down, which shows
+ * the middle three rows.
  */
 const VIEWPORTS: readonly FixtureViewport[] = Object.freeze([
   Object.freeze({
@@ -151,20 +168,20 @@ const VIEWPORTS: readonly FixtureViewport[] = Object.freeze([
     cameraId: 'ahead-camera',
     left: 0,
     top: 0,
-    width: 960,
-    height: 1080,
+    width: VIEW.width,
+    height: VIEW.height,
     heading: 0,
-    horizontal: 64,
+    horizontal: LENS,
   }),
   Object.freeze({
     id: 'behind',
     cameraId: 'behind-camera',
     left: 960,
     top: 0,
-    width: 960,
-    height: 1080,
+    width: VIEW.width,
+    height: VIEW.height,
     heading: 180,
-    horizontal: 64,
+    horizontal: LENS,
   }),
 ]);
 
@@ -368,5 +385,10 @@ function fixtureCommands(
       })),
     ];
   });
-  return [{ type: 'world.set', height: FIXTURE_WORLD_HEIGHT }, ...groups, ...placed, ...cameras];
+  return [
+    { type: 'world.set', width: FIXTURE_WORLD_WIDTH, height: FIXTURE_WORLD_HEIGHT },
+    ...groups,
+    ...placed,
+    ...cameras,
+  ];
 }

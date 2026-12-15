@@ -221,34 +221,46 @@ describe('workspace orbit root', () => {
 });
 
 describe('the world', () => {
-  it('starts at the default height, changes as one undoable change, and is reported with the previous height', () => {
+  it('starts at the default size, changes as one undoable change, and is reported with the previous size', () => {
     const ws = workspace();
     expect(ws.getState().world).toEqual(DEFAULT_WORLD);
-    expect(DEFAULT_WORLD).toEqual({ height: 40 });
+    expect(DEFAULT_WORLD).toEqual({ width: 80, height: 40 });
     const events = record(ws);
     const history = ws.history().length;
-    committed(ws.dispatch({ type: 'world.set', height: 24 }));
-    expect(ws.getState().world).toEqual({ height: 24 });
-    expect(ws.history()).toHaveLength(history + 1);
+    committed(ws.dispatch({ type: 'world.set', width: 80, height: 24 }));
+    expect(ws.getState().world).toEqual({ width: 80, height: 24 });
+    committed(ws.dispatch({ type: 'world.set', width: 120, height: 24 }));
+    expect(ws.getState().world).toEqual({ width: 120, height: 24 });
+    expect(ws.history()).toHaveLength(history + 2);
     expect(events.filter((e) => e.type === 'world.changed').map((e) => e.payload)).toEqual([
-      { height: 24, previous: 40 },
+      { world: { width: 80, height: 24 }, previous: { width: 80, height: 40 } },
+      { world: { width: 120, height: 24 }, previous: { width: 80, height: 24 } },
     ]);
+    committed(ws.undo());
+    expect(ws.getState().world).toEqual({ width: 80, height: 24 });
     committed(ws.undo());
     expect(ws.getState().world).toEqual(DEFAULT_WORLD);
     committed(ws.redo());
-    expect(ws.getState().world).toEqual({ height: 24 });
-    // The height it has already: no change, nothing to undo.
+    expect(ws.getState().world).toEqual({ width: 80, height: 24 });
+    // The size it has already: no change, nothing to undo.
     const unchanged = ws.history().length;
-    ws.dispatch({ type: 'world.set', height: 24 });
+    ws.dispatch({ type: 'world.set', width: 80, height: 24 });
     expect(ws.history()).toHaveLength(unchanged);
   });
 
-  it('refuses a height that is no positive number, naming it', () => {
+  it('refuses a width or a height that is no positive number, naming it', () => {
     const ws = workspace();
-    for (const height of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '40', null]) {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '40', null, undefined]) {
       expect(
-        rejected(ws.dispatch({ type: 'world.set', height } as unknown as SceneCommand)).error,
+        rejected(
+          ws.dispatch({ type: 'world.set', width: 80, height: bad } as unknown as SceneCommand),
+        ).error,
       ).toMatchObject({ code: 'INVALID_INPUT', path: 'commands[0].height' });
+      expect(
+        rejected(
+          ws.dispatch({ type: 'world.set', width: bad, height: 40 } as unknown as SceneCommand),
+        ).error,
+      ).toMatchObject({ code: 'INVALID_INPUT', path: 'commands[0].width' });
     }
     expect(ws.getState().world).toEqual(DEFAULT_WORLD);
   });

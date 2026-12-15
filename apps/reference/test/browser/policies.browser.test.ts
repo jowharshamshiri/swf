@@ -24,9 +24,12 @@ declare module 'vitest/browser' {
   }
 }
 
-/** The view, with room to its right on the page for a pointer carried past its edge. */
+/**
+ * The view, with room to its right on the page for a pointer carried past its edge: the presets'
+ * world whole, a turn across its width and the world's height down it.
+ */
 const W = 800;
-const H = 400;
+const H = 480;
 
 let app: ReferenceApp | null = null;
 let root: HTMLElement | null = null;

@@ -375,26 +375,34 @@ describe('dragging across the seam (§33.2 scenario 2, FR-065, FR-104, FR-123)',
     return [((x % W) + W) % W, y] as const;
   };
 
-  /** Presses window-01 (on the seam behind the camera) left of its centre and drags it right past the view's edge. */
+  /** A pixel of the drag as a view 800 pixels a turn would move it: the same angle at any size. */
+  const PX = W / 800;
+
+  /**
+   * Presses window-01 (on the seam behind the camera) left of its centre and drags it right past
+   * the view's edge, a quarter of a turn round: its centre on the spoke at -90°, clear of the others.
+   */
   function seamDrag(features = updateFeatures(DEFAULT_FEATURES, { enabled: { snap: false } })) {
     const w = policyWorld('seam', features);
     // Low on its card, clear of the title bars of the windows standing in front of it.
     const grabbed = [-0.6, -0.35] as const;
     const [x, y] = across(w, grabbed);
-    expect(x).toBeGreaterThan(W - 100);
+    expect(x).toBeGreaterThan(W - 100 * PX);
     const before = w.ws.getState();
     const history = w.ws.history().length;
     w.input.pointer('down', VIEWPORT, x, y, { modifiers: { alt: true } });
-    const steps = [x + 10, W - 1, W + 10, W + 30, W + 45];
+    const steps = [x + 10 * PX, W - 1, W + 10 * PX, W + 30 * PX, x + W / 4];
     for (const step of steps) {
       w.input.pointer('move', VIEWPORT, step, y);
     }
-    w.input.pointer('up', VIEWPORT, W + 45, y, { buttons: 0 });
-    return { w, grabbed, before, history, y };
+    w.input.pointer('up', VIEWPORT, x + W / 4, y, { buttons: 0 });
+    // Where the pointer let go, in the view: past its right edge, in again at the left.
+    const end = x + W / 4 - W;
+    return { w, grabbed, before, history, y, end };
   }
 
   it('keeps the target and the grabbed point under the wrapped pointer, and undo restores exactly one change', () => {
-    const { w, grabbed, before, history, y } = seamDrag();
+    const { w, grabbed, before, history, y, end } = seamDrag();
     const started = w.events.filter((e) => e.type === 'gesture.started');
     expect(started).toHaveLength(1);
     expect(started[0]).toMatchObject({ operation: 'node.move', nodeId: 'window-01' });
@@ -406,7 +414,7 @@ describe('dragging across the seam (§33.2 scenario 2, FR-065, FR-104, FR-123)',
       }
     }
     const [ax, ay] = across(w, grabbed);
-    expect(ax).toBeCloseTo(45, 6);
+    expect(ax).toBeCloseTo(end, 6);
     expect(ay).toBeCloseTo(y, 6);
     expect(w.ws.history()).toHaveLength(history + 1);
     w.ws.undo({ source: 'user' });
@@ -418,19 +426,19 @@ describe('dragging across the seam (§33.2 scenario 2, FR-065, FR-104, FR-123)',
   });
 
   it('carries the window on by the pointer’s motion without the wrapped cursor, which only keeps the pointer in view', () => {
-    const { w, grabbed } = seamDrag(
+    const { w, grabbed, end } = seamDrag(
       updateFeatures(DEFAULT_FEATURES, { enabled: { snap: false, cursor: false } }),
     );
     // The window went as far round as the pointer moved, past the edge and over the seam.
-    expect(across(w, grabbed)[0]).toBeCloseTo(45, 6);
+    expect(across(w, grabbed)[0]).toBeCloseTo(end, 6);
   });
 
   it('keeps the target and undoes as one change with every policy on, snapping included', () => {
-    const { w, grabbed, before, history } = seamDrag(DEFAULT_FEATURES);
+    const { w, grabbed, before, history, end } = seamDrag(DEFAULT_FEATURES);
     expect(w.events.filter((e) => e.type === 'gesture.started')).toHaveLength(1);
     const [ax] = across(w, grabbed);
-    // A snap may turn it, by no more than the line-up angle (2°, under 5 px here).
-    expect(Math.abs(ax - 45)).toBeLessThan(5);
+    // A snap may turn it, by no more than the line-up angle (2°).
+    expect(Math.abs(ax - end)).toBeLessThan((2 * W) / 360);
     expect(w.ws.history()).toHaveLength(history + 1);
     w.ws.undo({ source: 'user' });
     expect(w.ws.getState().nodes.get('window-01')?.transform).toEqual(

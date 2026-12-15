@@ -21,8 +21,9 @@ declare module 'vitest/browser' {
   }
 }
 
-const W = 1200;
-const H = 400;
+/** The view: the presets' world whole, a turn across its width and the world's height down it. */
+const W = 800;
+const H = 480;
 
 let app: ReferenceApp | null = null;
 let root: HTMLElement | null = null;
@@ -217,17 +218,18 @@ describe('the panorama on the DOM backend (UX-002, WF-01)', () => {
     // pointer's slop and only starts the drag.
     expect(steps).toBeGreaterThan(8);
     expect(headings.length).toBeGreaterThanOrEqual(steps - 1);
-    // The window crossed the seam: from 180° to the other side, moving steadily right.
+    // The window crossed the seam: from 180° to the other side, moving steadily right, as far
+    // as the pointer went (a turn spans the view's width, 360° over 800 pixels).
     const after = headingOf(a, 'window-01');
-    expect(after).toBeGreaterThan(-178);
-    expect(after).toBeLessThan(-160);
+    expect(after).toBeLessThan(0);
+    expect(Math.abs(after - (((W - 4 - x) * 360) / W - 180))).toBeLessThan(1.5);
     const unwrapped = [...headings, after].map((h) => (h < 0 ? h + 360 : h));
-    // Each 4-pixel move turns it 1.2° (360° over 1200 pixels); a preview per animation frame may
-    // gather a few moves, while a jump across the seam would be hundreds of degrees.
+    // Each 4-pixel move turns it 1.8°; a preview per animation frame may gather a few moves,
+    // while a jump across the seam would be hundreds of degrees.
     for (let i = 1; i < unwrapped.length; i++) {
       const step = (unwrapped[i] ?? 0) - (unwrapped[i - 1] ?? 0);
       expect(step).toBeGreaterThanOrEqual(-0.01);
-      expect(step).toBeLessThan(6);
+      expect(step).toBeLessThan(8);
     }
     // One undo puts it back exactly.
     expect(a.workspace.undo().status).toBe('committed');
@@ -246,7 +248,7 @@ describe('the view’s size', () => {
     const narrower = {
       ...saved,
       viewports: saved.viewports.map((v) =>
-        v.id === VIEWPORT_ID ? { ...v, size: { ...v.size, width: 800 } } : v,
+        v.id === VIEWPORT_ID ? { ...v, size: { ...v.size, width: 600 } } : v,
       ),
     };
     expect(a.workspace.restore(narrower).status).toBe('committed');

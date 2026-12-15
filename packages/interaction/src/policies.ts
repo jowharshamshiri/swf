@@ -287,8 +287,7 @@ class MoveGesture implements GestureHandler {
     this.#propose(
       this.#motion.moved(
         pointer,
-        view.width,
-        projection.describeDomain().horizontalCoverage,
+        projection.periods(view).across,
         projection.periods(view).heightScale,
       ),
     );
@@ -478,8 +477,10 @@ class TurnGesture implements GestureHandler {
     this.#target = target;
     this.#view = session.view();
     const projection = session.projection();
-    this.#perPixel = projection.describeDomain().horizontalCoverage / this.#view.width;
-    this.#rowsPerUnit = projection.periods(this.#view).heightScale;
+    const periods = projection.periods(this.#view);
+    // A turn for the pixels a turn spans.
+    this.#perPixel = (2 * Math.PI) / periods.across;
+    this.#rowsPerUnit = periods.heightScale;
     this.#downX = down.x;
     this.#downY = down.y;
     const scene = session.scene();

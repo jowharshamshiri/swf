@@ -3,6 +3,7 @@ import type { Vec3 } from '@swf/math';
 import { length, mat4InvertAffine, mat4TransformPoint, normalize } from '@swf/math';
 import { models } from '@swf/models';
 import type { ScreenPoint, ViewGeometry } from '@swf/presentation';
+import { CARD_PIXELS_PER_UNIT, DEFAULT_READING } from '@swf/presentation';
 import type {
   Continuity,
   PlaceResult,
@@ -15,31 +16,29 @@ import type {
 import { PROJECTION_API_VERSION } from './contract.js';
 
 const TWO_PI = 2 * Math.PI;
-/** Angular slack for edges that are inclusive, in radians of arc. */
+/** Slack for edges that are inclusive, in periods. */
 const EPS = 1e-12;
 
 /**
- * Configuration of the torus panorama: the horizontal angle the viewport covers, in degrees,
- * centred on the camera's heading. It covers the same share of the world's height down, centred on
- * the camera's height.
+ * Configuration of the torus panorama: its field of view across, in degrees, the lens it is drawn
+ * through. A world unit is drawn `CARD_PIXELS_PER_UNIT × θref / horizontal` pixels across and
+ * down, θref being the field of view the host reads its windows at, so a narrower field of view
+ * magnifies the windows and the spacing between them alike.
  */
 export interface TorusConfig {
-  /**
-   * In (0, 360]. 360 shows the full circle with a wrapping seam behind the camera, and the whole
-   * world's height with one above and below it.
-   */
+  /** In (0, 360]: the lens, 360 the widest. */
   readonly horizontal: number;
 }
 
-/** The torus panorama's default configuration, frozen: the full circle, and the whole height. */
+/** The torus panorama's default configuration, frozen: the widest lens, the whole circle. */
 export const DEFAULT_TORUS_CONFIG = Object.freeze({
-  /** The full 360°, with a wrapping seam behind the camera. */
+  /** The widest field of view, 360°. */
   horizontal: 360,
 }) satisfies TorusConfig;
 
 function configIssue(config: JsonValue): string | null {
   if (typeof config !== 'object' || config === null || Array.isArray(config)) {
-    return 'must be an object { horizontal }: the angle across, in degrees';
+    return 'must be an object { horizontal }: the field of view across, in degrees';
   }
   const unknown = Object.keys(config).find((k) => k !== 'horizontal');
   if (unknown !== undefined) {
@@ -59,17 +58,18 @@ function configIssue(config: JsonValue): string | null {
 }
 
 /**
- * The torus panorama: heading across, height down, the room unrolled as the torus it is. A place
- * is given by its offset from the camera: in the camera's level frame (turned by its heading), its
- * longitude is `atan2(x, -z)` (positive to the right), and its height above the camera is the
- * offset's `y`, brought within half the world's height of the camera's own by the room's wrap
- * (`Swf.Room.wrap`). The viewport spans the configured angle across, centred on the camera's
- * heading, and the same share of the world's height down, centred on the camera's height, higher
- * up, heights in rows evenly. A whole turn spans `width × 360 / horizontal` pixels across and the
- * world's height `height × 360 / horizontal` down: at 360° the view shows exactly one of each, its
- * left and right edges meeting at a seam behind the camera and its top and bottom at the world's
- * seam, half its height above and below the camera. A place has an image every period along each
- * axis that lands in the view. The camera always looks level, turned in heading alone
+ * The torus panorama read at a field of view `readingFieldOfView` (degrees in (0, 360]): heading
+ * across, height down, the room unrolled as the torus it is. A place is given by its offset from
+ * the camera: in the camera's level frame (turned by its heading), its longitude is `atan2(x, -z)`
+ * (positive to the right), and its height above the camera is the offset's `y`, brought within half
+ * the world's height of the camera's own by the room's wrap (`Swf.Room.wrap`). A world unit is drawn
+ * the same pixels across and down: `CARD_PIXELS_PER_UNIT` at the reading field of view, times
+ * `readingFieldOfView / horizontal` through the configured lens, as a window's card is. A whole
+ * turn spans the world's width (`worldWidth`) of those across and the world's height
+ * (`worldHeight`) down, centred on the camera's heading and height, higher up: so the view shows
+ * as much of the turn and of the world's height as it has room for, the whole world and more when
+ * the world is smaller than the view, its seams then inside it. A place has an image every period
+ * along each axis that lands in the view. The camera always looks level, turned in heading alone
  * (`cameraRotation`). Its inverse is exact: a point gives its longitude and its rise above the
  * camera's height.
  *
@@ -78,27 +78,50 @@ function configIssue(config: JsonValue): string | null {
  * place's longitude follows the drag across the seam instead of jumping a full turn. Its methods
  * throw a RangeError for a view whose camera matrix cannot be inverted, or whose camera does not
  * look level (looking up or down, or rolled). `projectOffset` and `placeOffset` throw one for a
- * zero or non-finite offset.
+ * zero or non-finite offset. Throws a RangeError for a reading field of view outside (0, 360].
  */
-export const torus: ProjectionModule = Object.freeze({
-  id: 'torus/1',
-  apiVersion: PROJECTION_API_VERSION,
-  profile: Object.freeze({
+export function torusAt(readingFieldOfView: number): ProjectionModule {
+  if (!(
+    Number.isFinite(readingFieldOfView) &&
+    readingFieldOfView > 0 &&
+    readingFieldOfView <= 360
+  )) {
+    throw new RangeError(
+      `the torus is read at a field of view in (0, 360] degrees (got ${String(readingFieldOfView)})`,
+    );
+  }
+  return Object.freeze({
     id: 'torus/1',
-    seamWrapping: true,
-    exactInverse: true,
-  }),
-  defaultConfig: DEFAULT_TORUS_CONFIG,
-  configIssue,
-  create(config: JsonValue): Projection {
-    const issue = configIssue(config);
-    if (issue !== null) {
-      throw new RangeError(`torus configuration ${issue}`);
-    }
-    const c = config as unknown as TorusConfig;
-    return new Torus((c.horizontal * Math.PI) / 180);
-  },
-});
+    apiVersion: PROJECTION_API_VERSION,
+    profile: Object.freeze({
+      id: 'torus/1',
+      seamWrapping: true,
+      exactInverse: true,
+    }),
+    defaultConfig: DEFAULT_TORUS_CONFIG,
+    configIssue,
+    create(config: JsonValue): Projection {
+      const issue = configIssue(config);
+      if (issue !== null) {
+        throw new RangeError(`torus configuration ${issue}`);
+      }
+      const c = config as unknown as TorusConfig;
+      return new Torus(c.horizontal, readingFieldOfView);
+    },
+  });
+}
+
+/**
+ * The CSS pixels a world unit spans across and down in the torus panorama through a field of view
+ * `horizontal`, read at `readingFieldOfView` (both in degrees): `CARD_PIXELS_PER_UNIT` at the
+ * reading field of view, magnified as the field of view narrows, as a window's card is.
+ */
+export function torusUnit(horizontal: number, readingFieldOfView: number): number {
+  return (CARD_PIXELS_PER_UNIT * readingFieldOfView) / horizontal;
+}
+
+/** The torus panorama read at the default reading's field of view (`DEFAULT_READING`, 360°). */
+export const torus: ProjectionModule = torusAt(DEFAULT_READING.fieldOfView);
 
 interface Frame {
   readonly eye: Vec3;
@@ -147,29 +170,23 @@ function toLevel(d: Vec3, f: Frame): Vec3 {
   return [d[0] * f.cos + d[2] * f.sin, d[1], d[2] * f.cos - d[0] * f.sin];
 }
 
-/** `a` limited to [-limit, limit]. */
-function clamp(a: number, limit: number): number {
-  return Math.max(-limit, Math.min(limit, a));
-}
-
 class Torus implements Projection {
   readonly id = 'torus/1';
-  readonly #h: number;
-  readonly #fullCircle: boolean;
+  /** The lens, in radians. */
+  readonly #fieldOfView: number;
+  /** The CSS pixels a world unit spans across and down through this lens. */
+  readonly #unit: number;
 
-  constructor(horizontal: number) {
-    this.#h = horizontal;
-    this.#fullCircle = horizontal >= TWO_PI - EPS;
+  constructor(horizontal: number, reading: number) {
+    this.#fieldOfView = (horizontal * Math.PI) / 180;
+    this.#unit = torusUnit(horizontal, reading);
   }
 
   describeDomain(): ProjectionDomain {
     return Object.freeze({
-      horizontalCoverage: this.#h,
-      verticalShare: this.#fullCircle ? 1 : this.#h / TWO_PI,
-      seamWrapping: this.#fullCircle,
-      fullCircle: this.#fullCircle,
+      fieldOfView: this.#fieldOfView,
       orientationDependent: true,
-      // Every place has an image a world's height above and below it.
+      // Every place has an image a turn round and a world's height above and below it.
       nonInjective: true,
       inverse: 'exact',
       maxInverseError: 0,
@@ -177,13 +194,10 @@ class Torus implements Projection {
   }
 
   periods(view: ViewGeometry): ProjectionPeriods {
-    // The share of each period the view shows: exactly all of it at the full circle.
-    const share = this.#fullCircle ? 1 : this.#h / TWO_PI;
-    const down = view.height / share;
     return Object.freeze({
-      across: view.width / share,
-      down,
-      heightScale: down / view.worldHeight,
+      across: view.worldWidth * this.#unit,
+      down: view.worldHeight * this.#unit,
+      heightScale: this.#unit,
     });
   }
 
@@ -191,16 +205,14 @@ class Torus implements Projection {
     const [x, y] = this.placeOffset(offset, view);
     const frame = frameOf(view);
     const behind = toLevel(offset, frame)[2] > 0;
-    const { down } = this.periods(view);
-    const longitude = (x / view.width - 0.5) * this.#h;
+    const { across, down } = this.periods(view);
     const images: ScreenPoint[] = [];
-    // Across: the place's own branch and, at the full circle, a turn either way.
+    // Across: every column a turn apart that lands in the view.
     const columns: number[] = [];
-    for (const k of [-1, 0, 1]) {
-      const l = longitude + TWO_PI * k;
-      if (Math.abs(l) <= this.#h / 2 + EPS) {
-        columns.push(this.#x(clamp(l, this.#h / 2), view));
-      }
+    const left = Math.ceil(-x / across - EPS);
+    const right = Math.floor((view.width - x) / across + EPS);
+    for (let k = left; k <= right; k += 1) {
+      columns.push(Math.min(view.width, Math.max(0, x + k * across)));
     }
     // Down: every row a world's height apart that lands in the view.
     const first = Math.ceil(-y / down - EPS);
@@ -240,17 +252,18 @@ class Torus implements Projection {
       };
     }
     frameOf(view);
+    const { across, heightScale } = this.periods(view);
     return {
       kind: 'place',
-      longitude: (x / view.width - 0.5) * this.#h,
-      rise: (view.height / 2 - y) / this.periods(view).heightScale,
+      longitude: ((x - view.width / 2) / across) * TWO_PI,
+      rise: (view.height / 2 - y) / heightScale,
       error: 0,
     };
   }
 
   interactionPlace(x: number, y: number, view: ViewGeometry, continuity?: Continuity): PlaceResult {
     const result = this.unprojectPoint(x, y, view);
-    if (result.kind !== 'place' || continuity === undefined || !this.#fullCircle) {
+    if (result.kind !== 'place' || continuity === undefined) {
       return result;
     }
     // Choose the branch of the longitude nearest the drag's previous one, so a drag across the
@@ -260,6 +273,6 @@ class Torus implements Projection {
   }
 
   #x(longitude: number, view: ViewGeometry): number {
-    return (longitude / this.#h + 0.5) * view.width;
+    return view.width / 2 + (longitude / TWO_PI) * this.periods(view).across;
   }
 }

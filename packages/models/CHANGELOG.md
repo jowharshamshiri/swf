@@ -117,6 +117,12 @@ order (`settle_keeps_active`, `settle_one_each`).
 routed as a bar's, hovering it says `press` (`a_button_shows_its_press`), and the wheel over it
 moves the window nearer or farther as over its bar.
 
+The world has a width and a height (`Swf.World`): `leastSize` decides the least size a world can
+take with its windows (no window wider or higher than the world, no two that do not overlap brought
+to overlap), `axisRange` the sizes a control offers, and `resizedHeight` where a height goes when the
+world's height changes, keeping its share. A drag turns a window by the pixels a turn spans
+(`RoomDrag.across`), in place of the view's width and field of view.
+
 The world wraps up and down by the same rule as round (`Swf.Room.wrap`): a window's height wraps
 by the world's height wherever it is moved (`keepInRoom`, `dragStep`, `raisedBy`), the room's limits
 are the floor's nearest and farthest and the world's height (`RoomLimits`), and bringing a window

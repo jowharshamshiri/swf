@@ -336,13 +336,15 @@ describes, and a round trip through a probe view. The scene then accepts viewpor
 checking each configuration with the projection's own rules, and the host can project them.
 
 The torus projection draws the world as a flat torus round the camera: heading across, height
-down. Its one setting is the field of view across (`horizontal`, 24° to 360°); the view shows the
-same share of the world's height down (`SceneState.world.height`, set by `world.set`) as of the
-turn across, so a whole turn spans `width / share` pixels across and the world's height `height /
-share` down (`periods`), `share` being the field of view over 360°. Rows are linear in height: a
-unit of height spans the same pixels (`heightScale`) at every height and distance. At 360° the view
-shows the whole world both ways and its edges meet, left with right behind the camera and top with
-bottom half the world's height above and below it. The camera looks level, its rotation a heading
+down. Its one setting is the field of view across (`horizontal`, 24° to 360°), a lens: a world unit
+spans the same pixels across and down, `CARD_PIXELS_PER_UNIT` at the host's reading field of view
+(`torusAt(reading)`; `torus` reads at 360°) and `reading / horizontal` of that at another
+(`torusUnit`, `heightScale`), so a whole turn spans the world's width in units across and the
+world's height its height down (`periods`; `SceneState.world`, set by `world.set`). Rows are linear
+in height: a unit of height spans the same pixels at every height and distance. Where a turn or the
+world's height spans the view or less, the view shows the whole world that way and repeats it, its
+edges meeting at the seam: left with right behind the camera, top with bottom half the world's
+height above and below it. The camera looks level, its rotation a heading
 alone (`cameraRotation(heading)`), and stands at a height in the world, its position's `y`; a
 camera tilted or rolled is refused, naming it. A place on a seam has an image on each side of it,
 and one on a corner four. Its inverse is exact. `projectorOf` turns a projection module into what a
@@ -987,10 +989,10 @@ of another document opened in the workspace's place is restored with `{ history:
 instead: the history starts afresh with it, leaving nothing to undo or redo, so no undo ever
 brings the replaced scene back into it.
 
-A snapshot document adds the format (`swf.workspace/3`), the engine that wrote it, when it was
+A snapshot document adds the format (`swf.workspace/4`), the engine that wrote it, when it was
 taken, the policies' parameters and the extensions' state; the scene it holds includes the world's
-height. Its JSON Schema is published with the
-package (`@swf/persistence/schema/swf.workspace-3.schema.json`, also `SNAPSHOT_SCHEMA`), and the
+width and height. Its JSON Schema is published with the
+package (`@swf/persistence/schema/swf.workspace-4.schema.json`, also `SNAPSHOT_SCHEMA`), and the
 validator enforces everything the schema says, plus what a schema cannot: unit rotations, a
 camera's far beyond its near, unique IDs, references that hold, a hierarchy without cycles, data
 nested at most 64 levels deep, and the size limits. Reading a snapshot checks its size before
@@ -1028,13 +1030,14 @@ was in, every migration step with its warnings, and anything kept for an absent 
 
 Snapshot formats move forward by migration steps (`SchemaMigration`), each reading one format and
 writing the next on a copy of its own; `migrateDocument` follows them to the current format and
-validates the result. The built-in list (`SNAPSHOT_MIGRATIONS`) holds two steps: from
+validates the result. The built-in list (`SNAPSHOT_MIGRATIONS`) holds three steps: from
 `swf.workspace/1` to `swf.workspace/2`, which stands every window and surface upright (every window
 is drawn as a flat card in the room) and names each one it stood upright in a warning; and from
 `swf.workspace/2` to `swf.workspace/3`, which draws every panorama as the torus at its field of view
 across, levels every camera that looked up or down, naming it and how far in a warning, and gives
-the scene the default world (`DEFAULT_WORLD`), every window's position kept. Every later format adds
-its step. The fixtures in `packages/persistence/fixtures` of each format still read must
+the scene a world 40 units high, every window's position kept; and from `swf.workspace/3` to
+`swf.workspace/4`, which gives the world a width of twice its height, so a turn spans about what a
+view twice as wide as it is high showed of it. Every later format adds its step. The fixtures in `packages/persistence/fixtures` of each format still read must
 restore as the current format's fixtures, and those write back byte for byte. A host can add steps of its own with `migrations`, such as a converter of its earlier layout
 format.
 
@@ -1277,13 +1280,16 @@ viewport's view setting, never a placement: switching mode changes no window's w
 ID or surface association, and the panorama stays presented in the same element throughout, so no
 content is attached or detached by a switch.
 
-- **Panorama**: the whole 360° around the camera, or as much of it as the field of view shows.
-  The field of view (24° to 360°, set above the panorama) zooms it as a lens does, the windows'
-  sizes and their spacing across and down alike; the map and the overview show the panorama at the same field of view, and
-  focus, which frames its window with a projection of its own, puts it back when it closes. Under
-  the windows the panorama shades what lies behind the camera and names it, and while it shows the
-  whole circle it marks both edges as the seam, where they meet: a window carried past one edge
-  comes in at the other, its heading moving on without a jump.
+- **Panorama**: the world round the camera, as much of its width and height as the view holds at
+  the field of view. The field of view (24° to 360°, set above the panorama) zooms it as a lens
+  does, the windows' sizes and their spacing across and down alike; the world's width and height
+  (the side's World width and World height sliders) are how much room there is round the camera
+  and up and down it, the same for every viewer, so the panorama shows the whole circle at 360°
+  only when the world fits the view. The map and the overview show the panorama at the same field
+  of view, and focus, which frames its window with a projection of its own, puts it back when it
+  closes. Under the windows the panorama shades what lies behind the camera and names it, and
+  where it shows the whole circle it marks the seam where its edges meet: a window carried past
+  one edge comes in at the other, its heading moving on without a jump.
 - **Focus**: the selected (or focused) window shown readably, its card and title bar filling
   three-quarters of the view at most two and a half times its content's own size, by turning the
   camera to face it and moving it to the window's height, so the window's card and title bar stand
@@ -1432,7 +1438,7 @@ custom one, naming what is on. Under it are the experiments: **Everything combin
 and context** to **08 Persistent workspaces**, each turning its capability on and every other off
 and setting the view up to show it (`swf.experiment.run`): focus on the selected window (the
 panorama while none is selected), drags turning the workspace (while a group is designated), the
-whole circle in view for the seamless 360° experiment, the map, and otherwise the panorama with
+widest field of view for the seamless 360° experiment, the map, and otherwise the panorama with
 drags turning the camera. An experiment changes no window and nothing undo puts back. Then the
 eight switches, which combine the capabilities in any way, and the settings of those that have
 any; Reset turns all eight on and puts the settings back. The panel holds only configuration: it

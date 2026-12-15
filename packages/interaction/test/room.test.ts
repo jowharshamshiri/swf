@@ -14,14 +14,13 @@ const LIMITS = { ...ROOM_FLOOR, height: WORLD };
 /** Pixels down for each unit of height in these views. */
 const PER_UNIT = 68;
 
-/** A drag of `dx`, `dy` pixels from `start` in a view `W` wide showing the whole circle. */
+/** A drag of `dx`, `dy` pixels from `start` in a view where a whole turn spans `W` pixels. */
 const drag = (start: RoomPlace, dx: number, dy: number, alongFloor = false) =>
   models.dragStep(LIMITS, ROOM_PACE, {
     start,
     dx,
     dy,
-    width: W,
-    fieldOfView: FULL_CIRCLE,
+    across: W,
     perUnit: PER_UNIT,
     alongFloor,
   });
@@ -192,30 +191,30 @@ describe('a pointer’s motion of a window round the room', () => {
 
   it('starts afresh when Shift changes, from where the pointer was last, losing no motion', () => {
     const motion = new RoomMotion(start, at(100, 100), LIMITS);
-    const raised = motion.moved(at(100, 66), W, FULL_CIRCLE, PER_UNIT);
+    const raised = motion.moved(at(100, 66), W, PER_UNIT);
     expect(raised.height).toBeCloseTo(0.5, 12);
     motion.accept(raised);
     // Shift pressed at the next position: the 27 px since then move it along the floor.
-    const out = motion.moved(at(100, 93, true), W, FULL_CIRCLE, PER_UNIT);
+    const out = motion.moved(at(100, 93, true), W, PER_UNIT);
     expect(out).toMatchObject({ height: raised.height });
     expect(out.floor).toBeCloseTo(6, 12);
   });
 
   it('carries on from where the wheel put the window, counting no motion twice', () => {
     const motion = new RoomMotion(start, at(0, 0), LIMITS);
-    motion.accept(motion.moved(at(100, 0), W, FULL_CIRCLE, PER_UNIT));
+    motion.accept(motion.moved(at(100, 0), W, PER_UNIT));
     const wheeled = motion.wheeled(100);
     expect(wheeled.floor).toBeCloseTo(5 * Math.exp(0.12), 12);
     motion.accept(wheeled);
     motion.restart();
-    const on = motion.moved(at(150, 0), W, FULL_CIRCLE, PER_UNIT);
+    const on = motion.moved(at(150, 0), W, PER_UNIT);
     expect(on.heading).toBeCloseTo((150 / W) * FULL_CIRCLE, 12);
     expect(on.floor).toBeCloseTo(wheeled.floor, 12);
   });
 
   it('leaves the window where it stood when a proposed place is refused', () => {
     const motion = new RoomMotion(start, at(0, 0), LIMITS);
-    motion.moved(at(0, -68), W, FULL_CIRCLE, PER_UNIT);
+    motion.moved(at(0, -68), W, PER_UNIT);
     expect(motion.place).toBe(start);
     // The wheel turns from where it stands, not from the place refused.
     expect(motion.wheeled(0)).toEqual(start);

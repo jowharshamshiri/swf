@@ -21,7 +21,8 @@ import {
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import { viewGeometryOf } from '@swf/presentation';
-import { fieldOfViewOf } from './modes.js';
+import type { ProjectionRegistry } from '@swf/projections';
+import { projectionFor } from '@swf/projections';
 
 /**
  * The navigation's wheel. Where the wheel goes is decided by the gesture model's `wheelRoute`, as
@@ -89,6 +90,8 @@ export type BurstReport =
 export interface WheelBurstOptions {
   readonly workspace: Workspace;
   readonly router: InteractionRouter;
+  /** The projections the viewport's view is drawn by. */
+  readonly projections: ProjectionRegistry;
   readonly viewportId: Id;
   /**
    * Whether a gesture of the framework holds the viewport: a press pending or running there, or a
@@ -116,7 +119,7 @@ export interface WheelBursts {
 }
 
 export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
-  const { workspace, router, viewportId } = options;
+  const { workspace, router, projections, viewportId } = options;
   let current: Lean.Burst | null = null;
   let shown: { readonly burstId: string; readonly previewId: string } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -155,17 +158,18 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
 
   /**
    * The change that turns the workspace's orbit root round the camera for `turned` pixels of
-   * sideways scroll (right, positive), at the panorama's angle a pixel: the windows go the way the
-   * view would, turned to the right.
+   * sideways scroll (right, positive), at the panorama's angle a pixel (a turn for the pixels a turn
+   * spans): the windows go the way the view would, turned to the right.
    */
   const turnedBy = (rootId: Id, turned: number): SceneCommand[] => {
     const state = workspace.getState();
-    const viewport = state.viewports.get(viewportId);
-    if (viewport === undefined) {
-      throw new Error(`viewport "${viewportId}" does not exist`);
-    }
     const view = viewGeometryOf(state, viewportId);
-    const radians = (-turned * fieldOfViewOf(viewport.projection) * Math.PI) / 180 / view.width;
+    const module = projections.get(view.projectionId);
+    if (module === undefined) {
+      throw new Error(`projection "${view.projectionId}" is not registered`);
+    }
+    const { across } = projectionFor(module, view).periods(view);
+    const radians = (-turned * 2 * Math.PI) / across;
     const transform = turnedAbout(placementOf(state, rootId), eyeOf(view), radians);
     if (transform === null) {
       throw new Error(`the orbit root "${rootId}" cannot be turned: its placement is singular`);

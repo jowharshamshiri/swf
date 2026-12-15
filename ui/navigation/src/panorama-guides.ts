@@ -90,11 +90,14 @@ export interface PanoramaGuidesOptions {
 export interface GuideLayout {
   /** The spans of the view that lie behind the camera, each `[left, right]`. */
   readonly behind: readonly (readonly [number, number])[];
-  /** The x of each seam edge marked across: both edges of a full-circle view, else none. */
+  /**
+   * The x of each place the world's seam behind the camera is drawn at across: every one in view,
+   * a turn apart; none while the view shows less than a turn.
+   */
   readonly seams: readonly number[];
   /**
-   * The y of each seam edge marked down: the top and bottom edges of a view showing the world's
-   * whole height, else none.
+   * The y of each place the world's seam half its height above and below the camera is drawn at
+   * down: every one in view, a world's height apart; none while the view shows less than all of it.
    */
   readonly seamRows: readonly number[];
   /** Each part linked to the window it came from, and the runs of its line drawn. */
@@ -248,22 +251,33 @@ export class PanoramaGuides {
     /** Where a heading round the camera is drawn across the image's plane, past its edges too. */
     const across = (a: number): number =>
       projection.placeOffset([Math.sin(a), 0, -Math.cos(a)], view)[0];
-    /** Every x a heading is drawn at in the view. */
-    const columns = (a: number): number[] => {
-      const x = across(a);
-      return [x - periods.across, x, x + periods.across].filter((c) => c >= 0 && c <= width);
+    /** Every place along an axis `extent` long that a point at `at` repeating every `period` is in. */
+    const repeats = (at: number, period: number, extent: number): number[] => {
+      const places: number[] = [];
+      const first = Math.ceil(-at / period - 1e-9);
+      const last = Math.floor((extent - at) / period + 1e-9);
+      for (let k = first; k <= last; k += 1) {
+        places.push(Math.min(extent, Math.max(0, at + k * period)));
+      }
+      return places;
     };
-    const left = across(heading - Math.PI / 2);
+    /** Every x a heading is drawn at in the view. */
+    const columns = (a: number): number[] => repeats(across(a), periods.across, width);
+    // Behind: from a quarter turn right of the heading to a quarter turn left of it, every turn.
     const right = across(heading + Math.PI / 2);
     const behind: [number, number][] = [];
-    if (left > 0 && left <= width) {
-      behind.push([0, left]);
+    const firstBehind = Math.floor((0 - right) / periods.across) - 1;
+    for (let k = firstBehind; right + k * periods.across < width; k += 1) {
+      const a = Math.max(0, right + k * periods.across);
+      const b = Math.min(width, right + k * periods.across + periods.across / 2);
+      if (b > a) {
+        behind.push([a, b]);
+      }
     }
-    if (right < width && right >= 0) {
-      behind.push([right, width]);
-    }
-    const seams = periods.across <= width ? [0, width] : [];
-    const seamRows = periods.down <= height ? [0, height] : [];
+    // The seams: the turn's straight behind the camera, the world's half its height above it.
+    const seams = periods.across <= width ? columns(heading + Math.PI) : [];
+    const seamRows =
+      periods.down <= height ? repeats(height / 2 - periods.down / 2, periods.down, height) : [];
     const links = partLinks(state, VIEWPORT_ID, app.projections, app.windows.partOfKey);
     const radians = Math.PI / 180;
     const headings: GridLine[] = [];
@@ -356,12 +370,13 @@ export class PanoramaGuides {
       g.strokeStyle = ink.rule;
       g.globalAlpha = 0.5;
       g.lineWidth = 1;
-      // The line where behind begins, on the side towards the centre.
-      const edge = a === 0 ? b : a;
-      g.beginPath();
-      g.moveTo(edge + 0.5, 0);
-      g.lineTo(edge + 0.5, height);
-      g.stroke();
+      // The lines where behind begins, each inside the view.
+      for (const edge of [a, b].filter((x) => x > 0 && x < width)) {
+        g.beginPath();
+        g.moveTo(edge + 0.5, 0);
+        g.lineTo(edge + 0.5, height);
+        g.stroke();
+      }
       g.globalAlpha = 1;
     }
     g.strokeStyle = ink.link;
@@ -376,7 +391,7 @@ export class PanoramaGuides {
       g.lineWidth = 2;
       g.setLineDash([6, 5]);
       for (const x of measured.seams) {
-        const at = x === 0 ? 1 : x - 1;
+        const at = Math.min(width - 1, Math.max(1, x));
         g.beginPath();
         g.moveTo(at, 0);
         g.lineTo(at, height);
@@ -389,7 +404,7 @@ export class PanoramaGuides {
       g.lineWidth = 2;
       g.setLineDash([6, 5]);
       for (const y of measured.seamRows) {
-        const at = y === 0 ? 1 : y - 1;
+        const at = Math.min(height - 1, Math.max(1, y));
         g.beginPath();
         g.moveTo(0, at);
         g.lineTo(width, at);

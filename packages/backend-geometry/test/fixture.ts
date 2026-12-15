@@ -7,6 +7,7 @@ import type {
   RepresentationPolicy,
 } from '@swf/presentation';
 import {
+  CARD_PIXELS_PER_UNIT,
   conditionFor,
   createPresentationRegistry,
   createViewOutput,
@@ -77,14 +78,23 @@ export interface Placed {
   readonly label?: string;
 }
 
+/** The fixture's world by default: the view's size at the whole circle, 10 by 5 units of 80 px. */
+const VIEW_WORLD = Object.freeze({
+  width: W / CARD_PIXELS_PER_UNIT,
+  height: H / CARD_PIXELS_PER_UNIT,
+});
+
 /**
- * A workspace with the torus panorama, a camera at the origin and a viewport `v` (800×400, showing
- * `horizontal` degrees across and the same share of the world's height down), holding one window
- * per placement with one surface `<id>-s` the size of its window less its inset.
+ * A workspace with the torus panorama, a camera at the origin and a viewport `v` (800×400) drawn
+ * with the field of view `horizontal`, holding one window per placement with one surface `<id>-s`
+ * the size of its window less its inset. With the default world, the view's size at the whole
+ * circle, the view shows `horizontal` degrees of the turn across and the same share of the world's
+ * height down; a larger world shows less of its turn at the same field of view.
  */
 export function scene(
   placed: readonly Placed[],
   horizontal = 360,
+  world: { readonly width: number; readonly height: number } = VIEW_WORLD,
 ): { ws: Workspace; projections: ProjectionRegistry; kinds: Map<Id, Kind> } {
   const ws = createWorkspace({ id: 'ws' });
   const projections = createProjectionRegistry({
@@ -103,6 +113,7 @@ export function scene(
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     },
+    { type: 'world.set', width: world.width, height: world.height },
   ];
   for (const p of placed) {
     const [w, h] = p.size ?? [2, 1.2];

@@ -101,7 +101,7 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
     ): ProjectedFragment[] {
       const projection = projectionFor(module, view);
       const domain = projection.describeDomain();
-      const fieldOfView = (domain.horizontalCoverage * 180) / Math.PI;
+      const fieldOfView = (domain.fieldOfView * 180) / Math.PI;
       const eye = [view.camera[12], view.camera[13], view.camera[14]] as const;
       const fragments: ProjectedFragment[] = [];
       for (const surfaceId of shownSurfaces(scene)) {

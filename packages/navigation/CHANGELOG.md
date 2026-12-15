@@ -127,6 +127,20 @@ removal of windows (`WindowsRemoved`). A host gives `NavigationWords.close` and
 `NavigationOptions.icons` (`NavigationIcons`). The button the pointer hovers is grounded in its
 own ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a bar of any colour.
 
+The world has a width and a height ([ADR 0026](../../docs/adr/0026-the-world-has-a-width-and-a-height.md)).
+`swf.world.size` `{ width?, height?, preview? }` sizes it through `Policies.resizeWorld`: a preview
+while a control is dragged, then one undoable change; every window keeps its heading and its
+height's share of the world's height, locked ones too, and the camera keeps its own, following an
+undo or redo of it. `Policies.worldSize()` gives the sizes it can take (`WorldSizeRange`): from the
+least that brings no two windows to overlap that do not now, as the panorama draws them
+(`Swf.World.leastSize`), to `WORLD_SIZE`'s most, 640 by 320, a unit a step
+(`Swf.World.axisRange`); a size outside it is refused, naming the axis. `FocusOptions` takes the
+host's `readingFieldOfView`; `viewShares` says the share of a turn and of the world's height a view
+shows. A world unit is the same number of pixels in a view of any size, so a larger view shows more
+of the world and no window moves or grows with it: `CardMeasure` no longer carries the view's
+`width` and `height`. `windowsInView` gives every window the view shows, projecting the scene once,
+in place of `inView`, which projected it for one window.
+
 The world wraps up and down
 ([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). The panorama is
 the torus at a field of view across (`panoramaProjection(horizontal)`); `PANORAMA_VERTICAL`,

@@ -54,6 +54,8 @@ function world() {
       { id: 'right', heading: Math.PI / 2, distance: 3 },
       { id: 'behind', heading: Math.PI - 0.05, distance: 2 },
     ]),
+    // A world a turn of which the wide view shows whole at the full circle: 10 units of 80 pixels.
+    { type: 'world.set', width: 10, height: 5 },
     { type: 'camera.create', camera: { id: 'main' } },
     { type: 'camera.create', camera: { id: 'side', rotation: cameraRotation(Math.PI / 2) } },
     viewport('wide', 'main'),
@@ -205,7 +207,8 @@ describe('viewport views', () => {
       far: null,
       projectionId: 'torus/1',
       projectionConfig: { horizontal: 90 },
-      worldHeight: 40,
+      worldWidth: 10,
+      worldHeight: 5,
     });
     // The side camera looks along +X.
     expect(view.camera[8]).toBeCloseTo(-1, 12);

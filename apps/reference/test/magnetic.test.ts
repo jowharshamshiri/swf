@@ -14,7 +14,7 @@ import {
   snappedPlace,
   spacedPlace,
 } from '@swf/navigation';
-import { cardOf, centreOf, note, policyWorld, screenOf, VIEWPORT } from './policy-world.js';
+import { cardOf, centreOf, note, policyWorld, screenOf, VIEWPORT, W } from './policy-world.js';
 
 const RAD = Math.PI / 180;
 const SETTINGS: SnapSettings = { linear: 0.08, angular: 2, padding: 0.04, spoke: 0, ring: 0 };
@@ -270,9 +270,16 @@ describe('spacing a window dropped on a spoke', () => {
 });
 
 describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
-  /** a and b side by side 3 out along the floor, b 40° to the right. */
+  /** a's heading, in degrees. */
+  const A = 5;
+  /** b's heading, in degrees. */
+  const B = 80;
+  /**
+   * a and b 3 out along the floor, a 5° to the right and b 80°, clear of it: b brought beside a
+   * stands clear of the spokes at 15° and 30°, so it snaps to a's edge.
+   */
   const scene = () =>
-    policyWorld([note('a', { heading: 0, reach: 3 }), note('b', { heading: 40, reach: 3 })]);
+    policyWorld([note('a', { heading: A, reach: 3 }), note('b', { heading: B, reach: 3 })]);
   const headingOf = (centre: readonly number[]) => Math.atan2(centre[0] ?? 0, -(centre[2] ?? 0));
   /** Half the angle a window's card spans across, as the panorama draws it at 3 out. */
   const halfOf = (w: ReturnType<typeof scene>) => {
@@ -282,14 +289,14 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
       DEFAULT_FEATURES.depth,
       DEFAULT_READING,
     );
-    // A 1-unit card shown in full: its scale times 80 pixels, of the view's width for 360°.
+    // A 1-unit card shown in full: its scale times 80 pixels, of the pixels a turn spans.
     const scale = cardScale('full', 3, measure.horizontal, true, DEFAULT_READING);
-    return ((CARD_PIXELS_PER_UNIT * scale) / measure.width) * Math.PI;
+    return ((CARD_PIXELS_PER_UNIT * scale) / measure.across) * Math.PI;
   };
   /** Moves b's centre (pressed with the takeover modifier) to a heading, in degrees. */
   const moveB = (w: ReturnType<typeof scene>, to: number, release: boolean) => {
     const [x, y] = screenOf(w.ws, centreOf(w.ws, 'b'));
-    const target = x + (to - 40) * (800 / 360);
+    const target = x + (to - B) * (W / 360);
     w.input.pointer('down', VIEWPORT, x, y, { modifiers: { alt: true } });
     for (let i = 1; i <= 6; i += 1) {
       w.input.pointer('move', VIEWPORT, x + ((target - x) * i) / 6, y);
@@ -309,7 +316,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
     };
   };
   /** Where b is moved: 1.2° short of touching a, inside the snap distance (0.08 at 3 out). */
-  const nearA = (w: ReturnType<typeof scene>) => (2 * halfOf(w)) / RAD + 1.2;
+  const nearA = (w: ReturnType<typeof scene>) => A + (2 * halfOf(w)) / RAD + 1.2;
 
   it('previews the snapped place as it moves, and commits it once on release', () => {
     const w = scene();
@@ -347,7 +354,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
 
   it("lines up cards as the panorama draws them at a host's reading distance, 1:1 there", () => {
     const w = policyWorld(
-      [note('a', { heading: 0, reach: 3 }), note('b', { heading: 40, reach: 3 })],
+      [note('a', { heading: 0, reach: 3 }), note('b', { heading: 90, reach: 3 })],
       undefined,
       { reading: { distance: 3, fieldOfView: 360 } },
     );
@@ -357,9 +364,9 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
     });
     // 3 out, at the reading distance: a 1-unit card is drawn at exactly its own 80 pixels.
     expect(cardOf(w, 'a')[2]).toBeCloseTo(CARD_PIXELS_PER_UNIT, 9);
-    const half = (CARD_PIXELS_PER_UNIT / measure.width) * Math.PI;
+    const half = (CARD_PIXELS_PER_UNIT / measure.across) * Math.PI;
     const [x, y] = screenOf(w.ws, centreOf(w.ws, 'b'));
-    const target = x + ((2 * half) / RAD + 1.2 - 40) * (800 / 360);
+    const target = x + ((2 * half) / RAD + 1.2 - 90) * (W / 360);
     w.input.pointer('down', VIEWPORT, x, y, { modifiers: { alt: true } });
     for (let i = 1; i <= 6; i += 1) {
       w.input.pointer('move', VIEWPORT, x + ((target - x) * i) / 6, y);
@@ -385,7 +392,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
     const headingOf = (centre: readonly number[]) =>
       (Math.atan2(centre[0] ?? 0, -(centre[2] ?? 0)) * 180) / Math.PI;
     const [x, y] = screenOf(w.ws, centreOf(w.ws, 'b'));
-    const target = x + (14 - 60) * (800 / 360);
+    const target = x + (14 - 60) * (W / 360);
     w.input.pointer('down', VIEWPORT, x, y, { modifiers: { alt: true } });
     for (let i = 1; i <= 6; i += 1) {
       w.input.pointer('move', VIEWPORT, x + ((target - x) * i) / 6, y);

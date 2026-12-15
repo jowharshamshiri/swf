@@ -24,12 +24,16 @@ import {
 } from '@swf/navigation';
 
 /** How focus shows its window, as the reference application has it. */
-export const FOCUS = Object.freeze({ fill: 0.75, maxMagnification: 2.5 });
+export const FOCUS = Object.freeze({ fill: 0.75, maxMagnification: 2.5, readingFieldOfView: 360 });
 
 /** The viewport the reference application presents (as `app.ts` names it). */
 export const VIEWPORT = 'main';
+/**
+ * The panorama's size: the presets' world (`PRESET_WORLD_WIDTH` by `PRESET_WORLD_HEIGHT`, 10 by 6
+ * units) whole at the full circle, a world unit 80 pixels there at the default reading.
+ */
 export const W = 800;
-export const H = 400;
+export const H = 480;
 
 export interface PolicyWorld {
   readonly ws: Workspace;
@@ -49,7 +53,7 @@ export interface PolicyWorld {
 }
 
 /**
- * A preset's scene in the panorama (800×400, the whole circle and the world's whole height) with
+ * A preset's scene in the panorama (800×480, the whole circle and the world's whole height) with
  * the reference application's policies
  * installed on a router through the framework's public API, as the application installs them.
  * `now` fixes the workspace's clock, for scenes compared byte for byte.
@@ -68,6 +72,12 @@ export function policyWorld(
     kinds: ws.mutator(),
     projectors: createPresentationRegistry().registrar(),
   });
+  // The panorama is read where the cards are: `torus` at the default reading.
+  if (reading.fieldOfView !== DEFAULT_READING.fieldOfView) {
+    throw new Error(
+      `a policy world reads cards at ${String(DEFAULT_READING.fieldOfView)}°, as torus does`,
+    );
+  }
   projections.register(torus);
   const result = ws.transaction([
     { type: 'camera.create', camera: { id: CAMERA_ID } },

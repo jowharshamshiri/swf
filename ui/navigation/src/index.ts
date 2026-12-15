@@ -10,6 +10,7 @@ export { default as Panorama } from './Panorama.svelte';
 export { default as NavigationCentre } from './NavigationCentre.svelte';
 export { default as Radar } from './Radar.svelte';
 export { default as ViewControls } from './ViewControls.svelte';
+export { default as WorldControls } from './WorldControls.svelte';
 export { default as Inspector } from './Inspector.svelte';
 export { default as WindowActions } from './WindowActions.svelte';
 export { default as FocusStrip } from './FocusStrip.svelte';

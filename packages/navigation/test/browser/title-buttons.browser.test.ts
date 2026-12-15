@@ -56,8 +56,9 @@ afterEach(async () => {
 });
 
 /**
- * Navigation in an 800 × 400 element with two windows ahead of the camera; the host gives `ahead`
- * one action, `jolt`, which counts its presses.
+ * Navigation in an 800 × 400 element, its world the element's size (10 by 5 world units of 80 px,
+ * the whole circle across), with two windows ahead of the camera; the host gives `ahead` one
+ * action, `jolt`, which counts its presses.
  */
 async function start(): Promise<{ navigation: Navigation; jolts: () => number }> {
   const element = document.createElement('div');
@@ -149,7 +150,11 @@ async function start(): Promise<{ navigation: Navigation; jolts: () => number }>
     },
   ];
   const opened = navigation.workspace.transaction(
-    [...window('ahead', 'Ahead', 0), ...window('beside', 'Beside', 1.2)],
+    [
+      { type: 'world.set', width: 10, height: 5 },
+      ...window('ahead', 'Ahead', 0),
+      ...window('beside', 'Beside', 1.2),
+    ],
     { source: 'system' },
   );
   expect(opened.status).toBe('committed');

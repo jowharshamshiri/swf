@@ -178,6 +178,19 @@ export interface NavigationCommandSpecs {
     /** Shown and not committed: a control being dragged. */
     readonly preview?: boolean;
   };
+  /**
+   * Gives the world a width, a height or both, in world units, each window keeping its place
+   * relative to the world: a preview while a control is dragged (`preview`), then one undoable
+   * change. Refused, naming the axis, outside the sizes `Policies.worldSize` gives.
+   */
+  'swf.world.size': {
+    /** The world units a whole turn spans; the width it has when left out. */
+    readonly width?: number;
+    /** The world's height, in world units; the height it has when left out. */
+    readonly height?: number;
+    /** Shown and not committed: a control being dragged. */
+    readonly preview?: boolean;
+  };
   /** Sets the panorama's horizontal field of view, in degrees. */
   'swf.view.fov': {
     /** Degrees, within `FIELD_OF_VIEW`. */
@@ -424,6 +437,7 @@ export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.fre
   'swf.orbit.designate',
   'swf.orbit.turn',
   'swf.orbit.turnTo',
+  'swf.world.size',
   'swf.view.fov',
   'swf.view.heading',
   'swf.view.height',
@@ -814,6 +828,21 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       }
       return viewChange(() =>
         navigation().policies.turnWorkspaceTo(degrees, { preview: preview ?? false }),
+      );
+    },
+    'swf.world.size': async ({ width, height, preview }) => {
+      const asked: unknown = preview;
+      if (asked !== undefined && typeof asked !== 'boolean') {
+        return rejected('preview', 'preview must be true or false');
+      }
+      return viewChange(() =>
+        navigation().policies.resizeWorld(
+          {
+            ...(width === undefined ? {} : { width }),
+            ...(height === undefined ? {} : { height }),
+          },
+          { preview: preview ?? false },
+        ),
       );
     },
     'swf.view.fov': async ({ degrees }) =>

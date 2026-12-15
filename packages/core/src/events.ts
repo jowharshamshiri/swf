@@ -1,7 +1,7 @@
 import type { Transform3D } from '@swf/math';
 import type { EventSource, OperationType, SceneCommand } from './commands.js';
 import type { SwfError } from './errors.js';
-import type { Attention, Id } from './model.js';
+import type { Attention, Id, WorldRecord } from './model.js';
 
 /** Where an operation stands. Previews are never persisted or undoable until committed. */
 export type OperationPhase = 'requested' | 'preview' | 'committed' | 'rejected' | 'cancelled';
@@ -266,12 +266,12 @@ export interface EventPayloads {
     /** The orbit root before, or null for none. */
     readonly previous: Id | null;
   };
-  /** The world's size changed: its height, which heights wrap by. */
+  /** The world's size changed: its width round the turn, its height, or both. */
   'world.changed': {
-    /** The world's height now, in world units. */
-    readonly height: number;
-    /** The world's height before, in world units. */
-    readonly previous: number;
+    /** The world's size now. */
+    readonly world: WorldRecord;
+    /** The world's size before. */
+    readonly previous: WorldRecord;
   };
   /** The selection changed, in membership or order. */
   'selection.changed': {

@@ -229,6 +229,7 @@ const PLACES: Readonly<Partial<Record<NavigationCommandId, string>>> = Object.fr
   'swf.view.heading': 'view',
   'swf.view.height': 'view',
   'swf.orbit.turnTo': 'view',
+  'swf.world.size': 'world',
 });
 
 /** The place a refusal is said when no control claims its command: over the panorama. */

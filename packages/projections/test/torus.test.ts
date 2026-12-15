@@ -3,8 +3,8 @@ import { quatFromAxisAngle } from '@swf/math';
 import { models } from '@swf/models';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { cameraRotation, DEFAULT_TORUS_CONFIG, torus } from '../src/index.js';
-import { H, setup, W, WORLD } from './fixtures.js';
+import { cameraRotation, DEFAULT_TORUS_CONFIG, torus, torusAt, torusUnit } from '../src/index.js';
+import { H, READING, setup, W, WORLD, WORLD_WIDTH } from './fixtures.js';
 
 /** An offset `rise` above the camera, `distance` out at `longitude` radians to its right. */
 function offset(longitude: number, rise: number, distance = 5): Vec3 {
@@ -33,13 +33,56 @@ describe('torus configuration', () => {
 });
 
 describe('the torus panorama', () => {
-  it('shows a whole turn across and the whole world down at the full circle, exactly', () => {
+  it('spans the world’s width a turn and its height down, a world unit the same both ways', () => {
     const { projection, view } = setup();
     expect(projection.periods(view)).toEqual({ across: W, down: H, heightScale: H / WORLD });
-    const domain = projection.describeDomain();
-    expect(domain.fullCircle).toBe(true);
-    expect(domain.seamWrapping).toBe(true);
-    expect(domain.verticalShare).toBe(1);
+    expect(projection.describeDomain().fieldOfView).toBe(turn);
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1, max: 640, noNaN: true }),
+        fc.double({ min: 1, max: 320, noNaN: true }),
+        fc.double({ min: 10, max: 360, noNaN: true }),
+        (width, height, horizontal) => {
+          const sized = setup({ config: { horizontal }, worldWidth: width, worldHeight: height });
+          const periods = sized.projection.periods(sized.view);
+          const unit = torusUnit(horizontal, READING);
+          expect(periods.heightScale).toBeCloseTo(unit, 9);
+          expect(periods.across).toBeCloseTo(width * unit, 6);
+          expect(periods.down).toBeCloseTo(height * unit, 6);
+        },
+      ),
+    );
+  });
+
+  it('draws a wider world with more of a turn’s pixels, the same view showing less of it', () => {
+    const narrow = setup();
+    const wide = setup({ worldWidth: 2 * WORLD_WIDTH });
+    const d = offset(Math.PI / 4, 0);
+    // An eighth of a turn right: a tenth of the narrow world's view from the middle, a fifth of the wide one's.
+    expect(narrow.projection.placeOffset(d, narrow.view)[0]).toBeCloseTo(W / 2 + W / 8, 9);
+    expect(wide.projection.placeOffset(d, wide.view)[0]).toBeCloseTo(W / 2 + W / 4, 9);
+    // Heights are drawn as before: a unit is a unit.
+    const up = offset(0, 1.5);
+    expect(wide.projection.placeOffset(up, wide.view)[1]).toBeCloseTo(
+      narrow.projection.placeOffset(up, narrow.view)[1],
+      9,
+    );
+  });
+
+  it('tiles a world smaller than the view, each place drawn once a turn across', () => {
+    const { projection, view } = setup({ worldWidth: WORLD_WIDTH / 4 });
+    const images = projection.projectOffset(offset(0, 0), view).images.map(([x]) => x);
+    expect([...new Set(images)].sort((p, q) => p - q)).toEqual([0, 200, 400, 600, 800]);
+  });
+
+  it('reads cards at the host’s reading: a unit is 80 pixels there, whatever the reading', () => {
+    for (const reading of [45, 90, 360]) {
+      const at = torusAt(reading).create({ horizontal: reading });
+      const { view } = setup({ config: { horizontal: reading } });
+      expect(at.periods(view).heightScale).toBeCloseTo(80, 9);
+    }
+    expect(() => torusAt(0)).toThrow(RangeError);
+    expect(() => torusAt(361)).toThrow(RangeError);
   });
 
   it('shows the same share of the world down as of the turn across', () => {
@@ -60,14 +103,14 @@ describe('the torus panorama', () => {
     expect(projection.placeOffset(offset(0, 0), view)).toEqual([W / 2, H / 2]);
     expect(projection.placeOffset(offset(Math.PI / 2, 0), view)[0]).toBeCloseTo((3 * W) / 4, 9);
     expect(projection.placeOffset(offset(-Math.PI / 2, 0), view)[0]).toBeCloseTo(W / 4, 9);
-    for (const rise of [-7, -2.5, 1, 4, 9.5]) {
+    for (const rise of [-2.25, -1.5, 0.25, 1, 2.4]) {
       const [, y] = projection.placeOffset(offset(0.3, rise), view);
       expect(y).toBeCloseTo(H / 2 - rise * scale, 9);
     }
     // Rows are linear in height, whatever the distance: no latitude.
     for (const distance of [2, 5, 13]) {
-      expect(projection.placeOffset(offset(0, 3, distance), view)[1]).toBeCloseTo(
-        H / 2 - 3 * scale,
+      expect(projection.placeOffset(offset(0, 1.5, distance), view)[1]).toBeCloseTo(
+        H / 2 - 1.5 * scale,
         9,
       );
     }
@@ -91,8 +134,8 @@ describe('the torus panorama', () => {
       ),
     );
     // Just past the top of the world comes in at the bottom of the view.
-    const [, top] = projection.placeOffset(offset(0, WORLD / 2 - 0.5), view);
-    const [, under] = projection.placeOffset(offset(0, WORLD / 2 + 0.5), view);
+    const [, top] = projection.placeOffset(offset(0, WORLD / 2 - 0.125), view);
+    const [, under] = projection.placeOffset(offset(0, WORLD / 2 + 0.125), view);
     expect(top).toBeCloseTo(10, 9);
     expect(under).toBeCloseTo(H - 10, 9);
   });
@@ -121,8 +164,9 @@ describe('the torus panorama', () => {
             return projection.placeOffset(d, view)[1];
           };
           const expected = H / 2 - models.wrap(y - eye, WORLD) * (H / WORLD);
-          expect(at(eye)).toBeCloseTo(expected, 6);
-          expect(at(eye + WORLD)).toBeCloseTo(expected, 6);
+          // The world's top and bottom are one place: a row on the seam is either edge.
+          expect(Math.abs(models.wrap(at(eye) - expected, H))).toBeLessThan(1e-6);
+          expect(Math.abs(models.wrap(at(eye + WORLD) - expected, H))).toBeLessThan(1e-6);
         },
       ),
     );
@@ -192,21 +236,23 @@ describe('the torus panorama', () => {
       -Math.PI + (2 / W) * turn + turn,
       9,
     );
+    // A narrower view keeps its drag on the turn it was on too.
     const narrow = setup({ config: { horizontal: 90 } });
+    const raw = (2 / W - 0.5) * (Math.PI / 2);
     const kept = narrow.projection.interactionPlace(2, H / 2, narrow.view, {
-      previousLongitude: 3,
+      previousLongitude: raw + turn - 0.1,
     });
-    expect(kept.kind === 'place' && kept.longitude).toBeCloseTo((2 / W - 0.5) * (Math.PI / 2), 9);
+    expect(kept.kind === 'place' && kept.longitude).toBeCloseTo(raw + turn, 9);
   });
 
-  it('scales the image with the viewport on resize, the places kept', () => {
+  it('shows more of the world in a larger viewport, each place as far from the middle', () => {
     const small = setup();
     const large = setup({ width: 2 * W, height: 2 * H });
-    const d = offset(0.4, 3);
+    const d = offset(0.4, 1.5);
     const [x, y] = small.projection.placeOffset(d, small.view);
     const [x2, y2] = large.projection.placeOffset(d, large.view);
-    expect(x2).toBeCloseTo(2 * x, 9);
-    expect(y2).toBeCloseTo(2 * y, 9);
+    expect(x2 - W).toBeCloseTo(x - W / 2, 9);
+    expect(y2 - H).toBeCloseTo(y - H / 2, 9);
   });
 
   it('refuses a zero offset, a singular camera, and a camera that looks up or is rolled', () => {

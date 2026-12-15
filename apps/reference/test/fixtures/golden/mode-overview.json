@@ -103,7 +103,7 @@
             "id": "camera",
             "position": [
               0,
-              0.61,
+              0.085,
               0
             ],
             "rotation": [
@@ -900,7 +900,7 @@
         "mode": "panorama",
         "size": {
           "width": 800,
-          "height": 400,
+          "height": 480,
           "devicePixelRatio": 1
         },
         "navigation": "camera",
@@ -914,7 +914,8 @@
     ],
     "orbitRootId": "workspace",
     "world": {
-      "height": 12
+      "width": 10,
+      "height": 6
     },
     "selection": [
       "window-05"

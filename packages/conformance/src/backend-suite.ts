@@ -145,6 +145,7 @@ function view(profile: ProjectionProfile): ViewGeometry {
     far: null,
     projectionId: profile.id,
     projectionConfig: null,
+    worldWidth: 80,
     worldHeight: 40,
   });
 }

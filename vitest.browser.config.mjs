@@ -42,8 +42,8 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: headless(),
-      // Room for an 800 × 400 view and more.
-      viewport: { width: 1280, height: 900 },
+      // Room for the harnesses' 1512 × 949 pages, whose panoramas show the hosts' worlds whole.
+      viewport: { width: 1600, height: 1000 },
       provider: playwright(),
       commands: { mouse, heap, emulate, wheel, touch, pen, coarsePointer },
       instances: [...browserInstances(), ...scaledChromium()],

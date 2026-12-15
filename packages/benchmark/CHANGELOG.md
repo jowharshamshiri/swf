@@ -12,4 +12,6 @@ The fixture's windows stand upright in the room, planned by heading, `reach` alo
 height `y`, in five rows of heights.
 
 The fixture draws its viewports with the torus and sets its world's height
-(`FIXTURE_WORLD_HEIGHT`, 24), so each viewport's 64° shows the middle three rows.
+(`FIXTURE_WORLD_HEIGHT`, 24) and width (`FIXTURE_WORLD_WIDTH`), with each viewport's field of view
+the lens that shows 64° of the turn across and 64/360 of the world's height down, the middle
+three rows.

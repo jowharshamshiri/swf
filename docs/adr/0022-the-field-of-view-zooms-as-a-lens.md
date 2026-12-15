@@ -3,7 +3,8 @@
 - **Status:** Accepted; amends [0020](0020-windows-in-full-drawn-by-perspective.md), and
   supersedes the fixed vertical span of [0015](0015-one-room-with-windows-drawn-as-flat-cards.md)
   and its card sizes' independence from the field of view; its span down and its horizon
-  superseded by [0025](0025-the-world-wraps-up-and-down-as-it-does-round.md)
+  superseded by [0025](0025-the-world-wraps-up-and-down-as-it-does-round.md); what its degrees say
+  of the view amended by [0026](0026-the-world-has-a-width-and-a-height.md)
 - **Date:** 2026-11-30
 - **Requirements:** FR-106, FR-122, FR-125
 

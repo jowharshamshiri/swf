@@ -63,7 +63,8 @@ other than `ATTENTION_TONES`, and a sentence that is blank, padded with spaces, 
 or longer than 200 UTF-16 code units are refused with `INVALID_INPUT` naming the field, and an ID
 that names no node with `UNKNOWN_ENTITY`.
 
-The scene has a world (`SceneState.world`, a `WorldRecord` of its height in world units,
-`DEFAULT_WORLD` 40): heights wrap by it. `world.set` (`SetWorldCommand`) sets it, undoably, and
-announces `world.changed` with the new height and the old; a height that is not positive and finite
-is refused, naming it.
+The scene has a world (`SceneState.world`, a `WorldRecord` of its width and height in world units,
+`DEFAULT_WORLD` 80 by 40): a turn spans its width and heights wrap by its height.
+`world.set` (`SetWorldCommand`, `{ width, height }`) sets it, undoably, and announces
+`world.changed` with the new world and the previous one; a width or height that is not positive and
+finite is refused, naming it.

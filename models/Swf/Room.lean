@@ -12,10 +12,11 @@ in on the other side. Every window shares the one floor and the one height scale
 A window stays inside the room along the floor: no nearer the centre line than its nearest floor
 distance and no farther than its farthest; round and up and down it has no limit. Moving a window
 by a pointer turns its heading by the pointer's motion across the view, as the view maps headings
-to pixels, and raises or lowers it by the pointer's motion down, as the view maps heights to rows,
-whatever its distance: the window moves with the pointer both ways. Held with Shift, the motion up
-or down moves it along the floor instead, nearer or farther; the wheel does too, by a factor per
-notch. A window dropped on the floor plan stands where it was dropped, kept inside the room.
+to pixels (a turn to the pixels the world's width spans), and raises or lowers it by the pointer's
+motion down, as the view maps heights to rows, whatever its distance: the window moves with the
+pointer both ways. Held with Shift, the motion up or down moves it along the floor instead, nearer
+or farther; the wheel does too, by a factor per notch. A window dropped on the floor plan stands
+where it was dropped, kept inside the room.
 
 Numbers are compared by their order keys (`Swf.Order.floatKey`), which order finite doubles as
 the numbers do.
@@ -134,8 +135,8 @@ def pointOf (p : RoomPlace) : RoomPoint :=
   { x := p.floor * Float.sin p.heading, y := p.height, z := -(p.floor * Float.cos p.heading) }
 
 /-- A pointer's motion over the view since a window was taken: across and down in pixels, the
-view's width in pixels and its horizontal field of view in radians, the rows it draws a world unit
-of height in, and whether Shift moves it along the floor. -/
+pixels a whole turn spans across the view (the world's width, drawn at the view's zoom), the rows it
+draws a world unit of height in, and whether Shift moves it along the floor. -/
 structure RoomDrag where
   /-- Where the window stood when it was taken. -/
   start : RoomPlace
@@ -143,19 +144,18 @@ structure RoomDrag where
   dx : Float
   /-- Pixels down since it was taken. -/
   dy : Float
-  /-- The view's width, in pixels. -/
-  width : Float
-  /-- The view's horizontal field of view, in radians. -/
-  fieldOfView : Float
+  /-- The pixels a whole turn spans across the view. -/
+  across : Float
   /-- The view's pixels down for each world unit of height. -/
   perUnit : Float
   /-- Shift is held: up and down move it along the floor. -/
   alongFloor : Bool
 deriving Inhabited
 
-/-- The heading a drag turns a window to: by the motion across, at the view's angle per pixel. -/
+/-- The heading a drag turns a window to: by the motion across, at the view's angle per pixel, a
+turn for the pixels a turn spans. -/
 def dragHeading (d : RoomDrag) : Float :=
-  d.start.heading + d.dx / d.width * d.fieldOfView
+  d.start.heading + d.dx / d.across * turn
 
 /-- The height a drag raises or lowers a window to: by the motion down, at the view's rows per
 unit of height (down is lower). -/
@@ -358,7 +358,7 @@ theorem height_per_pixel_whatever_the_distance (l : RoomLimits) (pace : RoomPace
 distance and height. -/
 @[lungo_claim "lungo.law" subject dragStep]
 theorem heading_by_motion_across (l : RoomLimits) (pace : RoomPace) (d : RoomDrag) :
-    (dragStep l pace d).heading = wrap (d.start.heading + d.dx / d.width * d.fieldOfView) turn := by
+    (dragStep l pace d).heading = wrap (d.start.heading + d.dx / d.across * turn) turn := by
   unfold dragStep
   split <;> rfl
 

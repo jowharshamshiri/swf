@@ -4,7 +4,7 @@ import { resolvePalette } from '@wsb/uikit/primitives';
 import type { AttentionTone } from '@swf/core';
 import type { Navigation } from '@swf/navigation';
 import type { OverviewEntry, OverviewLayout, OverviewScene } from '@swf/navigation';
-import { CARD, VIEWPORT_ID, inView, layOverview, overviewScene } from '@swf/navigation';
+import { CARD, VIEWPORT_ID, layOverview, overviewScene, windowsInView } from '@swf/navigation';
 import type { NavigationMessages } from './messages.js';
 
 /**
@@ -304,18 +304,8 @@ export class OverviewDrawer {
     const scene = overviewScene(presented, VIEWPORT_ID, app.windows.category);
     const board = { width, height: Math.max(0, height - OVERVIEW_HEAD) };
     const layout = layOverview(scene.entries, board.width, board.height, scene.world);
-    const shown = new Set(
-      scene.entries
-        .filter((entry) =>
-          inView(
-            presented,
-            VIEWPORT_ID,
-            app.projections,
-            (id) => app.workspace.presentedGeometry(id),
-            entry.id,
-          ),
-        )
-        .map((entry) => entry.id),
+    const shown = windowsInView(presented, VIEWPORT_ID, app.projections, (id) =>
+      app.workspace.presentedGeometry(id),
     );
     const byId = new Map(scene.entries.map((entry) => [entry.id, entry]));
     const hueOf = new Map(scene.groups.map((group, i) => [group.id, i]));

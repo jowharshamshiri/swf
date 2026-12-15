@@ -31,7 +31,7 @@ import {
   semanticDepth,
 } from '@swf/navigation';
 
-const OPTIONS: FocusOptions = { fill: 0.75, maxMagnification: 2.5 };
+const OPTIONS: FocusOptions = { fill: 0.75, maxMagnification: 2.5, readingFieldOfView: 360 };
 
 function scene(preset: 'sparse' | 'seam' = 'sparse') {
   const ws = createWorkspace({ id: 'test' });

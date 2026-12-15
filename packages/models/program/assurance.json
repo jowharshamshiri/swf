@@ -7544,7 +7544,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "a9c37bad479e575ed6195413ffc2dd8c7a703402a7b73fd5d5e3ce840a036266",
+      "fingerprint": "70a9f3f3407f314311f42af2e70b8a063a8e639096eb5bff49ca301b4fea2767",
       "source": {
         "package": "swf_models",
         "file": "Swf/Room.lean",
@@ -7577,7 +7577,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "f6601beed5c81fc7a80ed5aaf2cf7147a654885ff331d830434c5f0b81dfe1fe",
+      "fingerprint": "8896e1944f770a61f2aa5725ea0620db60d7bdffbc049aa80bdaa9e2bc2d4154",
       "source": {
         "package": "swf_models",
         "file": "Swf/Room.lean",
@@ -7610,7 +7610,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "3183ce658b060448c3232db1ed2bc2e731b820ef9ba089d0705b235acde46cfb",
+      "fingerprint": "3cb61946f32b55b8772fc3bccd79bc1952776d4eab26b932c94af20733a8367d",
       "source": {
         "package": "swf_models",
         "file": "Swf/Room.lean",
@@ -7664,7 +7664,7 @@
         "Swf.Room.dragStep"
       ],
       "specifications": [],
-      "statement": "∀ (l : Swf.Room.RoomLimits) (pace : Swf.Room.RoomPace) (d : Swf.Room.RoomDrag),\n  (Swf.Room.dragStep l pace d).heading = Swf.Room.wrap (d.start.heading + d.dx / d.width * d.fieldOfView) Swf.Room.turn",
+      "statement": "∀ (l : Swf.Room.RoomLimits) (pace : Swf.Room.RoomPace) (d : Swf.Room.RoomDrag),\n  (Swf.Room.dragStep l pace d).heading = Swf.Room.wrap (d.start.heading + d.dx / d.across * Swf.Room.turn) Swf.Room.turn",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7676,7 +7676,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "8f0521293aaf1c69451bb8ba5d87dbf88ffa7bdd6e3af8ba073640db3d8d720d",
+      "fingerprint": "348647184b0efc896d8f7c24bfdc9578e78b0a816d6a8b3fd6ae9e22a44c8ceb",
       "source": {
         "package": "swf_models",
         "file": "Swf/Room.lean",
@@ -7709,7 +7709,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "8d7d149d0f1cd36f0ba70e663847e806082a092f17836a131de81d9a1f8334b1",
+      "fingerprint": "14cf1687243c03ca6308c6dcd27a782e2be599640f922ecb2b5ec9eb1fb03322",
       "source": {
         "package": "swf_models",
         "file": "Swf/Room.lean",
@@ -7730,7 +7730,7 @@
         "Swf.Room.dragStep"
       ],
       "specifications": [],
-      "statement": "∀ (l : Swf.Room.RoomLimits) (pace : Swf.Room.RoomPace) (d : Swf.Room.RoomDrag) (r : Float),\n  (Swf.Room.dragStep l pace\n        {\n          start :=\n            have __src := d.start;\n            { heading := __src.heading, floor := r, height := __src.height },\n          dx := d.dx, dy := d.dy, width := d.width, fieldOfView := d.fieldOfView, perUnit := d.perUnit,\n          alongFloor := d.alongFloor }).height =\n    (Swf.Room.dragStep l pace d).height",
+      "statement": "∀ (l : Swf.Room.RoomLimits) (pace : Swf.Room.RoomPace) (d : Swf.Room.RoomDrag) (r : Float),\n  (Swf.Room.dragStep l pace\n        {\n          start :=\n            have __src := d.start;\n            { heading := __src.heading, floor := r, height := __src.height },\n          dx := d.dx, dy := d.dy, across := d.across, perUnit := d.perUnit, alongFloor := d.alongFloor }).height =\n    (Swf.Room.dragStep l pace d).height",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7742,7 +7742,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4fb37b19ebbefe863eb7975896486072e67cbc7c5f0dddbe267dd2a2aaa9d660",
+      "fingerprint": "32d4da4538f6e3e2a66c318e25ec99f8b3ff43cd173010396028deee28f37660",
       "source": {
         "package": "swf_models",
         "file": "Swf/Room.lean",
@@ -9411,6 +9411,336 @@
         "end": {
           "line": 143,
           "column": 28
+        }
+      }
+    },
+    {
+      "name": "Swf.World.least_at_least_the_floor",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.leastSize"
+      ],
+      "specifications": [],
+      "statement": "∀ (floor w : Swf.World.WorldSize) (ws : List Swf.World.Footprint),\n  Swf.Order.floatKey floor.width ≤ Swf.Order.floatKey (Swf.World.leastSize floor w ws).width ∧\n    Swf.Order.floatKey floor.height ≤ Swf.Order.floatKey (Swf.World.leastSize floor w ws).height",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "3d4dff7925927f45cab001ccd966bbe693dc068f2931495f785864e48a814e74",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 204,
+          "column": 1
+        },
+        "end": {
+          "line": 210,
+          "column": 57
+        }
+      }
+    },
+    {
+      "name": "Swf.World.least_height_keeps_a_pair_apart_down",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.leastSize"
+      ],
+      "specifications": [],
+      "statement": "∀ (floor w : Swf.World.WorldSize) (ws : List Swf.World.Footprint) (a b : Swf.World.Footprint),\n  a ∈ ws →\n    b ∈ ws →\n      Swf.World.clearDown w a b = true →\n        Swf.World.clearAcross w a b = false →\n          Swf.Order.floatKey (Swf.World.sizeFor ((a.down + b.down) / 2) (Swf.World.apartDown w a b / w.height)) ≤\n            Swf.Order.floatKey (Swf.World.leastSize floor w ws).height",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "53bcdb8bb554715099cf5e3d97af71cf3dd35ee8c2428883ee4b33e3046ca45b",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 280,
+          "column": 1
+        },
+        "end": {
+          "line": 289,
+          "column": 62
+        }
+      }
+    },
+    {
+      "name": "Swf.World.least_holds_every_window",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.leastSize"
+      ],
+      "specifications": [],
+      "statement": "∀ (floor w : Swf.World.WorldSize) (ws : List Swf.World.Footprint) (a : Swf.World.Footprint),\n  a ∈ ws →\n    Swf.Order.floatKey a.across ≤ Swf.Order.floatKey (Swf.World.leastSize floor w ws).width ∧\n      Swf.Order.floatKey a.down ≤ Swf.Order.floatKey (Swf.World.leastSize floor w ws).height",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "4b668240cb2c1a6ef48c47253c90fae90e0a5c57cbc0b16a30f9ae26eed62d26",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 212,
+          "column": 1
+        },
+        "end": {
+          "line": 222,
+          "column": 83
+        }
+      }
+    },
+    {
+      "name": "Swf.World.least_keeps_every_pair_apart",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.leastSize"
+      ],
+      "specifications": [],
+      "statement": "∀ (floor w : Swf.World.WorldSize) (ws : List Swf.World.Footprint) (a b : Swf.World.Footprint),\n  a ∈ ws →\n    b ∈ ws →\n      Swf.Order.floatKey (Swf.World.pairWidth w a b) ≤ Swf.Order.floatKey (Swf.World.leastSize floor w ws).width ∧\n        Swf.Order.floatKey (Swf.World.pairHeight w a b) ≤ Swf.Order.floatKey (Swf.World.leastSize floor w ws).height",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "d66dfa2c63cbca40ea16043ae87063d748ce390900e575e076d02aa20019e0ca",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 224,
+          "column": 1
+        },
+        "end": {
+          "line": 236,
+          "column": 86
+        }
+      }
+    },
+    {
+      "name": "Swf.World.least_width_keeps_a_pair_apart_across",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.leastSize"
+      ],
+      "specifications": [],
+      "statement": "∀ (floor w : Swf.World.WorldSize) (ws : List Swf.World.Footprint) (a b : Swf.World.Footprint),\n  a ∈ ws →\n    b ∈ ws →\n      Swf.World.clearAcross w a b = true →\n        Swf.World.clearDown w a b = false →\n          Swf.Order.floatKey (Swf.World.sizeFor ((a.across + b.across) / 2) (Swf.World.shareAcross a b)) ≤\n            Swf.Order.floatKey (Swf.World.leastSize floor w ws).width",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "f18ad6e93f838aaa255fabf3b73912fe4e9e9268cd2f77a80bcc8d5675fc870f",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 269,
+          "column": 1
+        },
+        "end": {
+          "line": 278,
+          "column": 62
+        }
+      }
+    },
+    {
+      "name": "Swf.World.range_least_at_most_now",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.axisRange"
+      ],
+      "specifications": [],
+      "statement": "∀ (most step now need : Float),\n  Swf.Order.floatKey (Swf.World.axisRange most step now need).least ≤ Swf.Order.floatKey now",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "0872a1755383176a5a9df27cf5cf65f172da2f579cc9f7e6502a09e664f8fa06",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 303,
+          "column": 1
+        },
+        "end": {
+          "line": 311,
+          "column": 26
+        }
+      }
+    },
+    {
+      "name": "Swf.World.range_least_is_the_need_or_now",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.axisRange"
+      ],
+      "specifications": [],
+      "statement": "∀ (most step now need : Float),\n  (Swf.World.axisRange most step now need).least = Swf.World.stepUp need step ∨\n    (Swf.World.axisRange most step now need).least = now",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "53445bd96c4083071a1ce9d00f830aaa446e559a87b55af6730980eda26c0e70",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 291,
+          "column": 1
+        },
+        "end": {
+          "line": 301,
+          "column": 21
+        }
+      }
+    },
+    {
+      "name": "Swf.World.range_whole_steps",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.axisRange"
+      ],
+      "specifications": [],
+      "statement": "∀ (most step now need : Float),\n  (Swf.World.axisRange most step now need).most =\n      (Swf.World.axisRange most step now need).least +\n        Swf.World.stepsUp (Swf.World.axisRange most step now need).least most now step * step ∧\n    Swf.Order.floatKey 1 ≤\n      Swf.Order.floatKey (Swf.World.stepsUp (Swf.World.axisRange most step now need).least most now step)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "ba3a2ca637a67d9c2f39602cde8dee821a42bfc1da00443c59ac7cbf805ecedd",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 313,
+          "column": 1
+        },
+        "end": {
+          "line": 320,
+          "column": 60
+        }
+      }
+    },
+    {
+      "name": "Swf.World.resized_keeps_its_share",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.resizedHeight"
+      ],
+      "specifications": [],
+      "statement": "∀ (old new y : Float), Swf.World.resizedHeight old new y = Swf.Room.wrap (y / old * new) new",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "429b47c955c49ac3a07b309ff4048f69da6f8d5c8b9f3ecb4227e6a327357482",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 328,
+          "column": 1
+        },
+        "end": {
+          "line": 332,
+          "column": 62
+        }
+      }
+    },
+    {
+      "name": "Swf.World.resized_within",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.World.resizedHeight"
+      ],
+      "specifications": [],
+      "statement": "∀ (old new y : Float),\n  Swf.Order.floatKey (-(new / 2)) < Swf.Order.floatKey (new / 2) →\n    Swf.Room.wrapped (Swf.World.resizedHeight old new y) new = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "d86bf1fd0b4cb9294c57796df8e8a22a3d5c40409b95806959b3332b199eb53b",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 322,
+          "column": 1
+        },
+        "end": {
+          "line": 326,
+          "column": 29
         }
       }
     }
@@ -12653,11 +12983,11 @@
         "package": "swf_models",
         "file": "Swf/Room.lean",
         "start": {
-          "line": 91,
+          "line": 92,
           "column": 1
         },
         "end": {
-          "line": 96,
+          "line": 97,
           "column": 39
         }
       }
@@ -12732,11 +13062,11 @@
         "package": "swf_models",
         "file": "Swf/Room.lean",
         "start": {
-          "line": 112,
+          "line": 113,
           "column": 1
         },
         "end": {
-          "line": 119,
+          "line": 120,
           "column": 20
         }
       }
@@ -12771,11 +13101,11 @@
         "package": "swf_models",
         "file": "Swf/Room.lean",
         "start": {
-          "line": 132,
+          "line": 133,
           "column": 1
         },
         "end": {
-          "line": 134,
+          "line": 135,
           "column": 95
         }
       }
@@ -13074,11 +13404,11 @@
         "package": "swf_models",
         "file": "Swf/Room.lean",
         "start": {
-          "line": 79,
+          "line": 80,
           "column": 1
         },
         "end": {
-          "line": 86,
+          "line": 87,
           "column": 21
         }
       }
@@ -13743,6 +14073,236 @@
         "end": {
           "line": 102,
           "column": 84
+        }
+      }
+    },
+    {
+      "name": "Swf.World.axisRange",
+      "module": "Swf.World",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "ceil",
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_push",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat"
+        ]
+      },
+      "claims": [
+        "Swf.World.range_least_at_most_now",
+        "Swf.World.range_least_is_the_need_or_now",
+        "Swf.World.range_whole_steps"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 139,
+          "column": 1
+        },
+        "end": {
+          "line": 145,
+          "column": 97
+        }
+      }
+    },
+    {
+      "name": "Swf.World.leastSize",
+      "module": "Swf.World",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "fabs",
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_push",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_negate",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat"
+        ]
+      },
+      "claims": [
+        "Swf.World.least_at_least_the_floor",
+        "Swf.World.least_height_keeps_a_pair_apart_down",
+        "Swf.World.least_holds_every_window",
+        "Swf.World.least_keeps_every_pair_apart",
+        "Swf.World.least_width_keeps_a_pair_apart_across"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 111,
+          "column": 1
+        },
+        "end": {
+          "line": 116,
+          "column": 68
+        }
+      }
+    },
+    {
+      "name": "Swf.World.resizedHeight",
+      "module": "Swf.World",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_push",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_negate",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat"
+        ]
+      },
+      "claims": [
+        "Swf.World.resized_keeps_its_share",
+        "Swf.World.resized_within"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/World.lean",
+        "start": {
+          "line": 147,
+          "column": 1
+        },
+        "end": {
+          "line": 149,
+          "column": 74
         }
       }
     }

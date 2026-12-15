@@ -7,8 +7,7 @@ import {
   roomMapView,
   MarkerDrag,
   VIEWPORT_ID,
-  fieldOfViewOf,
-  inView,
+  windowsInView,
   mapScene,
   markerAt,
   MAP_REACH,
@@ -18,6 +17,7 @@ import {
   SNAP_RINGS,
   toGround,
   toMap,
+  viewShares,
   zoomed,
 } from '@swf/navigation';
 import type { NavigationMessages } from './messages.js';
@@ -539,21 +539,10 @@ export class MapDrawer {
     const view = this.#laidOut(scene);
     const { app } = this.#options;
     const presented = app.workspace.getPresented();
-    const shown = new Set(
-      scene.markers
-        .filter((marker) =>
-          inView(
-            presented,
-            VIEWPORT_ID,
-            app.projections,
-            (id) => app.workspace.presentedGeometry(id),
-            marker.id,
-          ),
-        )
-        .map((marker) => marker.id),
+    const shown = windowsInView(presented, VIEWPORT_ID, app.projections, (id) =>
+      app.workspace.presentedGeometry(id),
     );
-    const projection = presented.viewports.get(VIEWPORT_ID)?.projection;
-    const fieldOfView = projection === undefined ? 360 : fieldOfViewOf(projection);
+    const shares = viewShares(presented, VIEWPORT_ID, app.projections);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = ink.ground;
     g.fillRect(0, 0, width, height);
@@ -591,8 +580,8 @@ export class MapDrawer {
     g.stroke();
 
     // What the panorama shows: a wedge about the heading, while it shows less than the circle.
-    if (fieldOfView < 360) {
-      const half = (fieldOfView * Math.PI) / 360;
+    if (shares.across < 1) {
+      const half = shares.across * Math.PI;
       // The canvas measures angles clockwise from +X; a heading, clockwise from up.
       const start = scene.camera.heading - half - Math.PI / 2;
       g.globalAlpha = 0.16;
@@ -729,7 +718,7 @@ export class MapDrawer {
     }
     g.restore();
     if (this.#kind === 'radar') {
-      this.#gauge(g, scene, fieldOfView, shown);
+      this.#gauge(g, scene, shares.down, shown);
     }
     this.#options.onunits(this.#units(scene, view));
   }
@@ -741,7 +730,7 @@ export class MapDrawer {
   #gauge(
     g: CanvasRenderingContext2D,
     scene: MapScene,
-    fieldOfView: number,
+    share: number,
     shown: ReadonlySet<string>,
   ): void {
     const ink = this.#inks;
@@ -756,8 +745,7 @@ export class MapDrawer {
     const down = (above: number) => top + (0.5 - above / scene.world) * length;
     g.fillStyle = ink.behind;
     g.fillRect(left, top, RADAR_GAUGE.width, length);
-    // What the panorama shows down: the same share of the world's height as of the turn across.
-    const share = Math.min(1, fieldOfView / 360);
+    // What the panorama shows down: its share of the world's height.
     if (share < 1) {
       g.globalAlpha = 0.3;
       g.fillStyle = ink.accent;

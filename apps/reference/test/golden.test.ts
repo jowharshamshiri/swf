@@ -189,7 +189,8 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
     const { world, trace } = scripted('sparse', only({ orbit: true }));
     const before = camera(world.ws);
     world.policies.navigate('orbit');
-    drag(world.input, [400, 30], [480, 30]);
+    // A tenth of a turn across the sky.
+    drag(world.input, [W / 2, 30], [W / 2 + W / 10, 30]);
     expect(world.policies.turnWorkspace(15).status).toBe('committed');
     expect(camera(world.ws)).toEqual(before);
     await expect(record(world, trace)).toMatchFileSnapshot(golden('module-orbit'));
@@ -213,10 +214,11 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
     // The copy of its card at the right edge.
     const x = ((cx % W) + W) % W;
     world.input.pointer('down', VIEWPORT, x, y, { modifiers: { alt: true } });
-    for (const step of [x + 10, W - 1, W + 10, W + 30, W + 45]) {
+    // A quarter of a turn round, past the right edge and in at the left.
+    for (const step of [x + W / 80, W - 1, W + W / 80, W + W / 32, x + W / 4]) {
       world.input.pointer('move', VIEWPORT, step, y);
     }
-    world.input.pointer('up', VIEWPORT, W + 45, y, { buttons: 0 });
+    world.input.pointer('up', VIEWPORT, x + W / 4, y, { buttons: 0 });
     await expect(record(world, trace)).toMatchFileSnapshot(golden('module-cursor'));
   });
 

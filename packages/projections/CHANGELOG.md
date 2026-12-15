@@ -47,14 +47,19 @@ The world wraps up and down as it does round
 ([ADR 0025](../../docs/adr/0025-the-world-wraps-up-and-down-as-it-does-round.md)). The
 equirectangular projection is gone, its pole band (`EQUIRECTANGULAR_POLE_BAND`) with it: the
 reference projection is `torus` (`torus/1`, `TorusConfig` `{ horizontal }`,
-`DEFAULT_TORUS_CONFIG`), which shows the share of the world's height down that it shows of the turn
-across, rows linear in height, and at 360° meets its own top and bottom as its sides. The contract
-is version 2: a projection maps places by their offset from the camera (`projectOffset` giving a
+`DEFAULT_TORUS_CONFIG`), rows linear in height. The world has a width as well as a height
+([ADR 0026](../../docs/adr/0026-the-world-has-a-width-and-a-height.md)): the torus draws a world unit the same pixels across
+and down, `CARD_PIXELS_PER_UNIT` at the host's reading field of view and zoomed by the field of view
+as a lens (`torusAt(reading)`, `torusUnit`; `torus` reads at 360°), so a turn spans the world's
+width and the world's height its height, the view repeating the world where it shows it whole. The
+contract is version 3: a projection's domain says its field of view (`ProjectionDomain.fieldOfView`)
+in place of `horizontalCoverage`, `verticalShare`, `seamWrapping` and `fullCircle`, every module's
+profile wraps at a seam, and a module of contract version 1 or 2 is refused, naming both versions.
+A projection maps places by their offset from the camera (`projectOffset` giving a
 `ProjectedOffset` with every image, `placeOffset`), unprojects a point to a place (`unprojectPoint`
 and `interactionPlace` giving a `PlaceResult` of a longitude and a rise), and says the pixels a
 whole period spans (`periods`, `ProjectionPeriods`: `across`, `down`, `heightScale`); `RayResult`,
-`ProjectedDirection` and `RayInfo` are gone, and a module of contract version 1 is refused, naming
-both versions. The projector draws a card across the world's top or bottom on both, and one across
+`ProjectedDirection` and `RayInfo` are gone. The projector draws a card across the world's top or bottom on both, and one across
 a corner four times, each copy at its own depth. The camera looks level: `cameraRotation(heading)`
 takes a heading alone and `headingOf` reads it, in place of `headingPitchOf`; a tilted or rolled
 camera is refused, naming it.

@@ -293,10 +293,11 @@ class Draft {
         return;
       }
       case 'world.set': {
+        const width = expectPositive(command['width'], `${path}.width`);
         const height = expectPositive(command['height'], `${path}.height`);
-        // The world changes only when its height does, so an unchanged height records nothing.
-        if (height !== this.#world.height) {
-          this.#world = Object.freeze({ height });
+        // The world changes only when its size does, so an unchanged size records nothing.
+        if (width !== this.#world.width || height !== this.#world.height) {
+          this.#world = Object.freeze({ width, height });
         }
         return;
       }
@@ -1511,5 +1512,5 @@ const COMMAND_FIELDS: Readonly<Record<SceneCommandType, readonly string[]>> = {
   ],
   'viewport.delete': ['id'],
   'orbitRoot.set': ['nodeId'],
-  'world.set': ['height'],
+  'world.set': ['width', 'height'],
 };

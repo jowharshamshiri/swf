@@ -37,10 +37,12 @@ keep the old text if the host may need to go back
 
 The framework's own steps are in `SNAPSHOT_MIGRATIONS`: from `swf.workspace/1` to
 `swf.workspace/2`, which stands every window and surface upright (the room draws each window as a
-flat card) and names each one it stood upright in a warning; and from `swf.workspace/2` to
+flat card) and names each one it stood upright in a warning; from `swf.workspace/2` to
 `swf.workspace/3`, which draws every panorama as the torus (`torus/1`) at its field of view across,
 levels every camera that looked up or down, naming it and how far in a warning, and gives the scene
-the default world (`DEFAULT_WORLD`), every window's position kept. When the framework adds a snapshot
+a world 40 units high, every window's position kept; and from `swf.workspace/3` to
+`swf.workspace/4`, which gives the world a width of twice its height, a turn spanning about what a
+view twice as wide as it is high showed of it. When the framework adds a snapshot
 format, its step joins them, and the fixtures
 of every older format it still reads (`packages/persistence/fixtures/`) must restore and write
 back unchanged; the release's compatibility matrix lists the formats each release reads.
