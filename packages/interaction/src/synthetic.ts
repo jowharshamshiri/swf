@@ -82,6 +82,11 @@ export interface SyntheticInput extends InputAdapter {
       readonly deltaX?: number;
       /** The modifiers held; those left out are not held. */
       readonly modifiers?: Partial<Modifiers>;
+      /**
+       * Whether it is offered again after the live content under it left it (`WheelIntent.declined`).
+       * Default false: offered first.
+       */
+      readonly declined?: boolean;
     },
   ): DispatchResult;
   /** Sends a key press or release of `key`, as the platform names it (`ArrowLeft`, `z`). */
@@ -177,6 +182,7 @@ export function createSyntheticInput(
         deltaY,
         modifiers: modifiers(o.modifiers),
         timestamp: now(),
+        ...(o.declined === true ? { declined: true } : {}),
       });
     },
     key(key, o = {}) {

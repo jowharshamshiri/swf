@@ -734,7 +734,7 @@ describe('the wheel and the trackpad', () => {
     expect(m.app.workspace.getState().nodes.get('builds')).toBe(before);
   });
 
-  it('turns the view by a scroll sideways over the background and zooms its field of view by the wheel, Ctrl or not, leaving the camera’s height', async () => {
+  it('turns the view by a scroll sideways over the background and zooms its field of view by the wheel, Ctrl or not', async () => {
     const m = await visit();
     /** A point of the view's sky clear of every window, as the view is drawn now. */
     const sky = (): [number, number] => {
@@ -758,22 +758,19 @@ describe('the wheel and the trackpad', () => {
         m.app.root.ownerDocument.querySelector<HTMLInputElement>(`[data-wsb="${handle}"]`)?.value,
       );
     const heading = () => field('page.view.heading.number');
-    const height = () => field('page.view.height.number');
     const fov = () => field('page.view.fov.number');
     expect(heading()).toBe(0);
     await overSky(60, 0);
     expect(heading()).toBeGreaterThan(10);
     expect(fov()).toBe(360);
-    // A notch up narrows the view, a notch down widens it back; the camera looks as level as before.
+    // A notch up narrows the view, a notch down widens it back, with Ctrl too: toward the pointer,
+    // as the zoom's own tests measure.
     await overSky(0, -120);
     expect(fov()).toBeLessThan(300);
-    expect(height()).toBe(0);
     await overSky(0, 120);
     expect(fov()).toBeCloseTo(360, 0);
-    expect(height()).toBe(0);
     await overSky(0, -120, ['Control']);
     expect(fov()).toBeLessThan(300);
-    expect(height()).toBe(0);
     // The panorama is ground no scroll carries past: a swipe never goes back a page from it.
     expect(getComputedStyle(m.app.root).overscrollBehaviorX).toBe('none');
   });

@@ -414,16 +414,29 @@ the host's takeover control (`setTakeover(true)`), or the takeover modifier, Alt
 over content that does not keep it. Content that uses Alt and a press itself, a terminal or an
 editor, keeps them: its handle reports the `takeover` capability false, the navigation answers the
 router's `takeover` lookup from it, and a press there with Alt held is the content's, its window
-moved by its title bar alone. Every wheel over content stays with it, whatever is
+moved by its title bar alone. Every wheel over content is offered to it first, whatever is
 held. With no press held, the wheel goes as the gesture model's `wheelRoute` decides: over a
-window's title bar, its frame or a picture of its content it moves the window nearer or farther
-(Ctrl and the wheel there zoom the page, as the browser zooms it); over the background a scroll
-sideways turns the view, and an upright scroll, or any with Ctrl (a trackpad's pinch included), is
-the host's: the navigation zooms the panorama's field of view by it, as map and 3D viewers zoom by
-the wheel, narrower as the wheel turns up and wider as it turns down (by e^0.0025 a pixel, a third
-a mouse's notch, within 24° to 360°), and the router leaves it to the browser for a host that does
-not. No wheel moves the camera up or down the world: a drag up or down the background, Alt with Up
-and Down, the height slider and `swf.view.height` do. In workspace navigation a
+window's title bar, its frame or a picture of its content it moves the window nearer or farther;
+over the background a scroll sideways turns the view, and an upright scroll is the host's: the
+navigation zooms the panorama's field of view by it, as map and 3D viewers zoom by the wheel,
+narrower as the wheel turns up and wider as it turns down (by e^0.0025 a pixel, a third a mouse's
+notch, within 24° to 360°), and the router leaves it to the browser for a host that does not. A
+scroll with Ctrl, a mouse's zoom or a trackpad's pinch, zooms the view so wherever the pointer is
+over it: over the background, a title bar, a frame, a picture or a resize band, and over live
+content once the content has declined it (`WheelIntent.declined`). Content keeps a pinch it cancels,
+as a terminal that zooms its own text does; the DOM input offers one it leaves to the router again
+as it bubbles back to the view, and cancels it whatever the router does, so a pinch over the view
+never zooms the page. Safari sends a trackpad's pinch as gesture events, not the wheel; the DOM
+input offers each change of their scale `s` as the wheel with Ctrl, `100 ln(1 / s)` pixels down, as
+Chromium and Firefox measure a pinch. Every zoom by the wheel or a pinch goes toward the pointer, as
+an image viewer or a map zooms: the place under the pointer stays under it while the field of view
+narrows or widens, the camera turning and moving up or down the world by what keeps it there,
+across the world's seams as a drag goes (ADR 0028). Two fingers on the background of a touchscreen
+zoom it so toward their middle, by how far they spread (`swf.pinch-zoom/1`); on a window they move
+it nearer or farther. A zoom with no pointer, the field of view's control, `swf.view.fov` and the
+router's `view.zoom` command (`{ factor }`), keeps the view's middle where it is. No wheel moves
+the camera up or down the world by itself: a drag up or down the background, Alt with Up and Down,
+the height slider and `swf.view.height` do. In workspace navigation a
 scroll sideways turns the workspace round the camera instead, in bursts of one change each. Pressed pointers enter a gesture arena per target;
 registered policies bid for them, and the arena resolves to the highest-priority drag once a
 pointer moves past the slop, or to a tap when they lift before that. The slop is the pointer's
@@ -1676,7 +1689,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.Kernel`         | The workspace lifecycle (§13.1); a transaction's admission, idempotent replay and refusals in order; what a commit, undo, redo or restore does to the revision, the history and the idempotency cache                                                                                                                 |
 | `Swf.Hierarchy`      | That a node never becomes its own ancestor (reparenting, grouping), and which commands a lock refuses                                                                                                                                                                                                                 |
 | `Swf.Surface`        | Every surface presentation state and its announcement (§13.2), and the bind, unbind, present, replace, move and hide requests each state admits, single-owner mounts and handovers included                                                                                                                           |
-| `Swf.Gesture`        | Where each pointer sample, press, key and wheel goes (over the background, turning or zooming the view); each gesture phase from press to commit or cancel (§13.3); the keyboard hold's admission; a held press taking the wheel; how far a wheel turned                                                              |
+| `Swf.Gesture`        | Where each pointer sample, press, key and wheel goes (turning or zooming the view, a pinch content declined included); each gesture phase from press to commit or cancel (§13.3); the keyboard hold's admission; a held press taking the wheel; how far a wheel turned                                                |
 | `Swf.Arbitration`    | Which gesture wins a press, and which hit under a pointer is the target, in what order and whether ambiguously                                                                                                                                                                                                        |
 | `Swf.Save`           | The snapshot save states (§13.4), which acknowledgements count, and that the saved revision never goes back                                                                                                                                                                                                           |
 | `Swf.Spaces`         | Named spaces: valid names; what a switch, save as, removal or clear does at each step, another space opening only once the one shown is saved or its changes are given up                                                                                                                                             |

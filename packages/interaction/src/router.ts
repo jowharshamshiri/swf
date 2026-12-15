@@ -820,10 +820,11 @@ export class InteractionRouter {
    * stay native unless a takeover is active or the content is a proxy. While a press is held in a
    * viewport, every wheel there is its gesture's: one that uses it (a move takes it as depth) gets
    * it, and any other wheel is consumed and does nothing; with no press held, the wheel goes as the
-   * gesture model's `wheelRoute` decides: live content keeps it, the wheel over a window's title
-   * bar or its picture moves the window nearer or farther, a scroll sideways over the background
-   * turns the camera, and an upright one, or any with Ctrl, over the background is left to the host
-   * that sets the view's field of view, which zooms it. A pointer no gesture holds hovers (`pointer.hovered`). A key runs the keymap while focus is
+   * gesture model's `wheelRoute` decides: live content is offered it first, the wheel over a
+   * window's title bar or its picture moves the window nearer or farther, a scroll sideways over
+   * the background turns the camera, and an upright one over the background, or one with Ctrl
+   * anywhere but over live content that has not declined it, is left to the host that sets the
+   * view's field of view, which zooms it toward the point under the wheel. A pointer no gesture holds hovers (`pointer.hovered`). A key runs the keymap while focus is
    * in the workspace, Escape cancels every gesture, and Enter or Space puts a held node down. An exception thrown by a gesture's code
    * cancels that gesture (`host`) and then reaches the caller.
    */
@@ -1374,6 +1375,7 @@ export class InteractionRouter {
       proxy: picked?.kind === 'hit' && picked.target.proxy,
       zoom: intent.modifiers.ctrl,
       sideways: Math.abs(intent.deltaX) > Math.abs(intent.deltaY),
+      declined: intent.declined === true,
     });
     if (route.kind === 'press') {
       for (const arena of pressed) {
@@ -1400,9 +1402,15 @@ export class InteractionRouter {
         : NOT_HANDLED(result.reason);
     }
     if (route.kind === 'zoomView') {
-      // The view's field of view is its host's to set: a host that does not take the wheel for it
-      // leaves it to the browser.
-      return NOT_HANDLED('the view is zoomed by its host', { region: 'background' });
+      // The view's field of view is its host's to set, toward the point under the wheel: a host
+      // that does not take the wheel for it leaves it to the browser.
+      if (picked === null) {
+        throw new Error('the gesture model zoomed the view by a wheel over nothing spatial');
+      }
+      return NOT_HANDLED('the view is zoomed by its host', {
+        region: picked.region,
+        target: picked.kind === 'hit' ? picked.target : null,
+      });
     }
     if (route.kind === 'turnView') {
       return this.#turnView(intent, view);
@@ -1414,14 +1422,13 @@ export class InteractionRouter {
     switch (route.kind) {
       case 'blocked':
         return { ...NOT_HANDLED('a modal is active'), ...base, consumed: true, route: 'blocked' };
-      // Live content keeps every wheel, and Ctrl over a window zooms the page; a resize band
-      // takes none.
+      // Live content is offered every wheel first; a resize band takes none.
       case 'native':
       case 'ignored':
         return {
           ...NOT_HANDLED(
             route.kind === 'native'
-              ? 'the wheel stays with the content or the page'
+              ? 'the wheel stays with the content'
               : 'nothing takes the wheel here',
           ),
           ...base,

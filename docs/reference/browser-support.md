@@ -48,6 +48,7 @@ IndexedDB, as the host chooses. The packages without a DOM (`@swf/math`, `@swf/m
 | ----------------------------------------- | ----------------------------- | ----------------------------------------------------- | -------------------------- |
 | Mouse, keyboard and wheel                 | yes                           | yes                                                   | yes                        |
 | Real touch and pen input                  | yes (DevTools protocol)       | skipped                                               | skipped                    |
+| A trackpad's pinch                        | yes (DevTools protocol)       | skipped                                               | skipped                    |
 | Emulated colour scheme and reduced motion | yes                           | Playwright's Firefox yes; stable Firefox over BiDi no | yes                        |
 | Retained heap (NFR-006)                   | yes, after forced collections | not reported to automation                            | not reported to automation |
 | Frame rate on a GPU                       | on the reference machine      | on a Linux desktop                                    | on a Linux desktop         |
@@ -58,7 +59,8 @@ record counts them as skipped.
 ## Known gaps
 
 - **Safari itself** is not yet checked: Playwright's WebKit on Linux stands in for it until the
-  suites run on macOS.
+  suites run on macOS. Its trackpad pinch comes as gesture events, which WebKit on Linux does not
+  send: the DOM input's handling of them is checked with gesture events the test makes.
 - **Firefox on Windows** composites in software when driven headless, and a windowed Firefox
   cannot start its GPU process in the Windows test guests' service sessions; its performance
   verdict comes from a Linux desktop.

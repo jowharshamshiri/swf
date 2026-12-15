@@ -10,6 +10,7 @@ import type {
   PointerPhase,
   PointerType,
   ResizeEdge,
+  WheelIntent,
 } from '@swf/interaction';
 import { INTERACTION_API_VERSION } from '@swf/interaction';
 import { DOM_ATTRIBUTES } from './renderer.js';
@@ -143,7 +144,14 @@ const TOP_LAYER = ':popover-open, :modal, :fullscreen';
  * the browser delivers it to the content as the genuine event it is: nothing is synthesized or
  * re-dispatched, and content in a cross-origin frame receives its input from the browser alone.
  *
- * Wheel deltas are given in CSS pixels: a line is 16 px and a page the root's height. Keys
+ * Wheel deltas are given in CSS pixels: a line is 16 px and a page the root's height. A pinch on a
+ * trackpad comes as the wheel with Ctrl, as Chromium and Firefox send it; Safari's gesture events
+ * are offered as that wheel too, each change of their scale by `s` times as `100 ln(1 / s)` pixels
+ * down. A pinch the framework leaves to live content is offered to the content, and when the
+ * content does not cancel it, it is offered to the framework again as it bubbles back to the root,
+ * marked `declined`, so the framework may take it. Whatever becomes of it, a pinch over the view
+ * never zooms the page: the root cancels one that bubbles back uncancelled. Content that stops a
+ * pinch from bubbling without cancelling it leaves it to the page. Keys
  * pressed inside a live slot are offered with focus `content`, others with focus `workspace`.
  * Pen and touch pointers carry pressure (clamped to 0 to 1), tilt and twist.
  *
@@ -362,6 +370,20 @@ export function createDomInput(options: DomInputOptions): DomInput {
       const lockFailed = () => {
         answer('refused');
       };
+      /**
+       * The pinches offered to live content first, each with its intent: the content keeps one it
+       * cancels, and one it leaves reaches the root as it bubbles, to be offered to the framework
+       * again, declined.
+       */
+      const offered = new WeakMap<Event, WheelIntent>();
+      /** Offers a scroll; a pinch the framework leaves to content is kept to offer again. */
+      const scroll = (event: Event, intent: WheelIntent) => {
+        const result = dispatch(intent);
+        settle(event, result);
+        if (!result.consumed && intent.modifiers.ctrl && result.route === 'native') {
+          offered.set(event, intent);
+        }
+      };
       const wheel = (event: Event) => {
         const e = event as WheelEvent;
         if (aboveTheView(e.target)) {
@@ -370,20 +392,91 @@ export function createDomInput(options: DomInputOptions): DomInput {
         const { x, y } = position(e);
         const unit =
           e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? root.getBoundingClientRect().height : 1;
-        settle(
-          event,
-          dispatch({
-            kind: 'wheel',
-            viewportId,
-            deviceId: 'wheel',
-            x,
-            y,
-            deltaX: e.deltaX * unit,
-            deltaY: e.deltaY * unit,
-            modifiers: modifiersOf(e),
-            timestamp: e.timeStamp,
-          }),
-        );
+        scroll(event, {
+          kind: 'wheel',
+          viewportId,
+          deviceId: 'wheel',
+          x,
+          y,
+          deltaX: e.deltaX * unit,
+          deltaY: e.deltaY * unit,
+          modifiers: modifiersOf(e),
+          timestamp: e.timeStamp,
+        });
+      };
+      /**
+       * A scroll that bubbles back to the root uncancelled: a pinch live content left is offered
+       * again, declined; and whatever the framework then does with it, a pinch over the view never
+       * zooms the page.
+       */
+      const left = (event: Event) => {
+        const intent = offered.get(event);
+        offered.delete(event);
+        if (event.defaultPrevented) {
+          return;
+        }
+        if (intent !== undefined) {
+          dispatch({ ...intent, declined: true });
+        }
+        if ((event as WheelEvent).ctrlKey || event.type.startsWith('gesture')) {
+          event.preventDefault();
+        }
+      };
+      /** The scale of Safari's trackpad pinch so far: its gesture events scale from where it began. */
+      let pinched: number | null = null;
+      /**
+       * Safari's trackpad pinch, which it sends as gesture events rather than the wheel with Ctrl as
+       * other browsers do: each change of its scale is offered as that wheel, `100 ln(1 / s)` pixels
+       * down for a scale `s` times the last (Chromium's and Firefox's measure of a pinch), at the
+       * point it is over.
+       */
+      const gesture = (phase: 'start' | 'change' | 'end') => (event: Event) => {
+        const e = event as Event & {
+          readonly scale?: unknown;
+          readonly clientX?: unknown;
+          readonly clientY?: unknown;
+          readonly shiftKey?: unknown;
+          readonly altKey?: unknown;
+          readonly metaKey?: unknown;
+        };
+        if (aboveTheView(e.target)) {
+          return;
+        }
+        if (phase !== 'change') {
+          pinched = phase === 'start' ? 1 : null;
+          return;
+        }
+        const { scale, clientX, clientY } = e;
+        if (
+          typeof scale !== 'number' ||
+          typeof clientX !== 'number' ||
+          typeof clientY !== 'number'
+        ) {
+          return;
+        }
+        const last = pinched ?? 1;
+        pinched = scale;
+        if (!(scale > 0 && last > 0) || scale === last) {
+          return;
+        }
+        const box = root.getBoundingClientRect();
+        scroll(event, {
+          kind: 'wheel',
+          viewportId,
+          deviceId: 'wheel',
+          x: clientX - box.left,
+          y: clientY - box.top,
+          deltaX: 0,
+          deltaY: 100 * Math.log(last / scale),
+          // A pinch, as the other browsers send it: the wheel with Ctrl.
+          modifiers: {
+            shift: e.shiftKey === true,
+            ctrl: true,
+            alt: e.altKey === true,
+            meta: e.metaKey === true,
+          },
+          timestamp: e.timeStamp,
+        });
       };
       const modifier = (event: Event) => {
         const e = event as KeyboardEvent;
@@ -427,11 +520,18 @@ export function createDomInput(options: DomInputOptions): DomInput {
         ['lostpointercapture', lost],
         ['pointerleave', pointer('leave')],
         ['wheel', wheel],
+        ['gesturestart', gesture('start')],
+        ['gesturechange', gesture('change')],
+        ['gestureend', gesture('end')],
         ['keydown', key('down')],
         ['keyup', key('up')],
       ];
       for (const [type, listener] of listeners) {
         root.addEventListener(type, listener, { capture: true, passive: false });
+      }
+      const bubbling: readonly string[] = ['wheel', 'gesturestart', 'gesturechange', 'gestureend'];
+      for (const type of bubbling) {
+        root.addEventListener(type, left, { passive: false });
       }
       document.addEventListener('pointerlockchange', lockChanged);
       document.addEventListener('pointerlockerror', lockFailed);
@@ -474,6 +574,10 @@ export function createDomInput(options: DomInputOptions): DomInput {
         for (const [type, listener] of listeners) {
           root.removeEventListener(type, listener, { capture: true });
         }
+        for (const type of bubbling) {
+          root.removeEventListener(type, left);
+        }
+        pinched = null;
         root.style.removeProperty('cursor');
         document.removeEventListener('pointerlockchange', lockChanged);
         document.removeEventListener('pointerlockerror', lockFailed);

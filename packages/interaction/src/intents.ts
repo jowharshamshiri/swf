@@ -103,8 +103,8 @@ export interface PointerIntent {
 }
 
 /**
- * A wheel or trackpad scroll over a viewport point. Every field is required and checked; no other
- * field is allowed.
+ * A wheel or trackpad scroll over a viewport point. Every field is required and checked unless
+ * marked optional; no other field is allowed.
  */
 export interface WheelIntent {
   /** Says this is a scroll. */
@@ -125,6 +125,12 @@ export interface WheelIntent {
   readonly modifiers: Modifiers;
   /** Milliseconds on the host's monotonic clock: non-negative and finite. */
   readonly timestamp: number;
+  /**
+   * Optional, a boolean: true when this scroll was offered to the live content under it first,
+   * which left it (did not cancel it), so the framework may take it: a pinch (the wheel with Ctrl)
+   * live content declines zooms the view, never the page. Absent, false.
+   */
+  readonly declined?: boolean;
 }
 
 /**
@@ -232,7 +238,7 @@ const FIELDS: Record<InputIntent['kind'], { required: string[]; optional: string
       'modifiers',
       'timestamp',
     ],
-    optional: [],
+    optional: ['declined'],
   },
   key: {
     required: [
@@ -300,6 +306,9 @@ export function intentIssue(value: unknown): string | null {
         if (!finite(record[k])) {
           return `${k} must be a finite number`;
         }
+      }
+      if ('declined' in record && typeof record['declined'] !== 'boolean') {
+        return 'declined must be a boolean';
       }
       return null;
     case 'key':

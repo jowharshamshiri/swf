@@ -210,6 +210,25 @@ export async function touch(ctx, phase, points) {
 }
 
 /**
+ * Pinches a trackpad over a point of the test frame, opening by `scale` (above 1, apart; below,
+ * together), as the platform delivers it: Chromium hands the page the wheel with Ctrl for it, and
+ * zooms the page itself when the page does not cancel it. Chromium only.
+ */
+export async function pinch(ctx, x, y, scale) {
+  if (!(Number.isFinite(scale) && scale > 0)) {
+    throw new Error(`pinch: scale must be a positive number (got ${String(scale)})`);
+  }
+  const box = await frameBox(ctx);
+  const session = await devtools(ctx, 'trackpad pinch');
+  await session.send('Input.synthesizePinchGesture', {
+    x: box.x + x,
+    y: box.y + y,
+    scaleFactor: scale,
+    gestureSourceType: 'mouse',
+  });
+}
+
+/**
  * Makes the page's every pointer coarse, as on a touch screen with no mouse, or puts the mouse back:
  * Chromium then answers `(any-pointer: fine)` and `(hover: hover)` as such a device does. Chromium
  * only.

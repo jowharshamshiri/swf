@@ -401,7 +401,7 @@ describe('moving up and down the world (Chromium)', () => {
     expect(m.host.navigation?.workspace.history().length).toBe(history);
   });
 
-  it('zooms the field of view by the wheel over the room, a notch at a time within its limits, and leaves the camera’s height where it is', async () => {
+  it('zooms the field of view by the wheel over the room, a notch at a time within its limits, toward the pointer: a notch in and one out over the same place leave the camera where it was', async () => {
     const m = await visit();
     const app = m.host.navigation;
     if (app === null) {
@@ -413,31 +413,29 @@ describe('moving up and down the world (Chromium)', () => {
     await run(m.host, 'swf.view.fov', { degrees: 200 });
     await m.settle();
     const history = app.workspace.history().length;
-    const [x, y] = background(m.host, m.view);
-    const notch = async (deltaY: number) => {
+    const notch = async ([x, y]: readonly [number, number], deltaY: number) => {
       await commands.wheel(x, y, 0, deltaY);
       await m.settle();
     };
-    // A notch (120 pixels) turned up narrows the view by about a third, e^0.3; one turned down
-    // widens it back.
-    await notch(-120);
+    // A notch (120 pixels) turned up narrows the view by about a third, e^0.3, toward the pointer;
+    // one turned down over the same place widens it back, the camera's height back where it was.
+    const at = background(m.host, m.view);
+    await notch(at, -120);
     expect(fov()).toBeCloseTo(200 * Math.exp(-0.3), 6);
     expect(slider()).toBeCloseTo(fov(), 0);
-    expect(height(m.host)).toBeCloseTo(3, 9);
-    await notch(120);
+    await notch(at, 120);
     expect(fov()).toBeCloseTo(200, 6);
     expect(height(m.host)).toBeCloseTo(3, 9);
-    // Turned on, it stops at the narrowest and the widest.
+    // Turned on, wherever the room is clear, it stops at the narrowest and the widest.
     for (let i = 0; i < 10; i += 1) {
-      await notch(-120);
+      await notch(background(m.host, m.view), -120);
     }
     expect(fov()).toBe(FIELD_OF_VIEW.min);
     for (let i = 0; i < 10; i += 1) {
-      await notch(120);
+      await notch(background(m.host, m.view), 120);
     }
     expect(fov()).toBe(FIELD_OF_VIEW.max);
     expect(slider()).toBe(FIELD_OF_VIEW.max);
-    expect(height(m.host)).toBeCloseTo(3, 9);
     // Zooming is view state: nothing to undo.
     expect(app.workspace.history().length).toBe(history);
   });

@@ -4,7 +4,8 @@
   supersedes the fixed vertical span of [0015](0015-one-room-with-windows-drawn-as-flat-cards.md)
   and its card sizes' independence from the field of view; its span down and its horizon
   superseded by [0025](0025-the-world-wraps-up-and-down-as-it-does-round.md); what its degrees say
-  of the view amended by [0026](0026-the-world-has-a-width-and-a-height.md)
+  of the view amended by [0026](0026-the-world-has-a-width-and-a-height.md); the wheel's zoom made
+  toward the pointer by [0028](0028-zooming-goes-toward-the-pointer.md)
 - **Date:** 2026-11-30
 - **Requirements:** FR-106, FR-122, FR-125
 

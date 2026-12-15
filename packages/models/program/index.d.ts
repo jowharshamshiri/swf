@@ -1787,6 +1787,8 @@ export interface WheelFacts {
   readonly zoom: boolean;
   /** It scrolls more sideways than upright: a trackpad swiped across, or a wheel tilted. */
   readonly sideways: boolean;
+  /** Live content under it was offered it first and left it: the content did not cancel it. */
+  readonly declined: boolean;
 }
 /** The descriptor of Swf.Gesture.WheelFacts: how its values cross the boundary. */
 export function wheelFactsType(): L.Type<WheelFacts>;
@@ -1809,10 +1811,7 @@ export type WheelRoute =
       readonly kind: "blocked";
     }
   | {
-      /**
-       * Content keeps it: it scrolls the content natively, or, over a window with Ctrl held, the
-       * page zooms as the browser zooms it.
-       */
+      /** Content keeps it: it scrolls the content natively, or the content zooms itself with Ctrl. */
       readonly kind: "native";
     }
   | {
@@ -1829,8 +1828,8 @@ export type WheelRoute =
     }
   | {
       /**
-       * The view's field of view is zoomed, narrower as the wheel turns up and wider as it turns
-       * down: taken by the host that sets the view's field of view, else left to the browser.
+       * The view's field of view is zoomed toward the point under the wheel, narrower as the wheel
+       * turns up and wider as it turns down: taken by the host that sets the view's field of view.
        */
       readonly kind: "zoomView";
     }
@@ -4597,16 +4596,19 @@ export class SwfModels {
    * (`press`): a gesture is one change, so nothing else may change the scene in the middle of it, and
    * a gesture with no use for the wheel (a resize, a turn, a pinch, or a press not yet a drag) takes
    * it as nothing, just as a move takes every wheel as its depth. With no press held, the wheel goes by
-   * what is under it. Live content keeps every wheel (`native`), whatever is held: it scrolls, or the
-   * page zooms. Over a window's title bar or a button on it, its frame or a picture of its content, the
-   * wheel moves the window nearer or farther (`depthMove`), and with Ctrl the page zooms (`native`);
-   * over its resize band nothing takes it (`ignored`). Over the background, an upright scroll zooms the view's field of
-   * view (`zoomView`), as map and 3D viewers zoom by the wheel, and so does a scroll with Ctrl (a
-   * mouse's zoom, or a trackpad's pinch) whichever way it goes; a scroll sideways without Ctrl turns
-   * the view (`turnView`), as a drag across there does. No wheel looks up or down: that is a drag up
-   * or down the background, the keys, the view's controls and their command. Outside an active
-   * modal it is `blocked`, and over nothing spatial `ignore`. A keyboard hold holds no press: the wheel
-   * goes by what is under it, and the hold takes a depth move of its own node into itself.
+   * what is under it. Live content is offered every wheel first (`native`), whatever is held: it
+   * scrolls, or zooms itself with Ctrl. A wheel with Ctrl (a mouse's zoom, or a trackpad's pinch,
+   * which browsers send as Ctrl and the wheel) zooms the view (`zoomView`) everywhere else in it, and
+   * over live content once the content has declined it, so a pinch never zooms the page. Without
+   * Ctrl, over a window's title bar or a button on it, its frame or a picture of its content, the
+   * wheel moves the window nearer or farther (`depthMove`), and over its resize band nothing takes it
+   * (`ignored`); over the background an upright scroll zooms the view (`zoomView`), as map and 3D
+   * viewers zoom by the wheel, and a scroll sideways turns the view (`turnView`), as a drag across
+   * there does. Every zoom by the wheel goes toward the point under it. No wheel looks up or down:
+   * that is a drag up or down the background, the keys, the view's controls and their command.
+   * Outside an active modal it is `blocked`, and over nothing spatial `ignore`. A keyboard hold holds
+   * no press: the wheel goes by what is under it, and the hold takes a depth move of its own node into
+   * itself.
    *
    * Lean's Swf.Gesture.wheelRoute : Swf.Gesture.WheelFacts → Swf.Gesture.WheelRoute
    */

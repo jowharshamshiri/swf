@@ -10,6 +10,7 @@ import {
   mouse,
   coarsePointer,
   pen,
+  pinch,
   touch,
   wheel,
 } from './vitest.browsers.mjs';
@@ -45,7 +46,7 @@ export default defineConfig({
       // Room for the harnesses' 1512 × 949 pages, whose panoramas show the hosts' worlds whole.
       viewport: { width: 1600, height: 1000 },
       provider: playwright(),
-      commands: { mouse, heap, emulate, wheel, touch, pen, coarsePointer },
+      commands: { mouse, heap, emulate, wheel, pinch, touch, pen, coarsePointer },
       instances: [...browserInstances(), ...scaledChromium()],
     },
   },

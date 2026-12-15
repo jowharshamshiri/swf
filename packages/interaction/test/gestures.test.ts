@@ -503,7 +503,7 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     const w = world([ahead]);
     const [x, y] = contentOf(w.ws, 'a');
     const before = transformOf(w.ws, 'a');
-    // Content keeps the wheel, whatever is held: it scrolls, sideways too, or the page zooms.
+    // Content is offered the wheel first, whatever is held: it scrolls, sideways too, or zooms.
     for (const modifiers of [{}, { shift: true }, { ctrl: true }, { alt: true }]) {
       expect(w.input.wheel('v', x, y, 120, { modifiers })).toMatchObject({
         consumed: false,
@@ -514,11 +514,12 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     // The resize band takes no wheel.
     const [ex, ey] = onCard(w.ws, 'a', [0.99, 0]);
     expect(w.input.wheel('v', ex, ey, 120)).toMatchObject({ consumed: false, route: 'ignored' });
-    // Over its title bar the plain wheel moves it along the floor; with Ctrl, the page zooms.
+    // Over its title bar the plain wheel moves it along the floor; with Ctrl, the view zooms.
     const [tx, ty] = titleBar(w.ws, 'a');
     expect(w.input.wheel('v', tx, ty, 120, { modifiers: { ctrl: true } })).toMatchObject({
       consumed: false,
-      route: 'native',
+      region: 'title-bar',
+      reason: 'the view is zoomed by its host',
     });
     expect(w.input.wheel('v', tx, ty, -100)).toMatchObject({
       consumed: true,
@@ -528,6 +529,43 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     // 100 px of wheel turned up: nearer along the floor by e^(−0.12), its heading and height kept.
     expect(placeOf(w.ws, 'a')).toMatchObject({ heading: 0, height: 0 });
     expect(placeOf(w.ws, 'a').floor).toBeCloseTo(3 * Math.exp(-0.12), 12);
+  });
+
+  it('leaves a pinch over any part of a window to the host that zooms the view, and one over live content once the content declines it', () => {
+    const w = world([ahead]);
+    const before = w.ws.getState();
+    const pinch = { modifiers: { ctrl: true } };
+    const zoomed = (region: string) => ({
+      consumed: false,
+      route: 'ignored',
+      region,
+      target: { nodeId: 'a' },
+      reason: 'the view is zoomed by its host',
+    });
+    // Its title bar, its frame and its resize band: never the page's, never the window's depth.
+    const [tx, ty] = titleBar(w.ws, 'a');
+    expect(w.input.wheel('v', tx, ty, -40, pinch)).toMatchObject(zoomed('title-bar'));
+    const [ex, ey] = onCard(w.ws, 'a', [0.99, 0]);
+    expect(w.input.wheel('v', ex, ey, -40, pinch)).toMatchObject(zoomed('resize-handle'));
+    // Live content is offered it first; once it has left it, it is the view's.
+    const [cx, cy] = contentOf(w.ws, 'a');
+    expect(w.input.wheel('v', cx, cy, -40, pinch)).toMatchObject({
+      consumed: false,
+      route: 'native',
+    });
+    expect(w.input.wheel('v', cx, cy, -40, { ...pinch, declined: true })).toMatchObject(
+      zoomed('content'),
+    );
+    // A plain scroll content declines is still its own.
+    expect(w.input.wheel('v', cx, cy, -40, { declined: true })).toMatchObject({
+      consumed: false,
+      route: 'native',
+    });
+    expect(w.ws.getState()).toBe(before);
+    // A picture of content: the plain wheel moves the window, a pinch zooms the view.
+    const p = world([ahead], { router: { presentation: () => 'proxy' } });
+    const [px, py] = contentOf(p.ws, 'a');
+    expect(p.input.wheel('v', px, py, -40, pinch)).toMatchObject(zoomed('content'));
   });
 
   it('moves a window as far by the wheel turned sideways over its title bar as upright', () => {

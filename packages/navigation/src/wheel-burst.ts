@@ -30,9 +30,10 @@ import { projectionFor } from '@swf/projections';
  * brings the window nearer along the floor or sends it farther (turned down, farther, at the room's
  * wheel pace); over the background, a scroll sideways turns the workspace round the camera while
  * that is what a drag on the background turns (the router turns the camera itself otherwise), and
- * an upright scroll, or any with Ctrl (a trackpad's pinch included), zooms the panorama's field of
- * view, narrower as the wheel turns up and wider as it turns down; live content keeps every
- * wheel. A burst of ticks carrying one thing one way is one gesture: shown where the ticks so far
+ * an upright scroll zooms the panorama's field of view toward the pointer, narrower as the wheel
+ * turns up and wider as it turns down; a scroll with Ctrl (a trackpad's pinch included) zooms it so
+ * anywhere over the view, but over live content that has not declined it. Live content is offered
+ * every wheel first. A burst of ticks carrying one thing one way is one gesture: shown where the ticks so far
  * take it (a preview) and committed once, as one undoable change, when the wheel rests, when other
  * input comes (a press, a key) or when another window, or the same one another way, is wheeled;
  * Escape, or cancelling the gesture, leaves everything where it was. Each step is decided by the
@@ -100,11 +101,12 @@ export interface WheelBurstOptions {
    */
   readonly gestureHeld: () => boolean;
   /**
-   * Zooms the panorama's field of view by a factor (above 1, wider), held within its limits: true
-   * when the view's field of view is the panorama's to set now (false in a mode that frames its
-   * own view, which leaves the wheel to the browser).
+   * Zooms the panorama's field of view by a factor (above 1, wider), held within its limits,
+   * toward a point of the view, the wheel's: the place drawn there stays drawn there. True when
+   * the view's field of view is the panorama's to set now (false in a mode that frames its own
+   * view, which leaves the wheel to the browser).
    */
-  readonly zoom: (factor: number) => boolean;
+  readonly zoom: (factor: number, about: readonly [number, number]) => boolean;
   readonly report: (report: BurstReport) => void;
 }
 
@@ -286,6 +288,7 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
       proxy: target?.proxy === true,
       zoom: intent.modifiers.ctrl,
       sideways: Math.abs(intent.deltaX) > Math.abs(intent.deltaY),
+      declined: intent.declined === true,
     });
     const state = workspace.getState();
     switch (route.kind) {
@@ -346,8 +349,12 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
                 return CONSUMED;
               }
               settle();
-              // Turned down (or a pinch closed), wider; up (or a pinch opened), narrower.
-              if (what?.kind === 'zoom' && options.zoom(Math.exp(intent.deltaY * ZOOM_PACE))) {
+              // Turned down (or a pinch closed), wider; up (or a pinch opened), narrower: toward
+              // the pointer.
+              if (
+                what?.kind === 'zoom' &&
+                options.zoom(Math.exp(intent.deltaY * ZOOM_PACE), [intent.x, intent.y])
+              ) {
                 return CONSUMED;
               }
             } else if (current !== null) {

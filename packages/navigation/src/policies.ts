@@ -16,7 +16,6 @@ import { placementOf, turnedAbout } from '@swf/interaction';
 import { models } from '@swf/models';
 import type { CardReading, PresentedViewport, Representation } from '@swf/presentation';
 import type { Modes, ViewMode } from './modes.js';
-import { FIELD_OF_VIEW, fieldOfViewOf } from './modes.js';
 import { viewGeometryOf } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
 import { projectionFor } from '@swf/projections';
@@ -34,6 +33,7 @@ import { resizeCommands, worldSizeRange } from './world-size.js';
 import type { FocusOptions } from './focus.js';
 import type { WrapFrame } from './wrapped-cursor.js';
 import { createWheelBursts } from './wheel-burst.js';
+import { createViewZoom } from './zoom.js';
 import { wrappedInput } from './wrapped-cursor.js';
 
 /**
@@ -429,9 +429,15 @@ export function createPolicies(options: PolicyOptions): Policies {
     }
   };
 
+  // The panorama zoomed toward a point: by the wheel and a trackpad's pinch toward the pointer, by
+  // two fingers on the background toward their middle, by the `view.zoom` command toward the view's
+  // middle.
+  const viewZoom = createViewZoom({ workspace, projections, viewportId, modes });
+  const unregisterZoomCommand = router.registerCommand(viewZoom.command);
+  const unregisterPinchZoom = router.registerPolicy(viewZoom.policy);
   // A burst of the wheel over a window, or turning the workspace, is a gesture of its own: shown
-  // as one, ended as one. An upright scroll over the background, the wheel with Ctrl or a pinch
-  // zooms the panorama's field of view.
+  // as one, ended as one. An upright scroll over the background, or a pinch, zooms the panorama's
+  // field of view toward the pointer.
   const bursts = createWheelBursts({
     workspace,
     router,
@@ -440,21 +446,9 @@ export function createPolicies(options: PolicyOptions): Policies {
     gestureHeld: () =>
       (gesture !== null && !gesture.wheel) ||
       router.captures().some((capture) => capture.viewportId === viewportId),
-    zoom(factor) {
-      // The panorama's field of view, only while a mode that shows the panorama is active: a mode
-      // that frames its own view (focus) leaves the wheel to the browser.
-      const viewport = workspace.getState().viewports.get(viewportId);
-      const current = modes.list().find((mode) => mode.id === modes.current());
-      if (viewport === undefined || current?.panoramic !== true) {
-        return false;
-      }
-      const degrees = Math.min(
-        FIELD_OF_VIEW.max,
-        Math.max(FIELD_OF_VIEW.min, fieldOfViewOf(viewport.projection) * factor),
-      );
-      modes.fieldOfView(degrees);
-      return true;
-    },
+    // The panorama's field of view, only while a mode that shows the panorama is active: a mode
+    // that frames its own view (focus) leaves the wheel to the browser.
+    zoom: (factor, about) => viewZoom.by(factor, about),
     report(report) {
       if (report.kind === 'started') {
         gesture = Object.freeze({
@@ -756,6 +750,8 @@ export function createPolicies(options: PolicyOptions): Policies {
     },
     dispose() {
       bursts.dispose();
+      unregisterPinchZoom();
+      unregisterZoomCommand();
       stopRouter();
       stopScene();
       unregisterSnap?.();
