@@ -685,9 +685,16 @@ still hides what lies behind it; its chrome (`data-swf-layer="chrome"`) comes ri
 fragment. Every window drawn with a card has a title bar across the top of its card, in its
 chrome, `TITLE_BAR_HEIGHT` (24) CSS pixels high at the card's scale, its name written at that
 scale too (each bar `data-swf-title-bar` with its window's node ID): a press on it selects the
-window, a drag moves it round the room, a double press focuses it. Where a nearer window's card
+window, a drag moves it round the room, a double press focuses it. A bar is never drawn smaller
+than its least size ([ADR 0030](docs/adr/0030-a-title-bar-keeps-a-least-size.md),
+`TITLE_BAR_LEAST_SCALE`): its name 11 pixels, the bar and its buttons 22 high, however far its
+window stands or the view is zoomed out; on a card drawn smaller it keeps its top where the card's
+scale puts it and lies over the top of the card, covering at most half the window's outline, and
+a window too small for even that has its bar drawn bare, with no name and no buttons
+(`titleBarLook`). The pointer resting on a bar says the window's whole title as the view's
+tooltip. Where a nearer window's card
 lies over a window's bar, the bar is hidden there and the press is the nearer window's; a window
-wholly covered, or drawn so far off that its bar is too small to press, is reached from the radar,
+wholly covered, or drawn so small that its bar is drawn bare, is reached from the radar,
 the overview or the keyboard. Its colours are the host's for that window (`chrome.titleBars`, a
 `TitleBarColouring`: a fill, and text that stands out from it by 4.5:1), else `ground` with its
 name in `text`; the selected window's bar is edged in `selected`, the focused one's in `focused`.
@@ -698,7 +705,9 @@ of it and each is cut short with an ellipsis (`titleBarShares` of `@swf/presenta
 buttons (`chrome.buttons`) stand at its right end, squares as high as it, each its icon as SVG in
 the name's ink in an element `data-swf-title-button` with the button's ID, named by its label; the
 one hovered is grounded in that ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a bar of any
-colour, and those the bar is too narrow for are left out, the first ones first. The name is written in the rest of the bar.
+colour. As the window narrows, its name is cut short to its least first, then the buttons the bar
+has no room for beside that are left out, the first ones first, then the name keeps what is left
+beside the last, the close (`titleButtonsOf`). The name is written in the rest of the bar.
 The frame outline round the card and its bar takes no pointer input, so it never intercepts
 content; it is drawn in `chrome.inks` (CSS colours, custom properties included): every frame in
 `frame`, the selected window's thicker in `selected` and the focused one's in `focused`, so the
@@ -772,7 +781,7 @@ across the panorama seam is drawn at both edges; proxies and placeholders,
 each on a ground of its own, saying why they stand in; each window's card ground under its
 surfaces, stacked right before its first fragment (a drawn layer's `before`); and each window's
 chrome right after its last fragment, at every place the card is drawn: its title bar at the
-card's scale, in the host's colours for the window (`titleBars`) or the inks, its name written on
+bar's scale (`titleBarLook`: the card's, never below the bar's least), in the host's colours for the window (`titleBars`) or the inks, its name written on
 it at that scale and then its attention mark, if it has one, its sentence in the ground ink on
 its tone's, each cut short with an ellipsis where the bar is too narrow, then its frame round
 its card and title bar, so a nearer window covers every part of a farther one; the names of windows shown by their

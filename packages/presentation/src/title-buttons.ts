@@ -1,6 +1,6 @@
 import type { Id } from '@swf/core';
 import type { CardPlace } from './cards.js';
-import { TITLE_BAR_HEIGHT } from './cards.js';
+import { TITLE_BAR_HEIGHT, TITLE_BAR_MARGIN, TITLE_NAME_LEAST, titleBarLook } from './cards.js';
 import type { ScreenRect } from './fragments.js';
 
 /**
@@ -175,13 +175,13 @@ export interface TitleBarButton {
 export type TitleBarButtons = (nodeId: Id) => readonly TitleBarButton[];
 
 /**
- * How large a title bar's button's icon is drawn on a card of scale 1, in CSS pixels: the wsb UI
- * kit's icon in a small control.
+ * How large a title bar's button's icon is drawn on a bar of scale 1, in CSS pixels: the wsb UI
+ * kit's icon in a small control. A bar draws it at its scale ({@link titleBarLook}).
  */
 export const TITLE_BUTTON_ICON = 14;
 
 /**
- * The radius of the corners of the ground a title bar's button hovered is drawn on, on a card of
+ * The radius of the corners of the ground a title bar's button hovered is drawn on, on a bar of
  * scale 1, in CSS pixels: the wsb UI kit's small radius.
  */
 export const TITLE_BUTTON_RADIUS = 4;
@@ -195,12 +195,16 @@ export const TITLE_BUTTON_HOVER = 0.18;
 
 /**
  * Where each of `count` buttons stands on a window's title bar, for its card drawn at `place`, in
- * their order, left to right: squares as high as the bar, side by side at its right end, the last
- * at the bar's right edge, each reaching `reach` pixels above the bar as {@link titleBarOf} does (a
- * coarse pointer's reach; none by default: the button as drawn). A bar holds whole buttons only:
- * where it is too narrow for them all, those that do not fit, first ones first, stand nowhere
- * (null), so the last buttons, a window's close among them, are the ones kept. A window shown by
- * its label alone has no buttons: the label stands for the whole window.
+ * their order, left to right: squares as high as the bar ({@link titleBarOf}, at the bar's scale,
+ * {@link titleBarLook}), side by side at its right end, the last at the bar's right edge, each
+ * reaching `reach` pixels above the bar as {@link titleBarOf} does (a coarse pointer's reach; none
+ * by default: the button as drawn). A bar holds whole buttons only, and gives them way in one order
+ * as its window narrows: its name is cut short first, down to {@link TITLE_NAME_LEAST} and its
+ * margins at the bar's scale; then the buttons that do not fit beside that, first ones first, stand
+ * nowhere (null), so the last button, a window's close, is the one kept longest; then the name keeps
+ * what is left beside the last button, which stands while the bar holds it whole. A window shown by
+ * its label alone has no buttons, the label standing for the whole window, and neither has a bar
+ * drawn bare.
  */
 export function titleButtonsOf(
   place: CardPlace,
@@ -210,19 +214,25 @@ export function titleButtonsOf(
   if (!Number.isInteger(count) || count < 0) {
     throw new RangeError(`count: a whole number of buttons, at least 0 (got ${String(count)})`);
   }
-  if (place.representation === 'label') {
+  const look = titleBarLook(place);
+  if (place.representation === 'label' || !look.legible) {
     return Array.from({ length: count }, () => null);
   }
   const [x, y, w] = place.card;
-  const side = TITLE_BAR_HEIGHT * place.scale;
-  const fits = side > 0 ? Math.min(count, Math.floor(w / side)) : 0;
+  const side = TITLE_BAR_HEIGHT * look.scale;
+  const name = (TITLE_NAME_LEAST + 2 * TITLE_BAR_MARGIN) * look.scale;
+  const fits =
+    count === 0 || !(side > 0) || side > w
+      ? 0
+      : Math.max(1, Math.min(count, Math.floor((w - name) / side)));
   const right = x + w;
+  const top = y - TITLE_BAR_HEIGHT * place.scale - reach;
   return Array.from({ length: count }, (_, at) => {
     const fromRight = count - at;
     if (fromRight > fits) {
       return null;
     }
-    return [right - fromRight * side, y - side - reach, side, side + reach] as const;
+    return [right - fromRight * side, top, side, side + reach] as const;
   });
 }
 

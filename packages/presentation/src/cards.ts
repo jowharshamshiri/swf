@@ -267,8 +267,9 @@ export interface HandleSizes {
  * with larger zones at the corners. A press counts on the title bar as it is drawn and, for a
  * coarse pointer, `barReach` pixels above it, so a finger's press on a window drawn at its own size
  * counts over 44 pixels, the size of touch norms; the band's sizes are a mouse's and a finger's.
- * A window drawn so far off that its bar is smaller than a pointer is reached from the views that
- * list windows, or from the keyboard.
+ * A window drawn far off keeps its bar at its least size ({@link TITLE_BAR_LEAST_SCALE}), its
+ * buttons 22 pixels square; one too small to hold even that has its bar drawn bare, and is reached
+ * from the views that list windows, or from the keyboard.
  */
 export const WINDOW_HANDLES: Readonly<Record<PointerPrecision, HandleSizes>> = Object.freeze({
   fine: Object.freeze({ barReach: 0, outside: 8, inside: 4, corner: 20 }),
@@ -277,9 +278,75 @@ export const WINDOW_HANDLES: Readonly<Record<PointerPrecision, HandleSizes>> = O
 
 /**
  * The height a window's title bar is drawn at on a card of scale 1, in CSS pixels: a card draws
- * it at its own scale, as it draws the rest of its window.
+ * it at its bar's scale ({@link titleBarLook}), its own scale or, on a card drawn small, the bar's
+ * least ({@link TITLE_BAR_LEAST_SCALE}).
  */
 export const TITLE_BAR_HEIGHT = 24;
+
+/**
+ * The size a title bar writes its window's name at on a card of scale 1, in CSS pixels: the wsb UI
+ * kit's medium text. A bar writes it at its scale.
+ */
+export const TITLE_BAR_TEXT = 12;
+
+/** The margin a title bar keeps at either end of its name on a card of scale 1, in CSS pixels. */
+export const TITLE_BAR_MARGIN = 8;
+
+/**
+ * The least scale a title bar is drawn at, however far its window stands and however wide the view:
+ * its name is never written smaller than 11 CSS pixels (the wsb UI kit's small text), and the bar
+ * and its buttons are never less than 22 pixels high, their icons 12.8 across. A window drawn
+ * smaller than that keeps its bar at this size, over the top of its card, as a map keeps its labels
+ * legible whatever its zoom; a card drawn at this scale or larger draws its bar at its own.
+ */
+export const TITLE_BAR_LEAST_SCALE = 11 / TITLE_BAR_TEXT;
+
+/**
+ * The most of a window's outline (its card with its title bar at the card's scale) a title bar kept
+ * at its least size covers. A window so small that its bar at the least size would cover more draws
+ * its bar bare, at its card's own scale, with no name and no buttons: they are too small to read or
+ * press there, and the window keeps the rest of its outline to show what it holds.
+ */
+export const TITLE_BAR_MOST_COVER = 1 / 2;
+
+/**
+ * The width a title bar keeps for its window's name, its margins aside, before its buttons give way,
+ * on a bar of scale 1, in CSS pixels: room for a few letters and an ellipsis.
+ */
+export const TITLE_NAME_LEAST = 48;
+
+/** How a window's title bar is drawn, for its card at a place ({@link titleBarLook}). */
+export interface TitleBarLook {
+  /**
+   * The scale the bar is drawn at: its height, its name, its attention mark and its buttons. The
+   * card's own, or {@link TITLE_BAR_LEAST_SCALE} where the card is drawn smaller than that.
+   */
+  readonly scale: number;
+  /**
+   * The bar carries its name, its attention mark and its buttons; false for a bar drawn bare, on a
+   * window too small to hold one at its least size ({@link TITLE_BAR_MOST_COVER}).
+   */
+  readonly legible: boolean;
+}
+
+/**
+ * How a window's title bar is drawn for its card at `place`: at the card's scale where that is at
+ * least {@link TITLE_BAR_LEAST_SCALE}, so a near window's bar is drawn with the rest of it; on a
+ * card drawn smaller, at the least scale, its top where the bar's top is at the card's scale and the
+ * rest over the top of the card, while that covers no more than {@link TITLE_BAR_MOST_COVER} of the
+ * window's outline; on a window smaller still, bare at the card's scale. A window shown by its label
+ * alone is its title bar, drawn at its card's scale.
+ */
+export function titleBarLook(place: CardPlace): TitleBarLook {
+  const { scale } = place;
+  if (place.representation === 'label' || scale >= TITLE_BAR_LEAST_SCALE) {
+    return { scale, legible: true };
+  }
+  const outline = place.card[3] + TITLE_BAR_HEIGHT * scale;
+  return TITLE_BAR_HEIGHT * TITLE_BAR_LEAST_SCALE <= TITLE_BAR_MOST_COVER * outline
+    ? { scale: TITLE_BAR_LEAST_SCALE, legible: true }
+    : { scale, legible: false };
+}
 
 /** The widths a title bar gives a window's name and its attention mark, in pixels. */
 export interface TitleBarShares {
@@ -319,17 +386,24 @@ export interface CardPlace {
 
 /**
  * A window's title bar on a view, for its card drawn at `place`: the bar across the top of the
- * card, {@link TITLE_BAR_HEIGHT} pixels high at the card's scale, reaching `reach` pixels more above
- * it (none by default: the bar as drawn); a window shown by its label alone has the label's card as
- * its title bar.
+ * card, its top {@link TITLE_BAR_HEIGHT} pixels at the card's scale above the card and its height
+ * that at the bar's scale ({@link titleBarLook}), so a bar kept at its least size lies over the top
+ * of its card; reaching `reach` pixels more above it (none by default: the bar as drawn). A window
+ * shown by its label alone has the label's card as its title bar.
  */
 export function titleBarOf(place: CardPlace, reach = 0): ScreenRect {
+  if (place.representation === 'label') {
+    return place.card;
+  }
   const [x, y, w] = place.card;
-  const height = TITLE_BAR_HEIGHT * place.scale + reach;
-  return place.representation === 'label' ? place.card : [x, y - height, w, height];
+  const top = y - TITLE_BAR_HEIGHT * place.scale - reach;
+  return [x, top, w, TITLE_BAR_HEIGHT * titleBarLook(place).scale + reach];
 }
 
-/** A window's outline on a view: its card with its title bar as drawn. */
+/**
+ * A window's outline on a view: its card with its title bar at the card's scale above it. A bar
+ * kept at its least size lies within it, over the top of the card.
+ */
 export function outlineOf(place: CardPlace): ScreenRect {
   const [x, y, w, h] = place.card;
   const bar = TITLE_BAR_HEIGHT * place.scale;

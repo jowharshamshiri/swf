@@ -49,7 +49,12 @@ import type {
   TitleBarColours,
   WindowHover,
 } from '@swf/presentation';
-import { createPresentationRegistry, createPresenter, iconDrawingIssue } from '@swf/presentation';
+import {
+  createPresentationRegistry,
+  createPresenter,
+  iconDrawingIssue,
+  windowTitle,
+} from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
 import { cameraRotation, createProjectionRegistry, torusAt } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceRuntime } from '@swf/surfaces';
@@ -938,12 +943,17 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
             button: shows === 'press' ? event.button : null,
           }
         : null;
-    // A button hovered says what it does as its tooltip, as a toolbar's button does.
+    // A button hovered says what it does as its tooltip, as a toolbar's button does; the rest of a
+    // title bar says its window's whole title, as a tab does, however short the bar cuts it.
     const label =
-      next?.button == null
+      next === null
         ? null
-        : (buttonsOf(next.nodeId).find((button) => button.id === next.button)?.label ?? null);
-    if (label === null) {
+        : next.button !== null
+          ? (buttonsOf(next.nodeId).find((button) => button.id === next.button)?.label ?? null)
+          : event.region === 'title-bar' && next.edge === null
+            ? windowTitle(workspace.getState(), next.nodeId)
+            : null;
+    if (label === null || label === '') {
       root.removeAttribute('title');
     } else {
       root.setAttribute('title', label);

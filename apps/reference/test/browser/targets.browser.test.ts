@@ -142,16 +142,14 @@ function drawnIn(app: ReferenceApp, id: string): Drawn | null {
   };
 }
 
-/** The height a window's title bar is drawn at: `TITLE_BAR_HEIGHT` at its card's scale. */
+/**
+ * How far above its card a window's title bar starts: `TITLE_BAR_HEIGHT` at its card's scale, the
+ * top of its outline. A bar kept at its least size reaches on over the top of the card.
+ */
 function barHeightOf(app: ReferenceApp, id: string): number {
   return TITLE_BAR_HEIGHT * cardsOf(app, id).scale;
 }
 
-/**
- * A window's title bar as the rule places it, at its own place: across the top of its card,
- * `TITLE_BAR_HEIGHT` pixels high at the card's scale, or the whole card of a window shown by its
- * label alone.
- */
 /**
  * Raises or lowers the camera to a window's height, so the window stands across the middle of the
  * view: a world unit is drawn 80 px high, so a window standing a few units up is past the view's
@@ -166,6 +164,11 @@ async function standAt(m: Awaited<ReturnType<typeof visit>>, id: string): Promis
   await m.settle();
 }
 
+/**
+ * A window's title bar as the rule places it, at its own place: across the top of its card,
+ * `TITLE_BAR_HEIGHT` pixels high at the bar's scale (`titleBarLook`), or the whole card of a window
+ * shown by its label alone.
+ */
 function barOf(app: ReferenceApp, id: string, copy = 0): Rect {
   const { cards, representation, scale } = cardsOf(app, id);
   const card = cards[copy];
@@ -289,7 +292,7 @@ function dots(m: Mounted & { app: ReferenceApp }): Map<string, [number, number]>
 }
 
 describe('title bars', () => {
-  it('gives every window drawn with a card a title bar across its card, at its card’s scale', async () => {
+  it('gives every window drawn with a card a title bar across its card, at its bar’s scale', async () => {
     const m = await visit('dom');
     const bars = [...m.app.root.querySelectorAll<HTMLElement>('[data-swf-title-bar]')];
     const framed = [...m.app.workspace.getState().nodes.values()].filter(
@@ -301,7 +304,7 @@ describe('title bars', () => {
       const box = own?.getBoundingClientRect();
       const [, , cardWidth] = cardsOf(m.app, node.id).cards[0] ?? [0, 0, 0];
       // As the page lays it out, to a 64th of a pixel.
-      expect(box?.height, node.id).toBeCloseTo(barHeightOf(m.app, node.id), 1);
+      expect(box?.height, node.id).toBeCloseTo(barOf(m.app, node.id)[3], 1);
       expect(box?.width, node.id).toBeCloseTo(cardWidth, 0);
       expect(own?.textContent, node.id).toBe(node.label);
     }

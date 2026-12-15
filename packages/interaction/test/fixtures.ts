@@ -178,8 +178,9 @@ export function cardOf(
 }
 
 /**
- * The height a window's title bar is drawn at in viewport `v`: {@link TITLE_BAR_HEIGHT} at its
- * card's scale, with `representation` as the viewport's policy.
+ * How far above its card a window's title bar starts in viewport `v`: {@link TITLE_BAR_HEIGHT} at
+ * its card's scale, with `representation` as the viewport's policy. The bar is at least that high;
+ * one kept at its least size reaches on over the top of the card.
  */
 export function barOf(
   ws: Workspace,

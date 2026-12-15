@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { CardPlace } from '../src/index.js';
 import {
   iconDrawingIssue,
+  outlineOf,
   TITLE_BAR_HEIGHT,
+  TITLE_BAR_LEAST_SCALE,
+  TITLE_BAR_MARGIN,
+  TITLE_BAR_MOST_COVER,
+  TITLE_BAR_TEXT,
+  TITLE_NAME_LEAST,
+  titleBarLook,
+  titleBarOf,
   titleButtonsOf,
   titleButtonsWidth,
 } from '../src/index.js';
@@ -20,8 +28,11 @@ describe("the buttons on a window's title bar", () => {
       [352, 176, 24, 24],
       [376, 176, 24, 24],
     ]);
-    // At half the scale the bar and its buttons are half as high, still ending at the card's edge.
-    expect(titleButtonsOf(card(0.5), 1)).toEqual([[388, 188, 12, 12]]);
+    // Nearly as near, the bar and its buttons are as high as the card's scale draws them.
+    expect(titleButtonsOf(card(0.9375), 1)).toEqual([[377.5, 177.5, 22.5, 22.5]]);
+    // At half the scale they keep the bar's least size, 22 pixels, the bar's top where the card's
+    // scale puts it, still ending at the card's edge.
+    expect(titleButtonsOf(card(0.5), 1)).toEqual([[378, 188, 22, 22]]);
     expect(titleButtonsWidth(card(1), 2)).toBe(2 * TITLE_BAR_HEIGHT);
     expect(titleButtonsOf(card(1), 0)).toEqual([]);
   });
@@ -30,15 +41,49 @@ describe("the buttons on a window's title bar", () => {
     expect(titleButtonsOf(card(1), 1, 20)).toEqual([[376, 156, 24, 44]]);
   });
 
-  it('keeps whole buttons only, the last ones first, on a bar too narrow for them all', () => {
-    // 60 pixels hold two 24-pixel buttons: the first of three stands nowhere.
-    expect(titleButtonsOf(card(1, 60), 3)).toEqual([null, [112, 176, 24, 24], [136, 176, 24, 24]]);
-    expect(titleButtonsWidth(card(1, 60), 3)).toBe(48);
-    expect(titleButtonsOf(card(1, 10), 2)).toEqual([null, null]);
+  it('gives way in one order as the window narrows: the name to its least, then the first buttons, then the name, then the last button', () => {
+    // The name's least, with its margins: 64 pixels at scale 1. Three buttons of 24 stand beside
+    // it on a bar 136 wide; one pixel less, and the first of them goes.
+    const least = TITLE_NAME_LEAST + 2 * TITLE_BAR_MARGIN;
+    expect(least).toBe(64);
+    const kept = (width: number) =>
+      titleButtonsOf(card(1, width), 3)
+        .map((place) => (place === null ? 0 : 1))
+        .join('');
+    expect(kept(136)).toBe('111');
+    expect(kept(135)).toBe('011');
+    expect(kept(112)).toBe('011');
+    expect(kept(111)).toBe('001');
+    // Then the name keeps what is left beside the last button, the close, down to nothing; the
+    // close stands while the bar holds it whole.
+    expect(kept(60)).toBe('001');
+    expect(kept(24)).toBe('001');
+    expect(kept(23)).toBe('000');
+    expect(titleButtonsOf(card(1, 111), 3)).toEqual([null, null, [187, 176, 24, 24]]);
+    expect(titleButtonsWidth(card(1, 60), 3)).toBe(24);
+    // On a bar kept at its least size, the same order at that size.
+    const side = TITLE_BAR_HEIGHT * TITLE_BAR_LEAST_SCALE;
+    const room = least * TITLE_BAR_LEAST_SCALE;
+    const far = (width: number) =>
+      titleButtonsOf(card(0.5, width), 2)
+        .map((place) => (place === null ? 0 : 1))
+        .join('');
+    expect(far(Math.ceil(room + 2 * side))).toBe('11');
+    expect(far(Math.floor(room + 2 * side) - 1)).toBe('01');
+    expect(far(Math.ceil(side))).toBe('01');
+    expect(far(Math.floor(side) - 1)).toBe('00');
   });
 
   it('gives a window shown by its label alone none, the label standing for the whole window', () => {
     expect(titleButtonsOf({ ...card(1), representation: 'label' }, 2)).toEqual([null, null]);
+  });
+
+  it('gives a bar drawn bare none: a window too small to hold its bar at its least size', () => {
+    // A card 40 pixels high at scale 0.1: its outline, 42.4 high, cannot hold a bar of 22 over no
+    // more than half of it.
+    const small: CardPlace = { card: [0, 100, 300, 40], representation: 'full', scale: 0.1 };
+    expect(titleBarLook(small)).toEqual({ scale: 0.1, legible: false });
+    expect(titleButtonsOf(small, 2)).toEqual([null, null]);
   });
 
   it('refuses a count that is not a whole number of buttons', () => {
@@ -93,5 +138,65 @@ describe('an icon drawn on a title bar', () => {
       /^parts\[0\]\.points\[1\]/,
     );
     expect(iconDrawingIssue([{ kind: 'text' }])).toMatch(/^parts\[0\]\.kind/);
+  });
+});
+
+describe("a window's title bar on screen", () => {
+  /** A window 8 by 5.5 units, as wsb opens one, its card drawn at `scale`. */
+  const window = (scale: number, representation: CardPlace['representation'] = 'full') =>
+    ({
+      card: [50, 300, 640 * scale, 440 * scale],
+      representation,
+      scale,
+    }) satisfies CardPlace;
+
+  it('declares its least size: its name 11 pixels, the bar and its buttons 22, at most half the window', () => {
+    expect(TITLE_BAR_TEXT * TITLE_BAR_LEAST_SCALE).toBeCloseTo(11, 9);
+    expect(TITLE_BAR_HEIGHT * TITLE_BAR_LEAST_SCALE).toBeCloseTo(22, 9);
+    expect(TITLE_BAR_MOST_COVER).toBe(1 / 2);
+  });
+
+  it('never draws its bar, its name or its buttons smaller than that, however small its card, or draws them not at all', () => {
+    for (let scale = 1.5; scale > 0.01; scale *= 0.9) {
+      for (const representation of ['full', 'compact'] as const) {
+        const place = window(scale, representation);
+        const look = titleBarLook(place);
+        const bar = titleBarOf(place);
+        const buttons = titleButtonsOf(place, 2);
+        const at = `a card of scale ${String(scale)}, ${representation}`;
+        if (look.legible) {
+          expect(TITLE_BAR_TEXT * look.scale, at).toBeGreaterThanOrEqual(11 - 1e-9);
+          expect(bar[3], at).toBeGreaterThanOrEqual(22 - 1e-9);
+          for (const button of buttons) {
+            if (button !== null) {
+              expect(Math.min(button[2], button[3]), at).toBeGreaterThanOrEqual(22 - 1e-9);
+            }
+          }
+          // It lies within the window's outline, covering no more than half of it.
+          const outline = outlineOf(place);
+          expect(bar[1], at).toBeCloseTo(outline[1], 9);
+          expect(bar[3], at).toBeLessThanOrEqual(outline[3] * TITLE_BAR_MOST_COVER + 1e-9);
+        } else {
+          expect(buttons, at).toEqual([null, null]);
+          expect(bar[3], at).toBeCloseTo(TITLE_BAR_HEIGHT * scale, 9);
+        }
+      }
+    }
+  });
+
+  it('draws a near window’s bar as before: at its card’s scale, over no part of the card', () => {
+    for (const scale of [TITLE_BAR_LEAST_SCALE, 0.95, 1, 1.25, 1.5]) {
+      const place = window(scale);
+      expect(titleBarLook(place)).toEqual({ scale, legible: true });
+      const [x, y, w] = place.card;
+      expect(titleBarOf(place)).toEqual([x, y - 24 * scale, w, 24 * scale]);
+      expect(titleBarOf(place, 20)).toEqual([x, y - 24 * scale - 20, w, 24 * scale + 20]);
+    }
+  });
+
+  it('keeps a window shown by its label alone as its label, at its own scale', () => {
+    const place = window(0.2, 'label');
+    expect(titleBarLook(place)).toEqual({ scale: 0.2, legible: true });
+    expect(titleBarOf(place)).toEqual(place.card);
   });
 });

@@ -1,4 +1,9 @@
-import { TITLE_BAR_HEIGHT, viewGeometryOf } from '@swf/presentation';
+import {
+  TITLE_BAR_HEIGHT,
+  TITLE_BAR_LEAST_SCALE,
+  titleBarLook,
+  viewGeometryOf,
+} from '@swf/presentation';
 import { projectorOf, torus } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DOM_ATTRIBUTES } from '../../src/index.js';
@@ -89,8 +94,8 @@ function nearerEverywhere(view: View, nearer: string, farther: string): string[]
   return checked;
 }
 
-/** Each window's card scale in the view, as the projection draws it. */
-function scaleOf(s: Stage, nodeId: string): number {
+/** The scale each window's title bar is drawn at in the view (`titleBarLook`), as its card is projected. */
+function barScaleOf(s: Stage, nodeId: string): number {
   const state = s.ws.getState();
   const own = projectorOf(torus)
     .project(state, viewGeometryOf(state, 'v'), (id) => s.ws.surfaceGeometry(id), null)
@@ -98,7 +103,7 @@ function scaleOf(s: Stage, nodeId: string): number {
   if (own === undefined) {
     throw new Error(`window ${nodeId} has no card`);
   }
-  return own.scale;
+  return titleBarLook(own).scale;
 }
 
 describe('every part of a window at its depth (FR-102, ARCH-013)', () => {
@@ -116,14 +121,16 @@ describe('every part of a window at its depth (FR-102, ARCH-013)', () => {
     expect(nearerEverywhere(view, 'near', 'far')).toEqual(
       expect.arrayContaining(['bar under content', 'content under content']),
     );
-    // Each bar is drawn at its card's scale, as the page lays it out (to a 64th of a pixel): the
-    // farther window's is the smaller.
+    // Each bar is drawn at its scale, as the page lays it out (to a 64th of a pixel): its card's,
+    // or its least for the farther window's card, drawn smaller than that; so the farther's is the
+    // smaller still, and no smaller than its least.
     for (const nodeId of ['near', 'far']) {
       expect(partOf(view, nodeId, 'bar').height).toBeCloseTo(
-        TITLE_BAR_HEIGHT * scaleOf(s, nodeId),
+        TITLE_BAR_HEIGHT * barScaleOf(s, nodeId),
         1,
       );
     }
+    expect(barScaleOf(s, 'far')).toBe(TITLE_BAR_LEAST_SCALE);
     expect(partOf(view, 'far', 'bar').height).toBeLessThan(partOf(view, 'near', 'bar').height);
 
     // The farther window brought nearer than the other, and 0.275 units lower (22 px, at the view's

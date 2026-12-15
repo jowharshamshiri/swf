@@ -32,6 +32,9 @@ import {
   PRESENTATION_API_VERSION,
   STAND_IN_TEXT,
   standInReason,
+  TITLE_BAR_MARGIN,
+  TITLE_BAR_TEXT,
+  titleBarLook,
   titleBarOf,
   titleBarShares,
   TITLE_BUTTON_ICON,
@@ -107,14 +110,14 @@ export const DEFAULT_GEOMETRY_INKS: GeometryInks = Object.freeze({
 /** How a window's name is written: its size, the height of its line, and its plate's margin. */
 const NAME = Object.freeze({ size: 12, line: 15, margin: 3 });
 /**
- * How a title bar writes its window's name on a card of scale 1: the text's size, and its margin at
- * either end. A card writes them at its scale.
+ * How a title bar writes its window's name on a bar of scale 1: the text's size, and its margin at
+ * either end. A bar writes them at its scale (`titleBarLook`).
  */
-const BAR = Object.freeze({ size: 12, margin: 8 });
+const BAR = Object.freeze({ size: TITLE_BAR_TEXT, margin: TITLE_BAR_MARGIN });
 /**
- * How a title bar writes its window's attention mark on a card of scale 1, after its name: the gap
+ * How a title bar writes its window's attention mark on a bar of scale 1, after its name: the gap
  * between them, the mark's own margin at either end and round its text, and its corners' radius. A
- * card draws them at its scale.
+ * bar draws them at its scale.
  */
 const MARK = Object.freeze({ gap: 6, margin: 6, inset: 3, radius: 3 });
 /**
@@ -577,8 +580,9 @@ export class GeometryRendererSession implements RendererSession {
    * A window's chrome at every place its card is drawn, stacked after `after`, its window's last
    * fragment, so it lies at its window's depth: over every farther window and under every nearer
    * one. Its title bar across the top of its card, `TITLE_BAR_HEIGHT` pixels high at the
-   * card's scale, in the host's colours for it or the ground and text inks, its name written on it
-   * at that scale, then its attention mark, if it has one, its sentence in the ground ink on its
+   * bar's scale (`titleBarLook`: the card's, never below the bar's least, over the top of a card
+   * drawn smaller), in the host's colours for it or the ground and text inks, its name written on it
+   * at that scale (none on a bar drawn bare), then its attention mark, if it has one, its sentence in the ground ink on its
    * tone's (each cut short with an ellipsis to the share `titleBarShares` gives it, where the bar
    * is too narrow for both), edged in the selected or the focused window's ink for theirs; and its frame
    * round its card and title bar.
@@ -597,13 +601,13 @@ export class GeometryRendererSession implements RendererSession {
     const colours = this.#options.titleBars?.(nodeId) ?? null;
     const buttons = checkedButtons(nodeId, this.#options.buttons?.(nodeId) ?? []);
     const family = this.#typeface();
-    const font = `${String(BAR.size * scale)}px ${family}`;
-    // Names are measured in the font of a card of scale 1, the one every bar of the frame shares,
-    // and fitted to the bar's width at that scale: a font set once measures every bar's name.
+    // Each bar is drawn at its own scale (`titleBarLook`): its card's, kept at the bar's least on a
+    // card drawn small, or bare, with no name, mark or buttons, on a window too small for that.
+    const looks = cards.map((card) => titleBarLook({ card, representation: 'full', scale }));
+    // Names are measured in the font of a bar of scale 1, the one every bar of the frame shares,
+    // and fitted to the bar's width at its scale: a font set once measures every bar's name.
     const unscaled = `${String(BAR.size)}px ${family}`;
-    const markFont = `600 ${String(BAR.size * scale)}px ${family}`;
     const markUnscaled = `600 ${String(BAR.size)}px ${family}`;
-    const margin = BAR.margin * scale;
     const title = windowTitle(frame.scene, nodeId) ?? '';
     const attention = frame.scene.attention.get(nodeId) ?? null;
     const bar = {
@@ -615,17 +619,21 @@ export class GeometryRendererSession implements RendererSession {
           ? inks.selected
           : null,
       mark: attention === null ? null : inks[attention.tone],
-      texts: cards.map((card) =>
-        barTexts(
-          title,
-          attention?.sentence ?? null,
-          card[2] / scale -
-            2 * BAR.margin -
-            titleButtonsWidth({ card, representation: 'full', scale }, buttons.length) / scale,
-          (t) => measure(t, unscaled),
-          (t) => measure(t, markUnscaled),
-        ),
-      ),
+      texts: cards.map((card, i) => {
+        const look = looks[i];
+        return look?.legible !== true
+          ? null
+          : barTexts(
+              title,
+              attention?.sentence ?? null,
+              card[2] / look.scale -
+                2 * BAR.margin -
+                titleButtonsWidth({ card, representation: 'full', scale }, buttons.length) /
+                  look.scale,
+              (t) => measure(t, unscaled),
+              (t) => measure(t, markUnscaled),
+            );
+      }),
     };
     const signature = JSON.stringify([
       cards,
@@ -637,7 +645,7 @@ export class GeometryRendererSession implements RendererSession {
       inks,
       hovered,
       bar,
-      font,
+      family,
       buttons,
     ]);
     return Object.freeze({
@@ -657,28 +665,30 @@ export class GeometryRendererSession implements RendererSession {
               ctx.lineWidth = 2;
               ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
             }
-            ctx.font = font;
+            const at = looks[i]?.scale ?? scale;
+            const margin = BAR.margin * at;
+            ctx.font = `${String(BAR.size * at)}px ${family}`;
             ctx.textAlign = 'start';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = bar.ink;
-            const texts = bar.texts[i];
+            const texts = bar.texts[i] ?? null;
             ctx.fillText(texts?.name ?? '', bx + margin, by + bh / 2);
             if (bar.mark !== null && texts?.mark != null) {
-              const mx = bx + margin + (texts.nameWidth + MARK.gap) * scale;
-              const my = by + MARK.inset * scale;
+              const mx = bx + margin + (texts.nameWidth + MARK.gap) * at;
+              const my = by + MARK.inset * at;
               ctx.fillStyle = bar.mark;
               ctx.beginPath();
               ctx.roundRect(
                 mx,
                 my,
-                texts.markWidth * scale,
-                bh - 2 * MARK.inset * scale,
-                MARK.radius * scale,
+                texts.markWidth * at,
+                bh - 2 * MARK.inset * at,
+                MARK.radius * at,
               );
               ctx.fill();
-              ctx.font = markFont;
+              ctx.font = `600 ${String(BAR.size * at)}px ${family}`;
               ctx.fillStyle = inks.ground;
-              ctx.fillText(texts.mark, mx + MARK.margin * scale, by + bh / 2);
+              ctx.fillText(texts.mark, mx + MARK.margin * at, by + bh / 2);
             }
             // The buttons at the bar's right end, the one hovered grounded in the name's ink at
             // `TITLE_BUTTON_HOVER`'s opacity, which reads on a bar of any colour.
@@ -694,11 +704,11 @@ export class GeometryRendererSession implements RendererSession {
                 ctx.globalAlpha = TITLE_BUTTON_HOVER;
                 ctx.fillStyle = bar.ink;
                 ctx.beginPath();
-                ctx.roundRect(x, y, w, h, TITLE_BUTTON_RADIUS * scale);
+                ctx.roundRect(x, y, w, h, TITLE_BUTTON_RADIUS * at);
                 ctx.fill();
                 ctx.restore();
               }
-              const side = TITLE_BUTTON_ICON * scale;
+              const side = TITLE_BUTTON_ICON * at;
               drawIcon(ctx, button.icon, x + (w - side) / 2, y + (h - side) / 2, side, bar.ink);
             });
           });

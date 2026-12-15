@@ -33,9 +33,12 @@ import {
   STAND_IN_TEXT,
   standInReason,
   TITLE_BAR_HEIGHT,
+  TITLE_BAR_MARGIN,
+  TITLE_BAR_TEXT,
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
   TITLE_BUTTON_RADIUS,
+  titleBarLook,
   titleBarShares,
   titleButtonsOf,
   titleButtonsWidth,
@@ -128,13 +131,13 @@ export const DEFAULT_CHROME_INKS: ChromeInks = Object.freeze({
 /** How a window's name is written: its size, the height of its line, and its plate's margin. */
 const NAME = Object.freeze({ size: 12, line: 15, margin: 3 });
 /**
- * How a title bar writes its window's name on a card of scale 1: the text's size, and its margin at
- * either end. A card writes them at its scale.
+ * How a title bar writes its window's name on a bar of scale 1: the text's size, and its margin at
+ * either end. A bar writes them at its scale (`titleBarLook`).
  */
-const BAR = Object.freeze({ size: 12, margin: 8 });
+const BAR = Object.freeze({ size: TITLE_BAR_TEXT, margin: TITLE_BAR_MARGIN });
 /**
- * How a title bar writes its window's attention mark on a card of scale 1, after its name: the gap
- * between them, the mark's own margin at either end and its corners' radius. A card draws them at
+ * How a title bar writes its window's attention mark on a bar of scale 1, after its name: the gap
+ * between them, the mark's own margin at either end and its corners' radius. A bar draws them at
  * its scale.
  */
 const MARK = Object.freeze({ gap: 6, margin: 6, radius: 3 });
@@ -945,7 +948,8 @@ export class DomRendererSession implements RendererSession {
       this.#write.structure();
     }
     const places = titleButtonsOf(place, buttons.length);
-    const iconSide = `${String(TITLE_BUTTON_ICON * place.scale)}px`;
+    const { scale } = titleBarLook(place);
+    const iconSide = `${String(TITLE_BUTTON_ICON * scale)}px`;
     for (const [at, element] of [...row.children].entries()) {
       const spot = places[at];
       const button = buttons[at];
@@ -961,7 +965,7 @@ export class DomRendererSession implements RendererSession {
         display: 'flex',
         width: `${String(spot[2])}px`,
         height: `${String(spot[3])}px`,
-        'border-radius': `${String(TITLE_BUTTON_RADIUS * place.scale)}px`,
+        'border-radius': `${String(TITLE_BUTTON_RADIUS * scale)}px`,
         background: hovered
           ? `color-mix(in srgb, currentColor ${String(TITLE_BUTTON_HOVER * 100)}%, transparent)`
           : 'transparent',
@@ -1073,7 +1077,9 @@ export class DomRendererSession implements RendererSession {
    * its window's depth: over every farther window and under every nearer one. It holds its frame
    * outline round its card and title bar (which takes no input, so nothing over content is
    * intercepted); its title bar across the top of its card, {@link TITLE_BAR_HEIGHT} pixels high at
-   * the card's scale, its name written on it at that scale, in the host's colours for it or the
+   * the bar's scale (`titleBarLook`: the card's, never below the bar's least, over the top of a card
+   * drawn smaller), its name written on it at that scale, cut short with an ellipsis where the bar is
+   * too narrow for it, and none on a bar drawn bare, in the host's colours for it or the
    * ground and text inks, then the window's attention mark, if it has one, its sentence in the
    * ground ink on its tone's, edged in the selected or the focused window's ink for theirs, taking
    * input, so a press on it reaches the framework over a cross-origin frame too; and, for a
@@ -1120,9 +1126,14 @@ export class DomRendererSession implements RendererSession {
     ) {
       throw new Error(`the chrome of window "${nodeId}" lost its frame or its title bar`);
     }
-    const { card, scale } = place;
+    const { card } = place;
     const [x, y, w, h] = card;
-    const barHeight = TITLE_BAR_HEIGHT * scale;
+    // The outline's bar is the card's scale; the bar drawn is its own (`titleBarLook`): kept at its
+    // least size on a card drawn small, over the top of the card, or bare on a window too small.
+    const barHeight = TITLE_BAR_HEIGHT * place.scale;
+    const look = titleBarLook(place);
+    const scale = look.scale;
+    const drawnHeight = TITLE_BAR_HEIGHT * scale;
     this.#write.style(element, boxOf(card));
     const selected = scene.selection.includes(nodeId);
     const focused = scene.focusedId === nodeId;
@@ -1155,7 +1166,8 @@ export class DomRendererSession implements RendererSession {
     const font = `${String(BAR.size * scale)}px ${this.#fontFamily()}`;
     const room = Math.max(0, w - 2 * BAR.margin * scale - buttonsWidth);
     const around = (MARK.gap + 2 * MARK.margin) * scale;
-    if (attention === null || room <= around) {
+    this.#write.style(name, { display: look.legible ? '' : 'none' });
+    if (attention === null || room <= around || !look.legible) {
       this.#write.style(name, { 'max-width': 'none' });
       this.#write.style(mark, { display: 'none' });
     } else {
@@ -1174,7 +1186,7 @@ export class DomRendererSession implements RendererSession {
         'margin-left': `${String(MARK.gap * scale)}px`,
         padding: `0 ${String(MARK.margin * scale)}px`,
         'border-radius': `${String(MARK.radius * scale)}px`,
-        'line-height': `${String(barHeight - 6 * scale)}px`,
+        'line-height': `${String(drawnHeight - 6 * scale)}px`,
         'font-weight': '600',
         color: chrome.inks.ground,
         background: chrome.inks[attention.tone],
@@ -1183,10 +1195,10 @@ export class DomRendererSession implements RendererSession {
     this.#write.style(bar, {
       top: `${String(-barHeight)}px`,
       width: `${String(w)}px`,
-      height: `${String(barHeight)}px`,
+      height: `${String(drawnHeight)}px`,
       padding: `0 ${String(BAR.margin * scale + buttonsWidth)}px 0 ${String(BAR.margin * scale)}px`,
-      font: `${String(BAR.size * scale)}px ${this.#fontFamily()}`,
-      'line-height': `${String(barHeight)}px`,
+      font,
+      'line-height': `${String(drawnHeight)}px`,
       color: colours?.text ?? chrome.inks.text,
       background: colours?.fill ?? chrome.inks.ground,
       'box-shadow': ink === null ? 'none' : `inset 0 0 0 2px ${ink}`,

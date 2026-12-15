@@ -1,6 +1,8 @@
 # 0024. A window's title bar carries its buttons: the host's actions, then its close
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0030](0030-a-title-bar-keeps-a-least-size.md): a bar's buttons
+  are as high as the bar at its least size on a far window, and a narrow bar's name gives way to
+  its least before its buttons do
 - **Date:** 2026-12-14
 
 ## Context

@@ -78,7 +78,13 @@ window lies at its depth and its card's scale. Every window drawn with a card ha
 the top of the card, `TITLE_BAR_HEIGHT` (24) CSS pixels high at the card's scale, drawn with its
 window, so a nearer window's card covers it; a window shown by its label alone has its small card
 as its title bar (`titleBarOf`, `outlineOf`, which take the card's place, `CardPlace`: a projected
-fragment's card, representation and scale). Its resize band lies round its outline (`bandEdgeAt`,
+fragment's card, representation and scale). A bar keeps a least size on screen
+([ADR 0030](../adr/0030-a-title-bar-keeps-a-least-size.md)): `titleBarLook` gives the scale it is
+drawn at, its card's or, on a card drawn smaller, `TITLE_BAR_LEAST_SCALE` (its name, `TITLE_BAR_TEXT`
+at scale 1, never under 11 pixels; the bar and its buttons never under 22), its top at the
+outline's top and the rest over the top of the card, covering at most `TITLE_BAR_MOST_COVER` of
+the outline; a window too small for that has its bar drawn bare (`legible` false), with no name
+and no buttons. The outline is the card with its bar at the card's scale, whatever the bar's own. Its resize band lies round its outline (`bandEdgeAt`,
 `bandZones`). The pointer's own sizes, the same at any distance, are `WINDOW_HANDLES` by
 `PointerPrecision`: for a mouse a band 8 pixels out and 4 in, for a finger or a pen a band 16 out
 and 6 in and a reach of 20 pixels above the bar as drawn. Picking reports a press on a bar in the
@@ -90,13 +96,18 @@ picks as the window's card (`chrome`). A host colours each window's bar (`TitleB
 `WindowTraits.titleBar` in `@swf/navigation`).
 
 A title bar carries buttons at its right end ([ADR 0024](../adr/0024-buttons-on-a-windows-title-bar.md)):
-squares as high as the bar (`titleButtonsOf`, `titleButtonsWidth`), each a `TitleBarButton` (an ID,
+squares as high as the bar (`titleButtonsOf`, `titleButtonsWidth`), which a narrowing bar gives way
+in one order: its name cut short to `TITLE_NAME_LEAST` and its margins (`TITLE_BAR_MARGIN`) first,
+then the buttons first ones first, then the name to what is left beside the last, the close, which
+stands while the bar holds it whole; each a `TitleBarButton` (an ID,
 a label and an `IconDrawing` on lucide's 24-unit grid, checked by `iconDrawingIssue`), which both
 backends draw from `chrome.buttons` (`TitleBarButtons`) in the name's ink, the one hovered
 (`WindowHover.button`) grounded in that ink at `TITLE_BUTTON_HOVER`'s opacity; the DOM backend marks each `data-swf-title-button` with its ID.
 Picking reports a press on one in the `title-button` region with the button's ID
 (`PickCandidate.button`), ahead of the resize band's corner it lies in, given each window's buttons
 by the router's `titleButtons`; the hover says `press` there, which the DOM input shows as a pointer.
+Navigation says a hovered button's label as the view's tooltip, and the window's whole title over
+the rest of its bar.
 In `@swf/navigation`, a window's buttons are the host's actions (`WindowTraits.actions`,
 `WindowAction`), then navigation's own close (`CLOSE_BUTTON_ID`), drawn with `NavigationIcons.close`
 and said by `NavigationWords.close`; a tap on one presses it (`titleButtonPolicy`), as does the

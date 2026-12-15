@@ -164,6 +164,26 @@ describe('drawn content (ARCH-011)', () => {
     }
   });
 
+  it('keeps a far window’s title bar at its least size, over the top of its card', async () => {
+    const { compositor, frame, screen } = await drawn([
+      { id: 'far', kind: 'drawn', heading: 0, distance: 20, size: [4, 3] },
+    ]);
+    const scale = frame.planned[0]?.fragment.scale ?? Number.NaN;
+    // The bar's least: its name 11 pixels, the bar 22 high (`TITLE_BAR_LEAST_SCALE`).
+    expect(scale).toBeLessThan(11 / 12);
+    // The bar's top is where the card's scale puts it; it reaches the bar's least height, 22
+    // pixels, down over the top of the card, where the card's content would show otherwise.
+    // Over the card's top-right quadrant, the drawable's green.
+    const [tx, ty] = screen('far', [1, 1.5]);
+    const top = ty - TITLE_BAR_HEIGHT * scale;
+    const least = 22;
+    const fill = pixelAt(compositor.root, tx, top + 2);
+    expect(fill[3]).toBe(255);
+    expect(near(pixelAt(compositor.root, tx, top + least - 2), fill, 2)).toBe(true);
+    expect(near(fill, QUADRANTS.tr, 40)).toBe(false);
+    expect(near(pixelAt(compositor.root, tx, top + least + 3), QUADRANTS.tr)).toBe(true);
+  });
+
   it('draws a surface split by the seam on both sides, each side its own half', async () => {
     const { compositor, frame, screen } = await drawn([
       { id: 's', kind: 'drawn', heading: Math.PI, distance: 3 },
