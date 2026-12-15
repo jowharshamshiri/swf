@@ -8791,6 +8791,237 @@
       }
     },
     {
+      "name": "Swf.Stack.chain_overlaps_the_base",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackChain"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint) (i : Nat),\n  i ∈ (Swf.Stack.stackChain w reach base others).above ∨ i ∈ (Swf.Stack.stackChain w reach base others).below →\n    ∃ f, others[i]? = some f ∧ Swf.World.clearAcross w base f = false",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "0af0d6974d46e7fcdb6aad5c44ae4d680c4654fd718118769fb5446ac0eb93ef",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 245,
+          "column": 1
+        },
+        "end": {
+          "line": 265,
+          "column": 19
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.chain_takes_each_window_once",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackChain"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint),\n  (Swf.Stack.stackChain w reach base others).above.Nodup ∧\n    (Swf.Stack.stackChain w reach base others).below.Nodup ∧\n      ∀ (i : Nat),\n        i ∈ (Swf.Stack.stackChain w reach base others).above → ¬i ∈ (Swf.Stack.stackChain w reach base others).below",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "eb38aa242570a0eb34a75e186daff1e9bf11a464aec76481cafb6c4b6c108716",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 267,
+          "column": 1
+        },
+        "end": {
+          "line": 282,
+          "column": 27
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.lone_base_has_no_stack",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackChain"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint),\n  Swf.Stack.stackChain w reach base [] = { above := [], below := [], rise := 0, fall := 0 }",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "343854269fea79794a9ad9c06da86b6ef34ed14c5135a0c9fd62daf0e7b8c442",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 284,
+          "column": 1
+        },
+        "end": {
+          "line": 288,
+          "column": 27
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.lone_base_takes_it_above",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (down : Float),\n  (Swf.Stack.stackPlace w reach base [] down).side = Swf.Stack.StackSide.above",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "52a062ec9f6c69a4546a2794c247960d34dc9343d4b04c61e22b652671f550c1",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 337,
+          "column": 1
+        },
+        "end": {
+          "line": 342,
+          "column": 73
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.placed_at_the_nearer_end",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (down : Float),\n  ((Swf.Stack.stackPlace w reach base others down).side = Swf.Stack.StackSide.above ↔\n      Swf.Order.floatKey (Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down) ≤\n        Swf.Order.floatKey (Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down)) ∧\n    (Swf.Stack.stackPlace w reach base others down).distance =\n      if\n          Swf.Order.floatKey (Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down) ≤\n            Swf.Order.floatKey (Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down) then\n        Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down\n      else Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "dbf7a724a63545670f6b85e009f11dd99ca8c71d43867499cc392eed8424c02f",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 299,
+          "column": 1
+        },
+        "end": {
+          "line": 316,
+          "column": 13
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.placed_edge_to_edge",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (down : Float),\n  ((Swf.Stack.stackPlace w reach base others down).side = Swf.Stack.StackSide.above →\n      (Swf.Stack.stackPlace w reach base others down).height =\n        Swf.Room.wrap (base.height + (base.down / 2 + (Swf.Stack.stackChain w reach base others).rise + down / 2))\n          w.height) ∧\n    ((Swf.Stack.stackPlace w reach base others down).side = Swf.Stack.StackSide.below →\n      (Swf.Stack.stackPlace w reach base others down).height =\n        Swf.Room.wrap (base.height - (base.down / 2 + (Swf.Stack.stackChain w reach base others).fall + down / 2))\n          w.height)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "fe55a1e45da08c1e918ee60fee02783609851ccd6e4bcc21fd938f9f2a304da4",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 318,
+          "column": 1
+        },
+        "end": {
+          "line": 335,
+          "column": 13
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.placed_in_the_base's_column",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (down : Float),\n  (Swf.Stack.stackPlace w reach base others down).heading = base.heading ∧\n    (Swf.Stack.stackPlace w reach base others down).across = base.across",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "30db39f2299c55a92f3e3c22597f84cfa5020b9de10a9fe57c4dcd8b7ba2b365",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 290,
+          "column": 1
+        },
+        "end": {
+          "line": 297,
+          "column": 29
+        }
+      }
+    },
+    {
       "name": "Swf.Surface.announces_exactly",
       "relation": "lungo.law",
       "subjects": [
@@ -13652,6 +13883,173 @@
         "end": {
           "line": 255,
           "column": 20
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.stackChain",
+      "module": "Swf.Stack",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "fabs",
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_get_size",
+          "lean_array_mk",
+          "lean_array_push",
+          "lean_array_uget_borrowed",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_negate",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat",
+          "lean_usize_dec_eq",
+          "lean_usize_of_nat",
+          "lean_usize_sub"
+        ]
+      },
+      "claims": [
+        "Swf.Stack.chain_overlaps_the_base",
+        "Swf.Stack.chain_takes_each_window_once",
+        "Swf.Stack.lone_base_has_no_stack"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 127,
+          "column": 1
+        },
+        "end": {
+          "line": 135,
+          "column": 71
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.stackPlace",
+      "module": "Swf.Stack",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "fabs",
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_get_size",
+          "lean_array_mk",
+          "lean_array_push",
+          "lean_array_uget_borrowed",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_negate",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat",
+          "lean_usize_dec_eq",
+          "lean_usize_of_nat",
+          "lean_usize_sub"
+        ]
+      },
+      "claims": [
+        "Swf.Stack.lone_base_takes_it_above",
+        "Swf.Stack.placed_at_the_nearer_end",
+        "Swf.Stack.placed_edge_to_edge",
+        "Swf.Stack.placed_in_the_base's_column"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 160,
+          "column": 1
+        },
+        "end": {
+          "line": 164,
+          "column": 55
         }
       }
     },

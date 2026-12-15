@@ -360,9 +360,10 @@ export interface DrawnCard {
 }
 
 /**
- * A window's card round `eye` as `measure` draws it at `place` (where it stands, when not given),
- * represented by semantic depth's bands by its apparent distance when the view represents windows
- * by distance; null when it has no placement.
+ * A window's card round `eye` as `measure` draws it at `place` (where it stands, when not given)
+ * and at `bounds` (its own width and height, when not given), represented by semantic depth's bands
+ * by its apparent distance when the view represents windows by distance; null when it has no
+ * placement.
  */
 export function drawnCard(
   scene: SceneState,
@@ -370,6 +371,7 @@ export function drawnCard(
   eye: Vec3,
   measure: CardMeasure,
   place?: RoomPlace,
+  bounds?: readonly [number, number],
 ): DrawnCard | null {
   const node = scene.nodes.get(id);
   const world = worldMatrix(scene.nodes, id);
@@ -384,7 +386,7 @@ export function drawnCard(
       : representationAt(at.floor, measure.horizontal, measure.depth, measure.reading);
   const semantic = measure.depth !== null;
   const card = windowCard({
-    bounds: [node.bounds[0], node.bounds[1]],
+    bounds: bounds === undefined ? [node.bounds[0], node.bounds[1]] : [bounds[0], bounds[1]],
     worldScale: [
       Math.hypot(world[0], world[1], world[2]),
       Math.hypot(world[4], world[5], world[6]),

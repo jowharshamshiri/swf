@@ -1,11 +1,12 @@
 import type { Id, SceneCommand, SceneState, WorldRecord } from '@swf/core';
 import { effectiveState } from '@swf/core';
+import type { RoomPlace } from '@swf/interaction';
 import { roomPlaceOf, standingInRoom } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import { TITLE_BAR_HEIGHT } from '@swf/presentation';
-import type { CardMeasure } from './magnetic.js';
+import type { CardMeasure, DrawnCard } from './magnetic.js';
 import { drawnCard } from './magnetic.js';
 
 /**
@@ -69,33 +70,64 @@ function standingWindows(scene: SceneState): Id[] {
   return ids.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** A window's outline as the models see it, from its card as a view draws it. */
+export function outlineOf(
+  drawn: Pick<DrawnCard, 'card' | 'representation' | 'place'>,
+  measure: CardMeasure,
+  worldWidth: number,
+): Lean.Footprint {
+  const { card, representation, place } = drawn;
+  // A window shown by its label alone has no title bar over its card: the label is its bar.
+  const bar = representation === 'label' ? 0 : TITLE_BAR_HEIGHT * card.scale;
+  return {
+    heading: place.heading,
+    // The outline's middle: half a bar above the card's.
+    height: place.height + bar / 2 / measure.heightScale,
+    across: (card.width / measure.across) * worldWidth,
+    down: (card.height + bar) / measure.heightScale,
+  };
+}
+
+/** A window's outline, by its ID. */
+export interface Outline {
+  /** The window's ID. */
+  readonly id: Id;
+  /** Its outline: its heading, the height of its middle, and its extent across and down. */
+  readonly outline: Lean.Footprint;
+}
+
 /**
- * Every window shown in the scene as the world's size sees it round `eye`: its heading, the height
- * of its outline's middle, and the world units its outline (its card with its title bar) takes
- * across and down as `measure` draws it.
+ * Every window shown in `scene`, by its ID in ID order, with its outline round `eye` as `measure`
+ * draws it: its heading, the height of its outline's middle, and the world units its outline (its
+ * card with its title bar) takes across and down, at the place `placed` gives it (where it stands,
+ * for one it leaves out). Windows hidden, nested in another window or with no placement are left
+ * out.
  */
-export function footprintsOf(scene: SceneState, eye: Vec3, measure: CardMeasure): Lean.Footprint[] {
-  const footprints: Lean.Footprint[] = [];
+export function outlinesOf(
+  scene: SceneState,
+  eye: Vec3,
+  measure: CardMeasure,
+  placed: ReadonlyMap<Id, RoomPlace> = new Map(),
+): Outline[] {
+  const outlines: Outline[] = [];
   for (const id of standingWindows(scene)) {
     if (effectiveState(scene.nodes, id)?.visible !== true) {
       continue;
     }
-    const drawn = drawnCard(scene, id, eye, measure);
-    if (drawn === null) {
-      continue;
+    const drawn = drawnCard(scene, id, eye, measure, placed.get(id));
+    if (drawn !== null) {
+      outlines.push({ id, outline: outlineOf(drawn, measure, scene.world.width) });
     }
-    const { card, representation, place } = drawn;
-    // A window shown by its label alone has no title bar over its card: the label is its bar.
-    const bar = representation === 'label' ? 0 : TITLE_BAR_HEIGHT * card.scale;
-    footprints.push({
-      heading: place.heading,
-      // The outline's middle: half a bar above the card's.
-      height: place.height + bar / 2 / measure.heightScale,
-      across: (card.width / measure.across) * scene.world.width,
-      down: (card.height + bar) / measure.heightScale,
-    });
   }
-  return footprints;
+  return outlines;
+}
+
+/**
+ * Every window shown in the scene as the world's size sees it round `eye`: its outline
+ * ({@link outlinesOf}).
+ */
+export function footprintsOf(scene: SceneState, eye: Vec3, measure: CardMeasure): Lean.Footprint[] {
+  return outlinesOf(scene, eye, measure).map((each) => each.outline);
 }
 
 /**

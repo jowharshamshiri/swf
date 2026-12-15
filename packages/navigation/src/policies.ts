@@ -23,6 +23,7 @@ import { projectionFor } from '@swf/projections';
 import type { FeaturePatch, FeatureSettings } from './features.js';
 import { DEFAULT_FEATURES, SNAP_RINGS, updateFeatures } from './features.js';
 import type { Snap } from './magnetic.js';
+import type { CardMeasure } from './magnetic.js';
 import { cardMeasureAt, cardMeasureOf } from './magnetic.js';
 import { MAGNETIC_POLICY_ID, magneticMovePolicy } from './magnetic-policy.js';
 import type { OrbitEvent, OrbitState } from './orbit.js';
@@ -156,6 +157,11 @@ export interface Policies {
    * overlap that do not now, as the viewport draws them (`Swf.World.leastSize`).
    */
   worldSize(): WorldSizeRange;
+  /**
+   * How the viewport's panorama draws the cards of `scene`, whatever the viewport shows now: what
+   * windows are measured by round the camera (their outlines, their stacks, the world's size).
+   */
+  measure(scene: SceneState): CardMeasure;
   /**
    * Gives the world a new width, a new height or both, each window keeping its place relative to
    * the world (its heading, and its height's share of the world's height) and the camera its own,
@@ -652,6 +658,9 @@ export function createPolicies(options: PolicyOptions): Policies {
     },
     worldSize() {
       return sizesOf(workspace.getState());
+    },
+    measure(scene: SceneState) {
+      return measureIn(scene);
     },
     resizeWorld(size: Partial<WorldRecord>, { preview }: { readonly preview: boolean }) {
       const scene = workspace.getState();

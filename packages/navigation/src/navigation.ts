@@ -82,6 +82,9 @@ import {
 } from './title-buttons.js';
 import type { AroundSide } from './map.js';
 import { aroundCamera, arrangedAround, placedAt, windowsInView } from './map.js';
+import type { StackedPlace } from './stack.js';
+import { stackedPlace } from './stack.js';
+import { outlinesOf } from './world-size.js';
 import type { Modes } from './modes.js';
 import {
   createModes,
@@ -341,6 +344,12 @@ export interface WindowTraits {
    */
   readonly arrangeKey: (node: NodeRecord) => string;
   /**
+   * The window a window stands on by default, its base, or null for a window standing on its own:
+   * arranging puts it on its base's stack, at the nearer end, as wide as the base
+   * ({@link Navigation.arrangeWindows}). Default: every window stands on its own.
+   */
+  readonly stackOn?: (node: NodeRecord, state: SceneState) => Id | null;
+  /**
    * The host's actions on a window, read at every frame and at every press: buttons on its title
    * bar, in this order, before navigation's own close. A host whose actions change while the scene
    * does not asks for a frame (`viewport.invalidate()`). Default: none on any window.
@@ -585,9 +594,19 @@ export interface Navigation {
    * Arranges every window that stands on its own and is not locked round the camera, evenly over
    * the whole circle from straight ahead, by what it shows and the host's arrangement key, on three
    * rings: one within each band semantic depth draws by (near enough to show whole, compact, a
-   * label alone). One undoable commit; null when there is no window to arrange.
+   * label alone). A window the host stacks on another ({@link WindowTraits.stackOn}) goes on that
+   * window's stack instead, once the circle is laid, one at a time at the stack's nearer end, as
+   * wide as its base. One undoable commit; null when there is no window to arrange.
    */
   arrangeWindows(): TxResult | null;
+  /**
+   * Where a new window `height` world units high would stand on the stack on window `baseId`, as
+   * the panorama draws them now: at the base's heading and distance, as wide as the base, edge to
+   * edge above the stack's topmost window or below its bottommost, whichever is nearer the base,
+   * above on a tie (the Lean model `Swf.Stack`). Null when there is no such window standing in the
+   * scene, or it has no placement. A host stands the window there itself.
+   */
+  stackedPlace(baseId: Id, height: number): StackedPlace | null;
   /**
    * Turns the camera to a heading, in degrees to the right of straight ahead, keeping its height:
    * view state, never undone.
@@ -1387,10 +1406,29 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return workspace.dispatch({ type: 'node.patch', id, transform }, { source: 'user' });
     },
     arrangeWindows() {
-      const commands = arrangedAround(workspace.getState(), VIEWPORT_ID, ARRANGE_RINGS, (node) =>
-        windows.arrangeKey(node),
+      const state = workspace.getState();
+      const stackOn = windows.stackOn;
+      const commands = arrangedAround(
+        state,
+        VIEWPORT_ID,
+        ARRANGE_RINGS,
+        (node) => windows.arrangeKey(node),
+        stackOn === undefined
+          ? undefined
+          : { stackOn: (node) => stackOn(node, state), measure: policies.measure(state) },
       );
       return commands.length === 0 ? null : workspace.transaction(commands, { source: 'user' });
+    },
+    stackedPlace(baseId, height) {
+      if (!(Number.isFinite(height) && height > 0)) {
+        throw new RangeError(
+          `a window's height is a positive number of world units (got ${String(height)})`,
+        );
+      }
+      const state = workspace.getState();
+      const eye = camera().position;
+      const measure = policies.measure(state);
+      return stackedPlace(state, baseId, height, eye, measure, outlinesOf(state, eye, measure));
     },
     turnCamera(degrees) {
       return workspace.dispatch(

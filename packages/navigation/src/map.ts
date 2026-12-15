@@ -22,8 +22,11 @@ import type { Transform3D, Vec3 } from '@swf/math';
 import { partOf } from './composition.js';
 import type { SnapSettings } from './features.js';
 import type { CardMeasure, Snap, SnapBox } from './magnetic.js';
+import { stackedPlace } from './stack.js';
+import { outlineOf, outlinesOf } from './world-size.js';
 import {
   boxOf,
+  drawnCard,
   NO_SNAP,
   resolveSnap,
   snapNeighbours,
@@ -425,20 +428,35 @@ export function aroundCamera(
 const RING_RISE = Object.freeze([-0.48, 0, 0.48]);
 
 /**
+ * What arranging stacks: the window a window stands on by default (`stackOn`, the host's: null for
+ * a window standing on its own), and how the view draws the cards, which a stack is measured by.
+ */
+export interface ArrangeStacks {
+  /** The window `node` stands on by default, its base; null for a window standing on its own. */
+  readonly stackOn: (node: NodeRecord) => Id | null;
+  /** How the view draws the cards, which the windows' outlines are measured by. */
+  readonly measure: CardMeasure;
+}
+
+/**
  * The commands that arrange the windows round the camera, as one change: every window standing on
  * its own (not one nested in another window) that is not locked, in order of what it shows, then
  * the host's key for it (`keyOf`, such as its colour), then its name, spread evenly round the
  * whole circle from straight ahead of the camera, and laid in turn on three rings at the `rings`
- * distances along the floor (near, middle, far), the farther a little higher. Locked windows keep
- * their places. Throws a RangeError for a ring distance that is not
- * positive and finite, or rings not nearest first; an Error for a window whose group's placement
- * cannot be inverted.
+ * distances along the floor (near, middle, far), the farther a little higher. With `stacks`, a
+ * window the host stacks on another window arranged on the circle is not on the circle: once the
+ * circle is laid, each such window goes on its base's stack in the same order, one at a time, as
+ * wide as its base, at the stack's nearer end, edge to edge (`stackedPlace`, the Lean model
+ * `Swf.Stack`), so a base's windows alternate above and below it. Locked windows keep their places.
+ * Throws a RangeError for a ring distance that is not positive and finite, or rings not nearest
+ * first; an Error for a window whose group's placement cannot be inverted.
  */
 export function arrangedAround(
   state: SceneState,
   viewportId: Id,
   rings: readonly [number, number, number],
   keyOf: (node: NodeRecord) => string,
+  stacks?: ArrangeStacks,
 ): SceneCommand[] {
   if (!rings.every((r, i) => Number.isFinite(r) && r > 0 && (i === 0 || r > (rings[i - 1] ?? 0)))) {
     throw new RangeError(
@@ -479,20 +497,71 @@ export function arrangedAround(
     }
     return 0;
   });
-  return windows.map((node, i): SceneCommand => {
-    const heading = start + (2 * Math.PI * i) / windows.length;
+  // A window stacks only on a window that stands on the circle: one the host stacks on a window
+  // not arranged, on itself or on another stacked window stands on the circle itself.
+  const arranged = new Set(windows.map((node) => node.id));
+  const wanted = new Map<Id, Id>();
+  for (const node of windows) {
+    const base = stacks?.stackOn(node) ?? null;
+    if (base !== null && base !== node.id && arranged.has(base)) {
+      wanted.set(node.id, base);
+    }
+  }
+  const baseOf = new Map([...wanted].filter(([, base]) => !wanted.has(base)));
+  const circle = windows.filter((node) => !baseOf.has(node.id));
+  const limits = roomLimitsOf(state);
+  const placed = new Map<Id, RoomPlace>();
+  const commands: SceneCommand[] = [];
+  const stand = (id: Id, place: RoomPlace): Transform3D => {
+    const transform = standingInRoom(state, id, eye, place);
+    if (transform === null) {
+      throw new Error(`window "${id}" cannot be placed: its group's placement is singular`);
+    }
+    return transform;
+  };
+  circle.forEach((node, i) => {
+    const heading = start + (2 * Math.PI * i) / circle.length;
     const ring = i % 3;
     const distance = rings[ring] ?? rings[0];
-    const transform = placedAt(state, node.id, eye, {
-      x: eye[0] + distance * Math.sin(heading),
-      y: eye[1] + (RING_RISE[ring] ?? 0),
-      z: eye[2] - distance * Math.cos(heading),
-    });
-    if (transform === null) {
-      throw new Error(`window "${node.id}" cannot be placed: its group's placement is singular`);
-    }
-    return { type: 'node.patch', id: node.id, transform };
+    const place = models.floorDrop(
+      limits,
+      { ...roomPlaceOf(state, node.id, eye), height: eye[1] + (RING_RISE[ring] ?? 0) },
+      distance * Math.sin(heading),
+      -distance * Math.cos(heading),
+    );
+    placed.set(node.id, place);
+    commands.push({ type: 'node.patch', id: node.id, transform: stand(node.id, place) });
   });
+  if (stacks === undefined || baseOf.size === 0) {
+    return commands;
+  }
+  // Each stacked window is measured among the circle and the windows stacked before it, where
+  // each now stands.
+  const outlines = outlinesOf(state, eye, stacks.measure, placed).filter(
+    (each) => !baseOf.has(each.id),
+  );
+  for (const node of windows) {
+    const base = baseOf.get(node.id);
+    if (base === undefined) {
+      continue;
+    }
+    const put = stackedPlace(state, base, node.bounds[1], eye, stacks.measure, outlines, placed);
+    if (put === null) {
+      throw new Error(`window "${node.id}" cannot be stacked on "${base}": it has no placement`);
+    }
+    placed.set(node.id, put.place);
+    const drawn = drawnCard(state, node.id, eye, stacks.measure, put.place, put.bounds);
+    if (drawn !== null) {
+      outlines.push({ id: node.id, outline: outlineOf(drawn, stacks.measure, state.world.width) });
+    }
+    commands.push({
+      type: 'node.patch',
+      id: node.id,
+      transform: stand(node.id, put.place),
+      bounds: [put.bounds[0], put.bounds[1], node.bounds[2]],
+    });
+  }
+  return commands;
 }
 
 /** What a marker's drag snaps with, while magnetic positioning is on. */

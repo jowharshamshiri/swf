@@ -2609,6 +2609,72 @@ export interface SpacesStep {
 /** The descriptor of Swf.Spaces.SpacesStep: how its values cross the boundary. */
 export function spacesStepType(): L.Type<SpacesStep>;
 
+/** The world's size, in world units. */
+export interface WorldSize {
+  /** How far a whole turn spans across, in world units. */
+  readonly width: number;
+  /** The world's height, in world units: heights wrap by it. */
+  readonly height: number;
+}
+/** The descriptor of Swf.World.WorldSize: how its values cross the boundary. */
+export function worldSizeType(): L.Type<WorldSize>;
+
+/**
+ * A window as the world's size sees it: where it stands, and the room its outline (its card with
+ * its title bar) takes along each axis, as the view draws it, in world units.
+ */
+export interface Footprint {
+  /** Its heading round the camera, in radians. */
+  readonly heading: number;
+  /** Its height in the world, in world units. */
+  readonly height: number;
+  /** Its outline's width, in world units. */
+  readonly across: number;
+  /** Its outline's height, in world units. */
+  readonly down: number;
+}
+/** The descriptor of Swf.World.Footprint: how its values cross the boundary. */
+export function footprintType(): L.Type<Footprint>;
+
+/**
+ * The windows of a stack besides its base, each by its place in the windows given, from the base
+ * outwards, and how far each end of the stack reaches past the base's edge.
+ */
+export interface StackChain {
+  /** The windows resting above the base, nearest first. */
+  readonly above: Array<bigint>;
+  /** The windows resting below the base, nearest first. */
+  readonly below: Array<bigint>;
+  /** How far the topmost window's top edge lies above the base's top edge, in world units. */
+  readonly rise: number;
+  /**
+   * How far the bottommost window's bottom edge lies below the base's bottom edge, in world
+   * units.
+   */
+  readonly fall: number;
+}
+/** The descriptor of Swf.Stack.StackChain: how its values cross the boundary. */
+export function stackChainType(): L.Type<StackChain>;
+
+/**
+ * Where a window put on a stack stands: its outline's heading, the height of its middle and its
+ * width, and how far its middle lies from the base's along the stack.
+ */
+export interface StackPlace {
+  /** The end it goes to. */
+  readonly side: StackSide;
+  /** Its heading round the camera, in radians: the base's. */
+  readonly heading: number;
+  /** The height of its outline's middle, in world units, wrapped by the world's height. */
+  readonly height: number;
+  /** Its outline's width, in world units: the base's. */
+  readonly across: number;
+  /** How far its middle lies from the base's middle along the stack, in world units. */
+  readonly distance: number;
+}
+/** The descriptor of Swf.Stack.StackPlace: how its values cross the boundary. */
+export function stackPlaceType(): L.Type<StackPlace>;
+
 /** Where a surface is in its presentation lifecycle. */
 export type Presentation =
   | {
@@ -2902,33 +2968,6 @@ export interface AxisRange {
 }
 /** The descriptor of Swf.World.AxisRange: how its values cross the boundary. */
 export function axisRangeType(): L.Type<AxisRange>;
-
-/** The world's size, in world units. */
-export interface WorldSize {
-  /** How far a whole turn spans across, in world units. */
-  readonly width: number;
-  /** The world's height, in world units: heights wrap by it. */
-  readonly height: number;
-}
-/** The descriptor of Swf.World.WorldSize: how its values cross the boundary. */
-export function worldSizeType(): L.Type<WorldSize>;
-
-/**
- * A window as the world's size sees it: where it stands, and the room its outline (its card with
- * its title bar) takes along each axis, as the view draws it, in world units.
- */
-export interface Footprint {
-  /** Its heading round the camera, in radians. */
-  readonly heading: number;
-  /** Its height in the world, in world units. */
-  readonly height: number;
-  /** Its outline's width, in world units. */
-  readonly across: number;
-  /** Its outline's height, in world units. */
-  readonly down: number;
-}
-/** The descriptor of Swf.World.Footprint: how its values cross the boundary. */
-export function footprintType(): L.Type<Footprint>;
 
 /** A run under way. */
 export interface ChallengeRun {
@@ -3885,6 +3924,20 @@ export type SpacesRefusal =
 ;
 /** The descriptor of Swf.Spaces.SpacesRefusal: how its values cross the boundary. */
 export function spacesRefusalType(): L.Type<SpacesRefusal>;
+
+/** Which end of a stack a window put on it goes to. */
+export type StackSide =
+  | {
+      /** Directly above the topmost window. */
+      readonly kind: "above";
+    }
+  | {
+      /** Directly below the bottommost window. */
+      readonly kind: "below";
+    }
+;
+/** The descriptor of Swf.Stack.StackSide: how its values cross the boundary. */
+export function stackSideType(): L.Type<StackSide>;
 
 /** Why a surface is unbound: it shows a placeholder that keeps its identity and geometry. */
 export type UnboundReason =
@@ -4897,6 +4950,21 @@ export class SwfModels {
    * Lean's Swf.Spaces.spacesStep : Swf.Spaces.SpacesMachine → Swf.Spaces.SpacesEvent → Swf.Spaces.SpacesStep
    */
   spacesStep(m: SpacesMachine, e: SpacesEvent): SpacesStep;
+  /**
+   * The stack on `base` among `others` (the windows besides the base) in a world `w`, its windows
+   * resting on each other within `reach`: the windows overlapping the base across, followed upwards
+   * from it, then downwards from it among those left.
+   *
+   * Lean's Swf.Stack.stackChain : Swf.World.WorldSize → Float → Swf.World.Footprint → List Swf.World.Footprint → Swf.Stack.StackChain
+   */
+  stackChain(w_: WorldSize, reach: number, base: Footprint, others: Array<Footprint>): StackChain;
+  /**
+   * Where a window whose outline is `down` high goes on the stack on `base` among `others` in a
+   * world `w`, its windows resting on each other within `reach` (`stackChain`, `placeOn`).
+   *
+   * Lean's Swf.Stack.stackPlace : Swf.World.WorldSize → Float → Swf.World.Footprint → List Swf.World.Footprint → Float → Swf.Stack.StackPlace
+   */
+  stackPlace(w_: WorldSize, reach: number, base: Footprint, others: Array<Footprint>, down: number): StackPlace;
   /**
    * Whether a surface may start binding (or retry after an error): refused with `disposed` on a
    * disposed runtime, admitted (`none`) from `unbound` or `error`, and refused with

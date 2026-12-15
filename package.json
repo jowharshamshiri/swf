@@ -1,5 +1,5 @@
 {
-  "version": "0.161.2948",
+  "version": "0.162.3131",
   "name": "swf",
   "private": true,
   "description": "Spatial Workspace Framework: a browser-first TypeScript framework for spatial presentation and window management.",

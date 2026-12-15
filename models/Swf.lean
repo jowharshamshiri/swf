@@ -29,4 +29,5 @@ import Swf.AppFocus
 import Swf.AppExperiments
 import Swf.Room
 import Swf.World
+import Swf.Stack
 import Swf.Attention

@@ -94,6 +94,8 @@ exports = [
   "Swf.World.leastSize",
   "Swf.World.axisRange",
   "Swf.World.resizedHeight",
+  "Swf.Stack.stackChain",
+  "Swf.Stack.stackPlace",
   "Swf.AppComposition.compositionFreeId",
   "Swf.AppComposition.compositionPlan",
   "Swf.AppWheel.wheelStep",

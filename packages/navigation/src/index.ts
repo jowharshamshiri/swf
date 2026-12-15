@@ -62,11 +62,14 @@ export {
 export type { FocusContext, FocusFrame, FocusOptions, Neighbour } from './focus.js';
 export { FOCUS_ID, createFocusMode, focusContext, focusFrame } from './focus.js';
 export { MAGNETIC_POLICY_ID } from './magnetic-policy.js';
-export type { WorldSizeRange } from './world-size.js';
-export { WORLD_SIZE } from './world-size.js';
+export type { Outline, WorldSizeRange } from './world-size.js';
+export { WORLD_SIZE, outlinesOf } from './world-size.js';
+export type { Stack, StackedPlace } from './stack.js';
+export { STACK_REACH, stackOf, stackedPlace } from './stack.js';
 export type { CardMeasure, Snap, SnapBox, SnapConstraint, SnappedPlace } from './magnetic.js';
 export { cardMeasureOf, NO_SNAP, resolveSnap, snappedPlace, spacedPlace } from './magnetic.js';
 export type {
+  ArrangeStacks,
   AroundSide,
   MapCamera,
   MapMarker,
