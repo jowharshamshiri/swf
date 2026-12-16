@@ -176,3 +176,17 @@ height above the camera's (`OverviewEntry.above`, `layOverview` given the world'
 markers say theirs (`MapMarker.above`) and its camera its height, and `radarView` leaves room beside
 the radar (`aside`) for a gauge. The wrapped cursor brings a pointer past the view's top or bottom
 back in by the world's height when the view shows all of it, and asks for the lock there too.
+
+Windows snap to each other's edges from every side
+([ADR 0035](../../docs/adr/0035-windows-snap-to-each-others-edges-from-every-side.md)). A moved
+window is measured with its title bar (`SnapBox.rise`). A neighbour within `SnapSettings.reach`,
+10 CSS pixels on the screen at any zoom and distance, takes it flush to its facing edge, level with
+its like edge (the `level` constraint, `SnapSide`), or centred with it. A neighbour's snap wins over
+a spoke or ring on its axis. A spoke takes a heading within the same reach; `angular` is gone. A
+ring takes a distance, within `ring` world units, only while the gesture takes the window nearer or
+farther (`SnapGrip`'s `outward`), so a drag across the screen keeps its distance. `linear` is gone,
+`reach` takes its place, and `padding` defaults to none. `resolveSnap` takes the view's measure, for pixels, and a `SnapTaking`: the grip (`MOVE_GRIP`,
+or a resize's dragged sides) and whether the drag is free. `Snap.guides` gives the lines along what
+meets (`SnapGuide`). A resize snaps only the edges it drags, through its own policy
+(`MAGNETIC_RESIZE_POLICY_ID`), and commits once. Ctrl, or ⌘ on a Mac (`isFreeKey`), read at every
+sample, drags freely, and a window picked up snaps only once the pointer has moved past the reach.

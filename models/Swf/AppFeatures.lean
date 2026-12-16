@@ -32,22 +32,21 @@ structure FeatureFlags where
   persistence : Bool
 deriving DecidableEq
 
-/-- Magnetic positioning's thresholds: world units within which an edge snaps, degrees within
-which a centre lines up, world units of gap kept between snapped edges, degrees between the spokes
-a window's heading snaps to, and world units within which its distance snaps to a ring. -/
+/-- Magnetic positioning's settings: the reach, CSS pixels on the screen within which a window snaps
+to a neighbour or a spoke, world units of gap kept between snapped edges, degrees between the
+spokes a window's heading snaps to, and world units within which its distance snaps to a ring. -/
 structure SnapSettings where
-  /-- World units within which an edge snaps to a neighbour's; finite, zero or more. -/
-  linear : Float
-  /-- Degrees within which a window's centre lines up with a neighbour's or the horizon; finite,
-  zero to 15. -/
-  angular : Float
+  /-- CSS pixels on the screen within which a window's edge snaps to a neighbour's, flush or level,
+  or its centre lines up with a neighbour's, as the view draws them; finite, zero or more. -/
+  reach : Float
   /-- World units of gap kept between snapped edges; finite, zero or more. -/
   padding : Float
-  /-- Degrees between the spokes round the camera a window's heading snaps to, within the angular
-  threshold; finite, zero (no spokes) to 90. -/
+  /-- Degrees between the spokes round the camera a window's heading snaps to, within the reach;
+  finite, zero (no spokes) to 90. -/
   spoke : Float
-  /-- World units within which a window's distance from the camera snaps to a ring; finite, zero
-  (no rings) or more. -/
+  /-- World units within which a window's distance from the camera snaps to a ring, while a gesture
+  changes its distance; finite, zero (no rings) or more. A distance is a depth, not a place on the
+  screen, so it is measured in the room. -/
   ring : Float
 
 /-- Semantic depth's bands, in world units from the camera along the floor: a window nearer than
@@ -90,15 +89,11 @@ inductive FeatureFault where
 (none for a part that stays as it is). -/
 inductive FeaturesUpdate where
   /-- The patch is refused and nothing changes: `field` is the path of the first field at fault
-  (`features` for the patch itself, else such as `enabled.map` or `snap.angular`), `fault` what
+  (`features` for the patch itself, else such as `enabled.map` or `snap.spoke`), `fault` what
   is wrong with it. -/
   | refused (field : String) (fault : FeatureFault)
   /-- The patch is admitted: each part's new value, or `none` for a part that stays as it is. -/
   | updated (enabled : Option FeatureFlags) (snap : Option SnapSettings) (depth : Option DepthBands)
-
-/-- The largest angular snap threshold, in degrees: beyond it everything would snap to
-everything. -/
-def maxAngularSnap : Float := 15
 
 /-- The widest spacing of spokes, in degrees: a quarter turn. -/
 def maxSpoke : Float := 90
@@ -166,15 +161,13 @@ def flagsCheck (current : FeatureFlags) (v : Json) : Checked FeatureFlags := do
 /-- The snap settings a patch's `snap` object sets. -/
 def snapCheck (current : SnapSettings) (v : Json) : Checked SnapSettings := do
   let ms ← record v "snap"
-  known ms ["linear", "angular", "padding", "spoke", "ring"] "snap"
-  let linear ← number ms "linear" "snap.linear" nonNegativeOk .notNonNegative current.linear
-  let angular ← number ms "angular" "snap.angular" nonNegativeOk .notNonNegative current.angular
+  known ms ["reach", "padding", "spoke", "ring"] "snap"
+  let reach ← number ms "reach" "snap.reach" nonNegativeOk .notNonNegative current.reach
   let padding ← number ms "padding" "snap.padding" nonNegativeOk .notNonNegative current.padding
   let spoke ← number ms "spoke" "snap.spoke" nonNegativeOk .notNonNegative current.spoke
   let ring ← number ms "ring" "snap.ring" nonNegativeOk .notNonNegative current.ring
-  if angular > maxAngularSnap then .error ("snap.angular", .tooWide maxAngularSnap)
-  else if spoke > maxSpoke then .error ("snap.spoke", .tooWide maxSpoke)
-  else .ok { linear, angular, padding, spoke, ring }
+  if spoke > maxSpoke then .error ("snap.spoke", .tooWide maxSpoke)
+  else .ok { reach, padding, spoke, ring }
 
 /-- The bands a patch's `depth` object sets; when they end out of order, the field refused is the
 one the patch named last of the two (compact, unless it named full alone). -/
@@ -199,8 +192,8 @@ def section? {α : Type} (ms : Array (String × Json)) (key : String) (check : J
 def sameNumber (a b : Float) : Bool := a.toBits == b.toBits
 
 def SnapSettings.same (a b : SnapSettings) : Bool :=
-  sameNumber a.linear b.linear && sameNumber a.angular b.angular && sameNumber a.padding b.padding &&
-    sameNumber a.spoke b.spoke && sameNumber a.ring b.ring
+  sameNumber a.reach b.reach && sameNumber a.padding b.padding && sameNumber a.spoke b.spoke &&
+    sameNumber a.ring b.ring
 
 def DepthBands.same (a b : DepthBands) : Bool :=
   sameNumber a.full b.full && sameNumber a.compact b.compact
@@ -230,8 +223,8 @@ def featuresUpdate (current : FeatureSettings) (patch : Json) : FeaturesUpdate :
 /-! ## Invariants -/
 
 def SnapSettings.valid (s : SnapSettings) : Bool :=
-  nonNegativeOk s.linear && nonNegativeOk s.angular && !(s.angular > maxAngularSnap) &&
-    nonNegativeOk s.padding && nonNegativeOk s.spoke && !(s.spoke > maxSpoke) && nonNegativeOk s.ring
+  nonNegativeOk s.reach && nonNegativeOk s.padding && nonNegativeOk s.spoke &&
+    !(s.spoke > maxSpoke) && nonNegativeOk s.ring
 
 def DepthBands.valid (d : DepthBands) : Bool :=
   positiveOk d.full && positiveOk d.compact && d.compact > d.full
@@ -250,15 +243,13 @@ theorem number_ok {ms : Array (String × Json)} {key field : String} {ok : Float
 theorem snapCheck_valid {current s : SnapSettings} {v : Json} (hc : current.valid = true)
     (h : snapCheck current v = .ok s) : s.valid = true := by
   simp only [SnapSettings.valid, Bool.and_eq_true] at hc
-  obtain ⟨⟨⟨⟨⟨⟨hl, ha⟩, -⟩, hp⟩, hs⟩, -⟩, hr⟩ := hc
+  obtain ⟨⟨⟨⟨hl, hp⟩, hs⟩, -⟩, hr⟩ := hc
   unfold snapCheck at h
   simp only [bind, Except.bind] at h
   split at h; · cases h
   split at h; · cases h
   split at h; · cases h
   rename_i l hl'
-  split at h; · cases h
-  rename_i a ha'
   split at h; · cases h
   rename_i p hp'
   split at h; · cases h
@@ -267,11 +258,9 @@ theorem snapCheck_valid {current s : SnapSettings} {v : Json} (hc : current.vali
   rename_i r hr'
   split at h
   · cases h
-  · split at h
-    · cases h
-    · cases h
-      simp_all [SnapSettings.valid, number_ok hl hl', number_ok ha ha', number_ok hp hp',
-        number_ok hs hs', number_ok hr hr']
+  · cases h
+    simp_all [SnapSettings.valid, number_ok hl hl', number_ok hp hp', number_ok hs hs',
+      number_ok hr hr']
 
 theorem depthCheck_valid {current d : DepthBands} {v : Json} (hc : current.valid = true)
     (h : depthCheck current v = .ok d) : d.valid = true := by
@@ -322,8 +311,8 @@ theorem featuresCheck_ok {current : FeatureSettings} {patch : Json}
   unfold record at hms
   split at hms <;> simp_all
 
-/-- Settings that were valid stay valid: every snap threshold a finite number, zero or more, the
-angular one at most `maxAngularSnap` degrees and the spokes at most `maxSpoke` apart, and both depth bands above zero with the compact
+/-- Settings that were valid stay valid: every snap setting a finite number, zero or more, the
+spokes at most `maxSpoke` apart, and both depth bands above zero with the compact
 one ending farther. -/
 @[lungo_claim "lungo.law" subject featuresUpdate]
 theorem accepted_settings_valid (current : FeatureSettings) (patch : Json)

@@ -144,3 +144,14 @@ layer by layer, whose cell no window covers, a cell the size of its column by it
 column and row as the base is drawn, the rest the cell the host gives). It proves that each layer
 starts north, takes every place on it once and closes round the base, each place sharing an edge
 with the next, and that the place given is clear of every window and the first such.
+
+`Swf.AppSnap` snaps a window's outline to a neighbour's edges from every side, within a reach in
+screen pixels (`SnapScale`, `SnapSettings.reach`): flush to the facing edge, level with
+the like edge, or centred, and a spoke within the same reach. A ring takes a distance within the
+ring threshold, in world units, only while a move changes the window's distance
+(`SnapGrip.move`'s `outward`). A resize snaps only the sides it drags (`SnapGrip`), and a free drag
+snaps nothing. A neighbour's snap within reach wins over a spoke or a ring, then the nearest, then
+flush, level and centre in that order. It proves that a flush edge meets its neighbour's exactly,
+that a level one is exactly level, that a resize moves only a dragged edge, that a free drag follows
+the pointer, that spokes and rings pull no farther than their reach, that a gesture keeping a
+window's distance never moves it nearer or farther, and which snap wins.

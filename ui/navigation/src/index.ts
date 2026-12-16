@@ -49,6 +49,8 @@ export { KIT_CHROME } from './chrome.js';
 export { kitIcon, kitNavigationIcons } from './icons.js';
 export type { GuideLayout, GuideWord, PanoramaGuidesOptions } from './panorama-guides.js';
 export { PanoramaGuides } from './panorama-guides.js';
+export type { SnapGuideLine, SnapGuidesOptions } from './snap-guides.js';
+export { SNAP_GUIDE_WIDTH, SNAP_GUIDES_LAYER, SnapGuides } from './snap-guides.js';
 export { RADAR_GAUGE, RADAR_MARGIN } from './map-drawer.js';
 export { default as ModeSwitcher } from './ModeSwitcher.svelte';
 export { chooseInModeSwitcher, modeSwitcherEntry } from './mode-entry.js';

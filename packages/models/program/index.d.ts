@@ -620,7 +620,7 @@ export type FeaturesUpdate =
   | {
       /**
        * The patch is refused and nothing changes: `field` is the path of the first field at fault
-       * (`features` for the patch itself, else such as `enabled.map` or `snap.angular`), `fault` what
+       * (`features` for the patch itself, else such as `enabled.map` or `snap.spoke`), `fault` what
        * is wrong with it.
        */
       readonly kind: "refused";
@@ -921,21 +921,42 @@ export type GuideAnswer =
 /** The descriptor of Swf.AppScenarios.GuideAnswer: how its values cross the boundary. */
 export function guideAnswerType(): L.Type<GuideAnswer>;
 
+/** How a window is taken: moved whole, or resized by dragging some of its edges. */
+export type SnapGrip =
+  | {
+      /**
+       * Moved whole: every snap applies but a ring's, which applies only when the gesture changes the
+       * window's distance (`outward`).
+       */
+      readonly kind: "move";
+      /** The field `outward` of Lean's Swf.AppSnap.SnapGrip.move. */
+      readonly outward: boolean;
+    }
+  | {
+      /** Resized by dragging `sides`: only a snap that puts one of them in place applies. */
+      readonly kind: "resize";
+      /** The field `sides` of Lean's Swf.AppSnap.SnapGrip.resize. */
+      readonly sides: Array<SnapSide>;
+    }
+;
+/** The descriptor of Swf.AppSnap.SnapGrip: how its values cross the boundary. */
+export function snapGripType(): L.Type<SnapGrip>;
+
 /**
- * A window as seen from the camera: its centre's heading (to the right), in radians, and height,
- * in world units, its distance in world units, its angular half width and its half height in world
- * units of height.
+ * A window's outline as the view draws it round the camera: its centre's heading (to the right),
+ * in radians, and height, in world units, its distance in world units, half the angle its outline
+ * spans across and half the height it spans down, in world units of height.
  */
 export interface SnapSeen {
   /** The centre's heading, in radians, increasing to the right. */
   readonly heading: number;
-  /** The centre's height in the world, in world units. */
+  /** The outline's centre's height in the world, in world units. */
   readonly height: number;
   /** The distance from the camera, in world units; a window at no distance does not snap. */
   readonly distance: number;
-  /** Half the window's angular width, in radians. */
+  /** Half the angle the window's outline spans across, in radians. */
   readonly halfWidth: number;
-  /** Half the window's height as the view draws it, in world units of height. */
+  /** Half the height the window's outline spans as the view draws it, in world units of height. */
   readonly halfHeight: number;
 }
 /** The descriptor of Swf.AppSnap.SnapSeen: how its values cross the boundary. */
@@ -945,45 +966,57 @@ export function snapSeenType(): L.Type<SnapSeen>;
 export interface SnapNeighbour {
   /** The window's node ID; the moving window's own ID is passed over. */
   readonly id: string;
-  /** How the window is seen from the camera. */
+  /** How the window is drawn round the camera. */
   readonly seen: SnapSeen;
 }
 /** The descriptor of Swf.AppSnap.SnapNeighbour: how its values cross the boundary. */
 export function snapNeighbourType(): L.Type<SnapNeighbour>;
 
 /**
- * Magnetic positioning's thresholds: world units within which an edge snaps, degrees within
- * which a centre lines up, world units of gap kept between snapped edges, degrees between the spokes
- * a window's heading snaps to, and world units within which its distance snaps to a ring.
+ * Magnetic positioning's settings: the reach, CSS pixels on the screen within which a window snaps
+ * to a neighbour or a spoke, world units of gap kept between snapped edges, degrees between the
+ * spokes a window's heading snaps to, and world units within which its distance snaps to a ring.
  */
 export interface SnapSettings {
-  /** World units within which an edge snaps to a neighbour's; finite, zero or more. */
-  readonly linear: number;
   /**
-   * Degrees within which a window's centre lines up with a neighbour's or the horizon; finite,
-   * zero to 15.
+   * CSS pixels on the screen within which a window's edge snaps to a neighbour's, flush or level,
+   * or its centre lines up with a neighbour's, as the view draws them; finite, zero or more.
    */
-  readonly angular: number;
+  readonly reach: number;
   /** World units of gap kept between snapped edges; finite, zero or more. */
   readonly padding: number;
   /**
-   * Degrees between the spokes round the camera a window's heading snaps to, within the angular
-   * threshold; finite, zero (no spokes) to 90.
+   * Degrees between the spokes round the camera a window's heading snaps to, within the reach;
+   * finite, zero (no spokes) to 90.
    */
   readonly spoke: number;
   /**
-   * World units within which a window's distance from the camera snaps to a ring; finite, zero
-   * (no rings) or more.
+   * World units within which a window's distance from the camera snaps to a ring, while a gesture
+   * changes its distance; finite, zero (no rings) or more. A distance is a depth, not a place on the
+   * screen, so it is measured in the room.
    */
   readonly ring: number;
 }
 /** The descriptor of Swf.AppFeatures.SnapSettings: how its values cross the boundary. */
 export function snapSettingsType(): L.Type<SnapSettings>;
 
-/** The magnetic snap for a moved window. */
+/**
+ * How the view draws the room: the CSS pixels a radian of heading spans across the screen and a
+ * world unit of height spans down it, the same at any distance.
+ */
+export interface SnapScale {
+  /** CSS pixels a radian of heading spans across. */
+  readonly across: number;
+  /** CSS pixels a world unit of height spans down. */
+  readonly down: number;
+}
+/** The descriptor of Swf.AppSnap.SnapScale: how its values cross the boundary. */
+export function snapScaleType(): L.Type<SnapScale>;
+
+/** The magnetic snap for a moved or resized window. */
 export type SnapOutcome =
   | {
-      /** Nothing to snap to. */
+      /** Nothing to snap to, or the window is dragged freely. */
       readonly kind: "unsnapped";
     }
   | {
@@ -997,7 +1030,7 @@ export type SnapOutcome =
       readonly out: L.Option<SnapCandidate>;
     }
   | {
-      /** A number at this field is not finite. */
+      /** A number at this field is not finite, or a scale is not above zero. */
       readonly kind: "invalid";
       /** The field `field` of Lean's Swf.AppSnap.SnapOutcome.invalid. */
       readonly field: string;
@@ -3433,12 +3466,34 @@ export interface OverviewCard {
 /** The descriptor of Swf.AppOverview.OverviewCard: how its values cross the boundary. */
 export function overviewCardType(): L.Type<OverviewCard>;
 
-/** A snap on one axis: how far to turn or move the window, and why. */
+/** An edge of a window. */
+export type SnapSide =
+  | {
+      /** Lean's Swf.AppSnap.SnapSide.left. */
+      readonly kind: "left";
+    }
+  | {
+      /** Lean's Swf.AppSnap.SnapSide.right. */
+      readonly kind: "right";
+    }
+  | {
+      /** Lean's Swf.AppSnap.SnapSide.top. */
+      readonly kind: "top";
+    }
+  | {
+      /** Lean's Swf.AppSnap.SnapSide.bottom. */
+      readonly kind: "bottom";
+    }
+;
+/** The descriptor of Swf.AppSnap.SnapSide: how its values cross the boundary. */
+export function snapSideType(): L.Type<SnapSide>;
+
+/** A snap on one axis: how far to move the window, and why. */
 export interface SnapCandidate {
   /**
-   * How far to move the window along the axis: across, a turn in radians, positive to the right;
-   * down, a height in world units, positive upwards; out, how far away from the camera, in world
-   * units.
+   * How far to move the window, or the edge being dragged, along the axis: across, a turn in
+   * radians, positive to the right; down, a height in world units, positive upwards; out, how far
+   * away from the camera, in world units.
    */
   readonly delta: number;
   /** What the window lines up with. */
@@ -4076,11 +4131,19 @@ export function cameraPoseType(): L.Type<CameraPose>;
 /** What the moving window lines up with; a neighbour is named by its place in the neighbours. */
 export type SnapConstraint =
   | {
-      /** Its `side` edge goes to the facing edge of `neighbour`, leaving the padding between them. */
+      /** Its `side` edge goes flush to the facing edge of `neighbour`, leaving the padding between. */
       readonly kind: "edge";
       /** The field `side` of Lean's Swf.AppSnap.SnapConstraint.edge. */
       readonly side: SnapSide;
       /** The field `neighbour` of Lean's Swf.AppSnap.SnapConstraint.edge. */
+      readonly neighbour: bigint;
+    }
+  | {
+      /** Its `side` edge goes level with the same edge of `neighbour`. */
+      readonly kind: "level";
+      /** The field `side` of Lean's Swf.AppSnap.SnapConstraint.level. */
+      readonly side: SnapSide;
+      /** The field `neighbour` of Lean's Swf.AppSnap.SnapConstraint.level. */
       readonly neighbour: bigint;
     }
   | {
@@ -4252,28 +4315,6 @@ export interface Quat {
 }
 /** The descriptor of Swf.ViewMode.Quat: how its values cross the boundary. */
 export function quatType(): L.Type<Quat>;
-
-/** The moving window's edge. */
-export type SnapSide =
-  | {
-      /** Its left edge, to a neighbour's right edge. */
-      readonly kind: "left";
-    }
-  | {
-      /** Its right edge, to a neighbour's left edge. */
-      readonly kind: "right";
-    }
-  | {
-      /** Its top edge, to a neighbour's bottom edge. */
-      readonly kind: "top";
-    }
-  | {
-      /** Its bottom edge, to a neighbour's top edge. */
-      readonly kind: "bottom";
-    }
-;
-/** The descriptor of Swf.AppSnap.SnapSide: how its values cross the boundary. */
-export function snapSideType(): L.Type<SnapSide>;
 
 /** What a centre lines up along. */
 export type SnapLine =
@@ -4447,12 +4488,13 @@ export class SwfModels {
    */
   guideStep(current: L.Option<Guide>, a: GuideEvent): GuideAnswer;
   /**
-   * The snap for the moving window (`movingId`, seen as `m`) among `neighbours` (in a stable
-   * order: ties go to the first) and the `rings`. A window seen from no distance does not snap.
+   * The snap for the window `movingId`, seen as `m`, taken by `grip`, among `neighbours` (in a
+   * stable order: ties go to the first) and the `rings`, drawn at `scale`; none when it is dragged
+   * `free`. A window seen from no distance does not snap.
    *
-   * Lean's Swf.AppSnap.snapResolve : String →   Swf.AppSnap.SnapSeen →     Array Swf.AppSnap.SnapNeighbour → Swf.AppFeatures.SnapSettings → Array Float → Float → Swf.AppSnap.SnapOutcome
+   * Lean's Swf.AppSnap.snapResolve : Swf.AppSnap.SnapGrip →   Bool →     String →       Swf.AppSnap.SnapSeen →         Array Swf.AppSnap.SnapNeighbour →           Swf.AppFeatures.SnapSettings → Swf.AppSnap.SnapScale → Array Float → Float → Swf.AppSnap.SnapOutcome
    */
-  snapResolve(movingId: string, m: SnapSeen, neighbours: Array<SnapNeighbour>, settings: SnapSettings, rings: Array<number>, world: number): SnapOutcome;
+  snapResolve(grip: SnapGrip, free: boolean, movingId: string, m: SnapSeen, neighbours: Array<SnapNeighbour>, settings: SnapSettings, scale: SnapScale, rings: Array<number>, world: number): SnapOutcome;
   /**
    * Where a window snapped to the spoke at `heading`, `floor` units out, goes to stand clear of
    * `others`: the first of `candidates` nearer than `spacing` to none of them, or `heading`

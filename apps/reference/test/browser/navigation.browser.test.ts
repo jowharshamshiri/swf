@@ -23,6 +23,7 @@ import {
 import { PART_OF_KEY, PRESET_WORLD_HEIGHT, PRESET_WORLD_WIDTH } from '../../src/presets.js';
 import type { ShellModel } from '../../src/shell/model.svelte.js';
 import { PanoramaGuides, RADAR_GAUGE, RADAR_MARGIN } from '@swf/navigation-ui';
+import { cardPoint, titleBarPoint } from './cards.js';
 import { endVisits, layout, start } from './shell-harness.js';
 
 declare module 'vitest/browser' {
@@ -352,6 +353,71 @@ describe('the panorama’s guides', () => {
     } finally {
       guides.dispose();
     }
+  });
+});
+
+describe('the snap’s guide line', () => {
+  it('draws a line in the kit’s focus colour along the edges that meet while a dragged window snaps, and none once it lets go', async () => {
+    const { model, root, settle } = await visit();
+    const a = app(model);
+    /** A window's card on the page: its left, top, right and bottom. */
+    const card = (id: string, presented = false) => {
+      const nodes = (presented ? a.workspace.getPresented() : a.workspace.getState()).nodes;
+      const node = there(nodes.get(id), id);
+      const [w, h] = node.bounds;
+      const tl = there(cardPoint(a, id, [-w / 2, h / 2], presented), `${id}'s card`);
+      const br = there(cardPoint(a, id, [w / 2, -h / 2], presented, tl[0] + 1), `${id}'s card`);
+      const box = a.root.getBoundingClientRect();
+      return {
+        left: box.left + tl[0],
+        top: box.top + tl[1],
+        right: box.left + br[0],
+        bottom: box.top + br[1],
+      };
+    };
+    const layer = () =>
+      there(
+        root.querySelector<HTMLCanvasElement>('[data-swf-layer="swf-snap-guides"] canvas'),
+        'the snap guides’ canvas',
+      );
+    const focus = rgbOf('focusBorder');
+    // window-02, taken by its title bar, brought 6 pixels right of window-01's right edge.
+    const first = card('window-01');
+    const second = card('window-02');
+    const [bx, by] = titleBarPoint(a, 'window-02');
+    const page = a.root.getBoundingClientRect();
+    const x = page.left + bx;
+    const y = page.top + by;
+    const dx = first.right + 6 - second.left;
+    const dy = first.top - second.top;
+    await commands.mouse('move', x, y);
+    await commands.mouse('down', x, y);
+    for (let i = 1; i <= 8; i += 1) {
+      await commands.mouse('move', x + (dx * i) / 8, y + (dy * i) / 8);
+      await nextFrame();
+    }
+    await settle();
+    await nextFrame();
+    await nextFrame();
+    // Snapped flush: its left edge on window-01's right, as drawn.
+    const shown = card('window-02', true);
+    expect(Math.abs(shown.left - first.right)).toBeLessThan(0.5);
+    // The line runs down where the edges meet, over the windows, in the focus colour.
+    const middle = (Math.max(first.top, shown.top) + Math.min(first.bottom, shown.bottom)) / 2;
+    const [r, g, b, alpha] = pixel(layer(), first.right, middle);
+    // Two pixels wide, centred on the edge: the pixel under it covered all but its antialiased rim.
+    expect(alpha).toBeGreaterThan(200);
+    for (const [i, channel] of [r, g, b].entries()) {
+      expect(Math.abs(channel - (focus[i] ?? NaN))).toBeLessThanOrEqual(3);
+    }
+    // Nowhere else across that row.
+    expect(pixel(layer(), first.right - 20, middle)[3]).toBe(0);
+    expect(pixel(layer(), first.right + 20, middle)[3]).toBe(0);
+    await commands.mouse('up', x + dx, y + dy);
+    await settle();
+    await nextFrame();
+    await nextFrame();
+    expect(pixel(layer(), first.right, middle)[3]).toBe(0);
   });
 });
 

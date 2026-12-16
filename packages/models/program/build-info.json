@@ -14,12 +14,12 @@
     "Swf/AppCursor.lean": "6f33def074f4dd22d0d8e7ac121a1d1ba16dfea79a67a4433854e8f2a522884a",
     "Swf/AppDepth.lean": "25f2b92dc3e1f676b790e6dfccf260704a0769d9580435933de89c9eb9c10b5e",
     "Swf/AppExperiments.lean": "1122d1b5f0846631a6c3338125ea8a5d667c0c2f49883feb4a6ff06bfd929b6b",
-    "Swf/AppFeatures.lean": "a30775604c3277dfda581ac89b0794772ab4688ed4e8a0a04531641d67321282",
+    "Swf/AppFeatures.lean": "7b1dc4456d6763aa09db189419907dc662dbdba9bea7867ca3b6e481ed6cdad9",
     "Swf/AppFocus.lean": "779441c38c1c4e54f3570930d42ebac90fc448ce1d77a2b82f2808285aecd482",
     "Swf/AppOrbit.lean": "52a1d039613f00b068a595be34237b4382f3e54db3d678e425c0f4753d0c1aa0",
     "Swf/AppOverview.lean": "2d9ebd7f94fb5479d9f7530982949aefe4200f563eb50fe691d7c6c165c0e536",
     "Swf/AppScenarios.lean": "3df1fb42dd429ef2a8869e49beac97ae69f69227d90f46234578a2c4684f6948",
-    "Swf/AppSnap.lean": "59e39e8f5b706e68ef2e6b59636df57c5af2a6cedcf491b693d34f1752397271",
+    "Swf/AppSnap.lean": "abde04905df66fb80977c03fef14335e6f1d51cbee5022203d5349e397641e6c",
     "Swf/AppSpacing.lean": "3571be1f63c14c16e45d0ce29dc70cd5b3836023ba8cc859bd752720cbcd6df0",
     "Swf/AppWheel.lean": "eaebe21e2566ac484e8a35ae0a8cadd0e232d9d1876593bf29b269e2bfeb42ad",
     "Swf/AppWorkspaces.lean": "f5a80d6775fd91b054a3856aaae2c3538ae2f6ca90156fffe66791d74bbb69d5",
@@ -50,9 +50,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "0fc3372c300f9f1e92ebb4504b9197b458076f80055a8fe9dac929ceb043130b",
-    "index.d.ts": "78775f7ddedf449ac0cd2b000cce052e0f58fec05e1767206998943becb0b520",
-    "index.js": "bddb62a5089de52b904059dda396536d86aecb01ffafc269054a832721d3c8dd"
+    "assurance.json": "c544405707a314211b5f40336f96d2b683d18482ea13a8f4ccf684e95f910482",
+    "index.d.ts": "3e7ac4bd7adb43287932373027f31f889fa13aa7309097b801a4d72e2441eed8",
+    "index.js": "c1663e54ce4cbee3d6c563b04d892bfec3ff1bca1ffc9ef822b4f13a9574f995"
   },
   "platform_products": [
     "program.wasm"

@@ -1714,16 +1714,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "50a626cb350c6fe2a5567f14fd4f0acd229bd4e9221ea57cdbdea6635a9a7077",
+      "fingerprint": "787f2148b6d483f992855ec7b9bf8a1d3973695b0e93b0e022684ff7ccae842d",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 325,
+          "line": 314,
           "column": 1
         },
         "end": {
-          "line": 350,
+          "line": 339,
           "column": 112
         }
       }
@@ -1747,16 +1747,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "97e10c81b2068447f34fa3c814fa720bd8964a24af725ea26e01a70b88c23b21",
+      "fingerprint": "fcda9ee56439651d57f09318d493af4482fe628e97825c6d21033573f2dc0960",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 395,
+          "line": 384,
           "column": 1
         },
         "end": {
-          "line": 410,
+          "line": 399,
           "column": 60
         }
       }
@@ -1780,16 +1780,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c8094d558648a74c4d87b475a2bf2c47a22a4981ac20b3e5f8f64af203949905",
+      "fingerprint": "2617c2c57654f521c627ad8f098a70dbf300eb2b1ed6eb372665942baa2c6290",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 388,
+          "line": 377,
           "column": 1
         },
         "end": {
-          "line": 393,
+          "line": 382,
           "column": 17
         }
       }
@@ -1813,16 +1813,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "e5ab2873c07994ad99cabce090a02d9ead145d89464bc72b5334dea9c1672206",
+      "fingerprint": "a3037cb198013ff5ac7dbb5c99a83bf16a3ee7f96026fc87ca225ee2a7583fd1",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 352,
+          "line": 341,
           "column": 1
         },
         "end": {
-          "line": 356,
+          "line": 345,
           "column": 86
         }
       }
@@ -1846,16 +1846,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "3e9eb0648734f1da670f8985872e9f71408aaf92a2eb16807715042bbb0110ad",
+      "fingerprint": "b7dc2dd66be5306dc0927fc1ba12e8f29f15b34d52a942f2160c2fa11e945738",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 365,
+          "line": 354,
           "column": 1
         },
         "end": {
-          "line": 386,
+          "line": 375,
           "column": 70
         }
       }
@@ -1879,16 +1879,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "30aa5745ae26b3df815975e8d26d322e958354b577a692c46fe9cabeed53fb20",
+      "fingerprint": "113b160ec1c78d0c626b9f2c9944b09aff77f15b53e473fc53193ef29b34d6ae",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 358,
+          "line": 347,
           "column": 1
         },
         "end": {
-          "line": 363,
+          "line": 352,
           "column": 81
         }
       }
@@ -3027,13 +3027,13 @@
       }
     },
     {
-      "name": "Swf.AppSnap.edge_keeps_distance",
+      "name": "Swf.AppSnap.distance_kept_unless_changed",
       "relation": "lungo.law",
       "subjects": [
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float)\n  (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.snapped a d u →\n    Swf.AppSnap.edged a = true ∨ Swf.AppSnap.edged d = true → u = none",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    grip ≠ Swf.AppSnap.SnapGrip.move true → u = none",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3045,17 +3045,116 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "eb66a5f7c7b8b83b985dd454c69d91098753f180ab6526b375a32a579bce643c",
+      "fingerprint": "20892f5841c4cd8fbead518725f66c8e9dc2fad81cb59932b184e76e9c404cdd",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 581,
+          "line": 880,
           "column": 1
         },
         "end": {
-          "line": 588,
+          "line": 903,
+          "column": 72
+        }
+      }
+    },
+    {
+      "name": "Swf.AppSnap.edge_keeps_distance",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppSnap.snapResolve"
+      ],
+      "specifications": [],
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    Swf.AppSnap.edged a = true ∨ Swf.AppSnap.edged d = true → u = none",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "68e2c692c145d70d67b59f2a49967edd8b8545c37f6a3424d50a4f2e923bde42",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppSnap.lean",
+        "start": {
+          "line": 936,
+          "column": 1
+        },
+        "end": {
+          "line": 945,
           "column": 43
+        }
+      }
+    },
+    {
+      "name": "Swf.AppSnap.flush_edge_meets",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppSnap.snapResolve"
+      ],
+      "specifications": [],
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      a = some c ∨ d = some c →\n        ∀ (side : Swf.AppSnap.SnapSide) (i : Nat),\n          c.constraint = Swf.AppSnap.SnapConstraint.edge side i →\n            ∃ hi,\n              c.delta =\n                Swf.AppSnap.padded side ((Swf.AppSnap.relative m neighbours[i].seen world).edge side.facing)\n                    (Swf.AppSnap.reachOf (Swf.AppSnap.reaches m settings scale).fst\n                        (Swf.AppSnap.reaches m settings scale).snd side).pad -\n                  m.edge side",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "e135114e33f903bda8de18f21d782f2a9a9544cb3fb47b609723c8c02f3a50ab",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppSnap.lean",
+        "start": {
+          "line": 777,
+          "column": 1
+        },
+        "end": {
+          "line": 794,
+          "column": 34
+        }
+      }
+    },
+    {
+      "name": "Swf.AppSnap.free_drag_follows_the_pointer",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppSnap.snapResolve"
+      ],
+      "specifications": [],
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float),\n  Swf.AppSnap.snapInvalid m neighbours settings scale rings world = none →\n    Swf.AppSnap.snapResolve grip true movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.unsnapped",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "e823522d2b233e15346856b37c6bcb8cff8276994e8bee1958b4317278d459c1",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppSnap.lean",
+        "start": {
+          "line": 661,
+          "column": 1
+        },
+        "end": {
+          "line": 668,
+          "column": 25
         }
       }
     },
@@ -3066,7 +3165,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float) (field : String),\n  Swf.AppSnap.snapInvalid m neighbours settings rings world = some field →\n    Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.invalid field",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (field : String),\n  Swf.AppSnap.snapInvalid m neighbours settings scale rings world = some field →\n    Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.invalid field",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3078,17 +3177,50 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "a441aa5f4fc7baf66fda8285acfdb1b5b2ebf4237c8556d2c7fd64b722760281",
+      "fingerprint": "8adcb0eea9bb8380683da2bff8214886c280705826c1b6702da272c041346a09",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 518,
+          "line": 679,
           "column": 1
         },
         "end": {
-          "line": 523,
+          "line": 687,
           "column": 25
+        }
+      }
+    },
+    {
+      "name": "Swf.AppSnap.level_edge_meets",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppSnap.snapResolve"
+      ],
+      "specifications": [],
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      a = some c ∨ d = some c →\n        ∀ (side : Swf.AppSnap.SnapSide) (i : Nat),\n          c.constraint = Swf.AppSnap.SnapConstraint.level side i →\n            ∃ hi, c.delta = (Swf.AppSnap.relative m neighbours[i].seen world).edge side - m.edge side",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "22da3056b443c94fcbde15a65ba68dcadc3d4d09091c276c5f436515b6205ead",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppSnap.lean",
+        "start": {
+          "line": 796,
+          "column": 1
+        },
+        "end": {
+          "line": 810,
+          "column": 34
         }
       }
     },
@@ -3099,7 +3231,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float)\n  (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate) (o : Swf.AppSnap.SnapOption),\n      o ∈ Swf.AppSnap.snapOptions movingId m neighbours settings rings world →\n        o.reachable = true →\n          o.axis = Swf.AppSnap.SnapAxis.across ∧ a = some c ∨\n              o.axis = Swf.AppSnap.SnapAxis.down ∧ d = some c ∨ o.axis = Swf.AppSnap.SnapAxis.out ∧ u = some c →\n            ¬(Swf.Order.magnitudeKey o.candidate.delta < Swf.Order.magnitudeKey c.delta ∨\n                Swf.Order.magnitudeKey o.candidate.delta = Swf.Order.magnitudeKey c.delta ∧\n                  o.candidate.constraint.rank < c.constraint.rank)",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate) (o : Swf.AppSnap.SnapOption),\n      o ∈ Swf.AppSnap.snapOptions grip movingId m neighbours settings scale rings world →\n        o.reachable = true →\n          o.axis = Swf.AppSnap.SnapAxis.across ∧ a = some c ∨\n              o.axis = Swf.AppSnap.SnapAxis.down ∧ d = some c ∨ o.axis = Swf.AppSnap.SnapAxis.out ∧ u = some c →\n            ¬(o.candidate.constraint.ofRoom = false ∧ c.constraint.ofRoom = true ∨\n                o.candidate.constraint.ofRoom = c.constraint.ofRoom ∧\n                  (Swf.Order.magnitudeKey o.candidate.delta < Swf.Order.magnitudeKey c.delta ∨\n                    Swf.Order.magnitudeKey o.candidate.delta = Swf.Order.magnitudeKey c.delta ∧\n                      o.candidate.constraint.rank < c.constraint.rank))",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3111,16 +3243,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "bd483bf7bf8c4280b7d3887fdbd168bdb2e7e6a4179ffd1519502740eea2cba2",
+      "fingerprint": "955f4f6b5207c0b54765ccb2b4770575bf6dc009c22a032ffee6f2a74076d4ef",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 447,
+          "line": 587,
           "column": 1
         },
         "end": {
-          "line": 476,
+          "line": 623,
           "column": 12
         }
       }
@@ -3132,7 +3264,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float)\n  (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.snapped a d u →\n    ¬settings.spoke * (Swf.AppSnap.pi / 180) > 0 →\n      ∀ (c : Swf.AppSnap.SnapCandidate), a = some c → c.constraint ≠ Swf.AppSnap.SnapConstraint.spoke",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ¬settings.spoke * (Swf.AppSnap.pi / 180) > 0 →\n      ∀ (c : Swf.AppSnap.SnapCandidate), a = some c → c.constraint ≠ Swf.AppSnap.SnapConstraint.spoke",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3144,17 +3276,50 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4d557001fae9a4afb9fa3c8baeebfe7e93d718513e8b9a9af27e8a4e6dc99ac1",
+      "fingerprint": "d7f9fe6a3a57c240d339c976bc43cc4f6619e3d2a10aae5e96e06ed130eef02e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 562,
+          "line": 905,
           "column": 1
         },
         "end": {
-          "line": 579,
-          "column": 29
+          "line": 934,
+          "column": 38
+        }
+      }
+    },
+    {
+      "name": "Swf.AppSnap.resize_snaps_a_dragged_edge",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppSnap.snapResolve"
+      ],
+      "specifications": [],
+      "statement": "∀ (sides : List Swf.AppSnap.SnapSide) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve (Swf.AppSnap.SnapGrip.resize sides) free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      a = some c ∨ d = some c ∨ u = some c → ∃ side, side ∈ sides ∧ c.constraint.moves = some side",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "f175dbc8c8521bd80b0b31bd6f2fb09e3c426a745fecd11c38ed640294d894e7",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppSnap.lean",
+        "start": {
+          "line": 812,
+          "column": 1
+        },
+        "end": {
+          "line": 829,
+          "column": 13
         }
       }
     },
@@ -3165,7 +3330,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float)\n  (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      u = some c →\n        ∃ i, i < rings.size ∧ c.constraint = Swf.AppSnap.SnapConstraint.ring i ∧ c.delta = rings[i]! - m.distance",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      u = some c →\n        ∃ i, i < rings.size ∧ c.constraint = Swf.AppSnap.SnapConstraint.ring i ∧ c.delta = rings[i]! - m.distance",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3177,17 +3342,50 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "9c8f052352d3511d55ea4abbade67d33ba26d9f4d2e339da7435f5ac7ed4e554",
+      "fingerprint": "00c20821f85c0e6e158d65e5b12a7feb8b7c96181699437e790f13b74164bbc6",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 551,
+          "line": 831,
           "column": 1
         },
         "end": {
-          "line": 560,
-          "column": 78
+          "line": 850,
+          "column": 27
+        }
+      }
+    },
+    {
+      "name": "Swf.AppSnap.room_snaps_within_reach",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppSnap.snapResolve"
+      ],
+      "specifications": [],
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      a = some c ∨ d = some c ∨ u = some c →\n        (c.constraint = Swf.AppSnap.SnapConstraint.spoke →\n            ↑(Swf.Order.magnitudeKey c.delta) ≤ Swf.Order.floatKey (Swf.AppSnap.reaches m settings scale).fst.reach) ∧\n          ∀ (i : Nat),\n            c.constraint = Swf.AppSnap.SnapConstraint.ring i →\n              ↑(Swf.Order.magnitudeKey c.delta) ≤ Swf.Order.floatKey settings.ring",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "b8faebf5d4b3d6d6558bb6afc55437eefb335cfb6658e92a7c9079df62a0a6ca",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppSnap.lean",
+        "start": {
+          "line": 852,
+          "column": 1
+        },
+        "end": {
+          "line": 878,
+          "column": 26
         }
       }
     },
@@ -3198,7 +3396,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float)\n  (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (axis : Swf.AppSnap.SnapAxis) (c : Swf.AppSnap.SnapCandidate),\n      axis = Swf.AppSnap.SnapAxis.across ∧ a = some c ∨\n          axis = Swf.AppSnap.SnapAxis.down ∧ d = some c ∨ axis = Swf.AppSnap.SnapAxis.out ∧ u = some c →\n        ∃ o,\n          o ∈ Swf.AppSnap.snapOptions movingId m neighbours settings rings world ∧\n            o.axis = axis ∧ o.candidate = c ∧ o.reachable = true",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (axis : Swf.AppSnap.SnapAxis) (c : Swf.AppSnap.SnapCandidate),\n      axis = Swf.AppSnap.SnapAxis.across ∧ a = some c ∨\n          axis = Swf.AppSnap.SnapAxis.down ∧ d = some c ∨ axis = Swf.AppSnap.SnapAxis.out ∧ u = some c →\n        ∃ o,\n          o ∈ Swf.AppSnap.snapOptions grip movingId m neighbours settings scale rings world ∧\n            o.axis = axis ∧ o.candidate = c ∧ o.reachable = true",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3210,17 +3408,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "b7c58d153772250fb027baa2df14b4f3dda1997f0791f7ce756cc4387aa3468c",
+      "fingerprint": "2bd19cae4b205305d0975491b6b813b0f7ae2ad57f9c832d32af60f21940c752",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 381,
+          "line": 529,
           "column": 1
         },
         "end": {
-          "line": 405,
-          "column": 24
+          "line": 546,
+          "column": 32
         }
       }
     },
@@ -3231,7 +3429,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float)\n  (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      a = some c ∨ d = some c ∨ u = some c →\n        ∃ o,\n          o ∈ Swf.AppSnap.snapOptions movingId m neighbours settings rings world ∧\n            o.candidate = c ∧ ↑(Swf.Order.magnitudeKey o.distance) ≤ Swf.Order.floatKey o.threshold",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float) (a d u : Option Swf.AppSnap.SnapCandidate),\n  Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n      Swf.AppSnap.SnapOutcome.snapped a d u →\n    ∀ (c : Swf.AppSnap.SnapCandidate),\n      a = some c ∨ d = some c ∨ u = some c →\n        ∃ o,\n          o ∈ Swf.AppSnap.snapOptions grip movingId m neighbours settings scale rings world ∧\n            o.candidate = c ∧ ↑(Swf.Order.magnitudeKey c.delta) ≤ Swf.Order.floatKey o.threshold",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3243,17 +3441,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "18290341c441429e024490aad8c4673dd46ca015ba6bfda15ef26e40eeb8266e",
+      "fingerprint": "c604b7ee7b222502c92f9db21de88a6988317e406300afe2bd294496499c9dba",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 407,
+          "line": 548,
           "column": 1
         },
         "end": {
-          "line": 422,
-          "column": 64
+          "line": 564,
+          "column": 74
         }
       }
     },
@@ -3264,7 +3462,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float),\n  Swf.AppSnap.snapInvalid m neighbours settings rings world = none →\n    ¬m.distance > 0 →\n      Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.unsnapped",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (free : Bool) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float),\n  Swf.AppSnap.snapInvalid m neighbours settings scale rings world = none →\n    ¬m.distance > 0 →\n      Swf.AppSnap.snapResolve grip free movingId m neighbours settings scale rings world =\n        Swf.AppSnap.SnapOutcome.unsnapped",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3276,16 +3474,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "dead94d32bb7228b7b103930607a2ee6daff453d5b21d6ed4a8e441a36c218c7",
+      "fingerprint": "33fc171675bc8c05f2f0e4bdbad4624c4019a886be0c01010695291f57435940",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 511,
+          "line": 670,
           "column": 1
         },
         "end": {
-          "line": 516,
+          "line": 677,
           "column": 29
         }
       }
@@ -3297,7 +3495,7 @@
         "Swf.AppSnap.snapResolve"
       ],
       "specifications": [],
-      "statement": "∀ (movingId : String) (m : Swf.AppSnap.SnapSeen) (neighbours : Array Swf.AppSnap.SnapNeighbour)\n  (settings : Swf.AppFeatures.SnapSettings) (rings : Array Float) (world : Float),\n  Swf.AppSnap.snapInvalid m neighbours settings rings world = none →\n    m.distance > 0 →\n      (Swf.AppSnap.snapResolve movingId m neighbours settings rings world = Swf.AppSnap.SnapOutcome.unsnapped ↔\n        ∀ (o : Swf.AppSnap.SnapOption),\n          o ∈ Swf.AppSnap.snapOptions movingId m neighbours settings rings world → o.reachable = false)",
+      "statement": "∀ (grip : Swf.AppSnap.SnapGrip) (movingId : String) (m : Swf.AppSnap.SnapSeen)\n  (neighbours : Array Swf.AppSnap.SnapNeighbour) (settings : Swf.AppFeatures.SnapSettings)\n  (scale : Swf.AppSnap.SnapScale) (rings : Array Float) (world : Float),\n  Swf.AppSnap.snapInvalid m neighbours settings scale rings world = none →\n    m.distance > 0 →\n      (Swf.AppSnap.snapResolve grip false movingId m neighbours settings scale rings world =\n          Swf.AppSnap.SnapOutcome.unsnapped ↔\n        ∀ (o : Swf.AppSnap.SnapOption),\n          o ∈ Swf.AppSnap.snapOptions grip movingId m neighbours settings scale rings world → o.reachable = false)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -3309,16 +3507,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "5775e4961a39abbf9be47386692c7071a786df880d9c78b2bf3d9111607cc34c",
+      "fingerprint": "deb2ae40830c7e6b7dc7c1833d35965cfd42437e35dfbcbb024370df80d98e35",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 478,
+          "line": 625,
           "column": 1
         },
         "end": {
-          "line": 509,
+          "line": 659,
           "column": 38
         }
       }
@@ -11197,11 +11395,11 @@
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 221,
+          "line": 214,
           "column": 1
         },
         "end": {
-          "line": 228,
+          "line": 221,
           "column": 45
         }
       }
@@ -11602,11 +11800,17 @@
         ]
       },
       "claims": [
+        "Swf.AppSnap.distance_kept_unless_changed",
         "Swf.AppSnap.edge_keeps_distance",
+        "Swf.AppSnap.flush_edge_meets",
+        "Swf.AppSnap.free_drag_follows_the_pointer",
         "Swf.AppSnap.invalid_input_refused",
+        "Swf.AppSnap.level_edge_meets",
         "Swf.AppSnap.nearest_wins",
         "Swf.AppSnap.no_spoke_without_spokes",
+        "Swf.AppSnap.resize_snaps_a_dragged_edge",
         "Swf.AppSnap.ring_snap_reaches_a_ring",
+        "Swf.AppSnap.room_snaps_within_reach",
         "Swf.AppSnap.snap_is_candidate",
         "Swf.AppSnap.snap_within_threshold",
         "Swf.AppSnap.unseen_no_snap",
@@ -11619,11 +11823,11 @@
         "package": "swf_models",
         "file": "Swf/AppSnap.lean",
         "start": {
-          "line": 267,
+          "line": 403,
           "column": 1
         },
         "end": {
-          "line": 279,
+          "line": 417,
           "column": 80
         }
       }

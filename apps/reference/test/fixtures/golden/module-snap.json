@@ -48,7 +48,7 @@
             "transform": {
               "position": [
                 2.926952176,
-                0.08,
+                0.066663787,
                 -0.276678441
               ],
               "rotation": [
@@ -149,7 +149,7 @@
         "transform": {
           "position": [
             2.926952176,
-            0.08,
+            0.066663787,
             -0.276678441
           ],
           "rotation": [
@@ -806,7 +806,7 @@
     "reason": null,
     "snap": {
       "heading": 0,
-      "height": -0.05,
+      "height": -0.063336213,
       "distance": 0,
       "constraints": [
         {
@@ -814,6 +814,14 @@
           "axis": "height",
           "neighbourId": "window-06",
           "neighbourLabel": "Note 06"
+        }
+      ],
+      "guides": [
+        {
+          "run": "across",
+          "at": 0.243368615,
+          "from": -1.844182516,
+          "to": 2.094598391
         }
       ]
     }

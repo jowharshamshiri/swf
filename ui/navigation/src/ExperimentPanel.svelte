@@ -41,7 +41,7 @@
   const t = (id: NavigationMessageId, params?: Readonly<Record<string, string | number>>) =>
     model.messages.format(id, params);
   /** Settings said under their own fields when refused. */
-  const NUMBER_FIELDS = ['depth.full', 'depth.compact', 'snap.linear', 'snap.angular', 'snap.padding', 'snap.spoke', 'snap.ring'];
+  const NUMBER_FIELDS = ['depth.full', 'depth.compact', 'snap.reach', 'snap.padding', 'snap.spoke', 'snap.ring'];
   const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
   const status = $derived(model.policies);
@@ -322,11 +322,8 @@
                 <Text quiet>{t('cursor.unavailable')}</Text>
               {/if}
             {:else if feature === 'snap' && enabled.snap}
-              {@render numberField('snap-linear', t('snap.linear'), t('snap.linear.hint'), status.features.snap.linear, 'swf.snap.configure', 'snap.linear', false, (linear) =>
-                model.run('swf.snap.configure', { linear }),
-              )}
-              {@render numberField('snap-angular', t('snap.angular'), t('snap.angular.hint'), status.features.snap.angular, 'swf.snap.configure', 'snap.angular', false, (angular) =>
-                model.run('swf.snap.configure', { angular }),
+              {@render numberField('snap-reach', t('snap.reach'), t('snap.reach.hint'), status.features.snap.reach, 'swf.snap.configure', 'snap.reach', false, (reach) =>
+                model.run('swf.snap.configure', { reach }),
               )}
               {@render numberField('snap-padding', t('snap.padding'), t('snap.padding.hint'), status.features.snap.padding, 'swf.snap.configure', 'snap.padding', false, (padding) =>
                 model.run('swf.snap.configure', { padding }),

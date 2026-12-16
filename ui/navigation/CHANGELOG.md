@@ -80,3 +80,8 @@ spans the world's.
 With workspace rotation off, the view's controls have no Workspace turned slider, as the view's
 switcher has no choice of what a background drag turns: a capability switched off takes its
 controls away, and drags and the sliders turn the camera alone.
+
+The panorama draws a guide line while a moved or resized window snaps (`SnapGuides`,
+`SNAP_GUIDES_LAYER`): 2 pixels (`SNAP_GUIDE_WIDTH`) in the kit's focus-border colour, along where the
+edges meet or line up, gone when the snap lets go. The gesture bar names a level edge and says that
+Ctrl or ⌘ drags freely. The experiment panel's snap reach is in pixels (`snap.reach`), and its spoke angle is gone.

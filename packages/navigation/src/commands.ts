@@ -135,15 +135,19 @@ export interface NavigationCommandSpecs {
   };
   /** Changes magnetic snapping's settings (`SnapSettings`); each left out stays as it is. */
   'swf.snap.configure': {
-    /** World units within which an edge snaps to a neighbour's. */
-    readonly linear?: number;
-    /** Degrees within which a window's centre lines up with a neighbour's. */
-    readonly angular?: number;
+    /**
+     * CSS pixels on the screen within which a window snaps: an edge to a neighbour's, flush or
+     * level, a centre in line with a neighbour's, a heading to a spoke.
+     */
+    readonly reach?: number;
     /** World units of gap kept between snapped edges. */
     readonly padding?: number;
     /** Degrees between the spokes round the camera a window's heading snaps to: 0 for none. */
     readonly spoke?: number;
-    /** World units within which a window's distance from the camera snaps to a ring: 0 for none. */
+    /**
+     * World units within which a window's distance from the camera snaps to a ring, while a
+     * gesture takes it nearer or farther: 0 for none.
+     */
     readonly ring?: number;
   };
   /** Changes the distances semantic depth draws by (`DepthBands`); each left out stays. */

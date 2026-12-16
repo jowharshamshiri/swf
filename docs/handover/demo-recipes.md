@@ -62,8 +62,9 @@ in the command list (Ctrl+Shift+P or F1).
 6. Select the Project Board and press Break into parts: its other two surfaces become windows of
    their own beside it, linked to it by dashed lines in the panorama, on the radar and on the map.
    Recombine parts, from the board or a part, puts them back as one change.
-7. With magnetic placement on, drag a window near a spoke (every 15° round you) or a ring (3.8,
-   6.3, 9.2 or 12 units out): it snaps there, and the bar says to what. Drop it on a spoke beside
+7. With magnetic placement on, drag a window within ten pixels of a spoke (every 15° round you),
+   or take it nearer or farther (Shift with the drag, or the wheel) near a ring (3.8, 6.3, 9.2 or
+   12 units out): it snaps there, and the bar says to what. Drop it on a spoke beside
    another window: it moves on to the nearest clear spoke.
 
 ## The seam behind the camera
@@ -110,8 +111,10 @@ in the command list (Ctrl+Shift+P or F1).
    every other off, sets the view up to show it, and its card at the head of the panel says how to
    try it and what to compare with it off. Turn the switches below on and off in any combination:
    the head says it is a custom combination. Then choose Everything combined, and Reset.
-2. With magnetic placement on, drag a window near another: it snaps level with it, and the
-   notice says to what; Cancel takes the snap back.
+2. With magnetic placement on, drag a window within ten pixels of another, from any side: its
+   edge meets the other's, or lines up with it, a line shows along them, and the bar says to what.
+   Drag on past it, or hold Ctrl (⌘ on a Mac), and it moves freely. Resize one by an edge near
+   another: that edge alone snaps. Cancel takes the snap back.
 3. With semantic depth on, move windows farther away: distant ones show as labels.
 4. With seamless 360° on, drag off one edge of the panorama: the drawn cursor carries on
    from the other edge (the platform pointer itself cannot move, which the notice says).

@@ -226,8 +226,8 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
     const { world, trace } = scripted('sparse', only({ snap: true }));
     const node = world.ws.getState().nodes.get('window-02');
     // Its centre moved to 0.05 above window-06's, the view showing the world's whole height down
-    // its height (H / world pixels a unit): within the line-up angle, so the move snaps onto
-    // window-06's row.
+    // its height (H / world pixels a unit): within the snap's reach on the screen, so the move lines
+    // its outline's centre up with window-06's, title bars and all.
     const perUnit = H / world.ws.getState().world.height;
     const height = centreOf(world.ws, 'window-02')[1];
     const row = centreOf(world.ws, 'window-06')[1];

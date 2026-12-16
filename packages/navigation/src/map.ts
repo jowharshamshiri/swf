@@ -743,7 +743,16 @@ export class MarkerDrag {
       const resolved =
         box === null
           ? NO_SNAP
-          : resolveSnap(box, this.#neighbours, magnet.settings, magnet.rings, limits.height);
+          : resolveSnap(
+              box,
+              this.#neighbours,
+              magnet.settings,
+              magnet.rings,
+              limits.height,
+              magnet.measure,
+              // A drag on the map moves the window along the floor: nearer or farther too.
+              { grip: { kind: 'move', outward: true }, free: false },
+            );
       place = resolved.constraints.length === 0 ? place : snappedPlace(place, resolved, limits);
       this.#snapped = resolved;
     }

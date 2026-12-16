@@ -58,9 +58,9 @@ describe('the eight modules, each on its own (FR-130, UX-010, AC-015, §33.2 sce
   it('keeps no state shared between two applications: each has its own modules', () => {
     const a = policyWorld('sparse');
     const b = policyWorld('sparse');
-    a.policies.configure({ enabled: { focus: false, snap: false }, snap: { linear: 0.2 } });
+    a.policies.configure({ enabled: { focus: false, snap: false }, snap: { reach: 20 } });
     expect(b.policies.status().features.enabled.focus).toBe(true);
-    expect(b.policies.status().features.snap.linear).toBe(0.08);
+    expect(b.policies.status().features.snap.reach).toBe(10);
     expect(b.modes.list().map((m) => m.id)).toContain(FOCUS_ID);
     expect(a.modes.list().map((m) => m.id)).not.toContain(FOCUS_ID);
   });

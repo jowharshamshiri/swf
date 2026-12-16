@@ -4,8 +4,19 @@ import type { InteractionEvent, InteractionRouter, SyntheticInput } from '@swf/i
 import { createInteractionRouter, createSyntheticInput } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import { mat4TransformPoint } from '@swf/math';
-import type { CardReading, RepresentationPolicy, ScreenRect } from '@swf/presentation';
-import { createPresentationRegistry, DEFAULT_READING, viewGeometryOf } from '@swf/presentation';
+import type {
+  CardReading,
+  ProjectedFragment,
+  RepresentationPolicy,
+  ScreenRect,
+} from '@swf/presentation';
+import {
+  createPresentationRegistry,
+  DEFAULT_READING,
+  outlineOf,
+  titleBarOf,
+  viewGeometryOf,
+} from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
 import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import { expect } from 'vitest';
@@ -224,6 +235,11 @@ export function drag(
  * place (not a copy across the seam).
  */
 export function cardOf(w: PolicyWorld, id: string, presented = false): ScreenRect {
+  return fragmentOf(w, id, presented).card;
+}
+
+/** A window's card as the panorama draws it: the fragment of it at its own place. */
+function fragmentOf(w: PolicyWorld, id: string, presented: boolean): ProjectedFragment {
   const state = presented ? w.ws.getPresented() : w.ws.getState();
   const own = projectorOf(torus)
     .project(
@@ -236,7 +252,26 @@ export function cardOf(w: PolicyWorld, id: string, presented = false): ScreenRec
   if (own === undefined) {
     throw new Error(`window "${id}" has no card in the panorama`);
   }
-  return own.card;
+  return own;
+}
+
+/**
+ * A window's outline in the panorama, as it draws it at the window's own place: its card with its
+ * title bar above it (`outlineOf`), by its edges in the view's pixels.
+ */
+export function outlineEdges(
+  w: PolicyWorld,
+  id: string,
+  presented = false,
+): { left: number; right: number; top: number; bottom: number } {
+  const [x, y, width, height] = outlineOf(fragmentOf(w, id, presented));
+  return { left: x, right: x + width, top: y, bottom: y + height };
+}
+
+/** The middle of a window's title bar as the panorama draws it, where a press moves the window. */
+export function titleBarCentre(w: PolicyWorld, id: string, presented = false): [number, number] {
+  const [x, y, width, height] = titleBarOf(fragmentOf(w, id, presented));
+  return [x + width / 2, y + height / 2];
 }
 
 /** A point of a window's card in the panorama, in the window's own units (x right, y up). */

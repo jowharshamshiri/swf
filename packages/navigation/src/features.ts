@@ -31,22 +31,28 @@ export const FEATURE_IDS = [
 /** A capability, by its ID. */
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
-/** Magnetic positioning: how near counts as touching, and the gap it keeps between windows. */
+/**
+ * Magnetic positioning: how near counts as touching, on the screen, and the gap it keeps between
+ * windows.
+ */
 export interface SnapSettings {
-  /** World units within which an edge snaps to a neighbour's (§29's snap distance). */
-  readonly linear: number;
-  /** Degrees within which a window's centre lines up with a neighbour's. */
-  readonly angular: number;
-  /** World units of gap kept between snapped edges; windows closer than it are pushed apart. */
+  /**
+   * CSS pixels on the screen within which a window snaps, as the view draws it, the same at any
+   * zoom and any distance: its edge to a neighbour's, flush or level, its centre in line with a
+   * neighbour's, or its heading to a spoke.
+   */
+  readonly reach: number;
+  /** World units of gap kept between snapped edges; none by default, so they meet. */
   readonly padding: number;
   /**
-   * Degrees between the spokes round the camera a window's heading snaps to, within the angular
-   * threshold: 0 for none, at most 90.
+   * Degrees between the spokes round the camera a window's heading snaps to, within the reach: 0
+   * for none, at most 90.
    */
   readonly spoke: number;
   /**
    * World units within which a window's distance from the camera along the floor snaps to a ring
-   * ({@link SNAP_RINGS}): 0 for none.
+   * ({@link SNAP_RINGS}), while a gesture takes it nearer or farther: 0 for none. A distance is a
+   * depth, not a place on the screen, so it is measured in the room.
    */
   readonly ring: number;
 }
@@ -81,7 +87,7 @@ export const ALL_ENABLED: Readonly<Record<FeatureId, boolean>> = Object.freeze(
 /** The defaults: the combined preset (every module on), with the specification's parameters. */
 export const DEFAULT_FEATURES: FeatureSettings = Object.freeze({
   enabled: ALL_ENABLED,
-  snap: Object.freeze({ linear: 0.08, angular: 2, padding: 0.04, spoke: 15, ring: 0.3 }),
+  snap: Object.freeze({ reach: 10, padding: 0, spoke: 15, ring: 0.3 }),
   depth: Object.freeze({ full: 6.7, compact: 9.3 }),
 });
 

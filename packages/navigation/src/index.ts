@@ -61,15 +61,33 @@ export {
 } from './features.js';
 export type { FocusContext, FocusFrame, FocusOptions, Neighbour } from './focus.js';
 export { FOCUS_ID, createFocusMode, focusContext, focusFrame } from './focus.js';
-export { MAGNETIC_POLICY_ID } from './magnetic-policy.js';
+export { isFreeKey, MAGNETIC_POLICY_ID, MAGNETIC_RESIZE_POLICY_ID } from './magnetic-policy.js';
 export type { Outline, WorldSizeRange } from './world-size.js';
 export { WORLD_SIZE, outlinesOf } from './world-size.js';
 export type { Stack, StackedPlace } from './stack.js';
 export { STACK_REACH, stackOf, stackedPlace } from './stack.js';
 export type { ArrangeStyle, BasePlace, SpiralPlaced } from './spiral.js';
 export { ARRANGE_STYLES, SPIRAL_SLACK, spiralPlace } from './spiral.js';
-export type { CardMeasure, Snap, SnapBox, SnapConstraint, SnappedPlace } from './magnetic.js';
-export { cardMeasureOf, NO_SNAP, resolveSnap, snappedPlace, spacedPlace } from './magnetic.js';
+export type {
+  CardMeasure,
+  Snap,
+  SnapBox,
+  SnapConstraint,
+  SnapGrip,
+  SnapGuide,
+  SnappedPlace,
+  SnapSide,
+  SnapTaking,
+} from './magnetic.js';
+export {
+  cardMeasureOf,
+  MOVE_GRIP,
+  NO_SNAP,
+  resolveSnap,
+  snappedPlace,
+  SNAPPING_MOVE,
+  spacedPlace,
+} from './magnetic.js';
 export type {
   ArrangeDistances,
   ArrangedDistance,

@@ -13,6 +13,7 @@
   import type { NavigationModel } from './model.svelte.js';
   import { PANORAMA_PLACE } from './model.svelte.js';
   import { PanoramaGuides } from './panorama-guides.js';
+  import { SnapGuides } from './snap-guides.js';
   import ViewControls from './ViewControls.svelte';
 
   interface Props {
@@ -45,6 +46,8 @@
     const element = surface;
     // The guides under the windows: what lies behind the camera, and the seam.
     let guides: PanoramaGuides | null = null;
+    // The lines over the windows while a snap holds.
+    let snapGuides: SnapGuides | null = null;
     let stopDoublePress: (() => void) | null = null;
     let gone = false;
     void onsurface(element).then(() => {
@@ -53,6 +56,7 @@
         return;
       }
       guides = new PanoramaGuides({ app, messages: model.messages, container: element });
+      snapGuides = new SnapGuides({ app, container: element });
       // A window pressed twice (`pointer.doublePressed`: on its title bar, frame or stand-in, near
       // in time and place) is shown in focus, and the window in focus pressed twice closes the
       // focus. Its live content keeps its own presses: a double press there selects a word, as
@@ -114,6 +118,8 @@
       gone = true;
       guides?.dispose();
       guides = null;
+      snapGuides?.dispose();
+      snapGuides = null;
       element.removeEventListener('focusin', follow);
       element.removeEventListener('focusout', follow);
       removals.disconnect();
@@ -174,6 +180,8 @@
     switch (c.kind) {
       case 'edge':
         return t(`snap.edge.${c.side}`, { label: c.neighbourLabel });
+      case 'level':
+        return t(`snap.level.${c.side}`, { label: c.neighbourLabel });
       case 'align':
         return t(`snap.align.${c.axis}`, { label: c.neighbourLabel });
       case 'spoke':
@@ -207,13 +215,15 @@
       reading: readingOf(gesture.operation, gesture.nodeId),
       detail: held
         ? t('panorama.held.keys')
-        : gesture.snap !== null && gesture.snap.constraints.length > 0
-          ? snapText(gesture.snap.constraints)
-          : snapping
-            ? t('gesture.free')
-            : gesture.wheel
-              ? t('gesture.preview.wheel')
-              : t('gesture.preview'),
+        : snapping
+          ? `${
+              gesture.snap !== null && gesture.snap.constraints.length > 0
+                ? snapText(gesture.snap.constraints)
+                : t('gesture.free')
+            }. ${t('gesture.free.key')}`
+          : gesture.wheel
+            ? t('gesture.preview.wheel')
+            : t('gesture.preview'),
     };
   });
 

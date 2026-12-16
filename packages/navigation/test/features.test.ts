@@ -34,7 +34,9 @@ describe('feature settings (FR-130, UX-010, §29, CFG-001)', () => {
     ]);
     expect(DEFAULT_FEATURES.enabled).toEqual(ALL_ENABLED);
     expect(Object.values(ALL_ENABLED)).toEqual(FEATURE_IDS.map(() => true));
-    expect(DEFAULT_FEATURES.snap.linear).toBe(0.08);
+    // 10 pixels on the screen, as KWin and openbox snap, for neighbours and spokes alike; flush
+    // edges meet with no gap; a ring is a depth, within 0.3 world units.
+    expect(DEFAULT_FEATURES.snap).toEqual({ reach: 10, padding: 0, spoke: 15, ring: 0.3 });
     expect(DEFAULT_FEATURES.depth.full).toBeLessThan(DEFAULT_FEATURES.depth.compact);
   });
 
@@ -60,17 +62,19 @@ describe('feature settings (FR-130, UX-010, §29, CFG-001)', () => {
   it('refuses an invalid setting by its field and keeps the settings as they were', () => {
     expect(refusal({ enabled: { zoom: true } })).toBe('enabled.zoom');
     expect(refusal({ enabled: { orbit: 'yes' } })).toBe('enabled.orbit');
-    expect(refusal({ snap: { linear: -0.01 } })).toBe('snap.linear');
+    expect(refusal({ snap: { reach: -1 } })).toBe('snap.reach');
     expect(refusal({ snap: { padding: Number.NaN } })).toBe('snap.padding');
-    expect(refusal({ snap: { angular: 16 } })).toBe('snap.angular');
+    expect(refusal({ snap: { spoke: 91 } })).toBe('snap.spoke');
     expect(refusal({ depth: { full: 0 } })).toBe('depth.full');
     expect(refusal({ depth: { compact: 3 } })).toBe('depth.compact');
     // Past where the compact band ends.
     expect(refusal({ depth: { full: 9.5 } })).toBe('depth.full');
     expect(refusal({ speed: 1 })).toBe('features.speed');
     expect(refusal('on')).toBe('features');
-    // Zero is a valid snap distance: nothing snaps by edges.
-    expect(refusal({ snap: { linear: 0 } })).toBeNull();
-    expect(DEFAULT_FEATURES.snap.linear).toBe(0.08);
+    // Zero is a valid reach: nothing snaps. The settings the reach replaced are refused by name.
+    expect(refusal({ snap: { reach: 0 } })).toBeNull();
+    expect(refusal({ snap: { linear: 0.08 } })).toBe('snap.linear');
+    expect(refusal({ snap: { angular: 2 } })).toBe('snap.angular');
+    expect(DEFAULT_FEATURES.snap.reach).toBe(10);
   });
 });

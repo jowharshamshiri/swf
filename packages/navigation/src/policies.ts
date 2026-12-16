@@ -24,7 +24,13 @@ import { DEFAULT_FEATURES, SNAP_RINGS, updateFeatures } from './features.js';
 import type { Snap } from './magnetic.js';
 import type { CardMeasure } from './magnetic.js';
 import { cardMeasureAt, cardMeasureOf } from './magnetic.js';
-import { MAGNETIC_POLICY_ID, magneticMovePolicy } from './magnetic-policy.js';
+import type { MagneticOptions } from './magnetic-policy.js';
+import {
+  MAGNETIC_POLICY_ID,
+  MAGNETIC_RESIZE_POLICY_ID,
+  magneticMovePolicy,
+  magneticResizePolicy,
+} from './magnetic-policy.js';
 import type { OrbitEvent, OrbitState } from './orbit.js';
 import { orbitHeading, orbitKeymap, orbitRepair, orbitStateOf, orbitTransition } from './orbit.js';
 import { focusCards, semanticDepth } from './semantic-depth.js';
@@ -74,7 +80,7 @@ export interface RunningGesture {
   readonly operation: string;
   /** The window it acts on, or null for one that acts on none (a turn of the camera). */
   readonly nodeId: Id | null;
-  /** Whether magnetic positioning weighs where it puts the window: a magnetic move. */
+  /** Whether magnetic positioning weighs where it puts the window: a magnetic move or resize. */
   readonly snaps: boolean;
   /** Whether it is a burst of the wheel, navigation's own, rather than the framework's. */
   readonly wheel: boolean;
@@ -386,25 +392,29 @@ export function createPolicies(options: PolicyOptions): Policies {
       }
     }
     if (on.snap && unregisterSnap === null) {
-      unregisterSnap = router.registerPolicy(
-        magneticMovePolicy({
-          settings: () => features.snap,
-          rings: () => SNAP_RINGS,
-          measure: () =>
-            cardMeasureOf(
-              workspace.getState(),
-              viewportId,
-              features.enabled.depth ? features.depth : null,
-              reading,
-            ),
-          report: ({ gestureId, snap }) => {
-            if (gesture?.gestureId === gestureId) {
-              gesture = Object.freeze({ ...gesture, snap });
-              tell();
-            }
-          },
-        }),
-      );
+      const magnet: MagneticOptions = {
+        settings: () => features.snap,
+        rings: () => SNAP_RINGS,
+        measure: () =>
+          cardMeasureOf(
+            workspace.getState(),
+            viewportId,
+            features.enabled.depth ? features.depth : null,
+            reading,
+          ),
+        report: ({ gestureId, snap }) => {
+          if (gesture?.gestureId === gestureId) {
+            gesture = Object.freeze({ ...gesture, snap });
+            tell();
+          }
+        },
+      };
+      const stopMove = router.registerPolicy(magneticMovePolicy(magnet));
+      const stopResize = router.registerPolicy(magneticResizePolicy(magnet));
+      unregisterSnap = () => {
+        stopMove();
+        stopResize();
+      };
     } else if (!on.snap && unregisterSnap !== null) {
       unregisterSnap();
       unregisterSnap = null;
@@ -499,7 +509,8 @@ export function createPolicies(options: PolicyOptions): Policies {
         gestureId: event.gestureId,
         operation: event.operation,
         nodeId: event.nodeId,
-        snaps: event.policyId === MAGNETIC_POLICY_ID,
+        snaps:
+          event.policyId === MAGNETIC_POLICY_ID || event.policyId === MAGNETIC_RESIZE_POLICY_ID,
         wheel: false,
         snap: null,
       });

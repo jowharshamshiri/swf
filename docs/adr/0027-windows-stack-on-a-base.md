@@ -1,6 +1,6 @@
 # 0027. Windows stack on a base, edge to edge, and a window put on a stack goes at its nearer end
 
-- **Status:** Accepted; amended by [0029](0029-arranging-stands-each-window-at-its-hosts-distance.md), where a host gives a stacked window a distance of its own, and by [0032](0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md), where a host may have a base's windows stand on a spiral round it instead
+- **Status:** Accepted; amended by [0029](0029-arranging-stands-each-window-at-its-hosts-distance.md), where a host gives a stacked window a distance of its own, and by [0032](0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md), where a host may have a base's windows stand on a spiral round it instead, and by [0035](0035-windows-snap-to-each-others-edges-from-every-side.md), where the magnetic snap stands stacked windows edge to edge as a stack measures them
 - **Date:** 2026-12-15
 - **Requirements:** FR-125
 
@@ -47,7 +47,7 @@ put among them goes.
 
 - A host places a window it stands for another with one call, and the place is the host's to keep:
   SWF never moves a window back onto a stack after the reader moves it.
-- `STACK_REACH` is generous enough for windows the magnetic snap stood one above the other, whose
-  cards it keeps a padding apart so their title bars overlap the card below; edge snapping between
-  outlines can share the same rule.
+- `STACK_REACH` is generous enough for windows stood one above the other by hand. The magnetic snap
+  stands them edge to edge, outlines and all ([0035](0035-windows-snap-to-each-others-edges-from-every-side.md)),
+  so a window snapped onto another rests on it.
 - Arranging a host that stacks nothing is unchanged.
