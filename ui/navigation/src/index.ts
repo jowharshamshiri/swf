@@ -52,6 +52,8 @@ export { PanoramaGuides } from './panorama-guides.js';
 export type { SnapGuideLine, SnapGuidesOptions } from './snap-guides.js';
 export { SNAP_GUIDE_WIDTH, SNAP_GUIDES_LAYER, SnapGuides } from './snap-guides.js';
 export { RADAR_GAUGE, RADAR_MARGIN } from './map-drawer.js';
+export type { HostStatus } from './status.js';
+export { NavigationStatus } from './status.js';
 export { default as ModeSwitcher } from './ModeSwitcher.svelte';
 export { chooseInModeSwitcher, modeSwitcherEntry } from './mode-entry.js';
 export type { OfferedMode } from './modes.js';

@@ -197,9 +197,12 @@ describe('the keyboard alone (§33.2 scenario 10, AC-014, UX-012, FR-109)', () =
     const locked = pose(first.id);
     await keys('{ArrowRight}');
     expect(pose(first.id).heading).toBe(locked.heading);
+    // Said in the status line, and announced as an alert.
     const refusal = root.querySelector('[data-wsb="page.panorama.keys.refusal"]');
-    expect(refusal?.getAttribute('role')).toBe('alert');
     expect(refusal?.textContent).toMatch(/Move did nothing: .*locked/);
+    expect(root.querySelector('[data-wsb="editor.status"] [role="alert"]')?.textContent).toMatch(
+      /Move did nothing: .*locked/,
+    );
     await palette(`Unlock ${first.label}`);
     expect(app.workspace.getState().nodes.get(first.id)?.flags.locked).toBe(false);
 

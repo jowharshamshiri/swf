@@ -344,8 +344,26 @@ where the host has room for two more sliders, beside the inspector or under the 
 - **Style them** through the kit's theme, which every control draws from, and window chrome through
   the `ChromeTokens` the host gives `createNavigation`.
 - **Give them the host's words** for its content in `HostContent` (what a surface and a window show,
-  and the strip's pictures), its own notices, bars and empty state through `Panorama`'s snippets,
-  and navigation's keys through `navigationKey(model, event)` in its page's key handler.
+  and the strip's pictures), its empty state through `Panorama`'s `empty`, its problems and
+  messages through `NavigationStatus` (below), and navigation's keys through
+  `navigationKey(model, event)` in its page's key handler.
+- **Say what navigation says in the head**: navigation's status line goes at the start of the
+  centre's head, beside the view modes, as the kit's `CentreState.status`. Make one
+  `NavigationStatus` for the model and read it in a `$derived`, with the host's own problem and
+  message (`HostStatus`, each a `CentreStatus` or null): it gives one thing at a time, a problem,
+  the gesture under way, a message with its undo, or a hint, and the panorama never moves for it
+  ([ADR 0036](../adr/0036-what-navigation-says-stands-in-one-status-line-in-the-hosts-head.md)):
+
+  ```ts
+  const said = new NavigationStatus(model);
+  const status = $derived(
+    said.read({
+      problem: startProblem === null ? null : { label: 'What went wrong', text: startProblem },
+    }),
+  );
+  // <Application centre={{ label, view, actions, status }} … />
+  ```
+
 - **Act on a window from its title bar**: `WindowTraits.actions` gives each window the host's
   actions (`WindowAction`: an ID, a label said as its tooltip and its name to assistive
   technology, an icon, such as `kitIcon(name)` draws from the kit, and what it does), shown as

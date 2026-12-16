@@ -7,8 +7,7 @@ patch version never does; from 1.0.0, only a major version does.
 ## 0.1.0
 
 The first release. The navigation controls as Svelte components on the wsb UI kit, each taking a
-`NavigationModel` and nothing else: the panorama with its gesture, focus and outcome bars and its
-guides, the centre by mode, the view switcher, the view's controls, the radar, the inspector with
+`NavigationModel` and nothing else: the panorama with its guides, the centre by mode, the view switcher, the view's controls, the radar, the inspector with
 each window's actions, the focus strip, the map, the overview with search, and the experiment
 panel. A host mounts the ones it wants, leaves out or replaces the view's controls, the focus strip,
 the map and the overview, and gives navigation's keys its page (`navigationKey`). The controls'
@@ -85,3 +84,13 @@ The panorama draws a guide line while a moved or resized window snaps (`SnapGuid
 `SNAP_GUIDES_LAYER`): 2 pixels (`SNAP_GUIDE_WIDTH`) in the kit's focus-border colour, along where the
 edges meet or line up, gone when the snap lets go. The gesture bar names a level edge and says that
 Ctrl or ⌘ drags freely. The experiment panel's snap reach is in pixels (`snap.reach`), and its spoke angle is gone.
+
+What navigation says stands in one status line at the start of the host's centre head
+([ADR 0036](../../docs/adr/0036-what-navigation-says-stands-in-one-status-line-in-the-hosts-head.md)):
+`NavigationStatus.read` gives the kit's `CentreStatus` for `CentreState.status`, one thing at a
+time: a problem (the host's, a refused command, a key that did nothing), the gesture under way with
+Cancel, a message with Undo (a window removed, the last quick action, the host's message, the newest
+first, then how the last gesture ended), or a hint (the window in focus with Next and Close focus,
+what background drags turn, how windows are handled). The panorama draws no bars or notices, and
+its `notices` and `bars` are gone: a host says its own through `HostStatus`.
+`NavigationModel.dismissEnded` stops saying how the last gesture ended.

@@ -1,6 +1,6 @@
 # 0014. Navigation is a framework package, and its controls a separate package on the host's kit
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0036](0036-what-navigation-says-stands-in-one-status-line-in-the-hosts-head.md)
 - **Date:** 2026-11-26
 - **Requirements:** FR-185, ARCH-020, DLV-009, UX-001 to UX-016
 
@@ -26,7 +26,7 @@ The controls are `@swf/navigation-ui` (`ui/navigation`), Svelte components on th
 use only `@swf/*` entry points, the kit's public entry points and Svelte, which a test enforces
 (`apps/reference/test/public-api.test.ts`). Each takes one `NavigationModel`, the reactive binding of
 a navigation the host made and attached, and none needs another: a host mounts the ones it wants,
-passes the panorama its own notices and empty state, leaves out or replaces the view's controls,
+passes the panorama its own empty state, leaves out or replaces the view's controls,
 the focus strip, the map and the overview, and a control of its own reads the same model and runs
 the same commands. Looks come from the kit's theme; window chrome from the custom properties the
 host names (`ChromeTokens`, the kit's by `KIT_CHROME`). What the host says of its content (its words

@@ -357,6 +357,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'setting.invalid': 'Not set: {reason}',
   'navigation.status.camera': 'Drags turn the camera',
   'navigation.status.orbit': 'Drags turn the workspace',
+  'status.problem': 'What went wrong',
   'gesture.label': 'The gesture',
   'gesture.help':
     'Drag: move round and up or down · Shift+drag: nearer, farther · Ctrl+Shift+wheel: zoom anywhere · Edges: resize · Ctrl+click: select more',

@@ -325,6 +325,8 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
   mapRequest = $state<{ readonly id: string; readonly count: number } | null>(null);
   /** The last window removed, while it can be undone. */
   removal = $state<Removal | null>(null);
+  /** The ended gesture (`policies.ended`) no longer said: dismissed, or undone from where it was said. */
+  endedDismissed = $state.raw<unknown>(null);
   /** The last thing said to assistive technology alone (UX-013). */
   announcement = $state<Announcement | null>(null);
   /** Why the last key pressed in the panorama did nothing, until a key next does something. */
@@ -704,6 +706,11 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
   /** Stops saying the last removal. */
   dismissRemoval(): void {
     this.removal = null;
+  }
+
+  /** Stops saying how the last gesture ended, until another ends. */
+  dismissEnded(): void {
+    this.endedDismissed = this.policies?.ended ?? null;
   }
 
   /** Selects a window, as pressing it in a list or on the map does: nothing else changes. */

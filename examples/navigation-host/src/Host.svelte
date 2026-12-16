@@ -4,7 +4,7 @@
   // own content as the whole centre, presented by the framework with the navigation controls; and
   // how it is presented in the panel below. Every navigation control is the package's, mounted
   // here or not as the Components view says; the view controls can be the host's own.
-  import { Announcer, announce, Checkbox, IconButton, Notice, Panel, Section, Segmented, Stack, StatusItem, Tabs, Text } from '@wsb/uikit/components';
+  import { Announcer, announce, Checkbox, IconButton, Panel, Section, Segmented, Stack, StatusItem, Tabs, Text } from '@wsb/uikit/components';
   import { handleOf } from '@wsb/uikit/handles';
   import { Application, type CentreAction } from '@wsb/uikit/surfaces/application';
   import { untrack } from 'svelte';
@@ -17,6 +17,7 @@
     modeSwitcherEntry,
     NavigationCentre,
     navigationKey,
+    NavigationStatus,
     Panorama,
     Radar,
   } from '@swf/navigation-ui';
@@ -30,6 +31,17 @@
   let { host }: Props = $props();
   const model = $derived(host.model);
   const t = $derived(host.t);
+  // What the view says, in one line at the start of the centre's head: the host's problem before
+  // anything navigation says.
+  const navigationStatus = $derived(new NavigationStatus(host.model));
+  const status = $derived(
+    navigationStatus.read({
+      problem:
+        host.problem === null
+          ? null
+          : { handle: handleOf`page.panorama.problem`, label: t('status.problem'), text: host.problem },
+    }),
+  );
 
   function undo(): void {
     void model.runNavigation('swf.history.undo', {});
@@ -176,17 +188,10 @@
   <HostViewControls {model} {t} />
 {/snippet}
 
-{#snippet problem()}
-  {#if host.problem !== null}
-    <Notice tone="danger" title={host.problem} handle={handleOf`page.panorama.problem`} />
-  {/if}
-{/snippet}
-
 {#snippet panorama()}
   <Panorama
     {model}
     onsurface={(surface) => host.start(surface)}
-    notices={problem}
     controls={on.controls === 'package' ? undefined : on.controls === 'own' ? ownControls : null}
   />
 {/snippet}
@@ -305,7 +310,7 @@
     },
     view: rightContent,
   }}
-  centre={{ label: t('host.view'), view: centreView, actions: centreActions }}
+  centre={{ label: t('host.view'), view: centreView, actions: centreActions, status }}
   panel={{
     open: panelOpen,
     height: panelHeight,

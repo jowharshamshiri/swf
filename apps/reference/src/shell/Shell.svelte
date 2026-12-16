@@ -9,12 +9,9 @@
     Button,
     EmptyState,
     IconButton,
-    Notice,
     Stack,
     StatusItem,
     Tabs,
-    Text,
-    Toolbar,
   } from '@wsb/uikit/components';
   import {
     Inspector,
@@ -23,6 +20,7 @@
     modeSwitcherEntry,
     NavigationCentre,
     navigationKey,
+    NavigationStatus,
     Panorama,
     Radar,
     takesTyping,
@@ -31,7 +29,7 @@
   import { DEFAULT_CONFIG } from '../config.js';
   import { FOCUS_ID } from '@swf/navigation';
   import { handleOf } from '@wsb/uikit/handles';
-  import { Application, type CentreAction } from '@wsb/uikit/surfaces/application';
+  import { Application, type CentreAction, type CentreStatus } from '@wsb/uikit/surfaces/application';
   import type { MessageId } from '../messages.js';
   import { PRESETS } from '../presets.js';
   import type { Component } from 'svelte';
@@ -169,6 +167,37 @@
     return error === null || error === dismissedRestore ? null : error;
   });
 
+  // What the view says, in one line at the start of the centre's head: the application's problem
+  // (the start, then a restore that failed, with Dismiss) before anything navigation says.
+  const navigationStatus = $derived(new NavigationStatus(model));
+  const statusLine = $derived.by((): CentreStatus | null => {
+    const startProblem = model.startProblem;
+    const restore = restoreProblem;
+    return navigationStatus.read({
+      problem:
+        startProblem !== null
+          ? { handle: handleOf`page.panorama.problem`, label: t('status.problem'), text: startProblem }
+          : restore !== null
+            ? {
+                handle: handleOf`page.restore`,
+                label: t('status.problem'),
+                text: t('restore.failed', { reason: restore.message }),
+                controls: [
+                  {
+                    handle: handleOf`page.restore.dismiss`,
+                    label: t('notice.dismiss'),
+                    icon: 'close',
+                    compact: true,
+                    onpress: () => {
+                      dismissedRestore = restore;
+                    },
+                  },
+                ],
+              }
+            : null,
+    });
+  });
+
   const persisting = $derived(model.policies?.features.enabled.persistence ?? false);
   const saveStatus = $derived.by(() => {
     const status = model.workspaces;
@@ -272,31 +301,6 @@
   {/if}
 {/snippet}
 
-{#snippet startNotice()}
-  {#if model.startProblem !== null}
-    <Notice tone="danger" title={model.startProblem} handle={handleOf`page.panorama.problem`} />
-  {/if}
-{/snippet}
-
-{#snippet restoreBar()}
-  {#if restoreProblem !== null}
-    <Toolbar ariaLabel={t('restore.failed', { reason: restoreProblem.message })}>
-      <Text>{t('restore.failed', { reason: restoreProblem.message })}</Text>
-      {#snippet end()}
-        <IconButton
-          handle={handleOf`page.restore.dismiss`}
-          icon="close"
-          label={t('notice.dismiss')}
-          size="small"
-          onpress={() => {
-            dismissedRestore = restoreProblem;
-          }}
-        />
-      {/snippet}
-    </Toolbar>
-  {/if}
-{/snippet}
-
 {#snippet emptyWorkspace()}
   <EmptyState title={t('empty.title')} detail={t('empty.body')} icon="add">
     {#snippet action()}
@@ -326,8 +330,6 @@
   <Panorama
     {model}
     onsurface={(surface) => model.start(surface)}
-    notices={startNotice}
-    bars={restoreBar}
     empty={emptyWorkspace}
   />
 {/snippet}
@@ -533,7 +535,7 @@
     },
     view: rightContent,
   }}
-  centre={{ label: t('view.label'), view: centreView, actions: editorActions }}
+  centre={{ label: t('view.label'), view: centreView, actions: editorActions, status: statusLine }}
   panel={{
     open: panelOpen,
     height: panelHeight,
