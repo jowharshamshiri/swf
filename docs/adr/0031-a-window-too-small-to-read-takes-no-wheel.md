@@ -1,7 +1,9 @@
 # 0031. A window too small to read takes no wheel, and one scroll keeps what it began over
 
 - **Status:** Accepted; amends [0028](0028-zooming-goes-toward-the-pointer.md): a window too small to
-  read takes the wheel as the background does
+  read takes the wheel as the background does; amended by
+  [0034](0034-the-zoom-key-zooms-the-view-over-any-window.md): a scroll that carried the zoom key
+  zooms the view to its end
 - **Date:** 2026-12-16
 - **Requirements:** FR-106, FR-110, FR-125
 

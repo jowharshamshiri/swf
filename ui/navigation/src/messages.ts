@@ -361,7 +361,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'navigation.status.orbit': 'Drags turn the workspace',
   'gesture.label': 'The gesture',
   'gesture.help':
-    'Drag: move round and up or down · Shift+drag: nearer, farther · Edges: resize · Ctrl+click: select more',
+    'Drag: move round and up or down · Shift+drag: nearer, farther · Ctrl+Shift+wheel: zoom anywhere · Edges: resize · Ctrl+click: select more',
   'gesture.node.move': 'Moving {label}',
   'gesture.node.resize': 'Resizing {label}',
   'gesture.reading.size': '{width} × {height} units',

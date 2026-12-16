@@ -2,7 +2,9 @@
 
 - **Status:** Accepted; amends [0022](0022-the-field-of-view-zooms-as-a-lens.md); amended by
   [0031](0031-a-window-too-small-to-read-takes-no-wheel.md): a window too small to read takes the
-  wheel as the background does
+  wheel as the background does; amended by
+  [0034](0034-the-zoom-key-zooms-the-view-over-any-window.md): live content is offered no wheel
+  with the zoom key
 - **Date:** 2026-12-16
 - **Requirements:** FR-106, FR-110, FR-125
 

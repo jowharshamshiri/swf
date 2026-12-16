@@ -284,6 +284,10 @@ structure WheelFacts where
   /-- The window under it is drawn too small to read (`tooSmall`): every part of it, its title bar
   included, takes the wheel as the background does. -/
   small : Bool
+  /-- The zoom key came with the wheel: Ctrl with Shift, or Alt (Option on a Mac), read from the
+  wheel's own modifiers. The view is zoomed wherever the pointer is, over any window however near,
+  so a reader holding it zooms out over windows without first finding empty space. -/
+  zoomKey : Bool
 
 /-- Where a wheel goes. -/
 inductive WheelRoute where
@@ -330,27 +334,33 @@ that is a drag up or down the background, the keys, the view's controls and thei
 A window drawn too small to read (`small`) takes the wheel as the background does, every part of
 it, its title bar and its content included: its content is offered none of it, so a reader zoomed
 out zooms in over far windows as over empty space. Outside an active modal it is `blocked`, and
-over nothing spatial `ignore`. A keyboard hold holds no press: the wheel goes by what is under it,
-and the hold takes a depth move of its own node into itself. -/
+over nothing spatial `ignore`. With the zoom key (`zoomKey`: Ctrl with Shift, or Alt) the wheel
+zooms the view (`zoomView`) over everything else, a sideways scroll included: the background and
+every part of a window however near, its live content offered none of it, so the key always zooms
+the room whatever the pointer is over. A keyboard hold holds no press: the wheel goes by what is
+under it, and the hold takes a depth move of its own node into itself. -/
 def wheelRoute (f : WheelFacts) : WheelRoute :=
   if f.pressed then .press
   else
     match f.pick, f.region with
     | .none, _ => .ignore
-    | .background, _ => backgroundWheel f.zoom f.sideways
+    | .background, _ => if f.zoomKey then .zoomView else backgroundWheel f.zoom f.sideways
     | .hit, .modalOverlay => .blocked
     -- A hit is never on the background; were one so, nothing would take its wheel.
     | .hit, .background => .ignore
     | .hit, .content =>
-      if f.small then backgroundWheel f.zoom f.sideways
+      if f.zoomKey then .zoomView
+      else if f.small then backgroundWheel f.zoom f.sideways
       else if f.proxy then (if f.zoom then .zoomView else .depthMove)
       else if f.zoom && f.declined then .zoomView
       else .native
     | .hit, .resizeHandle =>
-      if f.small then backgroundWheel f.zoom f.sideways
+      if f.zoomKey then .zoomView
+      else if f.small then backgroundWheel f.zoom f.sideways
       else if f.zoom then .zoomView else .ignored
     | .hit, _ =>
-      if f.small then backgroundWheel f.zoom f.sideways
+      if f.zoomKey then .zoomView
+      else if f.small then backgroundWheel f.zoom f.sideways
       else if f.zoom then .zoomView else .depthMove
 
 /-- Whether the window under a scroll is too small to read, from how large its content is drawn,
@@ -657,42 +667,42 @@ theorem pressed_wheel_is_the_press (f : WheelFacts) (h : f.pressed = true) :
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem press_route_only_pressed (f : WheelFacts) :
     wheelRoute f = .press ↔ f.pressed = true := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases zoom <;>
-    cases sideways <;> cases declined <;> cases small <;> simp [wheelRoute, backgroundWheel]
+    cases sideways <;> cases declined <;> cases small <;> cases zoomKey <;> simp [wheelRoute, backgroundWheel]
 
 /-- The wheel moves a window nearer or farther exactly when no press is held in the viewport, Ctrl
-is not, the window is not too small to read, and its title bar, a button on it, its frame or a
+is not, nor the zoom key, the window is not too small to read, and its title bar, a button on it, its frame or a
 picture of its content is under it. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem depth_move_iff (f : WheelFacts) :
     wheelRoute f = .depthMove ↔
-      f.pressed = false ∧ f.pick = .hit ∧ f.zoom = false ∧ f.small = false ∧
+      f.pressed = false ∧ f.pick = .hit ∧ f.zoom = false ∧ f.small = false ∧ f.zoomKey = false ∧
         (f.region = .titleBar ∨ f.region = .titleButton ∨ f.region = .chrome ∨
           (f.region = .content ∧ f.proxy = true)) := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases zoom <;>
-    cases sideways <;> cases declined <;> cases small <;> simp [wheelRoute, backgroundWheel]
+    cases sideways <;> cases declined <;> cases small <;> cases zoomKey <;> simp [wheelRoute, backgroundWheel]
 
 /-- Live content of a window large enough to read keeps every wheel it is offered with no press
-held, whatever modifiers are: SWF takes no scroll, zoom or sideways scroll from it. Only a pinch it
-has declined is the view's. -/
+held and no zoom key, whatever else is held: SWF takes no scroll, zoom or sideways scroll from it.
+Only a pinch it has declined is the view's. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem content_keeps_the_wheel (zoom sideways declined : Bool) :
-    wheelRoute ⟨false, .hit, .content, false, zoom, sideways, declined, false⟩ = .native ↔
+    wheelRoute ⟨false, .hit, .content, false, zoom, sideways, declined, false, false⟩ = .native ↔
       ¬(zoom = true ∧ declined = true) := by
   cases zoom <;> cases sideways <;> cases declined <;> simp [wheelRoute]
 
 /-- Content is offered a wheel only over a window large enough to read: live content, not too
-small, with no press held. -/
+small, with no press held and no zoom key. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem native_only_when_readable (f : WheelFacts) :
     wheelRoute f = .native →
       f.pressed = false ∧ f.pick = .hit ∧ f.region = .content ∧ f.proxy = false ∧
-        f.small = false := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+        f.small = false ∧ f.zoomKey = false := by
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases zoom <;>
-    cases sideways <;> cases declined <;> cases small <;> simp [wheelRoute, backgroundWheel]
+    cases sideways <;> cases declined <;> cases small <;> cases zoomKey <;> simp [wheelRoute, backgroundWheel]
 
 /-- With no press held, a window too small to read takes the wheel as the background would, over
 every part of it (its content, its title bar and the buttons on it, its frame and its resize band),
@@ -703,7 +713,7 @@ theorem small_window_wheels_as_background (f : WheelFacts) (hp : f.pressed = fal
     (hh : f.pick = .hit) (hs : f.small = true) (hm : f.region ≠ .modalOverlay)
     (hb : f.region ≠ .background) :
     wheelRoute f = wheelRoute { f with pick := .background } := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   simp only at hp hh hs hm hb
   subst hp hh hs
   cases region <;> simp_all [wheelRoute]
@@ -716,31 +726,35 @@ theorem small_window_takes_no_wheel (f : WheelFacts) (hp : f.pressed = false)
     (hh : f.pick = .hit) (hs : f.small = true) (hm : f.region ≠ .modalOverlay)
     (hb : f.region ≠ .background) :
     wheelRoute f = .zoomView ∨ wheelRoute f = .turnView := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   simp only at hp hh hs hm hb
   subst hp hh hs
-  cases region <;> cases zoom <;> cases sideways <;> simp_all [wheelRoute, backgroundWheel]
+  cases region <;> cases zoom <;> cases sideways <;> cases zoomKey <;>
+    simp_all [wheelRoute, backgroundWheel]
 
 /-- With no press held, a wheel with Ctrl (a trackpad's pinch) zooms the view wherever in it the
 pointer is, but over live content of a window large enough to read that has not declined it,
-outside an active modal and over nothing spatial: never the page under the view. -/
+outside an active modal and over nothing spatial: never the page under the view. With the zoom
+key it zooms the view over that content too. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem pinch_zooms_the_view (f : WheelFacts) (hp : f.pressed = false) (hz : f.zoom = true) :
     wheelRoute f = .zoomView ↔
       (f.pick = .background ∨
         (f.pick = .hit ∧ f.region ≠ .modalOverlay ∧ f.region ≠ .background ∧
-          (f.region = .content → f.proxy = true ∨ f.declined = true ∨ f.small = true))) := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+          (f.region = .content →
+            f.proxy = true ∨ f.declined = true ∨ f.small = true ∨ f.zoomKey = true))) := by
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   simp only at hp hz
   subst hp hz
   cases pick <;> cases region <;> cases proxy <;> cases sideways <;> cases declined <;>
-    cases small <;> simp [wheelRoute, backgroundWheel]
+    cases small <;> cases zoomKey <;> simp [wheelRoute, backgroundWheel]
 
-/-- With no press held and no Ctrl, the view is zoomed or turned over the background alone, and
-over a window too small to read outside an active modal: a sideways scroll turns it and every
-other scroll zooms it. -/
+/-- With no press held, no Ctrl and no zoom key, the view is zoomed or turned over the background
+alone, and over a window too small to read outside an active modal: a sideways scroll turns it and
+every other scroll zooms it. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
-theorem background_turns_and_zooms (f : WheelFacts) (hz : f.zoom = false) :
+theorem background_turns_and_zooms (f : WheelFacts) (hz : f.zoom = false)
+    (hk : f.zoomKey = false) :
     (wheelRoute f = .zoomView ↔
         f.pressed = false ∧ f.sideways = false ∧
           (f.pick = .background ∨
@@ -751,42 +765,62 @@ theorem background_turns_and_zooms (f : WheelFacts) (hz : f.zoom = false) :
           (f.pick = .background ∨
             (f.pick = .hit ∧ f.small = true ∧ f.region ≠ .modalOverlay ∧
               f.region ≠ .background))) := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
-  simp only at hz
-  subst hz
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
+  simp only at hz hk
+  subst hz hk
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases sideways <;>
     cases declined <;> cases small <;> simp [wheelRoute, backgroundWheel]
 
-/-- Only a scroll without Ctrl over the background, or over a window too small to read outside an
-active modal, turns the view. -/
+/-- Only a scroll without Ctrl or the zoom key over the background, or over a window too small to
+read outside an active modal, turns the view. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
 theorem turn_view_iff (f : WheelFacts) :
     wheelRoute f = .turnView ↔
-      f.pressed = false ∧ f.zoom = false ∧ f.sideways = true ∧
+      f.pressed = false ∧ f.zoom = false ∧ f.zoomKey = false ∧ f.sideways = true ∧
         (f.pick = .background ∨
           (f.pick = .hit ∧ f.small = true ∧ f.region ≠ .modalOverlay ∧
             f.region ≠ .background)) := by
-  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small⟩ := f
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
   cases pressed <;> cases pick <;> cases region <;> cases proxy <;> cases zoom <;>
-    cases sideways <;> cases declined <;> cases small <;> simp [wheelRoute, backgroundWheel]
+    cases sideways <;> cases declined <;> cases small <;> cases zoomKey <;> simp [wheelRoute, backgroundWheel]
 
 /-- An upright scroll over the background, with no press held, zooms the view's field of view
-whether Ctrl is held or not, whatever the region the background is picked in. -/
+whether Ctrl or the zoom key is held or not, whatever the region the background is picked in. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
-theorem upright_background_wheel_zooms (region : Region) (proxy zoom declined small : Bool) :
-    wheelRoute ⟨false, .background, region, proxy, zoom, false, declined, small⟩ = .zoomView := by
-  cases zoom <;> simp [wheelRoute, backgroundWheel]
+theorem upright_background_wheel_zooms (region : Region)
+    (proxy zoom declined small zoomKey : Bool) :
+    wheelRoute ⟨false, .background, region, proxy, zoom, false, declined, small, zoomKey⟩ =
+      .zoomView := by
+  cases zoom <;> cases zoomKey <;> simp [wheelRoute, backgroundWheel]
 
 /-- With no press held, a wheel outside an active modal is blocked and one over nothing spatial is
-ignored, whatever is held and however small the window; one over the resize band of a window large
-enough to read, without Ctrl, is taken by nothing. -/
+ignored, whatever is held, the zoom key included, and however small the window; one over the
+resize band of a window large enough to read, without Ctrl or the zoom key, is taken by nothing. -/
 @[lungo_claim "lungo.law" subject wheelRoute]
-theorem free_wheel_routes (proxy zoom sideways declined small : Bool) :
-    wheelRoute ⟨false, .hit, .modalOverlay, proxy, zoom, sideways, declined, small⟩ = .blocked ∧
-      wheelRoute ⟨false, .none, .background, proxy, zoom, sideways, declined, small⟩ = .ignore ∧
-      wheelRoute ⟨false, .hit, .resizeHandle, proxy, false, sideways, declined, false⟩ =
+theorem free_wheel_routes (proxy zoom sideways declined small zoomKey : Bool) :
+    wheelRoute ⟨false, .hit, .modalOverlay, proxy, zoom, sideways, declined, small, zoomKey⟩ =
+        .blocked ∧
+      wheelRoute ⟨false, .none, .background, proxy, zoom, sideways, declined, small, zoomKey⟩ =
+        .ignore ∧
+      wheelRoute ⟨false, .hit, .resizeHandle, proxy, false, sideways, declined, false, false⟩ =
         .ignored := by
   simp [wheelRoute]
+
+/-- With no press held, the zoom key zooms the view wherever in it the pointer is, over the
+background and over every part of a window however near (its live content, a picture of it, its
+title bar and the buttons on it, its frame and its resize band), a sideways scroll included,
+whether content declined it and however large the window is drawn; only outside an active modal
+and over nothing spatial does it not. Content is offered none of it. -/
+@[lungo_claim "lungo.law" subject wheelRoute]
+theorem zoom_key_zooms_the_view (f : WheelFacts) (hp : f.pressed = false) (hk : f.zoomKey = true) :
+    wheelRoute f = .zoomView ↔
+      (f.pick = .background ∨
+        (f.pick = .hit ∧ f.region ≠ .modalOverlay ∧ f.region ≠ .background)) := by
+  obtain ⟨pressed, pick, region, proxy, zoom, sideways, declined, small, zoomKey⟩ := f
+  simp only at hp hk
+  subst hp hk
+  cases pick <;> cases region <;> cases proxy <;> cases zoom <;> cases sideways <;>
+    cases declined <;> cases small <;> simp [wheelRoute]
 
 /-- A window is too small to read exactly as decided: below `middle` when not decided before, not
 drawn larger than `readable` when decided too small before, below `least` when decided readable

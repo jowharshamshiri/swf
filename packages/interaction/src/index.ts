@@ -61,7 +61,7 @@ export type {
   WheelDecision,
 } from './router.js';
 export { createInteractionRouter, InteractionRouter, KEYBOARD_HOLD_ID } from './router.js';
-export { READABLE_SCALE, WHEEL_REST_MS } from './wheel.js';
+export { isZoomKey, READABLE_SCALE, WHEEL_REST_MS } from './wheel.js';
 export type { RoomLimits, RoomPace, RoomPlace, RoomPointer } from './room.js';
 export {
   cameraHeightOf,

@@ -419,7 +419,7 @@ over content that does not keep it. Content that uses Alt and a press itself, a 
 editor, keeps them: its handle reports the `takeover` capability false, the navigation answers the
 router's `takeover` lookup from it, and a press there with Alt held is the content's, its window
 moved by its title bar alone. Every wheel over content is offered to it first, whatever is
-held. With no press held, the wheel goes as the gesture model's `wheelRoute` decides: over a
+held but the zoom key. With no press held, the wheel goes as the gesture model's `wheelRoute` decides: over a
 window's title bar, its frame or a picture of its content it moves the window nearer or farther;
 over the background a scroll sideways turns the view, and an upright scroll is the host's: the
 navigation zooms the panorama's field of view by it, as map and 3D viewers zoom by the wheel,
@@ -459,6 +459,18 @@ where a wheel goes and what its scroll is over, as the router routes it; navigat
 take their wheel from it. Content the browser gives the wheel ahead of the framework, in a frame of
 its own document, asks `InteractionRouter.leavesWheelToContent(viewportId, nodeId, now)` whether a
 wheel over it would be left to it now, and passes its wheels to the view while not.
+
+The zoom key, Ctrl with Shift or Alt (Option on macOS), makes the wheel zoom the view toward the
+pointer wherever it is, over any window however near: its content, its title bar, its frame and
+its resize band alike, a sideways scroll included, its content offered none of it and the window
+not moved (ADR 0034). It is read from each wheel's own modifiers (`isZoomKey`), and wins from the
+first tick of a scroll that carries it, even one begun over a window, since a trackpad's scroll
+goes on after the fingers leave it; letting it go keeps the zoom to the end of that scroll. The
+DOM input cancels such a wheel, so Firefox does not go back in its history by Alt and the wheel,
+and Alt let go over the view, so it opens no browser menu. Two keys, since desktops take some with
+the wheel: openbox's stock bindings take Alt over any window to switch desktops, and GNOME takes
+Super; none of the common ones takes Ctrl with Shift, which the gesture bar names. Plain Ctrl stays
+the pinch, which content is offered first.
 
 Pressed pointers enter a gesture arena per target;
 registered policies bid for them, and the arena resolves to the highest-priority drag once a

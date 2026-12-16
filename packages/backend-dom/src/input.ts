@@ -151,7 +151,10 @@ const TOP_LAYER = ':popover-open, :modal, :fullscreen';
  * content does not cancel it, it is offered to the framework again as it bubbles back to the root,
  * marked `declined`, so the framework may take it. Whatever becomes of it, a pinch over the view
  * never zooms the page: the root cancels one that bubbles back uncancelled. Content that stops a
- * pinch from bubbling without cancelling it leaves it to the page. Keys
+ * pinch from bubbling without cancelling it leaves it to the page. A wheel the framework consumes,
+ * one with the zoom key among them, is cancelled, so the browser does nothing of its own with it
+ * (Firefox goes back or forward in its history by Alt and the wheel), and Alt let go while the
+ * pointer is over the view is cancelled, so it opens no browser menu. Keys
  * pressed inside a live slot are offered with focus `content`, others with focus `workspace`.
  * Pen and touch pointers carry pressure (clamped to 0 to 1), tilt and twist.
  *
@@ -491,6 +494,11 @@ export function createDomInput(options: DomInputOptions): DomInput {
         };
         over = sample;
         dispatch(sample);
+        // Alt is the zoom key: let go over the view, it opens no browser menu (Firefox shows its
+        // menu bar for Alt pressed and let go alone), which a reader who held it to zoom never means.
+        if (e.type === 'keyup' && e.key === 'Alt') {
+          e.preventDefault();
+        }
       };
       const key = (phase: 'down' | 'up') => (event: Event) => {
         const e = event as KeyboardEvent;

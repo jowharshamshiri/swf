@@ -65,7 +65,7 @@ import type {
 import { BUILT_IN_POLICIES, INTERACTION_API_VERSION } from './policies.js';
 import type { InteractionSettings, SettingsPatch } from './settings.js';
 import { DEFAULT_SETTINGS, keyName, mergeSettings } from './settings.js';
-import { READABLE_SCALE, WHEEL_REST_MS } from './wheel.js';
+import { isZoomKey, READABLE_SCALE, WHEEL_REST_MS } from './wheel.js';
 
 /** Where a dispatched intent went. */
 export type Route =
@@ -397,13 +397,15 @@ interface Hold {
 
 /**
  * A viewport's last scroll: its last tick while it is under way (null once a press ended it), what
- * its first tick was over, which it keeps to its end, and whether the window there is too small to
- * read.
+ * its first tick was over, which it keeps to its end, whether the window there is too small to
+ * read, and whether any tick of it so far carried the zoom key ({@link isZoomKey}), which then
+ * zooms it to its end.
  */
 interface Scroll {
   readonly tick: WheelTick | null;
   readonly pick: PickResult;
   readonly small: boolean;
+  readonly keyed: boolean;
 }
 
 /** The arena of whatever gesture runs on a node in a viewport, pointer or keyboard. */
@@ -413,13 +415,14 @@ const nodeArenaKey = (viewportId: Id, nodeId: Id) => `${viewportId}\u0000node:${
 
 /**
  * Where a wheel goes (`wheelRoute`) over what its scroll is over, `pick`, whose window is too small
- * to read when `small`, with the rest of the wheel's facts.
+ * to read when `small`, by a scroll that carried the zoom key when `keyed`, with the rest of the
+ * wheel's facts.
  */
 function routeOver(
-  pick: PickResult,
-  small: boolean,
+  scroll: Scroll,
   facts: { pressed: boolean; zoom: boolean; sideways: boolean; declined: boolean },
 ): WheelRoute {
+  const { pick, small, keyed } = scroll;
   const picked = pick.kind === 'hit' || pick.kind === 'background' ? pick : null;
   return models.wheelRoute({
     ...facts,
@@ -427,6 +430,7 @@ function routeOver(
     region: { kind: REGIONS[picked?.region ?? 'background'] },
     proxy: picked?.kind === 'hit' && picked.target.proxy,
     small,
+    zoomKey: keyed,
   });
 }
 
@@ -873,7 +877,8 @@ export class InteractionRouter {
    * scroll is over. A scroll keeps what its first tick was over to its end (`scrollGoesOn`): ticks
    * no more than {@link WHEEL_REST_MS} apart, the pointer within a mouse's slop, with no press
    * between them. A window under it drawn too small to read (`tooSmall`, by
-   * {@link READABLE_SCALE}) takes it as the background does. A wheel asked of here belongs to its
+   * {@link READABLE_SCALE}) takes it as the background does, and a scroll any tick of which carried
+   * the zoom key ({@link isZoomKey}) zooms the view over anything but a modal's outside. A wheel asked of here belongs to its
    * scroll as one dispatched does, so a host that decides a wheel by this and then dispatches it
    * gets the same answer twice. Throws {@link SwfFailure} as {@link dispatch} does for a wheel.
    */
@@ -1489,12 +1494,14 @@ export class InteractionRouter {
     const tick: WheelTick = { x: intent.x, y: intent.y, time: intent.timestamp };
     const last = this.#scrolls.get(intent.viewportId);
     const kept = last?.pick.kind !== 'hit' || scene.nodes.has(last.pick.target.nodeId);
+    const keyed = isZoomKey(intent.modifiers);
     if (
       last !== undefined &&
       kept &&
       models.scrollGoesOn(last.tick, tick, this.#settings.slopPx.fine, WHEEL_REST_MS)
     ) {
-      const scroll: Scroll = { ...last, tick };
+      // The key wins from the first tick that carries it, and keeps the scroll to its end.
+      const scroll: Scroll = { ...last, tick, keyed: last.keyed || keyed };
       this.#scrolls.set(intent.viewportId, scroll);
       return scroll;
     }
@@ -1502,7 +1509,7 @@ export class InteractionRouter {
     const result = this.#pickIn(scene, view, intent.x, intent.y);
     const target = result.kind === 'hit' ? result.target : null;
     const small = target !== null && this.#judged(intent.viewportId, target.nodeId, target.scale);
-    const scroll: Scroll = { tick, pick: result, small };
+    const scroll: Scroll = { tick, pick: result, small, keyed };
     this.#scrolls.set(intent.viewportId, scroll);
     return scroll;
   }
@@ -1515,7 +1522,7 @@ export class InteractionRouter {
   } {
     const pressed = this.#pressedIn(intent.viewportId);
     const scroll = this.#scrollOf(intent);
-    const route = routeOver(scroll.pick, scroll.small, {
+    const route = routeOver(scroll, {
       pressed: pressed.length > 0,
       zoom: intent.modifiers.ctrl,
       sideways: Math.abs(intent.deltaX) > Math.abs(intent.deltaY),
@@ -1530,8 +1537,8 @@ export class InteractionRouter {
    * and so must know before a wheel comes whether to keep it from its content and pass it to the
    * view. Not while a scroll under way in the viewport is not the content's (a scroll keeps what it
    * began over to its end, `scrollGoesOn`), nor while the window is drawn too small to read
-   * (`tooSmall`, by {@link READABLE_SCALE}, keeping what was last decided of it within the slack);
-   * a plain upright wheel with no press held, as `wheelRoute` routes it. A window not drawn in the
+   * (`tooSmall`, by {@link READABLE_SCALE}, keeping what was last decided of it within the slack),
+   * nor while a scroll under way carried the zoom key ({@link isZoomKey}); a plain upright wheel with no press held, as `wheelRoute` routes it. A window not drawn in the
    * viewport leaves its content the wheel. `now` is the time in the clock of the intents'
    * timestamps. Throws {@link SwfFailure} (`UNKNOWN_ENTITY`) for an unknown viewport or node.
    */
@@ -1552,7 +1559,7 @@ export class InteractionRouter {
       kept &&
       models.scrollGoesOn(tick, { ...tick, time: now }, 0, WHEEL_REST_MS)
     ) {
-      return routeOver(last.pick, last.small, plain).kind === 'native';
+      return routeOver(last, plain).kind === 'native';
     }
     const card = this.#cards(scene, view).find(
       (fragment) =>
@@ -1567,7 +1574,7 @@ export class InteractionRouter {
       pick: { kind: 'hit' as const },
       region: { kind: 'content' as const },
     };
-    return models.wheelRoute({ ...facts, proxy: false, small }).kind === 'native';
+    return models.wheelRoute({ ...facts, proxy: false, small, zoomKey: false }).kind === 'native';
   }
 
   #wheel(intent: WheelIntent): Routed {
@@ -1610,8 +1617,9 @@ export class InteractionRouter {
         region: picked.region,
         target: picked.kind === 'hit' ? picked.target : null,
       });
-      // Nothing of a window too small to read takes the wheel, its content's scroll included.
-      return scroll.small ? { ...zoomed, consumed: true } : zoomed;
+      // Nothing of a window too small to read takes the wheel, its content's scroll included, nor
+      // anything of a window by the wheel with the zoom key.
+      return scroll.small || scroll.keyed ? { ...zoomed, consumed: true } : zoomed;
     }
     if (route.kind === 'turnView') {
       const turned = this.#turnView(intent, view);

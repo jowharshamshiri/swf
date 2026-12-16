@@ -1806,6 +1806,12 @@ export interface WheelFacts {
    * included, takes the wheel as the background does.
    */
   readonly small: boolean;
+  /**
+   * The zoom key came with the wheel: Ctrl with Shift, or Alt (Option on a Mac), read from the
+   * wheel's own modifiers. The view is zoomed wherever the pointer is, over any window however near,
+   * so a reader holding it zooms out over windows without first finding empty space.
+   */
+  readonly zoomKey: boolean;
 }
 /** The descriptor of Swf.Gesture.WheelFacts: how its values cross the boundary. */
 export function wheelFactsType(): L.Type<WheelFacts>;
@@ -4676,8 +4682,11 @@ export class SwfModels {
    * A window drawn too small to read (`small`) takes the wheel as the background does, every part of
    * it, its title bar and its content included: its content is offered none of it, so a reader zoomed
    * out zooms in over far windows as over empty space. Outside an active modal it is `blocked`, and
-   * over nothing spatial `ignore`. A keyboard hold holds no press: the wheel goes by what is under it,
-   * and the hold takes a depth move of its own node into itself.
+   * over nothing spatial `ignore`. With the zoom key (`zoomKey`: Ctrl with Shift, or Alt) the wheel
+   * zooms the view (`zoomView`) over everything else, a sideways scroll included: the background and
+   * every part of a window however near, its live content offered none of it, so the key always zooms
+   * the room whatever the pointer is over. A keyboard hold holds no press: the wheel goes by what is
+   * under it, and the hold takes a depth move of its own node into itself.
    *
    * Lean's Swf.Gesture.wheelRoute : Swf.Gesture.WheelFacts → Swf.Gesture.WheelRoute
    */

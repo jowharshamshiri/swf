@@ -2298,11 +2298,12 @@ export function wheelFactsType() {
       L.BOOL.encode(w, v.sideways);
       L.BOOL.encode(w, v.declined);
       L.BOOL.encode(w, v.small);
+      L.BOOL.encode(w, v.zoomKey);
     },
     (r) => {
       const c = r.u32();
       if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Gesture.WheelFacts`);
-      return ({ pressed: L.BOOL.decode(r), pick: pressPickType().decode(r), region: regionType().decode(r), proxy: L.BOOL.decode(r), zoom: L.BOOL.decode(r), sideways: L.BOOL.decode(r), declined: L.BOOL.decode(r), small: L.BOOL.decode(r) });
+      return ({ pressed: L.BOOL.decode(r), pick: pressPickType().decode(r), region: regionType().decode(r), proxy: L.BOOL.decode(r), zoom: L.BOOL.decode(r), sideways: L.BOOL.decode(r), declined: L.BOOL.decode(r), small: L.BOOL.decode(r), zoomKey: L.BOOL.decode(r) });
     },
   );
 }
@@ -10820,7 +10821,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.zoom = false →\n    (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pressed = false ∧\n          f.sideways = false ∧\n            (f.pick = Swf.Gesture.PressPick.background ∨\n              f.pick = Swf.Gesture.PressPick.hit ∧\n                f.small = true ∧\n                  f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)) ∧\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n        f.pressed = false ∧\n          f.sideways = true ∧\n            (f.pick = Swf.Gesture.PressPick.background ∨\n              f.pick = Swf.Gesture.PressPick.hit ∧\n                f.small = true ∧ f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background))",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.zoom = false →\n    f.zoomKey = false →\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n          f.pressed = false ∧\n            f.sideways = false ∧\n              (f.pick = Swf.Gesture.PressPick.background ∨\n                f.pick = Swf.Gesture.PressPick.hit ∧\n                  f.small = true ∧\n                    f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)) ∧\n        (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n          f.pressed = false ∧\n            f.sideways = true ∧\n              (f.pick = Swf.Gesture.PressPick.background ∨\n                f.pick = Swf.Gesture.PressPick.hit ∧\n                  f.small = true ∧\n                    f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background))",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -10830,16 +10831,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "99bc93a80c12bb49cedd2e00d214116f335385df3c9a5e2c86d9dae75538d58b",
+      "fingerprint": "74b4e1741543360f41558fa291c61b7e14b03eb2bd08ed2a7a7459294154cb89",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 739,
+          "line": 752,
           "column": 1
         },
         "end": {
-          "line": 758,
+          "line": 772,
           "column": 74
         }
       }
@@ -10868,11 +10869,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 608,
+          "line": 618,
           "column": 1
         },
         "end": {
-          "line": 612,
+          "line": 622,
           "column": 20
         }
       }
@@ -10901,11 +10902,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 811,
+          "line": 845,
           "column": 1
         },
         "end": {
-          "line": 818,
+          "line": 852,
           "column": 72
         }
       }
@@ -10963,11 +10964,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 583,
+          "line": 593,
           "column": 1
         },
         "end": {
-          "line": 588,
+          "line": 598,
           "column": 83
         }
       }
@@ -10994,11 +10995,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 590,
+          "line": 600,
           "column": 1
         },
         "end": {
-          "line": 594,
+          "line": 604,
           "column": 89
         }
       }
@@ -11010,7 +11011,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (zoom sideways declined : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.content, proxy := false,\n          zoom := zoom, sideways := sideways, declined := declined, small := false } =\n      Swf.Gesture.WheelRoute.native ↔\n    ¬(zoom = true ∧ declined = true)",
+      "statement": "∀ (zoom sideways declined : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.content, proxy := false,\n          zoom := zoom, sideways := sideways, declined := declined, small := false, zoomKey := false } =\n      Swf.Gesture.WheelRoute.native ↔\n    ¬(zoom = true ∧ declined = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11020,16 +11021,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "112d43e7f6fb96a7087fdfbb9a3766dcba5f8eeaa48a28fc228796489955d483",
+      "fingerprint": "34dc7e5cf9cbc907965df3d7fcbd845e92027a398d3e2fb9e4388d22974c4758",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 677,
+          "line": 687,
           "column": 1
         },
         "end": {
-          "line": 684,
+          "line": 694,
           "column": 73
         }
       }
@@ -11041,7 +11042,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.depthMove ↔\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.zoom = false ∧\n          f.small = false ∧\n            (f.region = Swf.Gesture.Region.titleBar ∨\n              f.region = Swf.Gesture.Region.titleButton ∨\n                f.region = Swf.Gesture.Region.chrome ∨ f.region = Swf.Gesture.Region.content ∧ f.proxy = true)",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.depthMove ↔\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.zoom = false ∧\n          f.small = false ∧\n            f.zoomKey = false ∧\n              (f.region = Swf.Gesture.Region.titleBar ∨\n                f.region = Swf.Gesture.Region.titleButton ∨\n                  f.region = Swf.Gesture.Region.chrome ∨ f.region = Swf.Gesture.Region.content ∧ f.proxy = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11051,17 +11052,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "201773b1ffc993d51a48b6fc4947030573bd3551173688d4448317f8d1c3787c",
+      "fingerprint": "b8f99009840e6038d4e3bae5bbf2adf3f4314ec0d92d239fe91b294c6881d130",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 664,
+          "line": 674,
           "column": 1
         },
         "end": {
-          "line": 675,
-          "column": 93
+          "line": 685,
+          "column": 111
         }
       }
     },
@@ -11087,11 +11088,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 599,
+          "line": 609,
           "column": 1
         },
         "end": {
-          "line": 606,
+          "line": 616,
           "column": 89
         }
       }
@@ -11118,11 +11119,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 596,
+          "line": 606,
           "column": 1
         },
         "end": {
-          "line": 597,
+          "line": 607,
           "column": 101
         }
       }
@@ -11134,7 +11135,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (proxy zoom sideways declined small : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.modalOverlay,\n          proxy := proxy, zoom := zoom, sideways := sideways, declined := declined, small := small } =\n      Swf.Gesture.WheelRoute.blocked ∧\n    Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.none, region := Swf.Gesture.Region.background,\n            proxy := proxy, zoom := zoom, sideways := sideways, declined := declined, small := small } =\n        Swf.Gesture.WheelRoute.ignore ∧\n      Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.resizeHandle,\n            proxy := proxy, zoom := false, sideways := sideways, declined := declined, small := false } =\n        Swf.Gesture.WheelRoute.ignored",
+      "statement": "∀ (proxy zoom sideways declined small zoomKey : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.modalOverlay,\n          proxy := proxy, zoom := zoom, sideways := sideways, declined := declined, small := small,\n          zoomKey := zoomKey } =\n      Swf.Gesture.WheelRoute.blocked ∧\n    Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.none, region := Swf.Gesture.Region.background,\n            proxy := proxy, zoom := zoom, sideways := sideways, declined := declined, small := small,\n            zoomKey := zoomKey } =\n        Swf.Gesture.WheelRoute.ignore ∧\n      Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.resizeHandle,\n            proxy := proxy, zoom := false, sideways := sideways, declined := declined, small := false,\n            zoomKey := false } =\n        Swf.Gesture.WheelRoute.ignored",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11144,16 +11145,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "637b932329ea7b031efbb6396024366311379b7c27890e22fdabed8d38205e51",
+      "fingerprint": "761874804b3c86fe3b0c747d5b1f32a9a1572e2a65136a26cf50bb119e8e9775",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 780,
+          "line": 796,
           "column": 1
         },
         "end": {
-          "line": 789,
+          "line": 807,
           "column": 20
         }
       }
@@ -11180,11 +11181,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 537,
+          "line": 547,
           "column": 1
         },
         "end": {
-          "line": 543,
+          "line": 553,
           "column": 57
         }
       }
@@ -11213,11 +11214,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 803,
+          "line": 837,
           "column": 1
         },
         "end": {
-          "line": 809,
+          "line": 843,
           "column": 40
         }
       }
@@ -11244,11 +11245,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 561,
+          "line": 571,
           "column": 1
         },
         "end": {
-          "line": 570,
+          "line": 580,
           "column": 69
         }
       }
@@ -11277,11 +11278,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 832,
+          "line": 866,
           "column": 1
         },
         "end": {
-          "line": 845,
+          "line": 879,
           "column": 52
         }
       }
@@ -11308,11 +11309,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 530,
+          "line": 540,
           "column": 1
         },
         "end": {
-          "line": 535,
+          "line": 545,
           "column": 38
         }
       }
@@ -11339,11 +11340,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 572,
+          "line": 582,
           "column": 1
         },
         "end": {
-          "line": 581,
+          "line": 591,
           "column": 99
         }
       }
@@ -11355,7 +11356,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.native →\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧ f.region = Swf.Gesture.Region.content ∧ f.proxy = false ∧ f.small = false",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.native →\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.region = Swf.Gesture.Region.content ∧ f.proxy = false ∧ f.small = false ∧ f.zoomKey = false",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11365,17 +11366,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "09f3054b78518a418a00726c56320b9d16e0e9045e75ec6eb237b26a2dddba89",
+      "fingerprint": "f1f71033deff6c88ebc8e72c52d0f0535706652c44c3b7fd4fd22fb4b2d67b5d",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 686,
+          "line": 696,
           "column": 1
         },
         "end": {
-          "line": 695,
-          "column": 93
+          "line": 705,
+          "column": 111
         }
       }
     },
@@ -11402,11 +11403,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 642,
+          "line": 652,
           "column": 1
         },
         "end": {
-          "line": 647,
+          "line": 657,
           "column": 63
         }
       }
@@ -11433,11 +11434,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 847,
+          "line": 881,
           "column": 1
         },
         "end": {
-          "line": 853,
+          "line": 887,
           "column": 101
         }
       }
@@ -11449,7 +11450,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.zoom = true →\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pick = Swf.Gesture.PressPick.background ∨\n          f.pick = Swf.Gesture.PressPick.hit ∧\n            f.region ≠ Swf.Gesture.Region.modalOverlay ∧\n              f.region ≠ Swf.Gesture.Region.background ∧\n                (f.region = Swf.Gesture.Region.content → f.proxy = true ∨ f.declined = true ∨ f.small = true))",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.zoom = true →\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pick = Swf.Gesture.PressPick.background ∨\n          f.pick = Swf.Gesture.PressPick.hit ∧\n            f.region ≠ Swf.Gesture.Region.modalOverlay ∧\n              f.region ≠ Swf.Gesture.Region.background ∧\n                (f.region = Swf.Gesture.Region.content →\n                  f.proxy = true ∨ f.declined = true ∨ f.small = true ∨ f.zoomKey = true))",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11459,17 +11460,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "cae21114c2f286ba026e2878c20ad335ce032d94ea0d63188cba443cf2126d08",
+      "fingerprint": "ca54c16f4188d90c36ef8a5ebf0c2e1fde90f2b6e1a9608ce98a580e49c72a94",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 724,
+          "line": 735,
           "column": 1
         },
         "end": {
-          "line": 737,
-          "column": 55
+          "line": 750,
+          "column": 73
         }
       }
     },
@@ -11495,11 +11496,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 551,
+          "line": 561,
           "column": 1
         },
         "end": {
-          "line": 559,
+          "line": 569,
           "column": 68
         }
       }
@@ -11521,17 +11522,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "9f62e445870291510d9520c0deab2af25c627b99d09f1a3fa8669987763a4c89",
+      "fingerprint": "7a75ab16e9db5067d3432139c54c2e9abb0fc70b6ff9da0e6a9576dab22f7efd",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 656,
+          "line": 666,
           "column": 1
         },
         "end": {
-          "line": 662,
-          "column": 93
+          "line": 672,
+          "column": 111
         }
       }
     },
@@ -11590,11 +11591,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 614,
+          "line": 624,
           "column": 1
         },
         "end": {
-          "line": 624,
+          "line": 634,
           "column": 45
         }
       }
@@ -11616,16 +11617,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "da9d9aa31ae75adfb4f751562a1f0f04d172b32fe4a5e93e54b127f758da371b",
+      "fingerprint": "28a43850601def89b08e68d41539f3abd2457605cedf593c0a57954157aaa3da",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 649,
+          "line": 659,
           "column": 1
         },
         "end": {
-          "line": 654,
+          "line": 664,
           "column": 23
         }
       }
@@ -11652,11 +11653,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 545,
+          "line": 555,
           "column": 1
         },
         "end": {
-          "line": 549,
+          "line": 559,
           "column": 38
         }
       }
@@ -11685,11 +11686,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 820,
+          "line": 854,
           "column": 1
         },
         "end": {
-          "line": 830,
+          "line": 864,
           "column": 45
         }
       }
@@ -11748,11 +11749,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 634,
+          "line": 644,
           "column": 1
         },
         "end": {
-          "line": 640,
+          "line": 650,
           "column": 27
         }
       }
@@ -11774,17 +11775,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "18f2c43ca8e77917bce49e5a953677e7fd4fefaf8d2c8c834cf1fe487fc5a149",
+      "fingerprint": "32121e5fa06434c37c3571a8f9178536333f6719b4231088153059e833d974e3",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 711,
+          "line": 721,
           "column": 1
         },
         "end": {
-          "line": 722,
-          "column": 92
+          "line": 733,
+          "column": 43
         }
       }
     },
@@ -11795,7 +11796,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.pick = Swf.Gesture.PressPick.hit →\n      f.small = true →\n        f.region ≠ Swf.Gesture.Region.modalOverlay →\n          f.region ≠ Swf.Gesture.Region.background →\n            Swf.Gesture.wheelRoute f =\n              Swf.Gesture.wheelRoute\n                { pressed := f.pressed, pick := Swf.Gesture.PressPick.background, region := f.region, proxy := f.proxy,\n                  zoom := f.zoom, sideways := f.sideways, declined := f.declined, small := f.small }",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.pick = Swf.Gesture.PressPick.hit →\n      f.small = true →\n        f.region ≠ Swf.Gesture.Region.modalOverlay →\n          f.region ≠ Swf.Gesture.Region.background →\n            Swf.Gesture.wheelRoute f =\n              Swf.Gesture.wheelRoute\n                { pressed := f.pressed, pick := Swf.Gesture.PressPick.background, region := f.region, proxy := f.proxy,\n                  zoom := f.zoom, sideways := f.sideways, declined := f.declined, small := f.small,\n                  zoomKey := f.zoomKey }",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11805,16 +11806,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "f9e8252873821d90da92579b43f73c0eba303e94eeea24dd957f58aff1ffe77c",
+      "fingerprint": "1d067f25ae19d32648613dd2e4245cda3f44cc42c86e6e92a219f8ee1967b029",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 697,
+          "line": 707,
           "column": 1
         },
         "end": {
-          "line": 709,
+          "line": 719,
           "column": 41
         }
       }
@@ -11874,11 +11875,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 791,
+          "line": 825,
           "column": 1
         },
         "end": {
-          "line": 801,
+          "line": 835,
           "column": 42
         }
       }
@@ -11890,7 +11891,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n    f.pressed = false ∧\n      f.zoom = false ∧\n        f.sideways = true ∧\n          (f.pick = Swf.Gesture.PressPick.background ∨\n            f.pick = Swf.Gesture.PressPick.hit ∧\n              f.small = true ∧ f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n    f.pressed = false ∧\n      f.zoom = false ∧\n        f.zoomKey = false ∧\n          f.sideways = true ∧\n            (f.pick = Swf.Gesture.PressPick.background ∨\n              f.pick = Swf.Gesture.PressPick.hit ∧\n                f.small = true ∧ f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11900,17 +11901,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "222355ca02263d7ac535006d0b041c2ff448fc22f9889ecfdc708c53601aac11",
+      "fingerprint": "0e9efef650fe17742d24116b38ec7e957b6ac21a6e5af799c1a1db01cdc412a4",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 760,
+          "line": 774,
           "column": 1
         },
         "end": {
-          "line": 771,
-          "column": 93
+          "line": 785,
+          "column": 111
         }
       }
     },
@@ -11921,7 +11922,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (region : Swf.Gesture.Region) (proxy zoom declined small : Bool),\n  Swf.Gesture.wheelRoute\n      { pressed := false, pick := Swf.Gesture.PressPick.background, region := region, proxy := proxy, zoom := zoom,\n        sideways := false, declined := declined, small := small } =\n    Swf.Gesture.WheelRoute.zoomView",
+      "statement": "∀ (region : Swf.Gesture.Region) (proxy zoom declined small zoomKey : Bool),\n  Swf.Gesture.wheelRoute\n      { pressed := false, pick := Swf.Gesture.PressPick.background, region := region, proxy := proxy, zoom := zoom,\n        sideways := false, declined := declined, small := small, zoomKey := zoomKey } =\n    Swf.Gesture.WheelRoute.zoomView",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -11931,17 +11932,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "58ba922efe31829fde6510c925e56120df674749e16c0ed00207b521b559ebea",
+      "fingerprint": "a7806a5c28472aad17c8d6e3c095b42d2c30a04ac486fb8dc52f4b8c1d1e9988",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 773,
+          "line": 787,
           "column": 1
         },
         "end": {
-          "line": 778,
-          "column": 52
+          "line": 794,
+          "column": 70
         }
       }
     },
@@ -11968,12 +11969,43 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 626,
+          "line": 636,
           "column": 1
         },
         "end": {
-          "line": 632,
+          "line": 642,
           "column": 50
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.zoom_key_zooms_the_view",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.wheelRoute"
+      ],
+      "specifications": [],
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.zoomKey = true →\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pick = Swf.Gesture.PressPick.background ∨\n          f.pick = Swf.Gesture.PressPick.hit ∧\n            f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "baab96115d8d0bac38a20df0e7387b01249635cdd5972c37627a390d17a6bd54",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 809,
+          "column": 1
+        },
+        "end": {
+          "line": 823,
+          "column": 57
         }
       }
     },
@@ -18027,11 +18059,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 430,
+          "line": 440,
           "column": 1
         },
         "end": {
-          "line": 449,
+          "line": 459,
           "column": 17
         }
       }
@@ -18057,11 +18089,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 517,
+          "line": 527,
           "column": 1
         },
         "end": {
-          "line": 526,
+          "line": 536,
           "column": 13
         }
       }
@@ -18122,11 +18154,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 490,
+          "line": 500,
           "column": 1
         },
         "end": {
-          "line": 501,
+          "line": 511,
           "column": 59
         }
       }
@@ -18269,11 +18301,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 377,
+          "line": 387,
           "column": 1
         },
         "end": {
-          "line": 388,
+          "line": 398,
           "column": 70
         }
       }
@@ -18372,11 +18404,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 356,
+          "line": 366,
           "column": 1
         },
         "end": {
-          "line": 367,
+          "line": 377,
           "column": 32
         }
       }
@@ -18406,7 +18438,8 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Gesture.small_window_takes_no_wheel",
         "Swf.Gesture.small_window_wheels_as_background",
         "Swf.Gesture.turn_view_iff",
-        "Swf.Gesture.upright_background_wheel_zooms"
+        "Swf.Gesture.upright_background_wheel_zooms",
+        "Swf.Gesture.zoom_key_zooms_the_view"
       ],
       "assumptions": [],
       "facilities": [],
@@ -18415,11 +18448,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 316,
+          "line": 320,
           "column": 1
         },
         "end": {
-          "line": 354,
+          "line": 364,
           "column": 52
         }
       }
@@ -21278,7 +21311,7 @@ export const leanTypes = Object.freeze({
   "Swf.Gesture.PressRoute": Object.freeze({ fingerprint: "601b56817c509f3faa4fee1acdca2048593e347b08b499b2639cc71e5e1fe7dc", type: pressRouteType }),
   "Swf.Gesture.Tap": Object.freeze({ fingerprint: "a2b9c444ef203cf24bd74637eef133b4b208a52996720ac69b3342f185190ed5", type: tapType }),
   "Swf.Gesture.WheelTick": Object.freeze({ fingerprint: "2a798f0ba13662684250c1b18cae6ebfb9a4f7726aa320f6ef995140b2500e0d", type: wheelTickType }),
-  "Swf.Gesture.WheelFacts": Object.freeze({ fingerprint: "e2b3913ecd087c6157adc287d458b91eba9d8f8b166ae67c22b5ba6a3b808300", type: wheelFactsType }),
+  "Swf.Gesture.WheelFacts": Object.freeze({ fingerprint: "fe387021c6ef2d45a6d10747a9f5f7dd04f3c9cdc531e52f34f12c30742c13bd", type: wheelFactsType }),
   "Swf.Gesture.WheelRoute": Object.freeze({ fingerprint: "cbdca835c3f02168f3267e50f902acc326c154e9ff63ec481fa5bc21fc13c9e1", type: wheelRouteType }),
   "Swf.Handoff.ViewportState": Object.freeze({ fingerprint: "d48034198877ad49b1509eb60cee794fd46e222a1b8d66a43bc44948b1d0d7ba", type: viewportStateType }),
   "Swf.Handoff.HandoffEvent": Object.freeze({ fingerprint: "1003345b43c4439a0986800a75279cc5e04f9b1f5cff95ffadf57abf0f0823e3", type: handoffEventType }),

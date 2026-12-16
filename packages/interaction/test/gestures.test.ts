@@ -3,7 +3,7 @@ import { SwfFailure } from '@swf/core';
 import { models } from '@swf/models';
 import { headingOf } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
-import type { InteractionEvent, InteractionPolicy, PointerType } from '../src/index.js';
+import type { InteractionEvent, InteractionPolicy, Modifiers, PointerType } from '../src/index.js';
 import {
   createSyntheticInput,
   INTERACTION_API_VERSION,
@@ -516,8 +516,9 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     const w = world([ahead]);
     const [x, y] = contentOf(w.ws, 'a');
     const before = transformOf(w.ws, 'a');
-    // Content is offered the wheel first, whatever is held: it scrolls, sideways too, or zooms.
-    for (const modifiers of [{}, { shift: true }, { ctrl: true }, { alt: true }]) {
+    // Content is offered the wheel first, whatever is held but the zoom key (Ctrl with Shift, or
+    // Alt), which is the view's: it scrolls, sideways too, or zooms.
+    for (const modifiers of [{}, { shift: true }, { ctrl: true }, { meta: true }]) {
       expect(w.input.wheel('v', x, y, 120, { modifiers })).toMatchObject({
         consumed: false,
         route: 'native',
@@ -850,6 +851,105 @@ describe('the wheel over a window too small to read', () => {
     const other = clocked([far]);
     zoomTo(other.ws, 276);
     expect(other.wheel(cx, cy, 120)).toMatchObject(zoomed('content'));
+  });
+});
+
+describe('the wheel with the zoom key, Ctrl with Shift or Alt', () => {
+  /** Six units out: drawn large enough to read, its content keeping the wheel without the key. */
+  const near = { id: 'a', heading: 0, distance: 6 } as const;
+  const ALT = { alt: true } as const;
+  const CTRL_SHIFT = { ctrl: true, shift: true } as const;
+  /** A world with a clocked input, each wheel a second after the one before unless told. */
+  const clocked = (placements: Parameters<typeof world>[0]) => {
+    const w = world(placements);
+    let clock = 1000;
+    const input = createSyntheticInput({ id: 'test.keyed/1', now: () => clock });
+    w.router.registerInputAdapter(input);
+    const wheel = (
+      x: number,
+      y: number,
+      deltaY: number,
+      modifiers: Partial<Modifiers> = {},
+      after = 1000,
+      deltaX = 0,
+    ) => {
+      clock += after;
+      return input.wheel('v', x, y, deltaY, { deltaX, modifiers });
+    };
+    return { ...w, wheel, now: () => clock };
+  };
+  const zoomed = (region: string, nodeId: string | null = 'a') => ({
+    consumed: true,
+    route: 'ignored',
+    region,
+    target: nodeId === null ? null : { nodeId },
+    reason: 'the view is zoomed by its host',
+  });
+  const native = { consumed: false, route: 'native' } as const;
+
+  it('zooms the view over every part of a window near enough to read, its content scrolled by none of it and the window not moved', () => {
+    for (const key of [ALT, CTRL_SHIFT]) {
+      const w = clocked([near]);
+      expect(scaleOf(w.ws, 'a')).toBeGreaterThan(READABLE_SCALE.threshold + READABLE_SCALE.slack);
+      const before = transformOf(w.ws, 'a');
+      const [cx, cy] = contentOf(w.ws, 'a');
+      // Without the key its content keeps the wheel, a pinch (Ctrl alone) included.
+      expect(w.wheel(cx, cy, 120)).toMatchObject(native);
+      expect(w.wheel(cx, cy, 120, { ctrl: true })).toMatchObject(native);
+      expect(w.wheel(cx, cy, 120, { shift: true })).toMatchObject(native);
+      // With it, its content, its title bar and its resize band are the view's, consumed.
+      expect(w.wheel(cx, cy, 120, key)).toMatchObject(zoomed('content'));
+      expect(w.wheel(cx, cy, -40, key)).toMatchObject(zoomed('content'));
+      const [tx, ty] = titleBar(w.ws, 'a');
+      expect(w.wheel(tx, ty, -100, key)).toMatchObject(zoomed('title-bar'));
+      const [ex, ey] = onCard(w.ws, 'a', [0.99, 0]);
+      expect(w.wheel(ex, ey, 120, key)).toMatchObject(zoomed('resize-handle'));
+      // Turned sideways (as Shift turns a wheel on some platforms), it still zooms: no turn.
+      expect(w.wheel(cx, cy, 0, key, 1000, 80)).toMatchObject(zoomed('content'));
+      // Over the background too, consumed, so the browser does nothing of its own with it.
+      expect(w.wheel(2, H / 2, 0, key, 1000, 80)).toMatchObject(zoomed('background', null));
+      expect(transformOf(w.ws, 'a')).toBe(before);
+      expect(
+        w.router.wheelRoute({
+          kind: 'wheel',
+          viewportId: 'v',
+          deviceId: 'test',
+          x: cx,
+          y: cy,
+          deltaX: 0,
+          deltaY: 120,
+          modifiers: { shift: false, ctrl: false, alt: false, meta: false, ...key },
+          timestamp: w.now() + 1000,
+        }),
+      ).toMatchObject({ route: 'zoomView', small: false });
+    }
+  });
+
+  it('wins from the first tick that carries it in a scroll begun over content, and keeps the zoom to the end of that scroll once let go', () => {
+    const w = clocked([near]);
+    const [cx, cy] = contentOf(w.ws, 'a');
+    expect(w.wheel(cx, cy, 40)).toMatchObject(native);
+    expect(w.wheel(cx, cy, 40, {}, 50)).toMatchObject(native);
+    // The key comes in mid-scroll, as a trackpad's momentum goes on: the view's from that tick.
+    expect(w.wheel(cx, cy, 40, ALT, 50)).toMatchObject(zoomed('content'));
+    // Let go before the scroll ends: it keeps zooming to its end.
+    expect(w.wheel(cx + 2, cy, 40, {}, 50)).toMatchObject(zoomed('content'));
+    expect(w.wheel(cx + 2, cy, 40, {}, WHEEL_REST_MS)).toMatchObject(zoomed('content'));
+    // The wheel rested: the window has its wheel back.
+    expect(w.wheel(cx + 2, cy, 40, {}, WHEEL_REST_MS + 1)).toMatchObject(native);
+  });
+
+  it('says ahead of any wheel that content in a frame of its own document keeps none of a scroll that carried it', () => {
+    const w = clocked([near]);
+    const leaves = (after = 0) => w.router.leavesWheelToContent('v', 'a', w.now() + after);
+    expect(leaves()).toBe(true);
+    const [cx, cy] = contentOf(w.ws, 'a');
+    // A scroll begun in the frame's content, then keyed: the view's until it rests.
+    expect(w.wheel(cx, cy, 40)).toMatchObject(native);
+    expect(leaves(10)).toBe(true);
+    expect(w.wheel(cx, cy, 40, CTRL_SHIFT, 50)).toMatchObject(zoomed('content'));
+    expect(leaves(WHEEL_REST_MS)).toBe(false);
+    expect(leaves(WHEEL_REST_MS + 1)).toBe(true);
   });
 });
 
