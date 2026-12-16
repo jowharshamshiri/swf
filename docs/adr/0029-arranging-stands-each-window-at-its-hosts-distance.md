@@ -1,6 +1,6 @@
 # 0029. Arranging stands each window at the distance its host gives it, stacked windows included
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0032](0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md), where `Navigation.stackedPlace` becomes `Navigation.placeOnBase`, following the base's style
 - **Date:** 2026-12-16
 - **Requirements:** FR-125
 

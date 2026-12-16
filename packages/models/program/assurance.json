@@ -8853,6 +8853,235 @@
       }
     },
     {
+      "name": "Swf.Spiral.each_place_once",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.placeAt"
+      ],
+      "specifications": [],
+      "statement": "∀ (k i : Nat), 0 < k → i < 8 * k → Swf.Spiral.indexIn k (Swf.Spiral.placeAt k i) = i",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "55ccb88120a9d658d19860cd878a3f4e8e64b43f4b24dac6e6ab0235508d49fa",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 152,
+          "column": 1
+        },
+        "end": {
+          "line": 161,
+          "column": 38
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.each_place_touches_the_last",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.placeAt"
+      ],
+      "specifications": [],
+      "statement": "∀ (k i : Nat),\n  0 < k →\n    Swf.Spiral.Touching (Swf.Spiral.placeAt k i) (Swf.Spiral.placeAt k (i + 1)) ∧\n      Swf.Spiral.Touching (Swf.Spiral.placeAt k (8 * k - 1)) (Swf.Spiral.placeAt k 0)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "41dceac7aef7e300a55a5c16d93cc698932a9576225569f643e5a11f3915e2e1",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 182,
+          "column": 1
+        },
+        "end": {
+          "line": 194,
+          "column": 20
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.every_place_of_the_layer",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.placeAt"
+      ],
+      "specifications": [],
+      "statement": "∀ (k : Nat) (p : Swf.Spiral.Place),\n  0 < k → Swf.Spiral.OnLayer k p → Swf.Spiral.indexIn k p < 8 * k ∧ Swf.Spiral.placeAt k (Swf.Spiral.indexIn k p) = p",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "dc936eb1c730657aa702c8df71f7557f8c3538f9ac38bf864b88660b139ba27c",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 163,
+          "column": 1
+        },
+        "end": {
+          "line": 180,
+          "column": 42
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.first_free_place",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.spiralPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (across down : Float) (s : Swf.Spiral.SpiralPlace),\n  Swf.Spiral.spiralPlace w slack base others across down = some s →\n    ∃ before after,\n      Swf.Spiral.places (others.length + 1) = before ++ (s.layer, s.index, s.place) :: after ∧\n        ∀ (q : Nat × Nat × Swf.Spiral.Place),\n          q ∈ before → Swf.Spiral.free w slack (base :: others) (Swf.Spiral.cellOf w base across down q.snd.snd) = false",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "8b3011e048179b53c5cdd217a1ae013e03e34dfbe689e29c66e41b8756e2271e",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 211,
+          "column": 1
+        },
+        "end": {
+          "line": 224,
+          "column": 27
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.layer_starts_north",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.placeAt"
+      ],
+      "specifications": [],
+      "statement": "∀ (k : Nat), Swf.Spiral.placeAt k 0 = { col := 0, row := ↑k }",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "7fd76575181c583d98eb1e05a88f862ce52c49a0fba4d1a4123fd56f11b733a5",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 138,
+          "column": 1
+        },
+        "end": {
+          "line": 141,
+          "column": 17
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.placed_clear",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.spiralPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (across down : Float) (s : Swf.Spiral.SpiralPlace),\n  Swf.Spiral.spiralPlace w slack base others across down = some s →\n    s.outline = Swf.Spiral.cellOf w base across down s.place ∧\n      ∀ (o : Swf.World.Footprint), o ∈ base :: others → Swf.Spiral.clearBy w slack s.outline o = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "c726a0d92146f7a19f1a6b0be446a9e8f4f0ea82ebf9863d3521fa44e27d87d4",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 196,
+          "column": 1
+        },
+        "end": {
+          "line": 209,
+          "column": 41
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.places_on_their_layer",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Spiral.placeAt"
+      ],
+      "specifications": [],
+      "statement": "∀ (k i : Nat), 0 < k → i < 8 * k → Swf.Spiral.OnLayer k (Swf.Spiral.placeAt k i)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "ac6a1f9bc7e9c0305bc1c7507933c1f5d78a1c2399c16a59a5914c1d02f1d78a",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 143,
+          "column": 1
+        },
+        "end": {
+          "line": 150,
+          "column": 18
+        }
+      }
+    },
+    {
       "name": "Swf.Stack.chain_overlaps_the_base",
       "relation": "lungo.law",
       "subjects": [
@@ -13980,6 +14209,127 @@
         "end": {
           "line": 255,
           "column": 20
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.placeAt",
+      "module": "Swf.Spiral",
+      "async": false,
+      "trust": {
+        "axioms": [],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_int_add",
+          "lean_int_mul",
+          "lean_int_neg",
+          "lean_int_sub",
+          "lean_nat_dec_le",
+          "lean_nat_mul",
+          "lean_nat_to_int"
+        ]
+      },
+      "claims": [
+        "Swf.Spiral.each_place_once",
+        "Swf.Spiral.each_place_touches_the_last",
+        "Swf.Spiral.every_place_of_the_layer",
+        "Swf.Spiral.layer_starts_north",
+        "Swf.Spiral.places_on_their_layer"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 63,
+          "column": 1
+        },
+        "end": {
+          "line": 71,
+          "column": 44
+        }
+      }
+    },
+    {
+      "name": "Swf.Spiral.spiralPlace",
+      "module": "Swf.Spiral",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "fabs",
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_push",
+          "lean_array_to_list",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_negate",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_eq",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_mul",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat"
+        ]
+      },
+      "claims": [
+        "Swf.Spiral.first_free_place",
+        "Swf.Spiral.placed_clear"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Spiral.lean",
+        "start": {
+          "line": 126,
+          "column": 1
+        },
+        "end": {
+          "line": 134,
+          "column": 97
         }
       }
     },

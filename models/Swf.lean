@@ -30,4 +30,5 @@ import Swf.AppExperiments
 import Swf.Room
 import Swf.World
 import Swf.Stack
+import Swf.Spiral
 import Swf.Attention

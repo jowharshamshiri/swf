@@ -136,6 +136,15 @@ its rings (`hostDistances`, or `ringDistances(rings)` for the three rings, which
 distances arranges by). `stackedPlace` and `Navigation.stackedPlace` take the `floor` a window stands
 at on the stack, its base's when left out.
 
+The windows on a base stand on a spiral round it or on its stack
+([ADR 0032](../../docs/adr/0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md)):
+`WindowTraits.arrangeStyle` says which for each base (`ArrangeStyle`, `ARRANGE_STYLES`), stacks when
+a host gives none; a style it cannot give or navigation does not know is refused (field
+`arrangeStyle`). `spiralPlace` puts a window on the first place round its base no window covers,
+layer by layer from north, counter-clockwise, drawn its cell's size (`SpiralPlaced`, `SPIRAL_SLACK`).
+`ArrangeStacks` has `style`, which arranging follows. `Navigation.stackedPlace` is
+`Navigation.placeOnBase`, which follows the base's style and gives a `BasePlace`.
+
 The world has a width and a height ([ADR 0026](../../docs/adr/0026-the-world-has-a-width-and-a-height.md)).
 `swf.world.size` `{ width?, height?, preview? }` sizes it through `Policies.resizeWorld`: a preview
 while a control is dragged, then one undoable change; every window keeps its heading and its

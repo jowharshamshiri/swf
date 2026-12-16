@@ -6,6 +6,7 @@ import { TITLE_BAR_HEIGHT } from '@swf/presentation';
 import type { Vec3 } from '@swf/math';
 import type { CardMeasure } from './magnetic.js';
 import { drawnCard } from './magnetic.js';
+import type { BasePlace } from './spiral.js';
 import type { Outline } from './world-size.js';
 import { outlineOf } from './world-size.js';
 
@@ -64,12 +65,12 @@ export function stackOf(scene: SceneState, baseId: Id, outlines: readonly Outlin
   });
 }
 
-/** Where a window put on a stack stands, and at what size. */
-export interface StackedPlace {
-  /** Its place in the room: the base's heading, at its end of the stack, at the distance asked. */
-  readonly place: RoomPlace;
-  /** Its bounds' width and height, in world units: the base's width, its own height. */
-  readonly bounds: readonly [number, number];
+/**
+ * Where a window put on a stack stands, and at what size: its place in the room, the base's
+ * heading at its end of the stack at the distance asked, and its bounds, the base's width and its
+ * own height.
+ */
+export interface StackedPlace extends BasePlace {
   /** The end of the stack it goes to. */
   readonly side: 'above' | 'below';
 }

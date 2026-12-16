@@ -23,6 +23,8 @@ import { partOf } from './composition.js';
 import type { SnapSettings } from './features.js';
 import type { CardMeasure, Snap, SnapBox } from './magnetic.js';
 import { stackedPlace } from './stack.js';
+import type { ArrangeStyle } from './spiral.js';
+import { spiralPlace } from './spiral.js';
 import { outlineOf, outlinesOf } from './world-size.js';
 import {
   boxOf,
@@ -480,12 +482,15 @@ export function hostDistances(distanceOf: (node: NodeRecord) => number): Arrange
 }
 
 /**
- * What arranging stacks: the window a window stands on by default (`stackOn`, the host's: null for
- * a window standing on its own), and how the view draws the cards, which a stack is measured by.
+ * What arranging puts on bases: the window a window stands on by default (`stackOn`, the host's:
+ * null for a window standing on its own), how the windows on each base are arranged round it
+ * (`style`), and how the view draws the cards, which they are measured by.
  */
 export interface ArrangeStacks {
   /** The window `node` stands on by default, its base; null for a window standing on its own. */
   readonly stackOn: (node: NodeRecord) => Id | null;
+  /** How the windows standing on window `base` are arranged round it: a stack or a spiral. */
+  readonly style: (base: NodeRecord) => ArrangeStyle;
   /** How the view draws the cards, which the windows' outlines are measured by. */
   readonly measure: CardMeasure;
 }
@@ -497,12 +502,14 @@ export interface ArrangeStacks {
  * whole circle from straight ahead of the camera, each at the distance along the floor and the
  * height `distances` gives it there. With `stacks`, a window the host stacks on another window
  * arranged on the circle is not on the circle: once the circle is laid, each such window goes on
- * its base's stack in the same order, one at a time, as wide as its base, at the stack's nearer
- * end, edge to edge as the view draws them (`stackedPlace`, the Lean model `Swf.Stack`), at the
- * distance `distances` gives it, its base's when it gives none, so a base's windows alternate above
- * and below it. Locked windows keep their places. Throws a RangeError for a distance outside the
- * room's floor, naming the window; an Error for a window whose group's placement cannot be
- * inverted.
+ * its base in the same order, one at a time, at the distance `distances` gives it, its base's when
+ * it gives none, as the base's style says: on a stack, as wide as its base, at the stack's nearer
+ * end, edge to edge as the view draws them (`stackedPlace`, the Lean model `Swf.Stack`), so a
+ * base's windows alternate above and below it; on a spiral, on the first place round the base
+ * that no window covers, layer by layer and counter-clockwise from north, drawn its cell's size
+ * (`spiralPlace`, the Lean model `Swf.Spiral`). Locked windows keep their places. Throws a
+ * RangeError for a distance outside the room's floor, naming the window; an Error for a window
+ * whose group's placement cannot be inverted, or one with no free place round its base.
  */
 export function arrangedAround(
   state: SceneState,
@@ -603,18 +610,16 @@ export function arrangedAround(
       continue;
     }
     const own = distances.stacked(node);
-    const put = stackedPlace(
-      state,
-      base,
-      node.bounds[1],
-      eye,
-      stacks.measure,
-      outlines,
-      placed,
-      own === null ? undefined : onFloor(node.id, own),
-    );
+    const floor = own === null ? undefined : onFloor(node.id, own);
+    const baseNode = state.nodes.get(base);
+    const put =
+      baseNode === undefined
+        ? null
+        : stacks.style(baseNode) === 'spiral'
+          ? spiralPlace(state, base, eye, stacks.measure, outlines, placed, floor)
+          : stackedPlace(state, base, node.bounds[1], eye, stacks.measure, outlines, placed, floor);
     if (put === null) {
-      throw new Error(`window "${node.id}" cannot be stacked on "${base}": it has no placement`);
+      throw new Error(`window "${node.id}" cannot be put on "${base}": it has no placement`);
     }
     placed.set(node.id, put.place);
     const drawn = drawnCard(state, node.id, eye, stacks.measure, put.place, put.bounds);

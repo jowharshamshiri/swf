@@ -137,3 +137,10 @@ A window put on a stack goes above when the two ends lie no farther apart than t
 window's place carries (`Swf.Stack.takesAbove`, within `Swf.Room.readTolerance`): an exact
 comparison sent the third of three windows as high below, the stack's two ends a few units in the
 last place apart once the windows stood.
+
+`Swf.Spiral` decides a spiral of windows round a base: `placeAt` the order of each layer's places,
+from north counter-clockwise round the base, corners included, and `spiralPlace` the first place,
+layer by layer, whose cell no window covers, a cell the size of its column by its row (the base's
+column and row as the base is drawn, the rest the cell the host gives). It proves that each layer
+starts north, takes every place on it once and closes round the base, each place sharing an edge
+with the next, and that the place given is clear of every window and the first such.

@@ -304,6 +304,7 @@ describe('arranging round the camera with stacks', () => {
     const state = w.ws.getState();
     const commands = arrangedAround(state, VIEWPORT, ringDistances(ARRANGE_RINGS), () => '', {
       stackOn: (node) => baseOf[node.id] ?? null,
+      style: () => 'stack',
       measure: w.policies.measure(state),
     });
     expect(w.ws.transaction(commands).status).toBe('committed');
@@ -365,7 +366,11 @@ describe('arranging round the camera with stacks', () => {
       VIEWPORT,
       hostDistances((node) => distanceOf(node.id)),
       () => '',
-      { stackOn: (node) => baseOf[node.id] ?? null, measure: w.policies.measure(state) },
+      {
+        stackOn: (node) => baseOf[node.id] ?? null,
+        style: () => 'stack',
+        measure: w.policies.measure(state),
+      },
     );
     expect(w.ws.transaction(commands).status).toBe('committed');
     for (const { id } of plan) {
@@ -415,6 +420,7 @@ describe('arranging round the camera with stacks', () => {
     const state = w.ws.getState();
     const stacked = arrangedAround(state, VIEWPORT, ringDistances(ARRANGE_RINGS), () => '', {
       stackOn: (node) => (node.id === 'b' ? 'gone' : null),
+      style: () => 'stack',
       measure: w.policies.measure(state),
     });
     expect(stacked).toEqual(

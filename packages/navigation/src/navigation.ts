@@ -99,7 +99,8 @@ import {
   ringDistances,
   windowsInView,
 } from './map.js';
-import type { StackedPlace } from './stack.js';
+import type { ArrangeStyle, BasePlace } from './spiral.js';
+import { ARRANGE_STYLES, spiralPlace } from './spiral.js';
 import { stackedPlace } from './stack.js';
 import { outlinesOf } from './world-size.js';
 import type { Modes } from './modes.js';
@@ -367,6 +368,13 @@ export interface WindowTraits {
    */
   readonly stackOn?: (node: NodeRecord, state: SceneState) => Id | null;
   /**
+   * How the windows standing on window `base` are arranged round it: on a stack, above and below
+   * it in its column, at the nearer end, as wide as it; or on a spiral, round it layer after layer
+   * from north, counter-clockwise, each drawn its cell's size ({@link Navigation.arrangeWindows},
+   * {@link Navigation.placeOnBase}). Default: every base's windows stack.
+   */
+  readonly arrangeStyle?: (base: NodeRecord, state: SceneState) => ArrangeStyle;
+  /**
    * How far out along the floor, in world units, arranging stands a window: what it is (its type),
    * never how many windows its stack holds. A window on the circle stands there at the camera's
    * height, a stacked one there in its base's column ({@link Navigation.arrangeWindows}); it is
@@ -621,23 +629,29 @@ export interface Navigation {
    * the distance the host gives it ({@link WindowTraits.arrangeDistance}), at the camera's height,
    * or, for a host that gives none, on three rings, one within each band semantic depth draws by
    * (near enough to show whole, compact, a label alone). A window the host stacks on another
-   * ({@link WindowTraits.stackOn}) goes on that window's stack instead, once the circle is laid,
-   * one at a time at the stack's nearer end, as wide as its base, at its own distance (its base's,
-   * for a host that gives none). One undoable commit; null when there is no window to arrange.
-   * Throws a `PolicyRefusal` (field `arrangeDistance`), moving nothing, when the host gives a
-   * window no distance or one outside the room's floor, naming the window.
+   * ({@link WindowTraits.stackOn}) goes on that window instead, once the circle is laid, one at a
+   * time, at its own distance (its base's, for a host that gives none), as the base's style says
+   * ({@link WindowTraits.arrangeStyle}): at its stack's nearer end, as wide as its base, or on the
+   * first free place of its spiral, drawn its cell's size. One undoable commit; null when there is
+   * no window to arrange. Throws a `PolicyRefusal`, moving nothing, when the host gives a window no
+   * distance or one outside the room's floor (field `arrangeDistance`), or gives a base no style
+   * or one it does not know (field `arrangeStyle`), naming the window.
    */
   arrangeWindows(): TxResult | null;
   /**
-   * Where a new window `height` world units high would stand on the stack on window `baseId`, as
-   * the panorama draws them now: at the base's heading, `floor` units out along the floor (the
-   * base's distance, when left out), as wide as the base, edge to edge as drawn above the stack's
-   * topmost window or below its bottommost, whichever is nearer the base, above on a tie (the Lean
-   * model `Swf.Stack`). Null when there is no such window standing in the scene, or it has no
-   * placement. A host stands the window there itself. Throws a RangeError for a height that is not
-   * positive, or a floor outside the room's.
+   * Where a new window `height` world units high would stand on window `baseId`, as the panorama
+   * draws them now, `floor` units out along the floor (the base's distance, when left out), as the
+   * base's style says ({@link WindowTraits.arrangeStyle}): on its stack, at the base's heading, as
+   * wide as the base, edge to edge as drawn above the stack's topmost window or below its
+   * bottommost, whichever is nearer the base, above on a tie (the Lean model `Swf.Stack`); or on
+   * its spiral, on the first place round the base no window covers, layer by layer and
+   * counter-clockwise from north, drawn its cell's size, whatever `height` (`Swf.Spiral`). Null
+   * when there is no such window standing in the scene, or it has no placement. A host stands the
+   * window there itself. Throws a RangeError for a height that is not positive, or a floor outside
+   * the room's; a `PolicyRefusal` (field `arrangeStyle`) when the host gives the base no style or
+   * one it does not know; an Error when no place round a spiral's base is free.
    */
-  stackedPlace(baseId: Id, height: number, floor?: number): StackedPlace | null;
+  placeOnBase(baseId: Id, height: number, floor?: number): BasePlace | null;
   /**
    * Turns the camera to a heading, in degrees to the right of straight ahead, keeping its height:
    * view state, never undone.
@@ -1322,6 +1336,33 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       metadata: { ...given.metadata, ...(origin === null ? {} : { [partKey]: origin }) },
     };
   };
+  /**
+   * How the host arranges the windows on window `base` (its `arrangeStyle`, stacks when it gives
+   * none), refused when the host cannot say or names a style navigation does not know.
+   */
+  const styleOf = (base: NodeRecord, state: SceneState): ArrangeStyle => {
+    const given = windows.arrangeStyle;
+    if (given === undefined) {
+      return 'stack';
+    }
+    let style: unknown;
+    try {
+      style = given(base, state);
+    } catch (error) {
+      throw new PolicyRefusal(
+        'arrangeStyle',
+        `window "${base.id}" has no style to arrange the windows on it by: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const known = ARRANGE_STYLES.find((each) => each === style);
+    if (known === undefined) {
+      throw new PolicyRefusal(
+        'arrangeStyle',
+        `window "${base.id}" is to have the windows on it arranged by "${String(style)}", which is none of ${ARRANGE_STYLES.join(', ')}`,
+      );
+    }
+    return known;
+  };
   const camera = () => {
     const found = workspace.getState().cameras.get(CAMERA_ID);
     if (found === undefined) {
@@ -1444,6 +1485,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     arrangeWindows() {
       const state = workspace.getState();
       const stackOn = windows.stackOn;
+      const measure = policies.measure(state);
       const arrangeDistance = windows.arrangeDistance;
       const limits = roomLimitsOf(state);
       // The host's distance for a window, refused when the host cannot give one or gives one off
@@ -1482,11 +1524,15 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         (node) => windows.arrangeKey(node),
         stackOn === undefined
           ? undefined
-          : { stackOn: (node) => stackOn(node, state), measure: policies.measure(state) },
+          : {
+              stackOn: (node) => stackOn(node, state),
+              style: (base) => styleOf(base, state),
+              measure,
+            },
       );
       return commands.length === 0 ? null : workspace.transaction(commands, { source: 'user' });
     },
-    stackedPlace(baseId, height, floor) {
+    placeOnBase(baseId, height, floor) {
       if (!(Number.isFinite(height) && height > 0)) {
         throw new RangeError(
           `a window's height is a positive number of world units (got ${String(height)})`,
@@ -1502,18 +1548,16 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           `a window on a stack stands within the room's floor, ${String(limits.nearest)} to ${String(limits.farthest)} units out (got ${String(floor)})`,
         );
       }
+      const base = state.nodes.get(baseId);
+      if (base === undefined) {
+        return null;
+      }
       const eye = camera().position;
       const measure = policies.measure(state);
-      return stackedPlace(
-        state,
-        baseId,
-        height,
-        eye,
-        measure,
-        outlinesOf(state, eye, measure),
-        new Map(),
-        floor,
-      );
+      const outlines = outlinesOf(state, eye, measure);
+      return styleOf(base, state) === 'spiral'
+        ? spiralPlace(state, baseId, eye, measure, outlines, new Map(), floor)
+        : stackedPlace(state, baseId, height, eye, measure, outlines, new Map(), floor);
     },
     turnCamera(degrees) {
       return workspace.dispatch(

@@ -1,5 +1,5 @@
 {
-  "build_key": "27256b510bc5b3d62c4f0f6e1e373da6cc2f5f934360f72f2bbee9e33bdd3972",
+  "build_key": "ecedc05abaf993ca19732e12a147fb20d03161c3f7dcc718455fa513a0b56186",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
@@ -8,7 +8,7 @@
   "runtime_abi": 3,
   "worker_identity": "72c9b8a91fbad12998aaf7450234ae878b899b71569b19557121bfd28b049463",
   "input_digests": {
-    "Swf.lean": "de8beb880f5f3cf4e8238e2abe4ffdef22632fc630416634d1d5d0a7c1177ec0",
+    "Swf.lean": "22d976bb792a69a361dcd9de7353fe2ab294b9a62ec0b60a14441870627687b9",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
     "Swf/AppComposition.lean": "7a6a673922943cc4f59b08b897196736d7263797709ddad1740240cb667b22db",
     "Swf/AppCursor.lean": "6f33def074f4dd22d0d8e7ac121a1d1ba16dfea79a67a4433854e8f2a522884a",
@@ -38,6 +38,7 @@
     "Swf/Room.lean": "b6c44fce521d8ca67c5e8a07f5d5a150168a7dc9f5133e429771a27861adb8d3",
     "Swf/Save.lean": "232b29c02db841a7675e740890576313a54c8d4c8e384d7065cd33795fc8af00",
     "Swf/Spaces.lean": "3fe23a7bd2ce9cf8cd3d97c3cb78809063f6a8b11a54e6aadc3f99ac8e4be59e",
+    "Swf/Spiral.lean": "19f36d638977c3c8f343487cb88bc56b115b1a942bbafb0804ded28d9a94f8d6",
     "Swf/Stack.lean": "832d36dd3dd7485d3ad489303c6e403d2fc0f5eda4a2a6d9cd2401c76a08bce8",
     "Swf/Surface.lean": "d0989ad8f8807f4c035b196143887112cea53c25c324626e796d8aeb6683dee9",
     "Swf/ViewMode.lean": "8434ddb64a6d9e9edf6f27677c87b9cb0960347565f63d19381e502aa9b1492c",
@@ -49,9 +50,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "6ec0676894dfc80b1b0e7b2ec0e1b1b7c5e753903f785efbec62a248c251c4f6",
-    "index.d.ts": "2509c6b6145148ef7d84bd77ba5437eda658abb3b3e1660041a3727c42170c4a",
-    "index.js": "4c66f87277a1fbe253bd85be755b1a828ffe3ec7cfcddccd791e25d4a85063a9"
+    "assurance.json": "e27160adef75e597d90f42892a36a9b62b994668e4b94f129b160649aa6a5918",
+    "index.d.ts": "a0e2db1caa0329fa528761dac2f23a9414e4bd1ae8ba2c1e1e0bfdcf03f081ee",
+    "index.js": "30f8071e38162ef908e59165d548110d05f2baadfe438fb8c4aa5001d83f3629"
   },
   "platform_products": [
     "program.wasm"

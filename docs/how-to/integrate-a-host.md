@@ -267,7 +267,8 @@ const navigation = await createNavigation({
     searchKeys: ['host.kind'], // the host's metadata search reads
     category: (node) => kindOf(node), // the overview's grouping
     arrangeKey: (node) => kindOf(node) ?? '', // what arranging round the camera orders by
-    stackOn: (node) => baseOf(node), // the window it stacks on when arranged, or null
+    stackOn: (node) => baseOf(node), // the window it stands on when arranged, or null
+    arrangeStyle: (base) => 'spiral', // the windows on a base: on a 'stack' or round it on a 'spiral'
     arrangeDistance: (node) => distanceOf(node), // how far out arranging stands it, by what it is
     newWindowFor: (surface) => ({ tags: [], metadata: {} }), // a composed window's own
     actions: (node) => actionsOf(node), // buttons on a window's title bar, before its close

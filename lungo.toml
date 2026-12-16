@@ -96,6 +96,8 @@ exports = [
   "Swf.World.resizedHeight",
   "Swf.Stack.stackChain",
   "Swf.Stack.stackPlace",
+  "Swf.Spiral.placeAt",
+  "Swf.Spiral.spiralPlace",
   "Swf.AppComposition.compositionFreeId",
   "Swf.AppComposition.compositionPlan",
   "Swf.AppWheel.wheelStep",

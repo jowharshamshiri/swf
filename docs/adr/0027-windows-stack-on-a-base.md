@@ -1,6 +1,6 @@
 # 0027. Windows stack on a base, edge to edge, and a window put on a stack goes at its nearer end
 
-- **Status:** Accepted; amended by [0029](0029-arranging-stands-each-window-at-its-hosts-distance.md), where a host gives a stacked window a distance of its own
+- **Status:** Accepted; amended by [0029](0029-arranging-stands-each-window-at-its-hosts-distance.md), where a host gives a stacked window a distance of its own, and by [0032](0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md), where a host may have a base's windows stand on a spiral round it instead
 - **Date:** 2026-12-15
 - **Requirements:** FR-125
 

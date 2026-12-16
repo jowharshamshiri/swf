@@ -2608,6 +2608,16 @@ export interface SpacesStep {
 /** The descriptor of Swf.Spaces.SpacesStep: how its values cross the boundary. */
 export function spacesStepType(): L.Type<SpacesStep>;
 
+/** A place round a base: its column across, negative to the west, and its row, positive up. */
+export interface Place {
+  /** Its column: 0 the base's, negative to the west. */
+  readonly col: bigint;
+  /** Its row: 0 the base's, positive up. */
+  readonly row: bigint;
+}
+/** The descriptor of Swf.Spiral.Place: how its values cross the boundary. */
+export function placeType(): L.Type<Place>;
+
 /** The world's size, in world units. */
 export interface WorldSize {
   /** How far a whole turn spans across, in world units. */
@@ -2634,6 +2644,23 @@ export interface Footprint {
 }
 /** The descriptor of Swf.World.Footprint: how its values cross the boundary. */
 export function footprintType(): L.Type<Footprint>;
+
+/**
+ * Where a window put on a spiral stands: its layer and its place in the layer's order, its place
+ * round the base, and its outline there.
+ */
+export interface SpiralPlace {
+  /** Its layer, 1 next to the base. */
+  readonly layer: bigint;
+  /** Its place in its layer's order, 0 directly north of the base. */
+  readonly index: bigint;
+  /** Its place round the base. */
+  readonly place: Place;
+  /** Its outline there: the cell's middle, heading and height, and its width and height. */
+  readonly outline: Footprint;
+}
+/** The descriptor of Swf.Spiral.SpiralPlace: how its values cross the boundary. */
+export function spiralPlaceType(): L.Type<SpiralPlace>;
 
 /**
  * The windows of a stack besides its base, each by its place in the windows given, from the base
@@ -4952,6 +4979,23 @@ export class SwfModels {
    * Lean's Swf.Spaces.spacesStep : Swf.Spaces.SpacesMachine → Swf.Spaces.SpacesEvent → Swf.Spaces.SpacesStep
    */
   spacesStep(m: SpacesMachine, e: SpacesEvent): SpacesStep;
+  /**
+   * The place `i` (from 0, below `8k`) of layer `k`: directly north of the base at 0, then
+   * counter-clockwise round it, west along the top row, down the west column, east along the bottom
+   * row, up the east column, and west along the top row to the place beside the first.
+   *
+   * Lean's Swf.Spiral.placeAt : Nat → Nat → Swf.Spiral.Place
+   */
+  placeAt(k: bigint, i: bigint): Place;
+  /**
+   * Where a window goes on the spiral round `base` among `others` (the windows besides the base) in
+   * a world `w`, each place a cell `across` wide and `down` high off the base's column and row: the
+   * first place, layer by layer, whose cell stands clear of the base and of every other window but for
+   * `slack`, among as many layers as there are windows and one more; none when all are covered.
+   *
+   * Lean's Swf.Spiral.spiralPlace : Swf.World.WorldSize →   Float → Swf.World.Footprint → List Swf.World.Footprint → Float → Float → Option Swf.Spiral.SpiralPlace
+   */
+  spiralPlace(w_: WorldSize, slack: number, base: Footprint, others: Array<Footprint>, across: number, down: number): L.Option<SpiralPlace>;
   /**
    * The stack on `base` among `others` (the windows besides the base) in a world `w`, its windows
    * resting on each other within `reach`: the windows overlapping the base across, followed upwards
