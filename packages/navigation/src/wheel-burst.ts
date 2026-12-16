@@ -3,7 +3,6 @@ import type {
   DispatchResult,
   InputAdapter,
   InputIntent,
-  InputRegion,
   InteractionRouter,
   WheelIntent,
 } from '@swf/interaction';
@@ -16,6 +15,7 @@ import {
   roomPlaceOf,
   standingInRoom,
   turnedAbout,
+  WHEEL_REST_MS,
   wheelTurn,
 } from '@swf/interaction';
 import type * as Lean from '@swf/models';
@@ -25,9 +25,11 @@ import type { ProjectionRegistry } from '@swf/projections';
 import { projectionFor } from '@swf/projections';
 
 /**
- * The navigation's wheel. Where the wheel goes is decided by the gesture model's `wheelRoute`, as
- * the router decides it: over a window's title bar, its frame or a picture of its content it
- * brings the window nearer along the floor or sends it farther (turned down, farther, at the room's
+ * The navigation's wheel. Where the wheel goes is the router's decision
+ * (`InteractionRouter.wheelRoute`, by the gesture model's `wheelRoute`, over what the wheel's scroll
+ * began over): a window drawn too small to read takes no wheel, which zooms the view as over the
+ * background; over a readable window's title bar, its frame or a picture of its content it brings
+ * the window nearer along the floor or sends it farther (turned down, farther, at the room's
  * wheel pace); over the background, a scroll sideways turns the workspace round the camera while
  * that is what a drag on the background turns (the router turns the camera itself otherwise), and
  * an upright scroll zooms the panorama's field of view toward the pointer, narrower as the wheel
@@ -45,9 +47,6 @@ import { projectionFor } from '@swf/projections';
  * it.
  */
 
-/** How long the wheel rests before its burst is committed, in milliseconds. */
-export const WHEEL_REST_MS = 300;
-
 /**
  * How fast the wheel over the background, or a trackpad's pinch, zooms the field of view: by `e` to
  * this times the pixels turned. A mouse's notch of 120 pixels zooms by about a third (e^0.3, 1.35),
@@ -58,17 +57,6 @@ export const ZOOM_PACE = 0.0025;
 
 const FLOOR: Lean.Carries = Object.freeze({ kind: 'floor' });
 const ORBIT: Lean.Carries = Object.freeze({ kind: 'orbit' });
-
-/** Each input region as the gesture model names it. */
-const REGION_KINDS: Readonly<Record<InputRegion, Lean.Region['kind']>> = Object.freeze({
-  content: 'content',
-  chrome: 'chrome',
-  'title-bar': 'titleBar',
-  'title-button': 'titleButton',
-  'resize-handle': 'resizeHandle',
-  background: 'background',
-  'modal-overlay': 'modalOverlay',
-});
 
 /** What the bursts tell their owner: a burst started, or how one ended. */
 export type BurstReport =
@@ -268,9 +256,10 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
   };
 
   /**
-   * What a wheel tick is here, as `wheelRoute` decides it: a burst's tick, carrying a movable
-   * window along the floor or the workspace's orbit root round the camera; a zoom of the field of
-   * view; or neither, for the router (the camera turned, content scrolled, nothing).
+   * What a wheel tick is here, as the router routes it (`wheelRoute`, over what its scroll is
+   * over): a burst's tick, carrying a movable window along the floor or the workspace's orbit root
+   * round the camera; a zoom of the field of view; or neither, for the router (the camera turned,
+   * content scrolled, nothing).
    */
   const wheeled = (
     intent: WheelIntent,
@@ -278,20 +267,10 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
     if (options.gestureHeld()) {
       return null;
     }
-    const pick = router.pick(intent.viewportId, intent.x, intent.y);
-    const picked = pick.kind === 'hit' || pick.kind === 'background' ? pick : null;
-    const target = picked?.kind === 'hit' ? picked.target : null;
-    const route = models.wheelRoute({
-      pressed: false,
-      pick: { kind: picked === null ? 'none' : picked.kind },
-      region: { kind: REGION_KINDS[picked?.region ?? 'background'] },
-      proxy: target?.proxy === true,
-      zoom: intent.modifiers.ctrl,
-      sideways: Math.abs(intent.deltaX) > Math.abs(intent.deltaY),
-      declined: intent.declined === true,
-    });
+    const { route, pick } = router.wheelRoute(intent);
+    const target = pick.kind === 'hit' ? pick.target : null;
     const state = workspace.getState();
-    switch (route.kind) {
+    switch (route) {
       case 'depthMove': {
         const node = target === null ? undefined : state.nodes.get(target.nodeId);
         return node?.kind === 'window' && node.flags.draggable && !node.flags.locked

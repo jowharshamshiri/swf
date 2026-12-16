@@ -1,6 +1,8 @@
 # 0028. Zooming goes toward the pointer, and a pinch over the view is the view's
 
-- **Status:** Accepted; amends [0022](0022-the-field-of-view-zooms-as-a-lens.md)
+- **Status:** Accepted; amends [0022](0022-the-field-of-view-zooms-as-a-lens.md); amended by
+  [0031](0031-a-window-too-small-to-read-takes-no-wheel.md): a window too small to read takes the
+  wheel as the background does
 - **Date:** 2026-12-16
 - **Requirements:** FR-106, FR-110, FR-125
 

@@ -78,6 +78,12 @@ export interface PickCandidate {
    * pointer moves on screen for a unit of its width or height.
    */
   readonly pixelsPerUnit: readonly [number, number];
+  /**
+   * The scale the hit window's card is drawn at: the CSS pixels drawn for each CSS pixel its
+   * content lays out, its distance and the view's zoom together (the fragment's `scale`). Its title
+   * bar, frame and content share it.
+   */
+  readonly scale: number;
   /** The owner's plus the surface's presentation priority; higher picks first. */
   readonly priority: number;
   /** A nearer occluding candidate lies in front of this one. */
@@ -399,6 +405,7 @@ function surfaceHit(ctx: PickContext, fragment: ProjectedFragment, x: number, y:
     localPoint,
     uv,
     pixelsPerUnit: [bw / w, bh / h] as const,
+    scale: fragment.scale,
     priority: (owner?.flags.presentationPriority ?? 0) + surface.flags.presentationPriority,
     proxy,
     front: fragment.front,
@@ -480,6 +487,7 @@ function nodeHit(
     localPoint,
     uv: null,
     pixelsPerUnit: [cw / w, ch / h] as const,
+    scale: fragment.scale,
     priority: node.flags.presentationPriority,
     proxy: false,
     front: fragment.front,

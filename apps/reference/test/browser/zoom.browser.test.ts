@@ -1,3 +1,4 @@
+import { READABLE_SCALE, ROOM_FLOOR, WHEEL_REST_MS } from '@swf/interaction';
 import { createMemoryStore } from '@swf/persistence';
 import { viewGeometryOf } from '@swf/presentation';
 import { headingOf, projectionFor, projectorOf } from '@swf/projections';
@@ -330,5 +331,87 @@ describe('zooming toward the pointer', () => {
     expect(lens.measured).toBeGreaterThanOrEqual(3);
     expect(lens.worst).toBeLessThanOrEqual(1);
     expect(cameraOf(m.app)).toEqual(camera);
+  });
+
+  it('zooms the view by the wheel over a window too small to read, scrolling nothing of it, and keeps one scroll zooming as the window grows past where it can be read', async () => {
+    await page.viewport(1512, 949);
+    const m = await start(
+      '?preset=sparse&backend=dom',
+      { store: createMemoryStore() },
+      { size: { width: 1512, height: 949 } },
+    );
+    const app = m.model.app;
+    if (app === null) {
+      throw new Error('no application');
+    }
+    // Every window shows its content, as wsb's room shows it, at the whole circle.
+    app.policies.configure({ enabled: { depth: false } });
+    expect(await m.model.run('swf.view.fov', { degrees: 360 })).toBe(true);
+    await m.settle();
+    const { threshold, slack } = READABLE_SCALE;
+    const box = app.root.getBoundingClientRect();
+    /** The scale the window under a point of the view is drawn at, when its live content is there. */
+    const scaleAt = ([x, y]: Point): number | null => {
+      const hit = app.router.pick(app.viewport.viewportId, x, y);
+      return hit.kind === 'hit' && hit.region === 'content' ? hit.target.scale : null;
+    };
+    // A note sent to the far end of the room, drawn too small to read there, made to scroll.
+    const middleOf = (element: Element): Point => {
+      const r = element.getBoundingClientRect();
+      return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+    };
+    const note = app.root.querySelector<HTMLElement>('[data-reference-content]');
+    const picked =
+      note === null ? null : app.router.pick(app.viewport.viewportId, ...middleOf(note));
+    if (note === null || picked?.kind !== 'hit') {
+      throw new Error('no note in view');
+    }
+    const nodeId = picked.target.nodeId;
+    const reach = app.poseOf(nodeId)?.reach ?? NaN;
+    const moved = app.router.dispatch({
+      kind: 'command',
+      command: 'node.move',
+      args: { nodeId, viewportId: app.viewport.viewportId, floor: ROOM_FLOOR.farthest - reach },
+      deviceId: 'test',
+      timestamp: performance.now(),
+    });
+    expect(moved.operation?.outcome).toMatchObject({ status: 'committed' });
+    await m.settle();
+    const at = middleOf(note);
+    expect(scaleAt(at)).toBeLessThan(threshold - slack);
+    expect(note.contains(document.elementFromPoint(...onPage(app, at)))).toBe(true);
+    note.style.setProperty('overflow', 'auto');
+    const tall = document.createElement('div');
+    tall.style.setProperty('height', '4000px');
+    note.append(tall);
+    note.scrollTop = 0;
+    const [px, py] = onPage(app, at);
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    // One scroll: ticks well within the wheel's rest of each other, the pointer still.
+    let fov = fovOf(app);
+    let ticks = 0;
+    let pastIt = 0;
+    while (pastIt < 3) {
+      await commands.wheel(px, py, 0, -60);
+      await frame();
+      ticks += 1;
+      expect(fovOf(app), `tick ${String(ticks)}`).toBeLessThan(fov);
+      expect(note.scrollTop, `tick ${String(ticks)}`).toBe(0);
+      fov = fovOf(app);
+      // The note stays under the pointer as the view zooms toward it, and grows.
+      if ((scaleAt(at) ?? 0) > threshold + slack) {
+        pastIt += 1;
+      }
+      expect(ticks).toBeLessThan(40);
+    }
+    // Once the wheel has rested, the note is large enough to read: the wheel scrolls it.
+    // A browser that scrolls apart from the page (Firefox) has scrolled by now what any tick scrolled.
+    await new Promise((resolve) => setTimeout(resolve, WHEEL_REST_MS + 200));
+    expect(note.scrollTop, 'no tick of the scroll scrolled the note').toBe(0);
+    await commands.wheel(px, py, 0, 120);
+    await expect
+      .poll(() => note.scrollTop, { message: 'the wheel scrolls the note once it can be read' })
+      .toBeGreaterThan(0);
+    expect(fovOf(app)).toBe(fov);
   });
 });

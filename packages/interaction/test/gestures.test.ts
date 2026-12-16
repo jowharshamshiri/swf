@@ -7,11 +7,24 @@ import type { InteractionEvent, InteractionPolicy, PointerType } from '../src/in
 import {
   createSyntheticInput,
   INTERACTION_API_VERSION,
+  READABLE_SCALE,
   ROOM_FLOOR,
   roomPlaceOf,
+  WHEEL_REST_MS,
 } from '../src/index.js';
 import type { World } from './fixtures.js';
-import { barOf, cardOf, contentOf, H, onCard, titleBar, W, world, WORLD } from './fixtures.js';
+import {
+  barOf,
+  cardOf,
+  contentOf,
+  H,
+  onCard,
+  scaleOf,
+  titleBar,
+  W,
+  world,
+  WORLD,
+} from './fixtures.js';
 
 /** Pixels down the view for each unit of height: the whole world's height is the view's. */
 const PER_UNIT = H / WORLD;
@@ -641,6 +654,202 @@ describe('native content and takeover (FR-103, FR-108, FR-110)', () => {
     const [x, y] = titleBar(w.ws, 'a');
     expect(w.input.pointer('down', 'v', x, y)).toMatchObject({ consumed: true, route: 'blocked' });
     expect(w.router.captures()).toEqual([]);
+  });
+});
+
+describe('the wheel over a window too small to read', () => {
+  const { threshold, slack } = READABLE_SCALE;
+  /** Ten units out, its card drawn at 129.6 / fov of its size: 0.36 at the whole circle. */
+  const far = { id: 'a', heading: 0, distance: 10 } as const;
+  /** Zooms the view to `fov` degrees across, about its middle. */
+  const zoomTo = (ws: Workspace, fov: number) => {
+    expect(
+      ws.dispatch({
+        type: 'viewport.patch',
+        id: 'v',
+        projection: { id: 'torus/1', config: { horizontal: fov } },
+      }).status,
+    ).toBe('committed');
+  };
+  /** A world with a clocked input, each wheel a second after the one before unless told. */
+  const clocked = (placements: Parameters<typeof world>[0]) => {
+    const w = world(placements);
+    let clock = 1000;
+    const input = createSyntheticInput({ id: 'test.clocked/1', now: () => clock });
+    w.router.registerInputAdapter(input);
+    const wheel = (x: number, y: number, deltaY: number, after = 1000, deltaX = 0) => {
+      clock += after;
+      return input.wheel('v', x, y, deltaY, { deltaX });
+    };
+    /** Where the router says a wheel `after` ms on would go, as a host asks before dispatching. */
+    const route = (x: number, y: number, after = 0) => {
+      clock += after;
+      return w.router.wheelRoute({
+        kind: 'wheel',
+        viewportId: 'v',
+        deviceId: 'test',
+        x,
+        y,
+        deltaX: 0,
+        deltaY: 120,
+        modifiers: { shift: false, ctrl: false, alt: false, meta: false },
+        timestamp: clock,
+      });
+    };
+    return { ...w, wheel, route, now: () => clock };
+  };
+  const zoomed = (region: string) => ({
+    consumed: true,
+    route: 'ignored',
+    region,
+    target: { nodeId: 'a' },
+    reason: 'the view is zoomed by its host',
+  });
+
+  it('zooms the view over every part of it, its content scrolled by none of it and the window not moved', () => {
+    const w = clocked([far]);
+    expect(scaleOf(w.ws, 'a')).toBeLessThan(threshold - slack);
+    const before = transformOf(w.ws, 'a');
+    // Its content, upright and with Shift: the view's, consumed so the content scrolls nothing.
+    const [cx, cy] = contentOf(w.ws, 'a');
+    expect(w.wheel(cx, cy, 120)).toMatchObject(zoomed('content'));
+    expect(w.wheel(cx, cy, -40)).toMatchObject(zoomed('content'));
+    expect(w.route(cx, cy)).toMatchObject({
+      route: 'zoomView',
+      small: true,
+    });
+    // Its title bar and its resize band: the view zooms, the window stays where it stands.
+    const [tx, ty] = titleBar(w.ws, 'a');
+    expect(w.wheel(tx, ty, -100)).toMatchObject(zoomed('title-bar'));
+    const [ex, ey] = onCard(w.ws, 'a', [0.99, 0]);
+    expect(w.wheel(ex, ey, 120)).toMatchObject(zoomed('resize-handle'));
+    expect(transformOf(w.ws, 'a')).toBe(before);
+    // A scroll sideways turns the camera, as over the background, and scrolls nothing.
+    expect(w.wheel(cx, cy, 0, 1000, 80)).toMatchObject({
+      consumed: true,
+      route: 'command',
+      region: 'content',
+      operation: { name: 'camera.turn' },
+    });
+  });
+
+  it('leaves the wheel to a window drawn large enough to read, as before', () => {
+    const w = clocked([{ ...far, distance: 6 }]);
+    expect(scaleOf(w.ws, 'a')).toBeGreaterThan(threshold + slack);
+    const [cx, cy] = contentOf(w.ws, 'a');
+    expect(w.wheel(cx, cy, 120)).toMatchObject({ consumed: false, route: 'native' });
+    const [tx, ty] = titleBar(w.ws, 'a');
+    expect(w.wheel(tx, ty, -100)).toMatchObject({
+      consumed: true,
+      route: 'command',
+      operation: { name: 'node.move' },
+    });
+  });
+
+  it('keeps one scroll on what its first tick was over: a zoom over a window too small to read stays one as the window grows past the threshold', () => {
+    const w = clocked([far]);
+    const [cx, cy] = contentOf(w.ws, 'a');
+    expect(w.wheel(cx, cy, -120)).toMatchObject(zoomed('content'));
+    // The view zooms in about its middle, where the window stands, which grows past the threshold.
+    zoomTo(w.ws, 150);
+    expect(scaleOf(w.ws, 'a')).toBeGreaterThan(threshold + slack);
+    expect(contentOf(w.ws, 'a')).toEqual([cx, cy]);
+    // The same scroll, ticks within its rest and a hand's wobble apart: still the view's.
+    expect(w.wheel(cx, cy, -120, 100)).toMatchObject(zoomed('content'));
+    expect(w.wheel(cx + 3, cy, -120, 250)).toMatchObject(zoomed('content'));
+    expect(w.route(cx + 3, cy)).toMatchObject({
+      route: 'zoomView',
+    });
+    // Once the wheel has rested, a new scroll goes by what is under it: the window, readable now.
+    expect(w.wheel(cx + 3, cy, -120, WHEEL_REST_MS + 1)).toMatchObject({
+      consumed: false,
+      route: 'native',
+    });
+  });
+
+  it('keeps one scroll that moves a window moving it as it shrinks past the threshold', () => {
+    const w = clocked([{ ...far, distance: 6 }]);
+    const [tx, ty] = titleBar(w.ws, 'a');
+    const moved = { consumed: true, route: 'command', operation: { name: 'node.move' } };
+    expect(w.wheel(tx, ty, 120)).toMatchObject(moved);
+    // Sent farther, past where it can be read: the same scroll keeps moving it.
+    expect(
+      w.ws.dispatch({
+        type: 'node.patch',
+        id: 'a',
+        transform: { position: [0, 0, -10], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+      }).status,
+    ).toBe('committed');
+    expect(scaleOf(w.ws, 'a')).toBeLessThan(threshold - slack);
+    expect(w.wheel(tx, ty, 120, 50)).toMatchObject({ ...moved, target: { nodeId: 'a' } });
+    // A press ends the scroll: the next wheel there goes by what is under it.
+    const [cx, cy] = contentOf(w.ws, 'a');
+    w.input.pointer('down', 'v', cx, cy);
+    w.input.pointer('up', 'v', cx, cy);
+    expect(w.wheel(cx, cy, 120, 10)).toMatchObject(zoomed('content'));
+  });
+
+  it('says ahead of any wheel whether one over a window’s content would be left to it, for content in a frame of its own document', () => {
+    const w = clocked([far, { id: 'b', heading: 1.5, distance: 6 }]);
+    const leaves = (id: string, after = 0) =>
+      w.router.leavesWheelToContent('v', id, w.now() + after);
+    // Too small to read: the view's. Large enough: its content's.
+    expect(leaves('a')).toBe(false);
+    expect(leaves('b')).toBe(true);
+    // A scroll under way over the background is the view's over every window, until it rests.
+    expect(w.wheel(2, H / 2, -40)).toMatchObject({ region: 'background' });
+    expect(leaves('b', WHEEL_REST_MS)).toBe(false);
+    expect(leaves('b', WHEEL_REST_MS + 1)).toBe(true);
+    // A scroll under way over readable content leaves every window's content its wheel.
+    const [bx, by] = contentOf(w.ws, 'b');
+    expect(w.wheel(bx, by, -40)).toMatchObject({ route: 'native' });
+    expect(leaves('b', 10)).toBe(true);
+    // A press ends the scroll: a window is judged by itself again.
+    w.wheel(2, H / 2, -40);
+    expect(leaves('b')).toBe(false);
+    w.input.pointer('down', 'v', 2, H / 2);
+    w.input.pointer('up', 'v', 2, H / 2);
+    expect(leaves('b')).toBe(true);
+    // Its verdict keeps within the slack: grown to just past the threshold, still too small.
+    zoomTo(w.ws, 249);
+    expect(scaleOf(w.ws, 'a')).toBeGreaterThan(threshold);
+    expect(leaves('a', 1000)).toBe(false);
+    zoomTo(w.ws, 220);
+    expect(leaves('a', 2000)).toBe(true);
+    expect(() => w.router.leavesWheelToContent('v', 'nope', w.now())).toThrow(SwfFailure);
+  });
+
+  it('keeps the verdict it had of a window drawn within the slack of the threshold, from one scroll to the next', () => {
+    const w = clocked([far]);
+    const [cx, cy] = contentOf(w.ws, 'a');
+    const native = { consumed: false, route: 'native' };
+    const at = (fov: number) => {
+      zoomTo(w.ws, fov);
+      return scaleOf(w.ws, 'a');
+    };
+    // Too small at the whole circle.
+    expect(w.wheel(cx, cy, -120)).toMatchObject(zoomed('content'));
+    // Grown to within the slack above the threshold: still too small.
+    expect(at(249)).toBeGreaterThan(threshold);
+    expect(scaleOf(w.ws, 'a')).toBeLessThan(threshold + slack);
+    expect(w.wheel(cx, cy, -120)).toMatchObject(zoomed('content'));
+    // Grown past the slack: readable.
+    expect(at(220)).toBeGreaterThan(threshold + slack);
+    expect(w.wheel(cx, cy, 120)).toMatchObject(native);
+    // Shrunk to within the slack below the threshold: still readable.
+    expect(at(276)).toBeLessThan(threshold);
+    expect(scaleOf(w.ws, 'a')).toBeGreaterThan(threshold - slack);
+    expect(w.wheel(cx, cy, 120)).toMatchObject(native);
+    // Shrunk past the slack: too small again.
+    expect(at(300)).toBeLessThan(threshold - slack);
+    expect(w.wheel(cx, cy, 120)).toMatchObject(zoomed('content'));
+    // A window seen for the first time goes by the threshold itself, either side of it.
+    const fresh = clocked([far]);
+    zoomTo(fresh.ws, 249);
+    expect(fresh.wheel(cx, cy, 120)).toMatchObject(native);
+    const other = clocked([far]);
+    zoomTo(other.ws, 276);
+    expect(other.wheel(cx, cy, 120)).toMatchObject(zoomed('content'));
   });
 });
 

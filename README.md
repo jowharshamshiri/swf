@@ -441,7 +441,26 @@ it nearer or farther. A zoom with no pointer, the field of view's control, `swf.
 router's `view.zoom` command (`{ factor }`), keeps the view's middle where it is. No wheel moves
 the camera up or down the world by itself: a drag up or down the background, Alt with Up and Down,
 the height slider and `swf.view.height` do. In workspace navigation a
-scroll sideways turns the workspace round the camera instead, in bursts of one change each. Pressed pointers enter a gesture arena per target;
+scroll sideways turns the workspace round the camera instead, in bursts of one change each.
+
+A window drawn too small to read takes no wheel: over any part of it, its content, its title bar
+and its frame alike, the wheel zooms or turns the view as over the background, its content scrolled
+by none of it and the window not moved (ADR 0031). How small is its card's scale, the CSS pixels
+drawn for each CSS pixel its content lays out, its distance and the view's zoom together (a pick
+candidate's `scale`): below `READABLE_SCALE.threshold`, 0.5, where a terminal's 13 pixel text is
+drawn 6.5 pixels high and can no longer be read. A window decided one way keeps that verdict
+within `READABLE_SCALE.slack`, 0.05, of the threshold either way (`Swf.Gesture.tooSmall`), so one
+near it does not flip from one scroll to the next. One scroll keeps what it began over to its end:
+ticks no more than `WHEEL_REST_MS` (300 ms) apart with the pointer within a mouse's slop and no
+press between them (`Swf.Gesture.scrollGoesOn`) are routed over the first tick's pick, so a zoom
+that began over a far window goes on zooming as the window grows readable under the pointer, as
+browsers keep a scroll on the scroller it began over. `InteractionRouter.wheelRoute(intent)` says
+where a wheel goes and what its scroll is over, as the router routes it; navigation's wheel bursts
+take their wheel from it. Content the browser gives the wheel ahead of the framework, in a frame of
+its own document, asks `InteractionRouter.leavesWheelToContent(viewportId, nodeId, now)` whether a
+wheel over it would be left to it now, and passes its wheels to the view while not.
+
+Pressed pointers enter a gesture arena per target;
 registered policies bid for them, and the arena resolves to the highest-priority drag once a
 pointer moves past the slop, or to a tap when they lift before that. The slop is the pointer's
 (`slopPx`, by `pointerPrecision`): 4 pixels for a mouse, 10 for a finger or a pen, which wobble
@@ -1693,7 +1712,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.Kernel`         | The workspace lifecycle (§13.1); a transaction's admission, idempotent replay and refusals in order; what a commit, undo, redo or restore does to the revision, the history and the idempotency cache                                                                                                                 |
 | `Swf.Hierarchy`      | That a node never becomes its own ancestor (reparenting, grouping), and which commands a lock refuses                                                                                                                                                                                                                 |
 | `Swf.Surface`        | Every surface presentation state and its announcement (§13.2), and the bind, unbind, present, replace, move and hide requests each state admits, single-owner mounts and handovers included                                                                                                                           |
-| `Swf.Gesture`        | Where each pointer sample, press, key and wheel goes (turning or zooming the view, a pinch content declined included); each gesture phase from press to commit or cancel (§13.3); the keyboard hold's admission; a held press taking the wheel; how far a wheel turned                                                |
+| `Swf.Gesture`        | Where each pointer sample, press, key and wheel goes (zooming the view over a pinch content declined or a window too small to read, with slack; a scroll kept on what it began over); each gesture phase (§13.3); the keyboard hold's admission; a held press taking the wheel; how far a wheel turned                |
 | `Swf.Arbitration`    | Which gesture wins a press, and which hit under a pointer is the target, in what order and whether ambiguously                                                                                                                                                                                                        |
 | `Swf.Save`           | The snapshot save states (§13.4), which acknowledgements count, and that the saved revision never goes back                                                                                                                                                                                                           |
 | `Swf.Spaces`         | Named spaces: valid names; what a switch, save as, removal or clear does at each step, another space opening only once the one shown is saved or its changes are given up                                                                                                                                             |

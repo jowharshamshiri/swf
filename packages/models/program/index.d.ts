@@ -1770,6 +1770,18 @@ export interface Tap {
 /** The descriptor of Swf.Gesture.Tap: how its values cross the boundary. */
 export function tapType(): L.Type<Tap>;
 
+/** A wheel tick: where it is (CSS pixels in its viewport) and when (milliseconds). */
+export interface WheelTick {
+  /** Lean's Swf.Gesture.WheelTick.x. */
+  readonly x: number;
+  /** Lean's Swf.Gesture.WheelTick.y. */
+  readonly y: number;
+  /** When it came, in milliseconds. */
+  readonly time: number;
+}
+/** The descriptor of Swf.Gesture.WheelTick: how its values cross the boundary. */
+export function wheelTickType(): L.Type<WheelTick>;
+
 /** What a wheel over a viewport is decided from. */
 export interface WheelFacts {
   /** A press is held in the viewport: a pointer's gesture there is pending or running. */
@@ -1789,6 +1801,11 @@ export interface WheelFacts {
   readonly sideways: boolean;
   /** Live content under it was offered it first and left it: the content did not cancel it. */
   readonly declined: boolean;
+  /**
+   * The window under it is drawn too small to read (`tooSmall`): every part of it, its title bar
+   * included, takes the wheel as the background does.
+   */
+  readonly small: boolean;
 }
 /** The descriptor of Swf.Gesture.WheelFacts: how its values cross the boundary. */
 export function wheelFactsType(): L.Type<WheelFacts>;
@@ -4602,6 +4619,17 @@ export class SwfModels {
    */
   pressedTwice(first: L.Option<Tap>, now: Tap, distance: number, within: number): boolean;
   /**
+   * Whether a wheel tick goes on with the scroll whose last tick was `last`: no more than `rest`
+   * milliseconds after it and within `slop` pixels of it. A scroll keeps what its first tick was over
+   * to its end, whatever comes under the pointer meanwhile, so a scroll that began as a zoom of the
+   * view stays one as windows grow under the pointer, and a scroll that moves a window keeps moving it,
+   * as browsers keep a scroll on the scroller it began over. With no scroll before (none, or one a press
+   * ended), or once the wheel rested or the pointer moved, a tick begins a scroll.
+   *
+   * Lean's Swf.Gesture.scrollGoesOn : Option Swf.Gesture.WheelTick → Swf.Gesture.WheelTick → Float → Float → Bool
+   */
+  scrollGoesOn(last: L.Option<WheelTick>, now: WheelTick, slop: number, rest: number): boolean;
+  /**
    * What a press on a window does to the selection, whether a gesture takes the window or its live
    * content keeps the press: the window becomes the selection, unless it is already among the selected,
    * which then stay as they are (`none`: nothing to change). So working in a window's content makes it
@@ -4619,6 +4647,18 @@ export class SwfModels {
    */
   takesOver(f: PressFacts): boolean;
   /**
+   * Whether the window under a scroll is too small to read, from how large its content is drawn,
+   * `scale` (the CSS pixels its card draws for each CSS pixel the content lays out, its distance and
+   * the view's zoom together), and what the scroll before over the same window decided of it, `was`:
+   * a window not decided before is too small below `middle`; one decided too small stays so until it is
+   * drawn larger than `readable`, and one decided readable stays so until it is drawn smaller than
+   * `least`. So a window near the threshold keeps the verdict it had, and does not flip between the
+   * two from one scroll to the next.
+   *
+   * Lean's Swf.Gesture.tooSmall : Float → Float → Float → Float → Option Bool → Bool
+   */
+  tooSmall(scale: number, least: number, middle: number, readable: number, was: L.Option<boolean>): boolean;
+  /**
    * Where a wheel goes. While a press is held in the viewport, every wheel there is the press's
    * (`press`): a gesture is one change, so nothing else may change the scene in the middle of it, and
    * a gesture with no use for the wheel (a resize, a turn, a pinch, or a press not yet a drag) takes
@@ -4633,9 +4673,11 @@ export class SwfModels {
    * viewers zoom by the wheel, and a scroll sideways turns the view (`turnView`), as a drag across
    * there does. Every zoom by the wheel goes toward the point under it. No wheel looks up or down:
    * that is a drag up or down the background, the keys, the view's controls and their command.
-   * Outside an active modal it is `blocked`, and over nothing spatial `ignore`. A keyboard hold holds
-   * no press: the wheel goes by what is under it, and the hold takes a depth move of its own node into
-   * itself.
+   * A window drawn too small to read (`small`) takes the wheel as the background does, every part of
+   * it, its title bar and its content included: its content is offered none of it, so a reader zoomed
+   * out zooms in over far windows as over empty space. Outside an active modal it is `blocked`, and
+   * over nothing spatial `ignore`. A keyboard hold holds no press: the wheel goes by what is under it,
+   * and the hold takes a depth move of its own node into itself.
    *
    * Lean's Swf.Gesture.wheelRoute : Swf.Gesture.WheelFacts → Swf.Gesture.WheelRoute
    */

@@ -191,6 +191,14 @@ export function barOf(
   return TITLE_BAR_HEIGHT * ownFragment(ws, nodeId, viewportId, representation).scale;
 }
 
+/**
+ * The scale a window's card is drawn at in viewport `v`: the CSS pixels drawn for each CSS pixel its
+ * content lays out, its distance and the view's zoom together.
+ */
+export function scaleOf(ws: Workspace, nodeId: string, viewportId = 'v'): number {
+  return ownFragment(ws, nodeId, viewportId, null).scale;
+}
+
 /** A window's fragment at its own place in a viewport, as the view draws it. */
 function ownFragment(
   ws: Workspace,

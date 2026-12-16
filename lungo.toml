@@ -59,6 +59,8 @@ exports = [
   "Swf.Gesture.beyondSlop",
   "Swf.Gesture.wheelTurn",
   "Swf.Gesture.wheelRoute",
+  "Swf.Gesture.tooSmall",
+  "Swf.Gesture.scrollGoesOn",
   "Swf.Gesture.gestureStep",
   "Swf.Gesture.keyRoute",
   "Swf.Gesture.holdGate",

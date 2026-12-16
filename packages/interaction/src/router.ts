@@ -22,7 +22,16 @@ import type {
 import { viewGeometryOf } from '@swf/presentation';
 import type { Continuity, PlaceResult, Projection, ProjectionModule } from '@swf/projections';
 import { projectionFor, projectorOf } from '@swf/projections';
-import type { GestureEvent, GesturePhase, HoverShows, PressFacts, Region, Tap } from '@swf/models';
+import type {
+  GestureEvent,
+  GesturePhase,
+  HoverShows,
+  PressFacts,
+  Region,
+  Tap,
+  WheelRoute,
+  WheelTick,
+} from '@swf/models';
 import { models } from '@swf/models';
 import type { CommandContext, CommandOutcome, InteractionCommand, NodeChange } from './commands.js';
 import { BUILT_IN_COMMANDS, commandIssue, eyeOf, heldChange } from './commands.js';
@@ -56,6 +65,7 @@ import type {
 import { BUILT_IN_POLICIES, INTERACTION_API_VERSION } from './policies.js';
 import type { InteractionSettings, SettingsPatch } from './settings.js';
 import { DEFAULT_SETTINGS, keyName, mergeSettings } from './settings.js';
+import { READABLE_SCALE, WHEEL_REST_MS } from './wheel.js';
 
 /** Where a dispatched intent went. */
 export type Route =
@@ -244,6 +254,19 @@ export type InteractionEvent =
       readonly settings: InteractionSettings;
     };
 
+/** Where a wheel goes, as {@link InteractionRouter.wheelRoute} decides it. */
+export interface WheelDecision {
+  /** Where it goes, as the gesture model's `wheelRoute` decides. */
+  readonly route: WheelRoute['kind'];
+  /**
+   * What its scroll is over: what was under its first tick, kept to the scroll's end however the
+   * scene changes under the pointer meanwhile.
+   */
+  readonly pick: PickResult;
+  /** The window its scroll is over is drawn too small to read (by {@link READABLE_SCALE}). */
+  readonly small: boolean;
+}
+
 /**
  * A device's connection to the router. The adapter and its device stay the host's: the router
  * calls `connect` once at registration and the returned function once when the adapter is
@@ -372,10 +395,40 @@ interface Hold {
   outcome: TxOutcome | null;
 }
 
+/**
+ * A viewport's last scroll: its last tick while it is under way (null once a press ended it), what
+ * its first tick was over, which it keeps to its end, and whether the window there is too small to
+ * read.
+ */
+interface Scroll {
+  readonly tick: WheelTick | null;
+  readonly pick: PickResult;
+  readonly small: boolean;
+}
+
 /** The arena of whatever gesture runs on a node in a viewport, pointer or keyboard. */
 const nodeArenaKey = (viewportId: Id, nodeId: Id) => `${viewportId}\u0000node:${nodeId}`;
 
 /** Keys that put a held node down. */
+
+/**
+ * Where a wheel goes (`wheelRoute`) over what its scroll is over, `pick`, whose window is too small
+ * to read when `small`, with the rest of the wheel's facts.
+ */
+function routeOver(
+  pick: PickResult,
+  small: boolean,
+  facts: { pressed: boolean; zoom: boolean; sideways: boolean; declined: boolean },
+): WheelRoute {
+  const picked = pick.kind === 'hit' || pick.kind === 'background' ? pick : null;
+  return models.wheelRoute({
+    ...facts,
+    pick: { kind: picked === null ? 'none' : picked.kind },
+    region: { kind: REGIONS[picked?.region ?? 'background'] },
+    proxy: picked?.kind === 'hit' && picked.target.proxy,
+    small,
+  });
+}
 
 const NOT_HANDLED = (reason: string, extra: Partial<Routed> = {}): Routed => ({
   consumed: false,
@@ -474,6 +527,13 @@ export class InteractionRouter {
   readonly #hovering = new Map<Id, { pointer: PointerIntent; said: string }>();
   /** Each viewport's last press that lifted as a tap on a window, a double press's first. */
   readonly #taps = new Map<Id, Tap>();
+  /** Each viewport's last scroll: under way while its `tick` is set, and what it is over. */
+  readonly #scrolls = new Map<Id, Scroll>();
+  /**
+   * What was last decided, in each viewport, of each window judged: whether it is too small to
+   * read, which the next judgement of it starts from (`tooSmall`'s slack).
+   */
+  readonly #verdicts = new Map<Id, Map<Id, boolean>>();
   #nextGesture = 1;
   #hold: Hold | null = null;
   #disposed = false;
@@ -809,6 +869,25 @@ export class InteractionRouter {
   }
 
   /**
+   * Where a wheel goes, as the router routes it (`wheelRoute` of `@swf/models`), and what its
+   * scroll is over. A scroll keeps what its first tick was over to its end (`scrollGoesOn`): ticks
+   * no more than {@link WHEEL_REST_MS} apart, the pointer within a mouse's slop, with no press
+   * between them. A window under it drawn too small to read (`tooSmall`, by
+   * {@link READABLE_SCALE}) takes it as the background does. A wheel asked of here belongs to its
+   * scroll as one dispatched does, so a host that decides a wheel by this and then dispatches it
+   * gets the same answer twice. Throws {@link SwfFailure} as {@link dispatch} does for a wheel.
+   */
+  wheelRoute(intent: WheelIntent): WheelDecision {
+    this.#live();
+    const issue = intentIssue(intent);
+    if (issue !== null) {
+      throw failure('INVALID_INPUT', `intent: ${issue}`);
+    }
+    const { route, scroll } = this.#wheelDecision(intent);
+    return Object.freeze({ route: route.kind, pick: scroll.pick, small: scroll.small });
+  }
+
+  /**
    * Routes an intent. Throws {@link SwfFailure}: `INVALID_INPUT` for a malformed intent or an
    * unknown command, `UNKNOWN_ENTITY` for an unknown viewport, `UNSUPPORTED_CAPABILITY` when its
    * projection is not registered, `INVALID_TRANSITION` when called from inside a workspace event
@@ -932,6 +1011,7 @@ export class InteractionRouter {
   }
 
   #press(intent: PointerIntent, key: string): Routed {
+    this.#endScroll(intent.viewportId);
     const scene = this.#workspace.getState();
     const view = viewGeometryOf(scene, intent.viewportId);
     const result = this.#pickIn(
@@ -1358,25 +1438,144 @@ export class InteractionRouter {
 
   // --- wheel, keys and commands -----------------------------------------------------------
 
-  #wheel(intent: WheelIntent): Routed {
+  /**
+   * Whether a window drawn at `scale` in a viewport is too small to read (`tooSmall`, by
+   * {@link READABLE_SCALE}), from what was last decided of it there; the verdict is kept for the next.
+   */
+  #judged(viewportId: Id, nodeId: Id, scale: number): boolean {
+    const { threshold, slack } = READABLE_SCALE;
+    let verdicts = this.#verdicts.get(viewportId);
+    if (verdicts === undefined) {
+      verdicts = new Map();
+      this.#verdicts.set(viewportId, verdicts);
+    }
+    const small = models.tooSmall(
+      scale,
+      threshold - slack,
+      threshold,
+      threshold + slack,
+      verdicts.get(nodeId) ?? null,
+    );
+    verdicts.set(nodeId, small);
+    return small;
+  }
+
+  /** Ends the scroll under way in a viewport, keeping what it decided of the window it was over. */
+  #endScroll(viewportId: Id): void {
+    const last = this.#scrolls.get(viewportId);
+    if (last !== undefined) {
+      this.#scrolls.set(viewportId, { ...last, tick: null });
+    }
+  }
+
+  /**
+   * The pointer gestures pressed in a viewport, pending or running; a keyboard hold has no pointer
+   * and holds no press.
+   */
+  #pressedIn(viewportId: Id): Arena[] {
+    return [...this.#arenas.values()].filter(
+      (arena) => arena.viewportId === viewportId && arena.pointers.size > 0,
+    );
+  }
+
+  /**
+   * The scroll a wheel belongs to: the one under way in its viewport when the wheel goes on with it
+   * (`scrollGoesOn`) and the window it is over is still in the scene, kept as it began; otherwise a
+   * new one, over what is under the wheel now, whose window is too small to read as `tooSmall`
+   * decides from its card's scale and what was last decided of it.
+   */
+  #scrollOf(intent: WheelIntent): Scroll {
     const scene = this.#workspace.getState();
+    const tick: WheelTick = { x: intent.x, y: intent.y, time: intent.timestamp };
+    const last = this.#scrolls.get(intent.viewportId);
+    const kept = last?.pick.kind !== 'hit' || scene.nodes.has(last.pick.target.nodeId);
+    if (
+      last !== undefined &&
+      kept &&
+      models.scrollGoesOn(last.tick, tick, this.#settings.slopPx.fine, WHEEL_REST_MS)
+    ) {
+      const scroll: Scroll = { ...last, tick };
+      this.#scrolls.set(intent.viewportId, scroll);
+      return scroll;
+    }
     const view = viewGeometryOf(scene, intent.viewportId);
     const result = this.#pickIn(scene, view, intent.x, intent.y);
-    // The pointer gestures pressed in this viewport, pending or running; a keyboard hold has no
-    // pointer and holds no press.
-    const pressed = [...this.#arenas.values()].filter(
-      (arena) => arena.viewportId === intent.viewportId && arena.pointers.size > 0,
-    );
-    const picked = result.kind === 'hit' || result.kind === 'background' ? result : null;
-    const route = models.wheelRoute({
+    const target = result.kind === 'hit' ? result.target : null;
+    const small = target !== null && this.#judged(intent.viewportId, target.nodeId, target.scale);
+    const scroll: Scroll = { tick, pick: result, small };
+    this.#scrolls.set(intent.viewportId, scroll);
+    return scroll;
+  }
+
+  /** Where a wheel goes (`wheelRoute`), with the scroll it belongs to and the presses held. */
+  #wheelDecision(intent: WheelIntent): {
+    route: WheelRoute;
+    scroll: Scroll;
+    pressed: Arena[];
+  } {
+    const pressed = this.#pressedIn(intent.viewportId);
+    const scroll = this.#scrollOf(intent);
+    const route = routeOver(scroll.pick, scroll.small, {
       pressed: pressed.length > 0,
-      pick: { kind: picked === null ? 'none' : picked.kind },
-      region: { kind: REGIONS[picked?.region ?? 'background'] },
-      proxy: picked?.kind === 'hit' && picked.target.proxy,
       zoom: intent.modifiers.ctrl,
       sideways: Math.abs(intent.deltaX) > Math.abs(intent.deltaY),
       declined: intent.declined === true,
     });
+    return { route, scroll, pressed };
+  }
+
+  /**
+   * Whether a wheel over a window's live content would be left to the content now: for a host whose
+   * content gets its wheel from the browser alone, as content in a frame of its own document does,
+   * and so must know before a wheel comes whether to keep it from its content and pass it to the
+   * view. Not while a scroll under way in the viewport is not the content's (a scroll keeps what it
+   * began over to its end, `scrollGoesOn`), nor while the window is drawn too small to read
+   * (`tooSmall`, by {@link READABLE_SCALE}, keeping what was last decided of it within the slack);
+   * a plain upright wheel with no press held, as `wheelRoute` routes it. A window not drawn in the
+   * viewport leaves its content the wheel. `now` is the time in the clock of the intents'
+   * timestamps. Throws {@link SwfFailure} (`UNKNOWN_ENTITY`) for an unknown viewport or node.
+   */
+  leavesWheelToContent(viewportId: Id, nodeId: Id, now: number): boolean {
+    this.#live();
+    const scene = this.#workspace.getState();
+    if (!scene.nodes.has(nodeId)) {
+      throw failure('UNKNOWN_ENTITY', `no node "${nodeId}" to wheel over`);
+    }
+    const view = viewGeometryOf(scene, viewportId);
+    const plain = { pressed: false, zoom: false, sideways: false, declined: false };
+    const last = this.#scrolls.get(viewportId);
+    const tick = last?.tick ?? null;
+    const kept = last?.pick.kind !== 'hit' || scene.nodes.has(last.pick.target.nodeId);
+    if (
+      last !== undefined &&
+      tick !== null &&
+      kept &&
+      models.scrollGoesOn(tick, { ...tick, time: now }, 0, WHEEL_REST_MS)
+    ) {
+      return routeOver(last.pick, last.small, plain).kind === 'native';
+    }
+    const card = this.#cards(scene, view).find(
+      (fragment) =>
+        fragment.nativeOwner && scene.surfaces.get(fragment.surfaceId)?.ownerNodeId === nodeId,
+    );
+    if (card === undefined) {
+      return true;
+    }
+    const small = this.#judged(viewportId, nodeId, card.scale);
+    const facts = {
+      ...plain,
+      pick: { kind: 'hit' as const },
+      region: { kind: 'content' as const },
+    };
+    return models.wheelRoute({ ...facts, proxy: false, small }).kind === 'native';
+  }
+
+  #wheel(intent: WheelIntent): Routed {
+    const scene = this.#workspace.getState();
+    const view = viewGeometryOf(scene, intent.viewportId);
+    const { route, scroll, pressed } = this.#wheelDecision(intent);
+    const result = scroll.pick;
+    const picked = result.kind === 'hit' || result.kind === 'background' ? result : null;
     if (route.kind === 'press') {
       for (const arena of pressed) {
         const handler = arena.running?.handler;
@@ -1407,13 +1606,18 @@ export class InteractionRouter {
       if (picked === null) {
         throw new Error('the gesture model zoomed the view by a wheel over nothing spatial');
       }
-      return NOT_HANDLED('the view is zoomed by its host', {
+      const zoomed = NOT_HANDLED('the view is zoomed by its host', {
         region: picked.region,
         target: picked.kind === 'hit' ? picked.target : null,
       });
+      // Nothing of a window too small to read takes the wheel, its content's scroll included.
+      return scroll.small ? { ...zoomed, consumed: true } : zoomed;
     }
     if (route.kind === 'turnView') {
-      return this.#turnView(intent, view);
+      const turned = this.#turnView(intent, view);
+      return scroll.small && picked?.kind === 'hit'
+        ? { ...turned, consumed: true, region: picked.region, target: picked.target }
+        : turned;
     }
     if (result.kind !== 'hit') {
       throw new Error(`the gesture model routed a wheel over no window to ${route.kind}`);
@@ -1861,6 +2065,8 @@ export class InteractionRouter {
     switch (event.type) {
       case 'viewport.deleted': {
         const { viewportId } = event.payload;
+        this.#scrolls.delete(viewportId);
+        this.#verdicts.delete(viewportId);
         this.#cancelWhere((a) => a.viewportId === viewportId, 'view-disposed');
         return;
       }
@@ -1869,6 +2075,13 @@ export class InteractionRouter {
       case 'surface.detached':
       case 'surface.moved': {
         const scene = this.#workspace.getState();
+        for (const verdicts of this.#verdicts.values()) {
+          for (const id of verdicts.keys()) {
+            if (!scene.nodes.has(id)) {
+              verdicts.delete(id);
+            }
+          }
+        }
         this.#cancelWhere((a) => !targetPresent(a, scene), 'target-detached');
         return;
       }

@@ -5080,7 +5080,7 @@
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.zoom = false →\n    (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.sideways = false) ∧\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n        f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.sideways = true)",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.zoom = false →\n    (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pressed = false ∧\n          f.sideways = false ∧\n            (f.pick = Swf.Gesture.PressPick.background ∨\n              f.pick = Swf.Gesture.PressPick.hit ∧\n                f.small = true ∧\n                  f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)) ∧\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n        f.pressed = false ∧\n          f.sideways = true ∧\n            (f.pick = Swf.Gesture.PressPick.background ∨\n              f.pick = Swf.Gesture.PressPick.hit ∧\n                f.small = true ∧ f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background))",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5090,17 +5090,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "0121ac48cc097faa8559f3fff0820a5b996d5d7a564e6779dbd8f485ec2c91bc",
+      "fingerprint": "99bc93a80c12bb49cedd2e00d214116f335385df3c9a5e2c86d9dae75538d58b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 650,
+          "line": 739,
           "column": 1
         },
         "end": {
-          "line": 662,
-          "column": 41
+          "line": 758,
+          "column": 74
         }
       }
     },
@@ -5128,12 +5128,45 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 558,
+          "line": 608,
           "column": 1
         },
         "end": {
-          "line": 562,
+          "line": 612,
           "column": 20
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.beyond_the_slack_decides",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.tooSmall"
+      ],
+      "specifications": [],
+      "statement": "∀ (scale least middle readable : Float) (was : Bool),\n  (scale > readable → ¬scale < least → Swf.Gesture.tooSmall scale least middle readable (some was) = false) ∧\n    (scale < least → ¬scale > readable → Swf.Gesture.tooSmall scale least middle readable (some was) = true)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "0369f428263ad0ff0b0aaa15b0764f9fa3540c3740ce3974113efbaa1dc70744",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 811,
+          "column": 1
+        },
+        "end": {
+          "line": 818,
+          "column": 72
         }
       }
     },
@@ -5190,11 +5223,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 533,
+          "line": 583,
           "column": 1
         },
         "end": {
-          "line": 538,
+          "line": 588,
           "column": 83
         }
       }
@@ -5221,11 +5254,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 540,
+          "line": 590,
           "column": 1
         },
         "end": {
-          "line": 544,
+          "line": 594,
           "column": 89
         }
       }
@@ -5237,7 +5270,7 @@
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (zoom sideways declined : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.content, proxy := false,\n          zoom := zoom, sideways := sideways, declined := declined } =\n      Swf.Gesture.WheelRoute.native ↔\n    ¬(zoom = true ∧ declined = true)",
+      "statement": "∀ (zoom sideways declined : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.content, proxy := false,\n          zoom := zoom, sideways := sideways, declined := declined, small := false } =\n      Swf.Gesture.WheelRoute.native ↔\n    ¬(zoom = true ∧ declined = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5247,16 +5280,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "f751fd469a4c14cb239493fb5fa80a99f2f5bfeb0eb2a06064546441252ac6b6",
+      "fingerprint": "112d43e7f6fb96a7087fdfbb9a3766dcba5f8eeaa48a28fc228796489955d483",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 627,
+          "line": 677,
           "column": 1
         },
         "end": {
-          "line": 633,
+          "line": 684,
           "column": 73
         }
       }
@@ -5268,7 +5301,7 @@
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.depthMove ↔\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.zoom = false ∧\n          (f.region = Swf.Gesture.Region.titleBar ∨\n            f.region = Swf.Gesture.Region.titleButton ∨\n              f.region = Swf.Gesture.Region.chrome ∨ f.region = Swf.Gesture.Region.content ∧ f.proxy = true)",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.depthMove ↔\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧\n        f.zoom = false ∧\n          f.small = false ∧\n            (f.region = Swf.Gesture.Region.titleBar ∨\n              f.region = Swf.Gesture.Region.titleButton ∨\n                f.region = Swf.Gesture.Region.chrome ∨ f.region = Swf.Gesture.Region.content ∧ f.proxy = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5278,17 +5311,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fb666a46bca73ed9bdda36037a4b9e491d0f487f77acdcc9b018ca0e11afe08f",
+      "fingerprint": "201773b1ffc993d51a48b6fc4947030573bd3551173688d4448317f8d1c3787c",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 614,
+          "line": 664,
           "column": 1
         },
         "end": {
-          "line": 625,
-          "column": 60
+          "line": 675,
+          "column": 93
         }
       }
     },
@@ -5314,11 +5347,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 549,
+          "line": 599,
           "column": 1
         },
         "end": {
-          "line": 556,
+          "line": 606,
           "column": 89
         }
       }
@@ -5345,11 +5378,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 546,
+          "line": 596,
           "column": 1
         },
         "end": {
-          "line": 547,
+          "line": 597,
           "column": 101
         }
       }
@@ -5361,7 +5394,7 @@
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (proxy zoom sideways declined : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.modalOverlay,\n          proxy := proxy, zoom := zoom, sideways := sideways, declined := declined } =\n      Swf.Gesture.WheelRoute.blocked ∧\n    Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.none, region := Swf.Gesture.Region.background,\n            proxy := proxy, zoom := zoom, sideways := sideways, declined := declined } =\n        Swf.Gesture.WheelRoute.ignore ∧\n      Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.resizeHandle,\n            proxy := proxy, zoom := false, sideways := sideways, declined := declined } =\n        Swf.Gesture.WheelRoute.ignored",
+      "statement": "∀ (proxy zoom sideways declined small : Bool),\n  Swf.Gesture.wheelRoute\n        { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.modalOverlay,\n          proxy := proxy, zoom := zoom, sideways := sideways, declined := declined, small := small } =\n      Swf.Gesture.WheelRoute.blocked ∧\n    Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.none, region := Swf.Gesture.Region.background,\n            proxy := proxy, zoom := zoom, sideways := sideways, declined := declined, small := small } =\n        Swf.Gesture.WheelRoute.ignore ∧\n      Swf.Gesture.wheelRoute\n          { pressed := false, pick := Swf.Gesture.PressPick.hit, region := Swf.Gesture.Region.resizeHandle,\n            proxy := proxy, zoom := false, sideways := sideways, declined := declined, small := false } =\n        Swf.Gesture.WheelRoute.ignored",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5371,16 +5404,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "b439bef12ac06d4e314483f7279b6afa49fd8f532ddb5f8ebd9422a97533c0aa",
+      "fingerprint": "637b932329ea7b031efbb6396024366311379b7c27890e22fdabed8d38205e51",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 680,
+          "line": 780,
           "column": 1
         },
         "end": {
-          "line": 687,
+          "line": 789,
           "column": 20
         }
       }
@@ -5407,12 +5440,45 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 487,
+          "line": 537,
           "column": 1
         },
         "end": {
-          "line": 493,
+          "line": 543,
           "column": 57
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.keeps_its_verdict_in_the_slack",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.tooSmall"
+      ],
+      "specifications": [],
+      "statement": "∀ (scale least middle readable : Float) (was : Bool),\n  ¬scale < least → ¬scale > readable → Swf.Gesture.tooSmall scale least middle readable (some was) = was",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "4f6be10cfbcbed4efeb7b15a065f99452b2196f49d061996cbdd1a1ea42a2cb1",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 803,
+          "column": 1
+        },
+        "end": {
+          "line": 809,
+          "column": 40
         }
       }
     },
@@ -5438,11 +5504,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 511,
+          "line": 561,
           "column": 1
         },
         "end": {
-          "line": 520,
+          "line": 570,
           "column": 69
         }
       }
@@ -5471,11 +5537,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 689,
+          "line": 832,
           "column": 1
         },
         "end": {
-          "line": 702,
+          "line": 845,
           "column": 52
         }
       }
@@ -5502,11 +5568,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 480,
+          "line": 530,
           "column": 1
         },
         "end": {
-          "line": 485,
+          "line": 535,
           "column": 38
         }
       }
@@ -5533,12 +5599,43 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 522,
+          "line": 572,
           "column": 1
         },
         "end": {
-          "line": 531,
+          "line": 581,
           "column": 99
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.native_only_when_readable",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.wheelRoute"
+      ],
+      "specifications": [],
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.native →\n    f.pressed = false ∧\n      f.pick = Swf.Gesture.PressPick.hit ∧ f.region = Swf.Gesture.Region.content ∧ f.proxy = false ∧ f.small = false",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "09f3054b78518a418a00726c56320b9d16e0e9045e75ec6eb237b26a2dddba89",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 686,
+          "column": 1
+        },
+        "end": {
+          "line": 695,
+          "column": 93
         }
       }
     },
@@ -5565,11 +5662,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 592,
+          "line": 642,
           "column": 1
         },
         "end": {
-          "line": 597,
+          "line": 647,
           "column": 63
         }
       }
@@ -5596,11 +5693,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 704,
+          "line": 847,
           "column": 1
         },
         "end": {
-          "line": 710,
+          "line": 853,
           "column": 101
         }
       }
@@ -5612,7 +5709,7 @@
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.zoom = true →\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pick = Swf.Gesture.PressPick.background ∨\n          f.pick = Swf.Gesture.PressPick.hit ∧\n            f.region ≠ Swf.Gesture.Region.modalOverlay ∧\n              f.region ≠ Swf.Gesture.Region.background ∧\n                (f.region = Swf.Gesture.Region.content → f.proxy = true ∨ f.declined = true))",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.zoom = true →\n      (Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ↔\n        f.pick = Swf.Gesture.PressPick.background ∨\n          f.pick = Swf.Gesture.PressPick.hit ∧\n            f.region ≠ Swf.Gesture.Region.modalOverlay ∧\n              f.region ≠ Swf.Gesture.Region.background ∧\n                (f.region = Swf.Gesture.Region.content → f.proxy = true ∨ f.declined = true ∨ f.small = true))",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5622,17 +5719,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "96487105f8e6115e2c008286f6073d223b99fbfcc0a2e4c706a9161ac70cd997",
+      "fingerprint": "cae21114c2f286ba026e2878c20ad335ce032d94ea0d63188cba443cf2126d08",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 635,
+          "line": 724,
           "column": 1
         },
         "end": {
-          "line": 648,
-          "column": 22
+          "line": 737,
+          "column": 55
         }
       }
     },
@@ -5658,11 +5755,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 501,
+          "line": 551,
           "column": 1
         },
         "end": {
-          "line": 509,
+          "line": 559,
           "column": 68
         }
       }
@@ -5684,17 +5781,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "ea50e95cea0f502d19b642656f0373eb482930f64127f614723c525bbaa06943",
+      "fingerprint": "9f62e445870291510d9520c0deab2af25c627b99d09f1a3fa8669987763a4c89",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 606,
+          "line": 656,
           "column": 1
         },
         "end": {
-          "line": 612,
-          "column": 60
+          "line": 662,
+          "column": 93
         }
       }
     },
@@ -5753,11 +5850,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 564,
+          "line": 614,
           "column": 1
         },
         "end": {
-          "line": 574,
+          "line": 624,
           "column": 45
         }
       }
@@ -5779,16 +5876,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "98e2ec8fbe40bb1503c219d93eb96719cd3e74e469f75fa2d740377639ee0578",
+      "fingerprint": "da9d9aa31ae75adfb4f751562a1f0f04d172b32fe4a5e93e54b127f758da371b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 599,
+          "line": 649,
           "column": 1
         },
         "end": {
-          "line": 604,
+          "line": 654,
           "column": 23
         }
       }
@@ -5815,12 +5912,45 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 495,
+          "line": 545,
           "column": 1
         },
         "end": {
-          "line": 499,
+          "line": 549,
           "column": 38
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.scroll_goes_on_iff",
+      "relation": "lungo.decides",
+      "subjects": [
+        "Swf.Gesture.scrollGoesOn"
+      ],
+      "specifications": [],
+      "statement": "∀ (last : Option Swf.Gesture.WheelTick) (now : Swf.Gesture.WheelTick) (slop rest : Float),\n  Swf.Gesture.scrollGoesOn last now slop rest = true ↔\n    ∃ l,\n      last = some l ∧\n        (now.x - l.x) * (now.x - l.x) + (now.y - l.y) * (now.y - l.y) ≤ slop * slop ∧\n          l.time ≤ now.time ∧ now.time - l.time ≤ rest",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "7491c9b52192e35325a22de78a8a1dacb5589ec8877edcd2493f205f46cc5918",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 820,
+          "column": 1
+        },
+        "end": {
+          "line": 830,
+          "column": 45
         }
       }
     },
@@ -5878,12 +6008,74 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 584,
+          "line": 634,
           "column": 1
         },
         "end": {
-          "line": 590,
+          "line": 640,
           "column": 27
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.small_window_takes_no_wheel",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.wheelRoute"
+      ],
+      "specifications": [],
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.pick = Swf.Gesture.PressPick.hit →\n      f.small = true →\n        f.region ≠ Swf.Gesture.Region.modalOverlay →\n          f.region ≠ Swf.Gesture.Region.background →\n            Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.zoomView ∨\n              Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "18f2c43ca8e77917bce49e5a953677e7fd4fefaf8d2c8c834cf1fe487fc5a149",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 711,
+          "column": 1
+        },
+        "end": {
+          "line": 722,
+          "column": 92
+        }
+      }
+    },
+    {
+      "name": "Swf.Gesture.small_window_wheels_as_background",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Gesture.wheelRoute"
+      ],
+      "specifications": [],
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  f.pressed = false →\n    f.pick = Swf.Gesture.PressPick.hit →\n      f.small = true →\n        f.region ≠ Swf.Gesture.Region.modalOverlay →\n          f.region ≠ Swf.Gesture.Region.background →\n            Swf.Gesture.wheelRoute f =\n              Swf.Gesture.wheelRoute\n                { pressed := f.pressed, pick := Swf.Gesture.PressPick.background, region := f.region, proxy := f.proxy,\n                  zoom := f.zoom, sideways := f.sideways, declined := f.declined, small := f.small }",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "f9e8252873821d90da92579b43f73c0eba303e94eeea24dd957f58aff1ffe77c",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 697,
+          "column": 1
+        },
+        "end": {
+          "line": 709,
+          "column": 41
         }
       }
     },
@@ -5919,13 +6111,46 @@
       }
     },
     {
+      "name": "Swf.Gesture.too_small_iff",
+      "relation": "lungo.decides",
+      "subjects": [
+        "Swf.Gesture.tooSmall"
+      ],
+      "specifications": [],
+      "statement": "∀ (scale least middle readable : Float) (was : Option Bool),\n  Swf.Gesture.tooSmall scale least middle readable was = true ↔\n    was = none ∧ scale < middle ∨ was = some true ∧ ¬scale > readable ∨ was = some false ∧ scale < least",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "39ddfa05cdae77a4a0b37861e1abef33cc66f74e6313d7193c3531a04a46dd50",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 791,
+          "column": 1
+        },
+        "end": {
+          "line": 801,
+          "column": 42
+        }
+      }
+    },
+    {
       "name": "Swf.Gesture.turn_view_iff",
       "relation": "lungo.law",
       "subjects": [
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n    f.pressed = false ∧ f.pick = Swf.Gesture.PressPick.background ∧ f.zoom = false ∧ f.sideways = true",
+      "statement": "∀ (f : Swf.Gesture.WheelFacts),\n  Swf.Gesture.wheelRoute f = Swf.Gesture.WheelRoute.turnView ↔\n    f.pressed = false ∧\n      f.zoom = false ∧\n        f.sideways = true ∧\n          (f.pick = Swf.Gesture.PressPick.background ∨\n            f.pick = Swf.Gesture.PressPick.hit ∧\n              f.small = true ∧ f.region ≠ Swf.Gesture.Region.modalOverlay ∧ f.region ≠ Swf.Gesture.Region.background)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5935,17 +6160,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "ef6e1b4414d3f8b2d9fdee6457416e891998352101d001948bbb7f28851dc4fb",
+      "fingerprint": "222355ca02263d7ac535006d0b041c2ff448fc22f9889ecfdc708c53601aac11",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 664,
+          "line": 760,
           "column": 1
         },
         "end": {
-          "line": 671,
-          "column": 60
+          "line": 771,
+          "column": 93
         }
       }
     },
@@ -5956,7 +6181,7 @@
         "Swf.Gesture.wheelRoute"
       ],
       "specifications": [],
-      "statement": "∀ (region : Swf.Gesture.Region) (proxy zoom declined : Bool),\n  Swf.Gesture.wheelRoute\n      { pressed := false, pick := Swf.Gesture.PressPick.background, region := region, proxy := proxy, zoom := zoom,\n        sideways := false, declined := declined } =\n    Swf.Gesture.WheelRoute.zoomView",
+      "statement": "∀ (region : Swf.Gesture.Region) (proxy zoom declined small : Bool),\n  Swf.Gesture.wheelRoute\n      { pressed := false, pick := Swf.Gesture.PressPick.background, region := region, proxy := proxy, zoom := zoom,\n        sideways := false, declined := declined, small := small } =\n    Swf.Gesture.WheelRoute.zoomView",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -5966,17 +6191,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "977db25a2b8b4221ff86de9363d9b1083869849139676e877f505e0be10b82d2",
+      "fingerprint": "58ba922efe31829fde6510c925e56120df674749e16c0ed00207b521b559ebea",
       "source": {
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 673,
+          "line": 773,
           "column": 1
         },
         "end": {
-          "line": 678,
-          "column": 35
+          "line": 778,
+          "column": 52
         }
       }
     },
@@ -6003,11 +6228,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 576,
+          "line": 626,
           "column": 1
         },
         "end": {
-          "line": 582,
+          "line": 632,
           "column": 50
         }
       }
@@ -12062,11 +12287,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 380,
+          "line": 430,
           "column": 1
         },
         "end": {
-          "line": 399,
+          "line": 449,
           "column": 17
         }
       }
@@ -12092,11 +12317,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 467,
+          "line": 517,
           "column": 1
         },
         "end": {
-          "line": 476,
+          "line": 526,
           "column": 13
         }
       }
@@ -12157,11 +12382,11 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 440,
+          "line": 490,
           "column": 1
         },
         "end": {
-          "line": 451,
+          "line": 501,
           "column": 59
         }
       }
@@ -12275,6 +12500,45 @@
       }
     },
     {
+      "name": "Swf.Gesture.scrollGoesOn",
+      "module": "Swf.Gesture",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_float_add",
+          "lean_float_decLe",
+          "lean_float_mul",
+          "lean_float_sub"
+        ]
+      },
+      "claims": [
+        "Swf.Gesture.scroll_goes_on_iff"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 377,
+          "column": 1
+        },
+        "end": {
+          "line": 388,
+          "column": 70
+        }
+      }
+    },
+    {
       "name": "Swf.Gesture.selectionOnPress",
       "module": "Swf.Gesture",
       "async": false,
@@ -12340,6 +12604,44 @@
       }
     },
     {
+      "name": "Swf.Gesture.tooSmall",
+      "module": "Swf.Gesture",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_float_decLt"
+        ]
+      },
+      "claims": [
+        "Swf.Gesture.beyond_the_slack_decides",
+        "Swf.Gesture.keeps_its_verdict_in_the_slack",
+        "Swf.Gesture.too_small_iff"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Gesture.lean",
+        "start": {
+          "line": 356,
+          "column": 1
+        },
+        "end": {
+          "line": 367,
+          "column": 32
+        }
+      }
+    },
+    {
       "name": "Swf.Gesture.wheelRoute",
       "module": "Swf.Gesture",
       "async": false,
@@ -12357,9 +12659,12 @@
         "Swf.Gesture.content_keeps_the_wheel",
         "Swf.Gesture.depth_move_iff",
         "Swf.Gesture.free_wheel_routes",
+        "Swf.Gesture.native_only_when_readable",
         "Swf.Gesture.pinch_zooms_the_view",
         "Swf.Gesture.press_route_only_pressed",
         "Swf.Gesture.pressed_wheel_is_the_press",
+        "Swf.Gesture.small_window_takes_no_wheel",
+        "Swf.Gesture.small_window_wheels_as_background",
         "Swf.Gesture.turn_view_iff",
         "Swf.Gesture.upright_background_wheel_zooms"
       ],
@@ -12370,12 +12675,12 @@
         "package": "swf_models",
         "file": "Swf/Gesture.lean",
         "start": {
-          "line": 307,
+          "line": 316,
           "column": 1
         },
         "end": {
-          "line": 338,
-          "column": 58
+          "line": 354,
+          "column": 52
         }
       }
     },
