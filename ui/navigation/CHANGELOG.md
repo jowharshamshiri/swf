@@ -76,3 +76,7 @@ the overview's board is the world unrolled round the camera, its height across t
 world's seam at the top and bottom; the radar has a gauge at its right (`RADAR_GAUGE`): the world's
 height round the camera, the share the view shows, each window a tick; the inspector's height
 spans the world's.
+
+With workspace rotation off, the view's controls have no Workspace turned slider, as the view's
+switcher has no choice of what a background drag turns: a capability switched off takes its
+controls away, and drags and the sliders turn the camera alone.

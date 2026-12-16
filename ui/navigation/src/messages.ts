@@ -111,7 +111,6 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'world.width': 'World width',
   'world.height': 'World height',
   'world.units': 'units',
-  'view.workspace.off': 'Workspace rotation is off in Experiments.',
   'view.workspace.noroot': 'No group is designated for workspace orbit.',
   'radar.ring': '{value}',
   'radar.bearing': '{value}°',

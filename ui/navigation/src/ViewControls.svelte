@@ -6,7 +6,8 @@
   // row too narrow for them all goes on to the next line; the camera's heading and height and the
   // field of view are view state, never undone, while turning the workspace changes the scene: it
   // previews as the slider moves and is one undoable change when let go. The world's size has
-  // controls of its own (WorldControls), which a host places where it has room.
+  // controls of its own (WorldControls), which a host places where it has room. With workspace
+  // rotation off the workspace's turn has no control: drags and the sliders turn the camera alone.
   import { Button, Columns, Notice, Slider, Stack, Text, Toolbar } from '@wsb/uikit/components';
   import { handleOf } from '@wsb/uikit/handles';
   import {
@@ -54,13 +55,11 @@
     };
   });
   const orbit = $derived(model.policies?.orbit ?? null);
+  /** Whether workspace rotation is on, and so the workspace's turn has its control. */
+  const turnable = $derived(orbit !== null && orbit.enabled);
   /** Why the workspace cannot be turned now, or null when it can. */
   const turnBlocked = $derived(
-    orbit === null || !orbit.enabled
-      ? t('view.workspace.off')
-      : orbit.rootId === null || view?.turned == null
-        ? t('view.workspace.noroot')
-        : null,
+    orbit === null || orbit.rootId === null || view?.turned == null ? t('view.workspace.noroot') : null,
   );
   const refusal = $derived(
     model.refusal !== null && model.placeOf(model.refusal) === 'view' ? model.refusal : null,
@@ -135,27 +134,29 @@
           <Text quiet>{t('view.fov.focus')}</Text>
         {/if}
       </Stack>
-      <Stack gap="small">
-        <Slider
-          handle={handleOf`page.view.workspace`}
-          label={t('view.workspace')}
-          value={view.turned ?? 0}
-          min={-180}
-          max={180}
-          unit="°"
-          field
-          disabled={turnBlocked !== null}
-          oninput={(degrees) => {
-            void model.run('swf.orbit.turnTo', { degrees, preview: true });
-          }}
-          onchange={(degrees) => {
-            void model.run('swf.orbit.turnTo', { degrees });
-          }}
-        />
-        {#if turnBlocked !== null}
-          <Text quiet>{turnBlocked}</Text>
-        {/if}
-      </Stack>
+      {#if turnable}
+        <Stack gap="small">
+          <Slider
+            handle={handleOf`page.view.workspace`}
+            label={t('view.workspace')}
+            value={view.turned ?? 0}
+            min={-180}
+            max={180}
+            unit="°"
+            field
+            disabled={turnBlocked !== null}
+            oninput={(degrees) => {
+              void model.run('swf.orbit.turnTo', { degrees, preview: true });
+            }}
+            onchange={(degrees) => {
+              void model.run('swf.orbit.turnTo', { degrees });
+            }}
+          />
+          {#if turnBlocked !== null}
+            <Text quiet>{turnBlocked}</Text>
+          {/if}
+        </Stack>
+      {/if}
     </Stack>
   {/snippet}
   <Toolbar ariaLabel={t('view.controls')}>
