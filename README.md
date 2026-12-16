@@ -76,7 +76,9 @@ holds small hosts, each run by the tests.
   exports the geometry a host's own controls draw from: the map and radar, the focus strip and the
   overview's layout. A host says which window a window stands on by default (`stackOn`): arranging
   puts it on that window's stack, and `stackedPlace` says where a new one goes on it, edge to edge
-  at the stack's nearer end, as wide as its base (`Swf.Stack`). It never looks into the content.
+  at the stack's nearer end, as wide as its base (`Swf.Stack`). A host says how far out arranging
+  stands each window (`arrangeDistance`), stacked ones included, from what the window is. It never
+  looks into the content.
 - `@swf/navigation-ui` (`ui/navigation`): the navigation controls for a host built on the wsb UI
   kit, the workbench's: the panorama with its bars and guides, the centre by mode, the view
   switcher, the view's controls, the radar, the inspector, the focus strip, the map, the overview
@@ -1713,7 +1715,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.AppWorkspaces`  | The reference application's saving: autosave, saving now, which files import, and which entries stored before spaces become which spaces                                                                                                                                                                              |
 | `Swf.AppScenarios`   | How a guided scenario advances: from its first step, one step at a time and in order, each only once its condition holds while it is due, never undone                                                                                                                                                                |
 | `Swf.AppChallenge`   | The timed window-finding task: which window a run names (never the selected one, behind the camera when any is), what it counts, when it ends and the records it keeps                                                                                                                                                |
-| `Swf.Stack`          | Which windows stand stacked on a base, edge to edge above and below it (heights compared the short way round the world), and where a window put on the stack goes: in the base's column, as wide, at the nearer end, above on a tie                                                                                   |
+| `Swf.Stack`          | Which windows stand stacked on a base, edge to edge above and below it (heights compared the short way round the world), and where a window put on the stack goes: in the base's column, as wide, at the nearer end, above on a tie, ends a rounding apart a tie                                                      |
 | `Swf.AppSpacing`     | Where a window a snap put on a spoke round the camera goes when another stands too near it: the first clear spoke either side, its distance and height kept                                                                                                                                                           |
 | `Swf.AppOverview`    | Where each window's card stands on the overview's board (across at its heading, down by its height above the camera's the short way round the world, never overlapping, the higher above, at the largest size that holds them all)                                                                                    |
 | `Swf.AppFocus`       | When the view moves into a focus, between focused windows and out of it: when a move starts, goes on through a fit, finishes or ends at once                                                                                                                                                                          |

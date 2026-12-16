@@ -132,3 +132,8 @@ wraps a pointer past the view's top or bottom when it shows the world's whole he
 world (`Swf.AppSnap`, given the world's height) and has no horizon; a mode returns to a camera's
 rotation and position (`Swf.ViewMode`); the overview places a card down by its height above the
 camera's (`Swf.AppOverview`).
+
+A window put on a stack goes above when the two ends lie no farther apart than the rounding a
+window's place carries (`Swf.Stack.takesAbove`, within `Swf.Room.readTolerance`): an exact
+comparison sent the third of three windows as high below, the stack's two ends a few units in the
+last place apart once the windows stood.

@@ -14558,11 +14558,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 245,
+          "line": 255,
           "column": 1
         },
         "end": {
-          "line": 265,
+          "line": 275,
           "column": 19
         }
       }
@@ -14591,11 +14591,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 267,
+          "line": 277,
           "column": 1
         },
         "end": {
-          "line": 282,
+          "line": 292,
           "column": 27
         }
       }
@@ -14624,11 +14624,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 284,
+          "line": 294,
           "column": 1
         },
         "end": {
-          "line": 288,
+          "line": 298,
           "column": 27
         }
       }
@@ -14652,28 +14652,28 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "52a062ec9f6c69a4546a2794c247960d34dc9343d4b04c61e22b652671f550c1",
+      "fingerprint": "b4a42a5f6d3a00225575260fd14745e9e86fcbe988049589e8d5a8fd35e53e5f",
       "source": {
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 337,
+          "line": 353,
           "column": 1
         },
         "end": {
-          "line": 342,
-          "column": 73
+          "line": 358,
+          "column": 85
         }
       }
     },
     {
-      "name": "Swf.Stack.placed_at_the_nearer_end",
+      "name": "Swf.Stack.no_farther_end_above",
       "relation": "lungo.law",
       "subjects": [
         "Swf.Stack.stackPlace"
       ],
       "specifications": [],
-      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (down : Float),\n  ((Swf.Stack.stackPlace w reach base others down).side = Swf.Stack.StackSide.above ↔\n      Swf.Order.floatKey (Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down) ≤\n        Swf.Order.floatKey (Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down)) ∧\n    (Swf.Stack.stackPlace w reach base others down).distance =\n      if\n          Swf.Order.floatKey (Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down) ≤\n            Swf.Order.floatKey (Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down) then\n        Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down\n      else Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down",
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (down : Float),\n  Swf.Order.floatKey (Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down) ≤\n      Swf.Order.floatKey (Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down) →\n    (Swf.Stack.stackPlace w reach base others down).side = Swf.Stack.StackSide.above",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -14685,16 +14685,49 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "dbf7a724a63545670f6b85e009f11dd99ca8c71d43867499cc392eed8424c02f",
+      "fingerprint": "04e719dc3608203b5087f489d4a9625d9617ee9ade6fe8d9f6c4c89f23f3bf3d",
       "source": {
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 299,
+          "line": 326,
           "column": 1
         },
         "end": {
-          "line": 316,
+          "line": 333,
+          "column": 44
+        }
+      }
+    },
+    {
+      "name": "Swf.Stack.placed_at_the_nearer_end",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Stack.stackPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (reach : Float) (base : Swf.World.Footprint) (others : List Swf.World.Footprint)\n  (down : Float),\n  ((Swf.Stack.stackPlace w reach base others down).side = Swf.Stack.StackSide.above ↔\n      Swf.Stack.takesAbove base (Swf.Stack.stackChain w reach base others) down = true) ∧\n    (Swf.Stack.stackPlace w reach base others down).distance =\n      if Swf.Stack.takesAbove base (Swf.Stack.stackChain w reach base others) down = true then\n        Swf.Stack.reachUp base (Swf.Stack.stackChain w reach base others) down\n      else Swf.Stack.reachDown base (Swf.Stack.stackChain w reach base others) down",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "132b8c900f3bdbd5d0aa3e2149806554484347f5dc1eed929d994dd67ace6bd6",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Stack.lean",
+        "start": {
+          "line": 309,
+          "column": 1
+        },
+        "end": {
+          "line": 324,
           "column": 13
         }
       }
@@ -14718,17 +14751,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fe55a1e45da08c1e918ee60fee02783609851ccd6e4bcc21fd938f9f2a304da4",
+      "fingerprint": "94645957a022b4b17f689a0ed32b4f4ee95abbfb204c8e529f83fb2f9268507b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 318,
+          "line": 335,
           "column": 1
         },
         "end": {
-          "line": 335,
-          "column": 13
+          "line": 351,
+          "column": 24
         }
       }
     },
@@ -14751,16 +14784,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "30db39f2299c55a92f3e3c22597f84cfa5020b9de10a9fe57c4dcd8b7ba2b365",
+      "fingerprint": "f8fba4b94dbc02e59d6aa6db3c2e08109f1a6cfece11d63a17dc46379e1f7a6e",
       "source": {
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 290,
+          "line": 300,
           "column": 1
         },
         "end": {
-          "line": 297,
+          "line": 307,
           "column": 29
         }
       }
@@ -19706,11 +19739,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 127,
+          "line": 129,
           "column": 1
         },
         "end": {
-          "line": 135,
+          "line": 137,
           "column": 71
         }
       }
@@ -19779,6 +19812,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "claims": [
         "Swf.Stack.lone_base_takes_it_above",
+        "Swf.Stack.no_farther_end_above",
         "Swf.Stack.placed_at_the_nearer_end",
         "Swf.Stack.placed_edge_to_edge",
         "Swf.Stack.placed_in_the_base's_column"
@@ -19790,11 +19824,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Stack.lean",
         "start": {
-          "line": 160,
+          "line": 170,
           "column": 1
         },
         "end": {
-          "line": 164,
+          "line": 174,
           "column": 55
         }
       }

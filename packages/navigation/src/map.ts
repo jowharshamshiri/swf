@@ -427,6 +427,58 @@ export function aroundCamera(
 /** Heights above the camera's of the near, middle and far rings, in world units: the far ones higher. */
 const RING_RISE = Object.freeze([-0.48, 0, 0.48]);
 
+/** Where arranging stands a window on the circle: how far out along the floor, and how high. */
+export interface ArrangedDistance {
+  /** Its distance from the camera along the floor, in world units. */
+  readonly floor: number;
+  /** Its height above the camera's, in world units (below it for a negative rise). */
+  readonly rise: number;
+}
+
+/**
+ * How far out arranging stands each window: one on the circle by the window and its place round
+ * it (`index`, from straight ahead), one stacked on a base by the window alone, null for the
+ * base's own distance.
+ */
+export interface ArrangeDistances {
+  /** The distance and rise of the window `index`th round the circle. */
+  readonly circle: (node: NodeRecord, index: number) => ArrangedDistance;
+  /** The distance along the floor of a window stacked on a base; null for its base's. */
+  readonly stacked: (node: NodeRecord) => number | null;
+}
+
+/**
+ * Arranging on three rings at the `rings` distances along the floor (near, middle, far): the
+ * windows round the circle laid on them in turn, the farther a little higher, and each stacked
+ * window at its base's distance. Throws a RangeError for a ring distance that is not positive and
+ * finite, or rings not nearest first.
+ */
+export function ringDistances(rings: readonly [number, number, number]): ArrangeDistances {
+  if (!rings.every((r, i) => Number.isFinite(r) && r > 0 && (i === 0 || r > (rings[i - 1] ?? 0)))) {
+    throw new RangeError(
+      `rings must be positive distances, nearest first (got ${rings.join(', ')})`,
+    );
+  }
+  return Object.freeze({
+    circle: (_node: NodeRecord, index: number) =>
+      Object.freeze({ floor: rings[index % 3] ?? rings[0], rise: RING_RISE[index % 3] ?? 0 }),
+    stacked: () => null,
+  });
+}
+
+/**
+ * Arranging at the distance along the floor `distanceOf` gives each window, the host's (its
+ * type's, say): a window on the circle and a stacked one alike, every one at the camera's height
+ * or on its base's stack, so how far out a window stands, and how large it is drawn, comes from
+ * what it is alone, never from its place round the circle or how many windows its stack holds.
+ */
+export function hostDistances(distanceOf: (node: NodeRecord) => number): ArrangeDistances {
+  return Object.freeze({
+    circle: (node: NodeRecord) => Object.freeze({ floor: distanceOf(node), rise: 0 }),
+    stacked: (node: NodeRecord) => distanceOf(node),
+  });
+}
+
 /**
  * What arranging stacks: the window a window stands on by default (`stackOn`, the host's: null for
  * a window standing on its own), and how the view draws the cards, which a stack is measured by.
@@ -442,27 +494,23 @@ export interface ArrangeStacks {
  * The commands that arrange the windows round the camera, as one change: every window standing on
  * its own (not one nested in another window) that is not locked, in order of what it shows, then
  * the host's key for it (`keyOf`, such as its colour), then its name, spread evenly round the
- * whole circle from straight ahead of the camera, and laid in turn on three rings at the `rings`
- * distances along the floor (near, middle, far), the farther a little higher. With `stacks`, a
- * window the host stacks on another window arranged on the circle is not on the circle: once the
- * circle is laid, each such window goes on its base's stack in the same order, one at a time, as
- * wide as its base, at the stack's nearer end, edge to edge (`stackedPlace`, the Lean model
- * `Swf.Stack`), so a base's windows alternate above and below it. Locked windows keep their places.
- * Throws a RangeError for a ring distance that is not positive and finite, or rings not nearest
- * first; an Error for a window whose group's placement cannot be inverted.
+ * whole circle from straight ahead of the camera, each at the distance along the floor and the
+ * height `distances` gives it there. With `stacks`, a window the host stacks on another window
+ * arranged on the circle is not on the circle: once the circle is laid, each such window goes on
+ * its base's stack in the same order, one at a time, as wide as its base, at the stack's nearer
+ * end, edge to edge as the view draws them (`stackedPlace`, the Lean model `Swf.Stack`), at the
+ * distance `distances` gives it, its base's when it gives none, so a base's windows alternate above
+ * and below it. Locked windows keep their places. Throws a RangeError for a distance outside the
+ * room's floor, naming the window; an Error for a window whose group's placement cannot be
+ * inverted.
  */
 export function arrangedAround(
   state: SceneState,
   viewportId: Id,
-  rings: readonly [number, number, number],
+  distances: ArrangeDistances,
   keyOf: (node: NodeRecord) => string,
   stacks?: ArrangeStacks,
 ): SceneCommand[] {
-  if (!rings.every((r, i) => Number.isFinite(r) && r > 0 && (i === 0 || r > (rings[i - 1] ?? 0)))) {
-    throw new RangeError(
-      `rings must be positive distances, nearest first (got ${rings.join(', ')})`,
-    );
-  }
   const viewport = state.viewports.get(viewportId);
   const camera = viewport === undefined ? undefined : state.cameras.get(viewport.cameraId);
   if (camera === undefined) {
@@ -519,13 +567,22 @@ export function arrangedAround(
     }
     return transform;
   };
+  /** A distance arranging is given for window `id`, refused outside the room's floor. */
+  const onFloor = (id: Id, floor: number): number => {
+    if (!(Number.isFinite(floor) && floor >= limits.nearest && floor <= limits.farthest)) {
+      throw new RangeError(
+        `window "${id}" is to be arranged ${String(floor)} units out, outside the room's floor (${String(limits.nearest)} to ${String(limits.farthest)})`,
+      );
+    }
+    return floor;
+  };
   circle.forEach((node, i) => {
     const heading = start + (2 * Math.PI * i) / circle.length;
-    const ring = i % 3;
-    const distance = rings[ring] ?? rings[0];
+    const { floor, rise } = distances.circle(node, i);
+    const distance = onFloor(node.id, floor);
     const place = models.floorDrop(
       limits,
-      { ...roomPlaceOf(state, node.id, eye), height: eye[1] + (RING_RISE[ring] ?? 0) },
+      { ...roomPlaceOf(state, node.id, eye), height: eye[1] + rise },
       distance * Math.sin(heading),
       -distance * Math.cos(heading),
     );
@@ -545,7 +602,17 @@ export function arrangedAround(
     if (base === undefined) {
       continue;
     }
-    const put = stackedPlace(state, base, node.bounds[1], eye, stacks.measure, outlines, placed);
+    const own = distances.stacked(node);
+    const put = stackedPlace(
+      state,
+      base,
+      node.bounds[1],
+      eye,
+      stacks.measure,
+      outlines,
+      placed,
+      own === null ? undefined : onFloor(node.id, own),
+    );
     if (put === null) {
       throw new Error(`window "${node.id}" cannot be stacked on "${base}": it has no placement`);
     }

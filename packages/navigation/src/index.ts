@@ -69,6 +69,8 @@ export { STACK_REACH, stackOf, stackedPlace } from './stack.js';
 export type { CardMeasure, Snap, SnapBox, SnapConstraint, SnappedPlace } from './magnetic.js';
 export { cardMeasureOf, NO_SNAP, resolveSnap, snappedPlace, spacedPlace } from './magnetic.js';
 export type {
+  ArrangeDistances,
+  ArrangedDistance,
   ArrangeStacks,
   AroundSide,
   MapCamera,
@@ -84,6 +86,8 @@ export {
   MarkerDrag,
   aroundCamera,
   arrangedAround,
+  hostDistances,
+  ringDistances,
   windowsInView,
   viewShares,
   mapScene,

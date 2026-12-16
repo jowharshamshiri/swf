@@ -23,7 +23,9 @@ ends where it would meet itself.
 A window put on a stack (`stackPlace`) stands at the base's heading, as wide as the base, at the
 nearer end: directly above the topmost window, or directly below the bottommost, edge to edge,
 whichever puts its middle nearer the base's middle along the stack. Above wins a tie, so on a base
-with nothing stacked on it the window goes immediately above it.
+with nothing stacked on it the window goes immediately above it; two ends whose distances differ by
+no more than `Swf.Room.readTolerance` are a tie, since the windows' places carry rounding that
+breaks an exact one (a stack of a window above its base and one as high below it).
 
 Numbers are compared by their order keys (`Swf.Order.floatKey`), which order finite doubles as the
 numbers do; the host gives finite numbers.
@@ -144,11 +146,19 @@ goes below the stack `c` on `base`. -/
 def reachDown (base : Footprint) (c : StackChain) (down : Float) : Float :=
   base.down / 2 + c.fall + down / 2
 
+/-- Whether a window whose outline is `down` high goes above the stack `c` on `base`: when its
+middle would be no farther from the base's there than below, or farther by no more than
+`Swf.Room.readTolerance`, the rounding a window's place carries, so ends as far are a tie. -/
+def takesAbove (base : Footprint) (c : StackChain) (down : Float) : Bool :=
+  decide (floatKey (reachUp base c down) ≤ floatKey (reachDown base c down)) ||
+    decide (floatKey (reachUp base c down - reachDown base c down) ≤
+      floatKey Swf.Room.readTolerance)
+
 /-- Where a window whose outline is `down` high goes on the stack `c` on `base` in a world `w`: at
 the base's heading and width, edge to edge above the topmost window or below the bottommost,
-whichever end puts its middle nearer the base's, above on a tie. -/
+whichever end puts its middle nearer the base's, above on a tie (`takesAbove`). -/
 def placeOn (w : WorldSize) (base : Footprint) (c : StackChain) (down : Float) : StackPlace :=
-  if floatKey (reachUp base c down) ≤ floatKey (reachDown base c down) then
+  if takesAbove base c down then
     { side := .above, heading := base.heading, across := base.across,
       height := wrap (base.height + reachUp base c down) w.height,
       distance := reachUp base c down }
@@ -297,23 +307,30 @@ theorem placed_in_the_base's_column (w : WorldSize) (reach : Float) (base : Foot
   split <;> exact ⟨rfl, rfl⟩
 
 /-- A window put on a stack goes to the nearer end: above when its middle is no farther from the
-base's there, below only when that end is nearer; its distance is the one from that end. -/
+base's there, or farther by no more than the rounding a place carries, below only when that end
+is nearer by more; its distance is the one from that end. -/
 @[lungo_claim "lungo.law" subject stackPlace]
 theorem placed_at_the_nearer_end (w : WorldSize) (reach : Float) (base : Footprint)
     (others : List Footprint) (down : Float) :
     ((stackPlace w reach base others down).side = .above ↔
-        floatKey (reachUp base (stackChain w reach base others) down) ≤
-          floatKey (reachDown base (stackChain w reach base others) down)) ∧
+        takesAbove base (stackChain w reach base others) down = true) ∧
       (stackPlace w reach base others down).distance =
-        (if floatKey (reachUp base (stackChain w reach base others) down) ≤
-            floatKey (reachDown base (stackChain w reach base others) down) then
+        (if takesAbove base (stackChain w reach base others) down then
           reachUp base (stackChain w reach base others) down
          else reachDown base (stackChain w reach base others) down) := by
   unfold stackPlace placeOn
-  by_cases h : floatKey (reachUp base (stackChain w reach base others) down) ≤
-      floatKey (reachDown base (stackChain w reach base others) down)
+  by_cases h : takesAbove base (stackChain w reach base others) down = true
   · simp [h]
   · simp [h]
+
+/-- A window goes above whenever its middle is no farther from the base's there than below. -/
+@[lungo_claim "lungo.law" subject stackPlace]
+theorem no_farther_end_above (w : WorldSize) (reach : Float) (base : Footprint)
+    (others : List Footprint) (down : Float)
+    (h : floatKey (reachUp base (stackChain w reach base others) down) ≤
+      floatKey (reachDown base (stackChain w reach base others) down)) :
+    (stackPlace w reach base others down).side = .above := by
+  simp [stackPlace, placeOn, takesAbove, h]
 
 /-- A window put above a stack stands edge to edge on its topmost window: its middle half its own
 height above the stack's top edge; one put below, edge to edge under its bottommost. -/
@@ -328,17 +345,16 @@ theorem placed_edge_to_edge (w : WorldSize) (reach : Float) (base : Footprint)
         (stackPlace w reach base others down).height =
           wrap (base.height - (base.down / 2 + (stackChain w reach base others).fall + down / 2))
             w.height) := by
-  unfold stackPlace placeOn reachUp reachDown
-  by_cases h : floatKey (base.down / 2 + (stackChain w reach base others).rise + down / 2) ≤
-      floatKey (base.down / 2 + (stackChain w reach base others).fall + down / 2)
-  · simp [h]
-  · simp [h]
+  unfold stackPlace placeOn
+  by_cases h : takesAbove base (stackChain w reach base others) down = true
+  · simp [h, reachUp]
+  · simp [h, reachDown]
 
 /-- On a base with nothing stacked on it, a window goes immediately above it: both ends are as far,
 and the tie goes above. -/
 @[lungo_claim "lungo.law" subject stackPlace]
 theorem lone_base_takes_it_above (w : WorldSize) (reach : Float) (base : Footprint) (down : Float) :
     (stackPlace w reach base [] down).side = .above := by
-  simp [stackPlace, placeOn, lone_base_has_no_stack, reachUp, reachDown]
+  simp [stackPlace, placeOn, takesAbove, lone_base_has_no_stack, reachUp, reachDown]
 
 end Swf.Stack

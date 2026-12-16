@@ -1,5 +1,6 @@
 import type { Id, SceneState } from '@swf/core';
 import type { RoomPlace } from '@swf/interaction';
+import { roomPlaceOf } from '@swf/interaction';
 import { models } from '@swf/models';
 import { TITLE_BAR_HEIGHT } from '@swf/presentation';
 import type { Vec3 } from '@swf/math';
@@ -65,7 +66,7 @@ export function stackOf(scene: SceneState, baseId: Id, outlines: readonly Outlin
 
 /** Where a window put on a stack stands, and at what size. */
 export interface StackedPlace {
-  /** Its place in the room: the base's heading and distance, at its end of the stack. */
+  /** Its place in the room: the base's heading, at its end of the stack, at the distance asked. */
   readonly place: RoomPlace;
   /** Its bounds' width and height, in world units: the base's width, its own height. */
   readonly bounds: readonly [number, number];
@@ -76,10 +77,12 @@ export interface StackedPlace {
 /**
  * Where a window `height` world units high goes on the stack on window `baseId` among `outlines`
  * (from `outlinesOf`, the window itself left out), round `eye` as `measure` draws it, the
- * base at the place `placed` gives it (where it stands, when left out): at the base's heading and
- * distance, as wide as the base and drawn at its scale, edge to edge at the stack's nearer end,
- * above on a tie (`Swf.Stack.stackPlace`). Null when the base is not among the outlines or has no
- * placement.
+ * base at the place `placed` gives it (where it stands, when left out): at the base's heading,
+ * `floor` units out along the floor (the base's distance, when left out), as wide as the base in
+ * world units, edge to edge at the stack's nearer end as the view draws the two, above on a tie
+ * (`Swf.Stack.stackPlace`). A window farther out than its base is drawn smaller and stands in the
+ * middle of the base's column; one at the base's distance is drawn at its scale, as wide. Null
+ * when the base is not among the outlines or has no placement.
  */
 export function stackedPlace(
   scene: SceneState,
@@ -89,6 +92,7 @@ export function stackedPlace(
   measure: CardMeasure,
   outlines: readonly Outline[],
   placed: ReadonlyMap<Id, RoomPlace> = new Map(),
+  floor?: number,
 ): StackedPlace | null {
   const node = scene.nodes.get(baseId);
   const base = outlines.find((each) => each.id === baseId);
@@ -96,8 +100,11 @@ export function stackedPlace(
     return null;
   }
   const width = node.bounds[0];
-  // The window as the view draws it standing where the base stands, as wide as the base, at its own height.
-  const drawn = drawnCard(scene, baseId, eye, measure, placed.get(baseId), [width, height]);
+  const basePlace = placed.get(baseId) ?? roomPlaceOf(scene, baseId, eye);
+  // The window as the view draws it standing where the base stands, at the distance asked, as
+  // wide as the base, at its own height.
+  const at = floor === undefined ? basePlace : { ...basePlace, floor };
+  const drawn = drawnCard(scene, baseId, eye, measure, at, [width, height]);
   if (drawn === null) {
     return null;
   }

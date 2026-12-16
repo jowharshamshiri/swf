@@ -36,7 +36,12 @@ import type {
   InputIntent,
   InteractionRouter,
 } from '@swf/interaction';
-import { cameraHeightOf, createInteractionRouter, DEFAULT_KEYBOARD_STEPS } from '@swf/interaction';
+import {
+  cameraHeightOf,
+  createInteractionRouter,
+  DEFAULT_KEYBOARD_STEPS,
+  roomLimitsOf,
+} from '@swf/interaction';
 import type {
   BackendChoice,
   CardReading,
@@ -86,7 +91,14 @@ import {
   titleButtonPolicy,
 } from './title-buttons.js';
 import type { AroundSide } from './map.js';
-import { aroundCamera, arrangedAround, placedAt, windowsInView } from './map.js';
+import {
+  aroundCamera,
+  arrangedAround,
+  hostDistances,
+  placedAt,
+  ringDistances,
+  windowsInView,
+} from './map.js';
 import type { StackedPlace } from './stack.js';
 import { stackedPlace } from './stack.js';
 import { outlinesOf } from './world-size.js';
@@ -103,7 +115,7 @@ import {
 } from './modes.js';
 import { revealLook } from './reveal.js';
 import type { Policies } from './policies.js';
-import { createPolicies } from './policies.js';
+import { createPolicies, PolicyRefusal } from './policies.js';
 import type { Pose, PoseTarget } from './pose.js';
 import { posedPatch, poseOf } from './pose.js';
 import type { Attachment, Search } from './search.js';
@@ -355,6 +367,14 @@ export interface WindowTraits {
    */
   readonly stackOn?: (node: NodeRecord, state: SceneState) => Id | null;
   /**
+   * How far out along the floor, in world units, arranging stands a window: what it is (its type),
+   * never how many windows its stack holds. A window on the circle stands there at the camera's
+   * height, a stacked one there in its base's column ({@link Navigation.arrangeWindows}); it is
+   * within the room's floor (`ROOM_FLOOR`). Default: three rings, the windows round the circle
+   * laid on them in turn, each stacked window at its base's distance.
+   */
+  readonly arrangeDistance?: (node: NodeRecord, state: SceneState) => number;
+  /**
    * The host's actions on a window, read at every frame and at every press: buttons on its title
    * bar, in this order, before navigation's own close. A host whose actions change while the scene
    * does not asks for a frame (`viewport.invalidate()`). Default: none on any window.
@@ -597,21 +617,27 @@ export interface Navigation {
   placeAround(id: string, side: AroundSide): TxResult;
   /**
    * Arranges every window that stands on its own and is not locked round the camera, evenly over
-   * the whole circle from straight ahead, by what it shows and the host's arrangement key, on three
-   * rings: one within each band semantic depth draws by (near enough to show whole, compact, a
-   * label alone). A window the host stacks on another ({@link WindowTraits.stackOn}) goes on that
-   * window's stack instead, once the circle is laid, one at a time at the stack's nearer end, as
-   * wide as its base. One undoable commit; null when there is no window to arrange.
+   * the whole circle from straight ahead, by what it shows and the host's arrangement key: each at
+   * the distance the host gives it ({@link WindowTraits.arrangeDistance}), at the camera's height,
+   * or, for a host that gives none, on three rings, one within each band semantic depth draws by
+   * (near enough to show whole, compact, a label alone). A window the host stacks on another
+   * ({@link WindowTraits.stackOn}) goes on that window's stack instead, once the circle is laid,
+   * one at a time at the stack's nearer end, as wide as its base, at its own distance (its base's,
+   * for a host that gives none). One undoable commit; null when there is no window to arrange.
+   * Throws a `PolicyRefusal` (field `arrangeDistance`), moving nothing, when the host gives a
+   * window no distance or one outside the room's floor, naming the window.
    */
   arrangeWindows(): TxResult | null;
   /**
    * Where a new window `height` world units high would stand on the stack on window `baseId`, as
-   * the panorama draws them now: at the base's heading and distance, as wide as the base, edge to
-   * edge above the stack's topmost window or below its bottommost, whichever is nearer the base,
-   * above on a tie (the Lean model `Swf.Stack`). Null when there is no such window standing in the
-   * scene, or it has no placement. A host stands the window there itself.
+   * the panorama draws them now: at the base's heading, `floor` units out along the floor (the
+   * base's distance, when left out), as wide as the base, edge to edge as drawn above the stack's
+   * topmost window or below its bottommost, whichever is nearer the base, above on a tie (the Lean
+   * model `Swf.Stack`). Null when there is no such window standing in the scene, or it has no
+   * placement. A host stands the window there itself. Throws a RangeError for a height that is not
+   * positive, or a floor outside the room's.
    */
-  stackedPlace(baseId: Id, height: number): StackedPlace | null;
+  stackedPlace(baseId: Id, height: number, floor?: number): StackedPlace | null;
   /**
    * Turns the camera to a heading, in degrees to the right of straight ahead, keeping its height:
    * view state, never undone.
@@ -1418,10 +1444,41 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     arrangeWindows() {
       const state = workspace.getState();
       const stackOn = windows.stackOn;
+      const arrangeDistance = windows.arrangeDistance;
+      const limits = roomLimitsOf(state);
+      // The host's distance for a window, refused when the host cannot give one or gives one off
+      // the room's floor: arranging moves nothing then, and says why.
+      const distanceOf = (
+        node: NodeRecord,
+        given: (node: NodeRecord, state: SceneState) => number,
+      ) => {
+        let distance: number;
+        try {
+          distance = given(node, state);
+        } catch (error) {
+          throw new PolicyRefusal(
+            'arrangeDistance',
+            `window "${node.id}" has no distance to be arranged at: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        if (!(
+          Number.isFinite(distance) &&
+          distance >= limits.nearest &&
+          distance <= limits.farthest
+        )) {
+          throw new PolicyRefusal(
+            'arrangeDistance',
+            `window "${node.id}" is to be arranged ${String(distance)} units out, outside the room's floor (${String(limits.nearest)} to ${String(limits.farthest)})`,
+          );
+        }
+        return distance;
+      };
       const commands = arrangedAround(
         state,
         VIEWPORT_ID,
-        ARRANGE_RINGS,
+        arrangeDistance === undefined
+          ? ringDistances(ARRANGE_RINGS)
+          : hostDistances((node) => distanceOf(node, arrangeDistance)),
         (node) => windows.arrangeKey(node),
         stackOn === undefined
           ? undefined
@@ -1429,16 +1486,34 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       );
       return commands.length === 0 ? null : workspace.transaction(commands, { source: 'user' });
     },
-    stackedPlace(baseId, height) {
+    stackedPlace(baseId, height, floor) {
       if (!(Number.isFinite(height) && height > 0)) {
         throw new RangeError(
           `a window's height is a positive number of world units (got ${String(height)})`,
         );
       }
       const state = workspace.getState();
+      const limits = roomLimitsOf(state);
+      if (
+        floor !== undefined &&
+        !(Number.isFinite(floor) && floor >= limits.nearest && floor <= limits.farthest)
+      ) {
+        throw new RangeError(
+          `a window on a stack stands within the room's floor, ${String(limits.nearest)} to ${String(limits.farthest)} units out (got ${String(floor)})`,
+        );
+      }
       const eye = camera().position;
       const measure = policies.measure(state);
-      return stackedPlace(state, baseId, height, eye, measure, outlinesOf(state, eye, measure));
+      return stackedPlace(
+        state,
+        baseId,
+        height,
+        eye,
+        measure,
+        outlinesOf(state, eye, measure),
+        new Map(),
+        floor,
+      );
     },
     turnCamera(degrees) {
       return workspace.dispatch(

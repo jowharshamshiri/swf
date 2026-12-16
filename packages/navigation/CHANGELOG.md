@@ -127,6 +127,15 @@ removal of windows (`WindowsRemoved`). A host gives `NavigationWords.close` and
 `NavigationOptions.icons` (`NavigationIcons`). The button the pointer hovers is grounded in its
 own ink, faint (`TITLE_BUTTON_HOVER`), so it reads on a bar of any colour.
 
+Arranging stands each window at the distance its host gives it
+([ADR 0029](../../docs/adr/0029-arranging-stands-each-window-at-its-hosts-distance.md)):
+`WindowTraits.arrangeDistance` stands a window on the circle at its distance, at the camera's height,
+and a stacked one at its own distance in its base's column, edge to edge as drawn; a distance outside
+the room's floor is refused, naming the window. `arrangedAround` takes `ArrangeDistances` in place of
+its rings (`hostDistances`, or `ringDistances(rings)` for the three rings, which a host giving no
+distances arranges by). `stackedPlace` and `Navigation.stackedPlace` take the `floor` a window stands
+at on the stack, its base's when left out.
+
 The world has a width and a height ([ADR 0026](../../docs/adr/0026-the-world-has-a-width-and-a-height.md)).
 `swf.world.size` `{ width?, height?, preview? }` sizes it through `Policies.resizeWorld`: a preview
 while a control is dragged, then one undoable change; every window keeps its heading and its

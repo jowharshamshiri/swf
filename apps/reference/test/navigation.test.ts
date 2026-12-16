@@ -15,6 +15,7 @@ import {
   PolicyRefusal,
   aroundCamera,
   arrangedAround,
+  ringDistances,
   cardMeasureOf,
   mapScene,
   orbitHeading,
@@ -245,7 +246,12 @@ describe('arranging the windows round the camera', () => {
       { source: 'user' },
     );
     const locked = centreOf(ws, 'window-04');
-    const commands = arrangedAround(ws.getState(), VIEWPORT, [3, 4.75, 6.3], () => '');
+    const commands = arrangedAround(
+      ws.getState(),
+      VIEWPORT,
+      ringDistances([3, 4.75, 6.3]),
+      () => '',
+    );
     expect(commands).toHaveLength(5);
     expect(ws.transaction(commands, { source: 'user' }).status).toBe('committed');
     const state = ws.getState();
@@ -262,7 +268,7 @@ describe('arranging the windows round the camera', () => {
     });
     // The locked window keeps its place.
     expect(centreOf(ws, 'window-04')).toEqual(locked);
-    expect(() => arrangedAround(state, VIEWPORT, [3, 2, 5], () => '')).toThrow(RangeError);
+    expect(() => ringDistances([3, 2, 5])).toThrow(RangeError);
   });
 });
 

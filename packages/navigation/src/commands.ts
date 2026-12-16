@@ -206,7 +206,7 @@ export interface NavigationCommandSpecs {
     /** World units: any, wrapped by the world's height. */
     readonly height: number;
   };
-  /** Arranges the windows round the camera on three rings, by what they show. */
+  /** Arranges the windows round the camera, by what they show, each at the host's distance for it (three rings when it gives none). */
   'swf.window.arrange': Readonly<Record<string, never>>;
   /** Puts a window straight ahead of the camera, at its distance. */
   'swf.window.bringFront': {
@@ -851,7 +851,16 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       finite(degrees, 'degrees', 'degrees') ?? committed(navigation().turnCamera(degrees)),
     'swf.view.height': async ({ height }) => viewChange(() => navigation().raiseCamera(height)),
     'swf.window.arrange': async () => {
-      const result = navigation().arrangeWindows();
+      let result: TxResult | null;
+      try {
+        result = navigation().arrangeWindows();
+      } catch (error) {
+        const refusal = refusalOf(error);
+        if (refusal !== null) {
+          return rejected(refusal.field, refusal.message);
+        }
+        throw error;
+      }
       return result === null
         ? rejected('windows', 'there is no window to arrange: each is locked or inside another')
         : committed(result);
