@@ -114,7 +114,7 @@ async function host(depth: boolean) {
     await redrawn(navigation);
   };
   const zoom = async (degrees: number) => {
-    expect(navigation.modes.fieldOfView(degrees).status).toBe('committed');
+    expect(navigation.view.fieldOfView(degrees).status).toBe('committed');
     await redrawn(navigation);
   };
   return { navigation, views, nodeOf, stand, clear, zoom };

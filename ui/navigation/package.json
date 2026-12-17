@@ -1,7 +1,7 @@
 {
   "name": "@swf/navigation-ui",
   "version": "0.1.0",
-  "description": "The Spatial Workspace Framework's navigation controls for a host built on the wsb UI kit: the panorama, the radar, the view's controls, the inspector, the focus strip, the map, the overview and the experiment panel, each a Svelte component a host enables, styles or replaces on its own, working only through the framework's public API.",
+  "description": "The Spatial Workspace Framework's navigation controls for a host built on the wsb UI kit: the panorama, the radar, the view's controls, the inspector and the experiment panel, each a Svelte component a host enables, styles or replaces on its own, working only through the framework's public API.",
   "license": "Apache-2.0",
   "private": true,
   "repository": {

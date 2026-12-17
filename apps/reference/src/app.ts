@@ -7,12 +7,8 @@ import {
   cameraHeading,
   CompositionRefusal,
   createNavigation,
-  FOCUS_ID,
   freeId,
-  MAP,
   nodeHeading,
-  OVERVIEW,
-  PANORAMA,
   poseOf,
   VIEWPORT_ID,
 } from '@swf/navigation';
@@ -90,14 +86,14 @@ export interface ReferenceApp extends Omit<Navigation, 'status' | 'subscribe'> {
   reset(): TxResult;
   /**
    * Makes the studio a scenario starts from, as it is planned, with the features the scenario
-   * shows turned on and the panorama shown: one undoable change of the scene. The caller starts
+   * shows turned on and the room shown, no window in focus: one undoable change of the scene. The caller starts
    * the scenario once it is committed. Throws a `FeatureError` when a feature cannot be turned on.
    */
   prepareScenario(id: ScenarioId): TxResult;
   /**
    * Starts a run of the timed task navigated by a method: shows the view the method navigates
    * in, then names a window to find. Throws {@link ChallengeRefusal} when the method's feature is
-   * off or there is no window to name, a `ModeRefusal` or a `PolicyRefusal` when the view cannot
+   * off or there is no window to name, a `ViewRefusal` or a `PolicyRefusal` when the view cannot
    * be shown.
    */
   startChallenge(method: MethodId): ChallengeRun;
@@ -152,7 +148,7 @@ function download(document: Document, name: string, text: string): void {
 
 /**
  * What the demo says of its windows: a part keeps the window it came from under
- * {@link PART_OF_KEY}; the overview groups by category, arrangement orders by colour, search reads
+ * {@link PART_OF_KEY}; the Windows view groups by category, arrangement orders by colour, search reads
  * both; a title bar is in the colour of what its window holds; and a window composition makes for a surface is tagged with what the surface shows and
  * given its colour and category.
  */
@@ -220,7 +216,8 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
     words: navigationWords(messages),
     icons: kitNavigationIcons(root.ownerDocument),
   });
-  const { workspace, modes, policies } = navigation;
+  const { workspace, policies } = navigation;
+  const room = navigation.view;
 
   let scene: SceneSource = { preset: config.preset, seed: config.seed };
   /** Those told when the scene source changes: the host extension that saves it. */
@@ -235,7 +232,7 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
       lastStatus.scene === next.scene &&
       lastStatus.windows === next.windows &&
       lastStatus.backend === next.backend &&
-      lastStatus.mode === next.mode
+      lastStatus.focused === next.focused
     ) {
       return;
     }
@@ -259,10 +256,6 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
     const issue = seedIssue(seed);
     if (issue !== null) {
       throw new RangeError(`${issue} (got ${String(seed)})`);
-    }
-    // Focus is on a window about to go: leave it first, putting its view back.
-    if (modes.current() === FOCUS_ID && modes.enteredFrom() !== null) {
-      modes.back({ source: 'system' });
     }
     const windows = planPreset(preset, seed);
     const state = workspace.getState();
@@ -371,7 +364,7 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
     }
     return Object.freeze({
       scene: state,
-      mode: modes.current(),
+      focused: room.inFocus(),
       cameraHeading: cameraHeading(state, VIEWPORT_ID) * DEGREES,
       pose: (id: string) =>
         state.nodes.get(id)?.status === 'active' ? poseOf(state, id, camera.position) : null,
@@ -426,8 +419,6 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
   const METHOD_FEATURES = Object.freeze({
     camera: null,
     orbit: 'orbit',
-    map: 'map',
-    overview: null,
     search: null,
   } as const);
 
@@ -451,12 +442,8 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
     prepareScenario(id) {
       const enabled = Object.fromEntries(SCENARIOS[id].features.map((f) => [f, true]));
       policies.configure({ enabled });
-      const loaded = loadPreset('studio');
-      if (loaded.status === 'committed' && modes.current() !== PANORAMA.id) {
-        // Loading leaves focus; the map or the overview is left for the panorama.
-        return modes.switchTo(PANORAMA.id);
-      }
-      return loaded;
+      // Loading removes every window: the window in focus with them, and the room is shown.
+      return loadPreset('studio');
     },
     startChallenge(method) {
       const feature = METHOD_FEATURES[method];
@@ -466,16 +453,9 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
           `navigating by ${method} needs the ${feature} feature, which is turned off`,
         );
       }
-      // The view the method navigates in; the panorama for the others, with what drags turn.
-      const viewFor: Readonly<Record<MethodId, string>> = {
-        camera: PANORAMA.id,
-        orbit: PANORAMA.id,
-        map: MAP.id,
-        overview: OVERVIEW.id,
-        search: PANORAMA.id,
-      };
-      if (modes.current() !== viewFor[method]) {
-        modes.switchTo(viewFor[method]);
+      // Every method navigates the room: a window in focus gives it back first, with what drags turn.
+      if (room.inFocus() !== null) {
+        room.leaveFocus();
       }
       if (policies.status().features.enabled.orbit) {
         policies.navigate(method === 'orbit' ? 'orbit' : 'camera');

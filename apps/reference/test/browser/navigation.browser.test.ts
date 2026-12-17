@@ -10,9 +10,6 @@ import { ENGLISH } from '../../src/messages.js';
 import {
   CAMERA_ID,
   FIELD_OF_VIEW,
-  FOCUS_ID,
-  MAP,
-  OVERVIEW,
   VIEWPORT_ID,
   windowsInView,
   mapScene,
@@ -424,7 +421,7 @@ describe('the snap’s guide line', () => {
 describe('the radar beside the panorama', () => {
   it('is shown while the panorama is in use, folds and opens again, and says what it draws', async () => {
     const { model, root, driver, settle } = await visit();
-    expect(model.status?.mode).toBe('panorama');
+    expect(model.status?.focused).toBeNull();
     expect(driver.has('page.radar')).toBe(true);
     expect(driver.has('page.inspector')).toBe(true);
     // Its readings: the bearings round its rim, the distance of each ring.
@@ -614,13 +611,9 @@ describe('the view’s controls', () => {
     driver.act('page.view.fov', 'key', 'ArrowRight');
     await settle();
     expect(fieldOfView(model)).toBe(FIELD_OF_VIEW.min + 1);
-    await model.run('swf.mode.switch', { mode: MAP.id });
-    await settle();
-    expect(fieldOfView(model)).toBe(FIELD_OF_VIEW.min + 1);
-    await model.run('swf.mode.switch', { mode: 'panorama' });
     await model.run('swf.focus.enter', { id: 'window-01' });
     await settle();
-    // Focus frames its window: the control says so and sets nothing.
+    // A window in focus: the room holds still behind it, and the control says so and sets nothing.
     expect(
       root.querySelector('[data-wsb="page.view.fov"]')?.getAttribute('aria-disabled') === 'true' ||
         root.querySelector<HTMLElement>('[data-wsb="page.view.fov"]')?.hasAttribute('disabled'),
@@ -987,7 +980,7 @@ describe('quick actions on a window', () => {
     expect(driver.has('page.outcome.undo')).toBe(false);
     driver.act('page.inspector.window.focus#window-03', 'press');
     await settle();
-    expect(model.status?.mode).toBe(FOCUS_ID);
+    expect(model.status?.focused).not.toBeNull();
     expect(a.workspace.getState().focusedId).toBe('window-03');
     // The same actions are on each row of the windows list.
     driver.act('workshop.view#windows', 'press');
@@ -1035,27 +1028,20 @@ describe('the panorama’s keys for its views', () => {
     await press('a');
     await press('a');
     expect(cameraDegrees(model)).toBeCloseTo(-5, 6);
-    await press('m');
-    expect(model.status?.mode).toBe(MAP.id);
+    // F gives the selected window the whole view; Escape gives the room back.
+    await model.select('window-01');
+    panorama.focus();
+    await press('f');
+    expect(model.status?.focused).toBe('window-01');
     panorama.focus();
     await press('Escape');
-    expect(model.status?.mode).toBe('panorama');
-    const listed = app(model)
-      .modes.list()
-      .map((m) => m.id);
-    const overview = listed.indexOf(OVERVIEW.id) + 1;
-    panorama.focus();
-    await press(String(overview));
-    expect(model.status?.mode).toBe(OVERVIEW.id);
-    panorama.focus();
-    await press('1');
-    expect(model.status?.mode).toBe('panorama');
+    expect(model.status?.focused).toBeNull();
     // A single key acts only while the panorama has the keyboard.
     driver.act('page.radar.toggle', 'focus');
     document.activeElement?.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'm', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'f', bubbles: true }),
     );
     await settle();
-    expect(model.status?.mode).toBe('panorama');
+    expect(model.status?.focused).toBeNull();
   });
 });

@@ -4,16 +4,14 @@ import { DEFAULT_READING, representationFor, viewGeometryOf } from '@swf/present
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FEATURES,
-  FOCUS_ID,
-  PANORAMA,
   distanceFrom,
   panoramaProjection,
-  focusCards,
+  readingCards,
   representationAt,
   semanticDepth,
 } from '@swf/navigation';
 import { planPreset } from '../src/presets.js';
-import { FOCUS, note, policyWorld, VIEWPORT } from './policy-world.js';
+import { note, policyWorld, VIEWPORT } from './policy-world.js';
 
 const BANDS = { full: 4, compact: 5.5 };
 
@@ -51,8 +49,6 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     ]);
     const policy = semanticDepth({
       bands: BANDS,
-      focusModeId: FOCUS_ID,
-      focus: FOCUS,
       reading: DEFAULT_READING,
     });
     const shown = (nodeId: string) => {
@@ -67,16 +63,14 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     // At the whole circle, the reading field of view here: by distance along the floor.
     expect([shown('near'), shown('far')]).toEqual(['full', 'label']);
     // Zoomed in to 120°, the far window looks 3 out: in full again.
-    expect(w.modes.fieldOfView(120).status).toBe('committed');
+    expect(w.view.fieldOfView(120).status).toBe('committed');
     expect([shown('near'), shown('far')]).toEqual(['full', 'full']);
     // A host reading at 85° zoomed out to the whole circle: the near window looks 12.7 out.
     const wide = semanticDepth({
       bands: BANDS,
-      focusModeId: FOCUS_ID,
-      focus: FOCUS,
       reading: { distance: null, fieldOfView: 85 },
     });
-    expect(w.modes.fieldOfView(360).status).toBe('committed');
+    expect(w.view.fieldOfView(360).status).toBe('committed');
     const scene = w.ws.getState();
     expect(
       representationFor(wide, {
@@ -94,8 +88,6 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     const view = viewGeometryOf(state, VIEWPORT);
     const policy = semanticDepth({
       bands: DEFAULT_FEATURES.depth,
-      focusModeId: FOCUS_ID,
-      focus: FOCUS,
       reading: DEFAULT_READING,
     });
     const counts = { full: 0, compact: 0, label: 0 };
@@ -125,8 +117,6 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     const w = policyWorld('dense');
     const policy = semanticDepth({
       bands: BANDS,
-      focusModeId: FOCUS_ID,
-      focus: FOCUS,
       reading: DEFAULT_READING,
     });
     const represent = (nodeId: string) => {
@@ -166,39 +156,7 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
     expect(represent(far.id)).toBe('full');
   });
 
-  it('shows the window focus presents in full, whatever its distance', () => {
-    const w = policyWorld('dense');
-    const policy = semanticDepth({
-      bands: BANDS,
-      focusModeId: FOCUS_ID,
-      focus: FOCUS,
-      reading: DEFAULT_READING,
-    });
-    const far = planPreset('dense', 1).find((p) => p.reach >= 5.5);
-    if (far === undefined) {
-      throw new Error('the dense scene has no far window');
-    }
-    w.ws.transaction([
-      { type: 'focus.set', id: far.id },
-      { type: 'viewport.patch', id: VIEWPORT, mode: FOCUS_ID },
-    ]);
-    const scene = w.ws.getState();
-    const view = viewGeometryOf(scene, VIEWPORT);
-    const context = { scene, view, surfaceId: `${far.id}-surface`, nodeId: far.id };
-    expect(representationFor(policy, context)).toBe('full');
-    // Focused but in the panorama, it is represented by its distance like any other.
-    w.ws.transaction([{ type: 'viewport.patch', id: VIEWPORT, mode: 'panorama' }]);
-    const panorama = w.ws.getState();
-    expect(
-      representationFor(policy, {
-        ...context,
-        scene: panorama,
-        view: viewGeometryOf(panorama, VIEWPORT),
-      }),
-    ).toBe('label');
-  });
-
-  it("draws a window in full at a host's reading distance R at R / r times the zoom, its drawn size following it continuously across the room at any field of view, with semantic depth on or off, and the window focus shows as without it", () => {
+  it("draws a window in full at a host's reading distance R at R / r times the zoom, its drawn size following it continuously across the room at any field of view, with semantic depth on or off", () => {
     const R = 3.8;
     const READING = 85;
     const w = policyWorld([
@@ -212,15 +170,10 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
         (reading) =>
           semanticDepth({
             bands: { full: 60, compact: 90 },
-            focusModeId: FOCUS_ID,
-            focus: FOCUS,
             reading,
           }),
       ],
-      [
-        'every window in full',
-        (reading) => focusCards({ focusModeId: FOCUS_ID, focus: FOCUS, reading }),
-      ],
+      ['every window in full', (reading) => readingCards({ reading })],
     ];
     const moveTo = (r: number) => {
       const node = w.ws.getState().nodes.get('moving');
@@ -274,16 +227,6 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
           }
           previous = scale;
         }
-        // Focus frames its window as it does without one.
-        moveTo(9);
-        w.ws.transaction([
-          { type: 'focus.set', id: 'moving' },
-          { type: 'viewport.patch', id: VIEWPORT, mode: FOCUS_ID },
-        ]);
-        expect(drawnScale(reading, 'moving')).toBe(
-          drawnScale(policy({ distance: null, fieldOfView: READING }), 'moving'),
-        );
-        w.ws.transaction([{ type: 'viewport.patch', id: VIEWPORT, mode: PANORAMA.id }]);
       }
     }
   });

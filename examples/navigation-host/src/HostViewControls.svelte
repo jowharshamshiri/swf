@@ -24,7 +24,7 @@
     }
     return {
       heading: (cameraHeading(state, VIEWPORT_ID) * 180) / Math.PI,
-      fov: fieldOfViewOf(navigation.modes.panorama()),
+      fov: fieldOfViewOf(navigation.view.panorama()),
     };
   });
 </script>

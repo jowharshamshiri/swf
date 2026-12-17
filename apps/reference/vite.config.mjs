@@ -91,7 +91,7 @@ function singleFile() {
 /**
  * What each mode's build carries, beyond the application itself:
  * - the debug overlay (ENV-005): the developer panel, its tools and the diagnostics package;
- * - the experiment panel: each of the eight capabilities turned on and off, alone or combined.
+ * - the experiment panel: each of the seven capabilities turned on and off, alone or combined.
  * Development and staging carry both; production the experiment panel alone; `everyday` neither,
  * a production build with every capability on and the everyday controls (the view's switcher and
  * sliders, the radar, the inspector, the command list). Any other mode is refused, naming it.

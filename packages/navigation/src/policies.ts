@@ -15,7 +15,8 @@ import type { CommandOutcome, InputAdapter, InteractionRouter, KeyBinding } from
 import { placementOf, turnedAbout } from '@swf/interaction';
 import { models } from '@swf/models';
 import type { CardReading, PresentedViewport, Representation } from '@swf/presentation';
-import type { Modes, ViewMode } from './modes.js';
+import type { View } from './view.js';
+import { focusKeymap } from './focus-hold.js';
 import { viewGeometryOf } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
 import { projectionFor } from '@swf/projections';
@@ -33,10 +34,9 @@ import {
 } from './magnetic-policy.js';
 import type { OrbitEvent, OrbitState } from './orbit.js';
 import { orbitHeading, orbitKeymap, orbitRepair, orbitStateOf, orbitTransition } from './orbit.js';
-import { focusCards, semanticDepth } from './semantic-depth.js';
+import { readingCards, semanticDepth } from './semantic-depth.js';
 import type { WorldSizeRange } from './world-size.js';
 import { resizeCommands, worldSizeRange } from './world-size.js';
-import type { FocusOptions } from './focus.js';
 import type { WrapFrame } from './wrapped-cursor.js';
 import { createWheelBursts } from './wheel-burst.js';
 import { createViewZoom } from './zoom.js';
@@ -45,7 +45,7 @@ import { wrappedInput } from './wrapped-cursor.js';
 /**
  * Navigation's optional capabilities at work: each installed through the framework's
  * public contracts while its feature is on, and taken out, hooks and all, when it is turned off:
- * - focus and context, and the spatial map: their view modes, registered with the modes;
+ * - focus: a window maximized over the view, with next and previous; turned off, the focus is left;
  * - workspace orbit: the viewport's background-drag navigation and the orbit root, and the keys
  *   that turn the root;
  * - semantic depth: the viewport's representation policy;
@@ -213,12 +213,8 @@ export interface PolicyOptions {
   readonly projections: ProjectionRegistry;
   /** The viewport. */
   readonly viewportId: Id;
-  /** The modes the focus and map features register while they are on. */
-  readonly modes: Modes;
-  /** The focus mode, registered while focus is on. */
-  readonly focusMode: ViewMode;
-  /** How focus shows its window: its card is scaled to it, in focus. */
-  readonly focusOptions: FocusOptions;
+  /** The view, whose focus is left when focus is turned off. */
+  readonly view: View;
   /**
    * The host's reading: the field of view at which cards take their own sizes, and the distance
    * along the floor at which a window shown in full is drawn at exactly its own size, or null for
@@ -226,10 +222,6 @@ export interface PolicyOptions {
    * `NavigationOptions.readingFieldOfView`).
    */
   readonly reading: CardReading;
-  /** The map mode, registered while the map is on. */
-  readonly mapMode: ViewMode;
-  /** The mode a viewport goes back to when the mode it shows is turned off. */
-  readonly homeModeId: string;
   /**
    * The host's settings: the policies start with them, and {@link Policies.reset} puts them back.
    * Default: {@link DEFAULT_FEATURES}.
@@ -239,33 +231,22 @@ export interface PolicyOptions {
 
 /**
  * The capabilities' policies in a viewport, each on as `features` says, its policies installed
- * through the router and its modes registered.
+ * through the router.
  */
 export function createPolicies(options: PolicyOptions): Policies {
-  const { workspace, router, projections, viewportId, modes } = options;
-  const focusModeId = options.focusMode.id;
-  const focusOptions = options.focusOptions;
+  const { workspace, router, projections, viewportId, view } = options;
   const reading = options.reading;
-  /** Each registered mode feature's unregistration. */
-  const registered = new Map<string, () => void>();
-  /** Registers a feature's mode, or leaves it (for the view it came from) and unregisters it. */
-  const offer = (mode: ViewMode, on: boolean) => {
-    const unregister = registered.get(mode.id);
-    if (on && unregister === undefined) {
-      registered.set(mode.id, modes.register(mode));
-    } else if (!on && unregister !== undefined) {
-      if (modes.current() === mode.id) {
-        if (modes.enteredFrom() === null) {
-          modes.switchTo(options.homeModeId, {});
-        } else {
-          modes.back({ source: 'system' });
-        }
-      }
-      unregister();
-      registered.delete(mode.id);
-    }
-  };
   const keymap: readonly KeyBinding[] = router.settings().keymap;
+  /** The window in focus the keymap was last set for: the room's keys hold still while one is. */
+  let keyedFocus: string | null = null;
+  /** The router's keymap: the focus's while a window is in focus, else the room's, orbit's keys too while it is on. */
+  const applyKeymap = () => {
+    keyedFocus = view.inFocus();
+    router.configure({
+      keymap:
+        keyedFocus !== null ? focusKeymap(keymap) : orbitKeymap(keymap, features.enabled.orbit),
+    });
+  };
   const hostFeatures = options.features ?? DEFAULT_FEATURES;
   let features = hostFeatures;
   let gesture: RunningGesture | null = null;
@@ -314,7 +295,7 @@ export function createPolicies(options: PolicyOptions): Policies {
    * only how semantic depth represents a window depends on the panorama's field of view.
    */
   const measureIn = (scene: SceneState) => {
-    const panorama = modes.panorama();
+    const panorama = view.panorama();
     const horizontal = (panorama.config as Readonly<Record<string, unknown>>)['horizontal'];
     if (panorama.id !== 'torus/1' || typeof horizontal !== 'number') {
       throw new Error(`viewport "${viewportId}" has no torus panorama`);
@@ -338,7 +319,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   } | null = null;
   const sizesOf = (scene: SceneState): WorldSizeRange => {
     const camera = cameraIn(scene);
-    const panorama = modes.panorama();
+    const panorama = view.panorama();
     const from = [
       scene.nodes,
       scene.surfaces,
@@ -383,10 +364,11 @@ export function createPolicies(options: PolicyOptions): Policies {
 
   const install = (previous: FeatureSettings | null) => {
     const on = features.enabled;
-    offer(options.focusMode, on.focus);
-    offer(options.mapMode, on.map);
+    if (!on.focus && view.inFocus() !== null) {
+      view.leaveFocus({ source: 'system' });
+    }
     if (previous?.enabled.orbit !== on.orbit) {
-      router.configure({ keymap: orbitKeymap(keymap, on.orbit) });
+      applyKeymap();
       if (previous !== null) {
         transit({ kind: 'enable', enabled: on.orbit });
       }
@@ -424,14 +406,7 @@ export function createPolicies(options: PolicyOptions): Policies {
       (previous?.enabled.depth !== on.depth || previous.depth !== features.depth)
     ) {
       viewport.setRepresentation(
-        on.depth
-          ? semanticDepth({
-              bands: features.depth,
-              focusModeId,
-              focus: focusOptions,
-              reading,
-            })
-          : focusCards({ focusModeId, focus: focusOptions, reading }),
+        on.depth ? semanticDepth({ bands: features.depth, reading }) : readingCards({ reading }),
       );
     }
     if (!on.cursor) {
@@ -442,7 +417,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   // The panorama zoomed toward a point: by the wheel and a trackpad's pinch toward the pointer, by
   // two fingers on the background toward their middle, by the `view.zoom` command toward the view's
   // middle.
-  const viewZoom = createViewZoom({ workspace, projections, viewportId, modes });
+  const viewZoom = createViewZoom({ workspace, projections, viewportId, view });
   const unregisterZoomCommand = router.registerCommand(viewZoom.command);
   const unregisterPinchZoom = router.registerPolicy(viewZoom.policy);
   // A burst of the wheel over a window, or turning the workspace, is a gesture of its own: shown
@@ -456,8 +431,9 @@ export function createPolicies(options: PolicyOptions): Policies {
     gestureHeld: () =>
       (gesture !== null && !gesture.wheel) ||
       router.captures().some((capture) => capture.viewportId === viewportId),
-    // The panorama's field of view, only while a mode that shows the panorama is active: a mode
-    // that frames its own view (focus) leaves the wheel to the browser.
+    still: () => view.inFocus() !== null,
+    // The panorama's field of view, only while the room is shown: with a window in focus, the
+    // wheel is the window's.
     zoom: (factor, about) => viewZoom.by(factor, about),
     report(report) {
       if (report.kind === 'started') {
@@ -496,7 +472,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   const stopRouter = router.subscribe((event) => {
     if (event.type === 'content.pressed' && event.viewportId === viewportId) {
       // Working in a window's live content makes it the window the keys, the inspector and the
-      // map act on, as an operating system activates the window pressed.
+      // radar act on, as an operating system activates the window pressed.
       pressed(event.nodeId);
     } else if (event.type === 'gesture.started' && event.viewportId === viewportId) {
       // A window taken by a drag is selected, as a press selects it, so the inspector follows it
@@ -550,6 +526,9 @@ export function createPolicies(options: PolicyOptions): Policies {
     const repair = orbitRepair(orbit(), viewportId);
     if (repair.length > 0) {
       workspace.transaction(repair, { source: 'system' });
+    }
+    if ((view.inFocus() !== null) !== (keyedFocus !== null)) {
+      applyKeymap();
     }
     tell();
   });
@@ -742,13 +721,8 @@ export function createPolicies(options: PolicyOptions): Policies {
       cursor = createVirtualCursor({ container });
       viewport.setRepresentation(
         features.enabled.depth
-          ? semanticDepth({
-              bands: features.depth,
-              focusModeId,
-              focus: focusOptions,
-              reading,
-            })
-          : focusCards({ focusModeId, focus: focusOptions, reading }),
+          ? semanticDepth({ bands: features.depth, reading })
+          : readingCards({ reading }),
       );
       return () => {
         cursor?.dispose();

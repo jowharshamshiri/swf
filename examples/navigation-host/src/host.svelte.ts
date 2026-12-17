@@ -17,13 +17,9 @@ export const OPENING_FIELD_OF_VIEW = 160;
 
 /** The navigation controls the host shows, each on or off on its own. */
 export interface Components {
-  switcher: boolean;
   radar: boolean;
   inspector: boolean;
   controls: 'package' | 'own' | 'none';
-  strip: boolean;
-  map: boolean;
-  overview: boolean;
   experiments: boolean;
 }
 
@@ -36,13 +32,9 @@ export interface Components {
 export class Host {
   /** Which controls are shown, as the host's Components view sets them. */
   components = $state<Components>({
-    switcher: true,
     radar: true,
     inspector: true,
     controls: 'package',
-    strip: true,
-    map: true,
-    overview: true,
     experiments: true,
   });
   /** Why the workspace could not start, or null. */

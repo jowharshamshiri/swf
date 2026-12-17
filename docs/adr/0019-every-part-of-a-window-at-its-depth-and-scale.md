@@ -4,7 +4,7 @@
   and drawn 24 pixels high whatever the card's scale, of
   [0016](0016-title-bars-and-live-content-keeping-its-input.md); amended by
   [0030](0030-a-title-bar-keeps-a-least-size.md): a title bar is drawn at its card's scale down to
-  its least size, and kept at that over the top of a card drawn smaller
+  its least size, and kept at that over the top of a card drawn smaller; amended by [0037](0037-one-view-and-a-window-in-focus-over-it.md): the overview, the map and the strip are gone
 - **Date:** 2026-11-29
 - **Requirements:** FR-102, FR-103, ARCH-013
 

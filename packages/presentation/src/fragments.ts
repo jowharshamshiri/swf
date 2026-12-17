@@ -46,6 +46,11 @@ export interface ViewGeometry {
    * a world's height above or below another stands in the same place.
    */
   readonly worldHeight: number;
+  /**
+   * The window the viewport shows maximized, over the whole of it (its record's `maximized`), or
+   * null while it shows every window.
+   */
+  readonly maximized: Id | null;
 }
 
 /**
@@ -316,6 +321,9 @@ export function viewGeometryIssue(view: ViewGeometry): string | null {
   if (!(view.worldHeight > 0 && Number.isFinite(view.worldHeight))) {
     return 'worldHeight must be a positive finite number';
   }
+  if (view.maximized !== null && (typeof view.maximized !== 'string' || view.maximized === '')) {
+    return 'maximized must be null or a window ID';
+  }
   return null;
 }
 
@@ -355,5 +363,6 @@ export function viewGeometryOf(scene: SceneState, viewportId: Id): ViewGeometry 
     projectionConfig: viewport.projection.config,
     worldWidth: scene.world.width,
     worldHeight: scene.world.height,
+    maximized: viewport.maximized,
   });
 }

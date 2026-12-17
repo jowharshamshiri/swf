@@ -61,7 +61,7 @@ describe('cameras and viewports', () => {
     expect(state.viewports.get('v')).toMatchObject({
       cameraId: 'cam',
       projection: { id: 'test.pano/1', config: { fov: 360 } },
-      mode: 'panorama',
+      maximized: null,
       size: { width: 800, height: 400, devicePixelRatio: 2 },
       navigation: 'camera',
       renderer: null,
@@ -181,6 +181,56 @@ describe('cameras and viewports', () => {
     expect(state.cameras.get('cam')?.position).toEqual([1, 2, 3]);
     expect(state.viewports.get('v')?.projection.config).toEqual({ fov: 90 });
     expect(ws.canUndo()).toBe(false);
+  });
+});
+
+describe('a window shown maximized', () => {
+  it('is view state on the viewport: an active, visible window, gone when it is no longer one', () => {
+    const ws = workspace();
+    committed(
+      ws.transaction([
+        camera('cam'),
+        viewport('v'),
+        window('a'),
+        window('b'),
+        { type: 'node.create', node: { id: 'g', kind: 'group', bounds: [1, 1, 0.01] } },
+      ]),
+    );
+    const maximized = () => ws.getState().viewports.get('v')?.maximized;
+    const events = record(ws);
+    committed(ws.dispatch({ type: 'viewport.patch', id: 'v', maximized: 'a' }));
+    expect(maximized()).toBe('a');
+    expect(events.find((e) => e.type === 'viewport.updated')).toMatchObject({
+      payload: { viewportId: 'v', fields: ['maximized'] },
+    });
+
+    // Only an active, visible window.
+    expect(
+      rejected(ws.dispatch({ type: 'viewport.patch', id: 'v', maximized: 'g' })).error,
+    ).toMatchObject({ code: 'INVALID_INPUT', path: 'commands[0].maximized' });
+    expect(
+      rejected(ws.dispatch({ type: 'viewport.patch', id: 'v', maximized: 'nowhere' })).error,
+    ).toMatchObject({ path: 'commands[0].maximized' });
+    committed(ws.dispatch({ type: 'node.patch', id: 'b', flags: { visible: false } }));
+    expect(
+      rejected(ws.dispatch({ type: 'viewport.patch', id: 'v', maximized: 'b' })).error,
+    ).toMatchObject({ code: 'INVALID_INPUT', path: 'commands[0].maximized' });
+    expect(maximized()).toBe('a');
+
+    // Hidden, archived or deleted, it is no longer maximized.
+    committed(ws.dispatch({ type: 'node.patch', id: 'a', flags: { visible: false } }));
+    expect(maximized()).toBeNull();
+    committed(
+      ws.transaction([
+        { type: 'node.patch', id: 'a', flags: { visible: true } },
+        { type: 'viewport.patch', id: 'v', maximized: 'a' },
+      ]),
+    );
+    expect(maximized()).toBe('a');
+    committed(ws.dispatch({ type: 'node.delete', id: 'a', mode: 'subtree' }));
+    expect(maximized()).toBeNull();
+    committed(ws.dispatch({ type: 'viewport.patch', id: 'v', maximized: null }));
+    expect(maximized()).toBeNull();
   });
 });
 

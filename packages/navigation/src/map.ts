@@ -41,11 +41,11 @@ import type { GeometryOf, Projection, ProjectionModule } from '@swf/projections'
 import { headingOf, projectionFor, projectorOf } from '@swf/projections';
 
 /**
- * The spatial map: the scene seen from above. A window is a marker where it stands on the ground
+ * The room from above, as the radar draws it: a window is a marker where it stands on the ground
  * plane (world X across, world Z down the page, so straight ahead of the default camera, -Z, is
  * up), the camera a marker with its heading, and the ground split into what lies in front of the
  * camera and what lies behind it. Moving a marker moves the window in the world, as one scene
- * transaction; the map's own placement (its centre and scale) is view state of its own.
+ * transaction; how the radar lays the ground out (its centre and scale) is its own.
  */
 
 /** How the map is laid on the screen. */
@@ -59,16 +59,6 @@ export interface MapView {
   /** The map's height in CSS pixels. */
   readonly height: number;
 }
-
-/** How far the map zooms, in CSS pixels per world unit, and by what factor a step zooms it. */
-export const MAP_SCALE: {
-  /** The farthest out. */
-  readonly min: number;
-  /** The nearest in. */
-  readonly max: number;
-  /** The factor one step of zoom multiplies or divides by. */
-  readonly step: number;
-} = Object.freeze({ min: 8, max: 480, step: 1.25 });
 
 /** Where a world point on the ground plane (X, Z) is on the map. */
 export function toMap(view: MapView, x: number, z: number): [number, number] {
@@ -84,17 +74,6 @@ export function toGround(view: MapView, px: number, py: number): [number, number
     view.centre[0] + (px - view.width / 2) / view.scale,
     view.centre[1] + (py - view.height / 2) / view.scale,
   ];
-}
-
-/** The view zoomed by a factor about a map point, which stays over the same ground; clamped. */
-export function zoomed(view: MapView, factor: number, px: number, py: number): MapView {
-  const scale = Math.min(MAP_SCALE.max, Math.max(MAP_SCALE.min, view.scale * factor));
-  const [x, z] = toGround(view, px, py);
-  return {
-    ...view,
-    scale,
-    centre: [x - (px - view.width / 2) / scale, z - (py - view.height / 2) / scale],
-  };
 }
 
 /** The camera as the map shows it. */
@@ -299,20 +278,6 @@ export function radarView(
     width,
     height,
   };
-}
-
-/** How far inside a map's smaller side the room's reach comes, in CSS pixels. */
-const MAP_MARGIN = 12;
-
-/**
- * The view a map starts with, `width` by `height` CSS pixels: centred on the world's origin, at the
- * scale that holds the whole room ({@link MAP_REACH} along the floor) inside its smaller side,
- * 12 pixels in, within {@link MAP_SCALE}'s range.
- */
-export function roomMapView(width: number, height: number): MapView {
-  const radius = Math.max(1, Math.min(width, height) / 2 - MAP_MARGIN);
-  const scale = Math.min(MAP_SCALE.max, Math.max(MAP_SCALE.min, radius / MAP_REACH));
-  return { centre: [0, 0], scale, width, height };
 }
 
 /** The distance between rings for a reach: 1, 2 or 5 times a power of ten, four rings or so. */
@@ -750,7 +715,7 @@ export class MarkerDrag {
               magnet.rings,
               limits.height,
               magnet.measure,
-              // A drag on the map moves the window along the floor: nearer or farther too.
+              // A drag on the radar moves the window along the floor: nearer or farther too.
               { grip: { kind: 'move', outward: true }, free: false },
             );
       place = resolved.constraints.length === 0 ? place : snappedPlace(place, resolved, limits);

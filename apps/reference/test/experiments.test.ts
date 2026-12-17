@@ -24,7 +24,7 @@ const combinations = (): Record<FeatureId, boolean>[] =>
 const ANY = { target: true, orbitRoot: true } as const;
 
 describe('the experiments (brief §5)', () => {
-  it('number the eight capabilities in the brief’s order after Everything combined, each named and described', () => {
+  it('number the seven capabilities in the brief’s order after Everything combined, each named and described', () => {
     expect(EXPERIMENT_IDS).toEqual(['everything', ...CAPABILITY_ORDER]);
     expect([...CAPABILITY_ORDER].sort()).toEqual([...FEATURE_IDS].sort());
     expect(EXPERIMENT_IDS.map((id) => EXPERIMENTS[id].number)).toEqual([
@@ -36,7 +36,6 @@ describe('the experiments (brief §5)', () => {
       '05',
       '06',
       '07',
-      '08',
     ]);
     for (const id of EXPERIMENT_IDS) {
       for (const message of [
@@ -73,8 +72,8 @@ describe('the experiments (brief §5)', () => {
     }
     expect([...named.keys()].sort()).toEqual([...EXPERIMENT_IDS].sort());
     expect([...named.values()].every((count) => count === 1)).toBe(true);
-    // Two on, seven on, and none on are custom.
-    const two = { ...experimentPlan('focus', ANY).enabled, map: true };
+    // Two on, six on, and none on are custom.
+    const two = { ...experimentPlan('focus', ANY).enabled, orbit: true };
     expect(experimentOf(two)).toBeNull();
     expect(experimentOf({ ...experimentPlan('everything', ANY).enabled, snap: false })).toBeNull();
     expect(experimentOf({ ...experimentPlan('focus', ANY).enabled, focus: false })).toBeNull();
@@ -89,7 +88,6 @@ describe('the experiments (brief §5)', () => {
     expect(plan('focus', true, true)).toEqual({ ...panorama, view: 'focus' });
     // Nothing selected or focused: there is no window to focus, and the panorama stays.
     expect(plan('focus', false, true)).toEqual(panorama);
-    expect(plan('map', false, false)).toEqual({ ...panorama, view: 'map' });
     expect(plan('orbit', false, true)).toEqual({ ...panorama, navigation: 'orbit' });
     // No group designated: drags can only turn the camera.
     expect(plan('orbit', true, false)).toEqual(panorama);

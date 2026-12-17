@@ -2,9 +2,18 @@ import type { SceneCommand } from '@swf/core';
 import { SwfFailure } from '@swf/core';
 import { createSyntheticInput } from '@swf/interaction';
 import type { FeaturePatch, Navigation, WindowAction, WindowsRemoved } from '@swf/navigation';
-import { CLOSE_BUTTON_ID, PRESS_COMMAND_ID, VIEWPORT_ID, createNavigation } from '@swf/navigation';
+import {
+  CAMERA_ID,
+  CLOSE_BUTTON_ID,
+  FOCUS_BUTTON_ID,
+  NEXT_BUTTON_ID,
+  PRESS_COMMAND_ID,
+  PREVIOUS_BUTTON_ID,
+  VIEWPORT_ID,
+  createNavigation,
+} from '@swf/navigation';
 import type { ProjectedFragment } from '@swf/presentation';
-import { titleButtonsOf, viewGeometryOf } from '@swf/presentation';
+import { TITLE_BAR_HEIGHT, titleButtonsOf, viewGeometryOf } from '@swf/presentation';
 import { projectorOf, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities } from '@swf/surfaces';
 import { ADAPTER_API_VERSION } from '@swf/surfaces';
@@ -12,7 +21,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 /**
  * The buttons on a window's title bar: the host's actions on the window, then navigation's own
- * close, each pressed by a tap on it or by the command that presses it.
+ * focus (with previous and next on the window in focus) and close, each pressed by a tap on it or
+ * by the command that presses it.
  */
 
 const CAPABILITIES: SurfaceCapabilities = Object.freeze({
@@ -169,6 +179,10 @@ async function start(setup: Setup = {}): Promise<{ navigation: Navigation; jolts
       label: 'The workspace',
       keys: 'Arrows turn the view',
       close: CLOSE_WORDS,
+      focus: 'Focus',
+      leaveFocus: 'Back to the room',
+      next: 'Next window',
+      previous: 'Previous window',
       standIn: (reason) => `Not shown: ${reason}`,
     },
     icons: {
@@ -176,6 +190,10 @@ async function start(setup: Setup = {}): Promise<{ navigation: Navigation; jolts
         { kind: 'path', d: 'M18 6 6 18' },
         { kind: 'path', d: 'm6 6 12 12' },
       ],
+      focus: [{ kind: 'path', d: 'M4 4h16v16H4z' }],
+      leaveFocus: [{ kind: 'path', d: 'M8 8h8v8H8z' }],
+      next: [{ kind: 'path', d: 'm9 6 6 6-6 6' }],
+      previous: [{ kind: 'path', d: 'm15 6-6 6 6 6' }],
     },
   });
   started.push(navigation);
@@ -183,8 +201,8 @@ async function start(setup: Setup = {}): Promise<{ navigation: Navigation; jolts
     setup.scene === undefined
       ? [
           { type: 'world.set', width: 10, height: 5 },
-          ...windowAt('ahead', 'Ahead', 0),
-          ...windowAt('beside', 'Beside', 1.2),
+          ...windowAt('ahead', 'Ahead', 0, 3, [2.4, 1.35]),
+          ...windowAt('beside', 'Beside', 1.2, 3, [2.4, 1.35]),
         ]
       : [...setup.scene],
     { source: 'system' },
@@ -226,7 +244,7 @@ function buttonPoint(
 }
 
 describe('the buttons on a window’s title bar', () => {
-  it('puts the host’s actions before navigation’s close, and a tap on each presses it alone', async () => {
+  it('puts the host’s actions before navigation’s focus and close, and a tap on each presses it alone', async () => {
     const { navigation, jolts } = await start();
     await navigation.viewport.update();
     const input = createSyntheticInput({ id: 'test.taps/1' });
@@ -237,22 +255,28 @@ describe('the buttons on a window’s title bar', () => {
       input.pointer('down', VIEWPORT_ID, x, y);
       return input.pointer('up', VIEWPORT_ID, x, y);
     };
-    // `ahead` has the host's jolt, then the close; `beside` the close alone.
+    // `ahead` has the host's jolt, then focus and the close; `beside` focus and the close.
     expect(
-      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 0, 2)),
+      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 0, 3)),
     ).toMatchObject({
       region: 'title-button',
       target: { nodeId: 'ahead', button: 'jolt' },
     });
     expect(
-      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'beside', 0, 1)),
+      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'beside', 0, 2)),
+    ).toMatchObject({
+      region: 'title-button',
+      target: { nodeId: 'beside', button: FOCUS_BUTTON_ID },
+    });
+    expect(
+      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'beside', 1, 2)),
     ).toMatchObject({
       region: 'title-button',
       target: { nodeId: 'beside', button: CLOSE_BUTTON_ID },
     });
     // The jolt: the host's action runs, and nothing in the scene changes, the window not selected.
     const before = navigation.workspace.getState().revision;
-    expect(tap(buttonPoint(navigation, 'ahead', 0, 2)).operation).toMatchObject({
+    expect(tap(buttonPoint(navigation, 'ahead', 0, 3)).operation).toMatchObject({
       name: PRESS_COMMAND_ID,
       outcome: { outcome: 'unchanged' },
     });
@@ -260,7 +284,7 @@ describe('the buttons on a window’s title bar', () => {
     expect(navigation.workspace.getState().revision).toBe(before);
     expect(navigation.workspace.getState().nodes.has('ahead')).toBe(true);
     // The close: the window leaves the workspace, as one undoable change, said to who listens.
-    expect(tap(buttonPoint(navigation, 'ahead', 1, 2)).operation).toMatchObject({
+    expect(tap(buttonPoint(navigation, 'ahead', 2, 3)).operation).toMatchObject({
       name: PRESS_COMMAND_ID,
       outcome: { outcome: 'committed' },
     });
@@ -315,9 +339,11 @@ describe('the buttons on a window’s title bar', () => {
     await navigation.viewport.update();
     const input = createSyntheticInput({ id: 'test.hover/1' });
     navigation.router.registerInputAdapter(input);
-    input.pointer('move', VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 1, 2));
+    input.pointer('move', VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 2, 3));
     expect(navigation.root.getAttribute('title')).toBe(CLOSE_WORDS);
-    input.pointer('move', VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 0, 2));
+    input.pointer('move', VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 1, 3));
+    expect(navigation.root.getAttribute('title')).toBe('Focus');
+    input.pointer('move', VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 0, 3));
     expect(navigation.root.getAttribute('title')).toBe('Jolt');
     input.pointer('move', VIEWPORT_ID, 400, 395);
     expect(navigation.root.hasAttribute('title')).toBe(false);
@@ -348,16 +374,175 @@ describe('the buttons on a window’s title bar', () => {
         waiting: '--a',
         alert: '--a',
       },
-      words: { role: 'r', label: 'l', keys: 'k', close: 'Close', standIn: () => 's' },
-      icons: { close: [{ kind: 'path' as const, d: 'M1 1 2 2' }] },
+      words: {
+        role: 'r',
+        label: 'l',
+        keys: 'k',
+        close: 'Close',
+        focus: 'Focus',
+        leaveFocus: 'Back',
+        next: 'Next',
+        previous: 'Previous',
+        standIn: () => 's',
+      },
+      icons: {
+        close: [{ kind: 'path' as const, d: 'M1 1 2 2' }],
+        focus: [{ kind: 'path' as const, d: 'M1 1 2 2' }],
+        leaveFocus: [{ kind: 'path' as const, d: 'M1 1 2 2' }],
+        next: [{ kind: 'path' as const, d: 'M1 1 2 2' }],
+        previous: [{ kind: 'path' as const, d: 'M1 1 2 2' }],
+      },
     };
     await expect(
       createNavigation({ ...options, words: { ...options.words, close: ' ' } }),
     ).rejects.toThrow('words.close');
-    await expect(createNavigation({ ...options, icons: { close: [] } })).rejects.toThrow(
-      'icons.close',
-    );
+    await expect(
+      createNavigation({ ...options, icons: { ...options.icons, close: [] } }),
+    ).rejects.toThrow('icons.close');
+    await expect(
+      createNavigation({ ...options, words: { ...options.words, next: '' } }),
+    ).rejects.toThrow('words.next');
+    await expect(
+      createNavigation({ ...options, icons: { ...options.icons, leaveFocus: [] } }),
+    ).rejects.toThrow('icons.leaveFocus');
     element.remove();
+  });
+});
+
+describe('focus, from a window’s title bar', () => {
+  it('gives the window the whole view, steps through those at its distance, wrapping, and gives the room back exactly', async () => {
+    // Two windows 3 units out, left and right, and one 6 units out between them.
+    const { navigation } = await start({
+      scene: [
+        { type: 'world.set', width: 10, height: 5 },
+        ...windowAt('left', 'Left', -0.6, 3, [2.4, 1.35]),
+        ...windowAt('right', 'Right', 0.6, 3, [2.4, 1.35]),
+        ...windowAt('far', 'Far', 0, 6, [2.4, 1.35]),
+      ],
+    });
+    await navigation.viewport.update();
+    const input = createSyntheticInput({ id: 'test.focus/1' });
+    navigation.router.registerInputAdapter(input);
+    const tap = ([x, y]: [number, number]) => {
+      input.pointer('down', VIEWPORT_ID, x, y);
+      return input.pointer('up', VIEWPORT_ID, x, y);
+    };
+    const room = () => {
+      const state = navigation.workspace.getState();
+      return {
+        camera: state.cameras.get(CAMERA_ID),
+        projection: state.viewports.get(VIEWPORT_ID)?.projection,
+        nodes: [...state.nodes.values()],
+      };
+    };
+    const before = room();
+    const inFocus = () => navigation.workspace.getState().viewports.get(VIEWPORT_ID)?.maximized;
+    const drawn = () => {
+      const state = navigation.workspace.getState();
+      return projectorOf(torus)
+        .project(
+          state,
+          viewGeometryOf(state, VIEWPORT_ID),
+          (surfaceId) => navigation.workspace.surfaceGeometry(surfaceId),
+          navigation.viewport.representation(),
+        )
+        .map((f) => state.surfaces.get(f.surfaceId)?.ownerNodeId);
+    };
+    expect(drawn().sort()).toEqual(['far', 'left', 'right']);
+
+    // Focus, the first of its two buttons: the window alone, over the whole view under its bar.
+    expect(
+      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'left', 0, 2)),
+    ).toMatchObject({
+      region: 'title-button',
+      target: { nodeId: 'left', button: FOCUS_BUTTON_ID },
+    });
+    expect(tap(buttonPoint(navigation, 'left', 0, 2)).operation?.outcome).toMatchObject({
+      outcome: 'committed',
+    });
+    await navigation.viewport.update();
+    expect(inFocus()).toBe('left');
+    expect(navigation.status().focused).toBe('left');
+    expect(drawn()).toEqual(['left']);
+    expect(ownCard(navigation, 'left').card).toEqual([
+      0,
+      TITLE_BAR_HEIGHT,
+      800,
+      400 - TITLE_BAR_HEIGHT,
+    ]);
+    // Its content is laid out at the view's size, not drawn larger: at scale 1, its view 2.2 of the
+    // window's 2.4 across.
+    expect(ownCard(navigation, 'left').scale).toBe(1);
+    expect(ownCard(navigation, 'left').bounds[2]).toBeCloseTo((800 * 2.2) / 2.4, 6);
+    expect(navigation.workspace.getState().selection).toEqual(['left']);
+
+    // On the window in focus: previous, next, focus (now back to the room) and the close.
+    const buttons = (id: string) =>
+      [0, 1, 2, 3].map((at) => {
+        const picked = navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, id, at, 4));
+        return picked.kind === 'hit' ? picked.target : null;
+      });
+    expect(buttons('left')).toMatchObject([
+      { button: PREVIOUS_BUTTON_ID },
+      { button: NEXT_BUTTON_ID },
+      { button: FOCUS_BUTTON_ID },
+      { button: CLOSE_BUTTON_ID },
+    ]);
+    // Next goes to the other window at its distance, never the far one, and wraps.
+    tap(buttonPoint(navigation, 'left', 1, 4));
+    expect(inFocus()).toBe('right');
+    tap(buttonPoint(navigation, 'right', 1, 4));
+    expect(inFocus()).toBe('left');
+    tap(buttonPoint(navigation, 'left', 0, 4));
+    expect(inFocus()).toBe('right');
+    expect(navigation.view.focusRound()).toEqual(['left', 'right']);
+    // The arrows step the focus too; the keys that turn the camera or move a window do nothing.
+    input.key('ArrowRight', { viewportId: VIEWPORT_ID });
+    expect(inFocus()).toBe('left');
+    input.key('ArrowLeft', { viewportId: VIEWPORT_ID });
+    expect(inFocus()).toBe('right');
+    input.key('ArrowLeft', { viewportId: VIEWPORT_ID, modifiers: { alt: true } });
+    input.key('ArrowUp', { viewportId: VIEWPORT_ID, modifiers: { alt: true } });
+    input.key('PageUp', { viewportId: VIEWPORT_ID });
+    input.key('n', { viewportId: VIEWPORT_ID });
+    expect(inFocus()).toBe('right');
+    // A drag on the focused window's bar moves nothing.
+    const bar = ownCard(navigation, 'right').card;
+    input.pointer('down', VIEWPORT_ID, bar[0] + 40, bar[1] - TITLE_BAR_HEIGHT / 2);
+    input.pointer('move', VIEWPORT_ID, bar[0] + 240, bar[1] + 120);
+    input.pointer('up', VIEWPORT_ID, bar[0] + 240, bar[1] + 120);
+    // The room did not move while a window was in focus.
+    expect(room()).toEqual(before);
+
+    // The same button, in the same place, gives the room back exactly as it was.
+    tap(buttonPoint(navigation, 'right', 2, 4));
+    await navigation.viewport.update();
+    expect(inFocus()).toBeNull();
+    expect(room()).toEqual(before);
+    expect(drawn().sort()).toEqual(['far', 'left', 'right']);
+
+    // Alone at its distance, the far window has no other to go to.
+    expect(navigation.view.focus('far').status).toBe('committed');
+    expect(() => navigation.view.stepFocus('next')).toThrow(
+      /no other window stands at the distance/,
+    );
+    expect(navigation.view.leaveFocus().status).toBe('committed');
+    expect(room()).toEqual(before);
+  });
+
+  it('leaves the focus when the window in focus is closed, and offers no focus while it is off', async () => {
+    const { navigation } = await start();
+    expect(navigation.view.focus('beside').status).toBe('committed');
+    expect(navigation.removeWindows(['beside']).status).toBe('committed');
+    expect(navigation.view.inFocus()).toBeNull();
+    expect(navigation.view.focus('ahead').status).toBe('committed');
+    navigation.policies.configure({ enabled: { focus: false } });
+    expect(navigation.view.inFocus()).toBeNull();
+    await navigation.viewport.update();
+    // `ahead` has the host's jolt and the close alone.
+    expect(
+      navigation.router.pick(VIEWPORT_ID, ...buttonPoint(navigation, 'ahead', 1, 2)),
+    ).toMatchObject({ target: { nodeId: 'ahead', button: CLOSE_BUTTON_ID } });
   });
 });
 
@@ -387,7 +572,7 @@ describe('a window’s title bar seen far off or zoomed out', () => {
         ...windowAt('far', LONG, 0, distance, [8, 5.5]),
       ],
     });
-    expect(started.navigation.modes.fieldOfView(degrees).status).not.toBe('rejected');
+    expect(started.navigation.view.fieldOfView(degrees).status).not.toBe('rejected');
     await started.navigation.viewport.update();
     return started;
   }
@@ -461,6 +646,7 @@ describe('a window’s title bar seen far off or zoomed out', () => {
     expect(seen.name?.fontSize).toBe('12px');
     expect(seen.buttons.map((button) => [button.id, button.width, button.height])).toEqual([
       ['jolt', 24, 24],
+      [FOCUS_BUTTON_ID, 24, 24],
       [CLOSE_BUTTON_ID, 24, 24],
     ]);
   });
@@ -473,12 +659,17 @@ describe('a window’s title bar seen far off or zoomed out', () => {
     const removed: WindowsRemoved[] = [];
     navigation.onRemoved((r) => removed.push(r));
     const seen = drawn(navigation);
-    expect(seen.buttons.map((button) => button.id)).toEqual(['jolt', CLOSE_BUTTON_ID]);
+    expect(seen.buttons.map((button) => button.id)).toEqual([
+      'jolt',
+      FOCUS_BUTTON_ID,
+      CLOSE_BUTTON_ID,
+    ]);
     const middle = (button: (typeof seen.buttons)[number]): [number, number] => [
       button.x + button.width / 2,
       button.y + button.height / 2,
     ];
-    const [jolt, close] = seen.buttons as [
+    const [jolt, , close] = seen.buttons as [
+      (typeof seen.buttons)[number],
       (typeof seen.buttons)[number],
       (typeof seen.buttons)[number],
     ];

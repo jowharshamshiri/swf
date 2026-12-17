@@ -186,7 +186,7 @@ export type SnapGrip =
       readonly kind: 'move';
       /**
        * Whether the gesture changes the window's distance (Shift with a drag, the wheel, a drag on
-       * the map): only then is a ring offered.
+       * the radar): only then is a ring offered.
        */
       readonly outward: boolean;
     }

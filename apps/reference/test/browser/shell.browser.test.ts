@@ -14,6 +14,7 @@ import {
   CAMERA_ID,
   DEFAULT_FEATURES,
   FEATURE_IDS,
+  FOCUS_BUTTON_ID,
   MAGNETIC_POLICY_ID,
   VIEWPORT_ID,
 } from '@swf/navigation';
@@ -177,13 +178,17 @@ describe('the shell (UX-001, UX-015)', () => {
     }
     await model.run('swf.window.inspect', { id: first.id });
     const offending: string[] = [];
-    for (const mode of ['panorama', 'map', 'overview', 'focus', 'panorama'] as const) {
-      await model.run('swf.mode.switch', { mode });
+    for (const shown of ['room', 'focus', 'room'] as const) {
+      await (shown === 'focus'
+        ? model.run('swf.focus.enter', { id: first.id })
+        : model.status?.focused == null
+          ? Promise.resolve(true)
+          : model.run('swf.focus.exit', {}));
       await settle();
       offending.push(
         ...labelsOf(root)
           .filter((label) => TERMS.test(label))
-          .map((label) => `${mode}: ${label.trim()}`),
+          .map((label) => `${shown}: ${label.trim()}`),
       );
     }
     expect([...new Set(offending)]).toEqual([]);
@@ -342,22 +347,16 @@ describe('the optional policies (FR-130, UX-006, UX-007, UX-010, §33.2 scenario
     ]);
   };
 
-  it('turns each of the eight modules off on its own, taking its controls away and keeping the layout, and all back on with Everything combined (AC-015, §33.2 scenario 5)', async () => {
+  it('turns each of the seven modules off on its own, taking its controls away and keeping the layout, and all back on with Everything combined (AC-015, §33.2 scenario 5)', async () => {
     const { model, driver, settle } = await start('?preset=sparse');
     driver.act('workshop.view#experiments', 'press');
     // A window selected, so the inspector shows what composition offers for it.
     await model.select('window-01');
     await settle();
     const layout = layoutOf(model);
-    const modeOffered = (id: string) => model.app?.modes.list().some((m) => m.id === id) === true;
-    // What the mode switcher across the top of the centre offers.
-    const switcherOffers = (name: string) => {
-      const read = driver.read('editor.actions.mode');
-      return read.present && read.text.includes(name);
-    };
     const affordance: Record<(typeof FEATURE_IDS)[number], () => boolean> = {
-      focus: () => modeOffered('focus') && switcherOffers(ENGLISH['mode.focus']),
-      map: () => modeOffered('map') && switcherOffers(ENGLISH['mode.map']),
+      // Every window's title bar offers focus.
+      focus: () => model.app?.titleButtonsOf('window-01').includes(FOCUS_BUTTON_ID) === true,
       composition: () => driver.has('page.inspector.detach#window-01-surface'),
       persistence: () => driver.has('workshop.view#workspaces'),
       orbit: () => driver.has('editor.actions.navigation'),

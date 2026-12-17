@@ -108,6 +108,10 @@ async function startIn(
       label: 'The workspace',
       keys: 'Arrows turn the view',
       close: 'Remove from the workspace',
+      focus: 'Focus',
+      leaveFocus: 'Back to the room',
+      next: 'Next window',
+      previous: 'Previous window',
       standIn: (reason) => `Not shown: ${reason}`,
     },
     icons: {
@@ -115,6 +119,10 @@ async function startIn(
         { kind: 'path', d: 'M18 6 6 18' },
         { kind: 'path', d: 'm6 6 12 12' },
       ],
+      focus: [{ kind: 'path', d: 'M4 4h16v16H4z' }],
+      leaveFocus: [{ kind: 'path', d: 'M8 8h8v8H8z' }],
+      next: [{ kind: 'path', d: 'm9 6 6 6-6 6' }],
+      previous: [{ kind: 'path', d: 'm15 6-6 6 6 6' }],
     },
   });
   started.push({ navigation, box });

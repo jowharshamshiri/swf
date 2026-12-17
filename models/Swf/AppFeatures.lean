@@ -2,7 +2,7 @@ import Lungo
 import Swf.Json
 
 /-!
-The reference application's feature settings: its eight behaviour modules, each turned on or off on
+The reference application's feature settings: its seven behaviour modules, each turned on or off on
 its own, and the parameters of magnetic positioning and semantic depth. A change arrives as an
 untyped patch (from a command, a form or a saved file); this model validates it as a whole against
 the settings it changes and says which parts change, or which field it refuses and why. Only what
@@ -14,12 +14,10 @@ open Swf (Json)
 
 /-- Each module on or off. -/
 structure FeatureFlags where
-  /-- Focus and context, the Focus view mode. -/
+  /-- Focus: one window maximized, with next and previous among the windows at its distance. -/
   focus : Bool
   /-- Workspace orbit. -/
   orbit : Bool
-  /-- The spatial map, the Map view mode. -/
-  map : Bool
   /-- The wrapped cursor. -/
   cursor : Bool
   /-- Magnetic positioning. -/
@@ -89,7 +87,7 @@ inductive FeatureFault where
 (none for a part that stays as it is). -/
 inductive FeaturesUpdate where
   /-- The patch is refused and nothing changes: `field` is the path of the first field at fault
-  (`features` for the patch itself, else such as `enabled.map` or `snap.spoke`), `fault` what
+  (`features` for the patch itself, else such as `enabled.orbit` or `snap.spoke`), `fault` what
   is wrong with it. -/
   | refused (field : String) (fault : FeatureFault)
   /-- The patch is admitted: each part's new value, or `none` for a part that stays as it is. -/
@@ -100,14 +98,13 @@ def maxSpoke : Float := 90
 
 /-- The modules, by stable ID, in the order the specification lists them. -/
 def featureIds : List String :=
-  ["focus", "orbit", "map", "cursor", "snap", "depth", "composition", "persistence"]
+  ["focus", "orbit", "cursor", "snap", "depth", "composition", "persistence"]
 
 /-- A module's flag set, by ID. -/
 def FeatureFlags.set (f : FeatureFlags) (id : String) (on : Bool) : FeatureFlags :=
   match id with
   | "focus" => { f with focus := on }
   | "orbit" => { f with orbit := on }
-  | "map" => { f with map := on }
   | "cursor" => { f with cursor := on }
   | "snap" => { f with snap := on }
   | "depth" => { f with depth := on }

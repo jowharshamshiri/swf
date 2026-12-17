@@ -59,10 +59,9 @@ const SCENARIO_COMMANDS: readonly string[] = Object.freeze([
 ]);
 
 /**
- * What the demo says of its content: a note or a tile, in the application's words, and the
- * pictures it draws of each for the focus strip.
+ * What the demo says of its content: a note or a tile, in the application's words.
  */
-function demoContent(messages: Messages, app: () => ReferenceApp | null): HostContent {
+function demoContent(messages: Messages): HostContent {
   return {
     describe: (surface) => {
       const kind = contentOf(surface.adapterTypeId);
@@ -72,7 +71,6 @@ function demoContent(messages: Messages, app: () => ReferenceApp | null): HostCo
       const tag = node.tags.find((t) => t === 'note' || t === 'tile');
       return tag === undefined ? null : messages.format(`content.${tag}`);
     },
-    preview: (key) => app()?.content.preview(key) ?? null,
   };
 }
 
@@ -122,7 +120,7 @@ export class ShellModel extends NavigationModel<AppCommandSpecs> {
   ) {
     // The content's pictures are the application's, once it has started.
     const started: { app: ReferenceApp | null } = { app: null };
-    super({ messages, content: demoContent(messages, () => started.app), places: PLACES });
+    super({ messages, content: demoContent(messages), places: PLACES });
     this.messages = messages;
     this.#config = config;
     this.#appOptions = appOptions;
@@ -227,7 +225,7 @@ export class ShellModel extends NavigationModel<AppCommandSpecs> {
 
   /**
    * Does the step due of the scenario under way, as the application's own controls would: runs its
-   * command, or shows its window on the map. A step that cannot be shown says why.
+   * command. A step that cannot be shown says why.
    */
   async showStep(): Promise<boolean> {
     const app = this.#app;
@@ -248,14 +246,8 @@ export class ShellModel extends NavigationModel<AppCommandSpecs> {
     if (shown === null) {
       return false;
     }
-    switch (shown.kind) {
-      case 'command': {
-        const { id, params } = shown.command;
-        return this.run(id, params);
-      }
-      case 'map':
-        return this.showInMap(shown.id);
-    }
+    const { id, params } = shown.command;
+    return this.run(id, params);
   }
 
   /** Reads the spaces again. */

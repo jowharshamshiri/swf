@@ -438,11 +438,6 @@ export interface DepthQuery {
   readonly bands: DepthBands;
   /** Each window's distance from the camera, in world units. */
   readonly distances: Array<number>;
-  /**
-   * The window presented in full whatever its distance, by its place in `distances`: the
-   * focused one, while the focus mode shows it.
-   */
-  readonly focused: L.Option<bigint>;
 }
 /** The descriptor of Swf.AppDepth.DepthQuery: how its values cross the boundary. */
 export function depthQueryType(): L.Type<DepthQuery>;
@@ -471,12 +466,10 @@ export function depthAnswerType(): L.Type<DepthAnswer>;
 
 /** Each module on or off. */
 export interface FeatureFlags {
-  /** Focus and context, the Focus view mode. */
+  /** Focus: one window maximized, with next and previous among the windows at its distance. */
   readonly focus: boolean;
   /** Workspace orbit. */
   readonly orbit: boolean;
-  /** The spatial map, the Map view mode. */
-  readonly map: boolean;
   /** The wrapped cursor. */
   readonly cursor: boolean;
   /** Magnetic positioning. */
@@ -498,7 +491,7 @@ export type Experiment =
       readonly kind: "everything";
     }
   | {
-      /** 01: focus and context alone. */
+      /** 01: focus alone. */
       readonly kind: "focus";
     }
   | {
@@ -514,19 +507,15 @@ export type Experiment =
       readonly kind: "cursor";
     }
   | {
-      /** 05: the spatial map alone. */
-      readonly kind: "map";
-    }
-  | {
-      /** 06: magnetic placement alone. */
+      /** 05: magnetic placement alone. */
       readonly kind: "snap";
     }
   | {
-      /** 07: multi-surface composition alone. */
+      /** 06: multi-surface composition alone. */
       readonly kind: "composition";
     }
   | {
-      /** 08: persistent workspaces alone. */
+      /** 07: persistent workspaces alone. */
       readonly kind: "persistence";
     }
 ;
@@ -620,7 +609,7 @@ export type FeaturesUpdate =
   | {
       /**
        * The patch is refused and nothing changes: `field` is the path of the first field at fault
-       * (`features` for the patch itself, else such as `enabled.map` or `snap.spoke`), `fault` what
+       * (`features` for the patch itself, else such as `enabled.orbit` or `snap.spoke`), `fault` what
        * is wrong with it.
        */
       readonly kind: "refused";
@@ -643,26 +632,16 @@ export type FeaturesUpdate =
 /** The descriptor of Swf.AppFeatures.FeaturesUpdate: how its values cross the boundary. */
 export function featuresUpdateType(): L.Type<FeaturesUpdate>;
 
-/** What a view frames: its mode, and the window it frames when it frames one (a focus). */
-export interface Framing {
-  /** Lean's Swf.AppFocus.Framing.mode. */
-  readonly mode: string;
-  /** Lean's Swf.AppFocus.Framing.framed. */
-  readonly framed: L.Option<string>;
-}
-/** The descriptor of Swf.AppFocus.Framing: how its values cross the boundary. */
-export function framingType(): L.Type<Framing>;
-
 /** What a double press on a window does. */
 export type DoublePress =
   | {
-      /** Focus the window: enter the focus on it, or move the focus to it. */
+      /** Focus the window: maximize it, or move the focus to it. */
       readonly kind: "focus";
       /** The field `window` of Lean's Swf.AppFocus.DoublePress.focus. */
       readonly window: string;
     }
   | {
-      /** Leave the focus, back to the view it was entered from. */
+      /** Leave the focus: the room shown again as it was. */
       readonly kind: "leave";
     }
 ;
@@ -670,61 +649,36 @@ export type DoublePress =
 export function doublePressType(): L.Type<DoublePress>;
 
 /**
- * The transition: what the committed view was last framed for, where the transition stands, and
- * how long one lasts.
+ * A window as focus steps among windows: its ID, the distance it stands at (its tier: windows at
+ * one tier are a round), and where it stands round the camera and up, each a whole number of the
+ * caller's units.
  */
-export interface Transition {
-  /** Lean's Swf.AppFocus.Transition.framing. */
-  readonly framing: Framing;
-  /** Lean's Swf.AppFocus.Transition.phase. */
-  readonly phase: AppFocusPhase;
-  /** Lean's Swf.AppFocus.Transition.duration. */
-  readonly duration: bigint;
+export interface Seat {
+  /** The window's ID. */
+  readonly id: string;
+  /** Its distance from the camera, as the caller measures tiers: equal for windows of one round. */
+  readonly tier: bigint;
+  /** Its heading round the camera, larger to the right as the panorama shows it. */
+  readonly heading: bigint;
+  /** Its height above the camera, larger higher. */
+  readonly rise: bigint;
 }
-/** The descriptor of Swf.AppFocus.Transition: how its values cross the boundary. */
-export function transitionType(): L.Type<Transition>;
+/** The descriptor of Swf.AppFocus.Seat: how its values cross the boundary. */
+export function seatType(): L.Type<Seat>;
 
-/** What happens to the view. */
-export type TransitionEvent =
+/** Which way focus steps. */
+export type FocusDirection =
   | {
-      /**
-       * A commit, with what the view frames after it, whether it changed the view (a camera or a
-       * projection), whether it is the application fitting the view rather than the operator changing
-       * it, and whether motion is allowed.
-       */
-      readonly kind: "commit";
-      /** The field `framing` of Lean's Swf.AppFocus.TransitionEvent.commit. */
-      readonly framing: Framing;
-      /** The field `viewChanged` of Lean's Swf.AppFocus.TransitionEvent.commit. */
-      readonly viewChanged: boolean;
-      /** The field `fitted` of Lean's Swf.AppFocus.TransitionEvent.commit. */
-      readonly fitted: boolean;
-      /** The field `motion` of Lean's Swf.AppFocus.TransitionEvent.commit. */
-      readonly motion: boolean;
+      /** To the next window of the round: the one to the right, past the last the first. */
+      readonly kind: "next";
     }
   | {
-      /** A frame is about to be shown. */
-      readonly kind: "frame";
-      /** The field `time` of Lean's Swf.AppFocus.TransitionEvent.frame. */
-      readonly time: bigint;
-    }
-  | {
-      /** The operator took the view in hand. */
-      readonly kind: "interrupt";
+      /** To the previous one: the one to the left, before the first the last. */
+      readonly kind: "previous";
     }
 ;
-/** The descriptor of Swf.AppFocus.TransitionEvent: how its values cross the boundary. */
-export function transitionEventType(): L.Type<TransitionEvent>;
-
-/** The transition after an event, and what the application does. */
-export interface TransitionAnswer {
-  /** Lean's Swf.AppFocus.TransitionAnswer.transition. */
-  readonly transition: Transition;
-  /** Lean's Swf.AppFocus.TransitionAnswer.action. */
-  readonly action: TransitionAction;
-}
-/** The descriptor of Swf.AppFocus.TransitionAnswer: how its values cross the boundary. */
-export function transitionAnswerType(): L.Type<TransitionAnswer>;
+/** The descriptor of Swf.AppFocus.FocusDirection: how its values cross the boundary. */
+export function focusDirectionType(): L.Type<FocusDirection>;
 
 /** What the orbit policy weighs. */
 export interface OrbitState {
@@ -796,74 +750,6 @@ export type OrbitStep =
 ;
 /** The descriptor of Swf.AppOrbit.OrbitStep: how its values cross the boundary. */
 export function orbitStepType(): L.Type<OrbitStep>;
-
-/** The board the cards stand on, in pixels. */
-export interface OverviewBoard {
-  /** Lean's Swf.AppOverview.OverviewBoard.width. */
-  readonly width: bigint;
-  /** Lean's Swf.AppOverview.OverviewBoard.height. */
-  readonly height: bigint;
-}
-/** The descriptor of Swf.AppOverview.OverviewBoard: how its values cross the boundary. */
-export function overviewBoardType(): L.Type<OverviewBoard>;
-
-/**
- * A window as the overview places it: where it is round the camera and up and down the world from
- * it, each in 3600ths of a whole period.
- */
-export interface OverviewWindow {
-  /**
-   * How far round from straight behind on the left (−180°) to the right, in 3600ths of a turn
-   * (tenths of a degree): 0 to 3600.
-   */
-  readonly along: bigint;
-  /**
-   * How far down from half the world's height above the camera's own to half of it below, in
-   * 3600ths of the world's height: 0 to 3600.
-   */
-  readonly down: bigint;
-}
-/** The descriptor of Swf.AppOverview.OverviewWindow: how its values cross the boundary. */
-export function overviewWindowType(): L.Type<OverviewWindow>;
-
-/** A card size the board may take, in pixels, with the least room between two cards. */
-export interface OverviewSize {
-  /** Lean's Swf.AppOverview.OverviewSize.width. */
-  readonly width: bigint;
-  /** Lean's Swf.AppOverview.OverviewSize.height. */
-  readonly height: bigint;
-  /** Lean's Swf.AppOverview.OverviewSize.gap. */
-  readonly gap: bigint;
-}
-/** The descriptor of Swf.AppOverview.OverviewSize: how its values cross the boundary. */
-export function overviewSizeType(): L.Type<OverviewSize>;
-
-/** Where the cards stand, or why they cannot. */
-export type OverviewAnswer =
-  | {
-      /**
-       * At the size at this place in the sizes, every card stands on the board: the cards, highest
-       * window first.
-       */
-      readonly kind: "laid";
-      /** The field `size` of Lean's Swf.AppOverview.OverviewAnswer.laid. */
-      readonly size: bigint;
-      /** The field `cards` of Lean's Swf.AppOverview.OverviewAnswer.laid. */
-      readonly cards: Array<OverviewCard>;
-    }
-  | {
-      /** At no size offered does every card stand on the board. */
-      readonly kind: "crowded";
-    }
-  | {
-      /** The number at this field is out of range. */
-      readonly kind: "invalid";
-      /** The field `field` of Lean's Swf.AppOverview.OverviewAnswer.invalid. */
-      readonly field: string;
-    }
-;
-/** The descriptor of Swf.AppOverview.OverviewAnswer: how its values cross the boundary. */
-export function overviewAnswerType(): L.Type<OverviewAnswer>;
 
 /** A scenario under way. */
 export interface Guide {
@@ -2519,7 +2405,7 @@ export interface SpacesMachine {
   /** The space shown: none until the first is opened. */
   readonly active: L.Option<string>;
   /** Lean's Swf.Spaces.SpacesMachine.phase. */
-  readonly phase: SpacesPhase;
+  readonly phase: Phase;
   /** The spaces are disposed: nothing more is done. */
   readonly disposed: boolean;
 }
@@ -2969,78 +2855,6 @@ export type UnbindGate =
 /** The descriptor of Swf.Surface.UnbindGate: how its values cross the boundary. */
 export function unbindGateType(): L.Type<UnbindGate>;
 
-/**
- * The mode the viewport is in, and the view it was entered from: where going back returns to.
- * `origin` is none when there is none to return to (the first mode, or one reached by going back).
- */
-export interface ModeMachine {
-  /** The view mode the viewport is in. */
-  readonly mode: string;
-  /** The view the mode was entered from, or `none` when there is none to return to. */
-  readonly origin: L.Option<ViewSettings>;
-}
-/** The descriptor of Swf.ViewMode.ModeMachine: how its values cross the boundary. */
-export function modeMachineType(): L.Type<ModeMachine>;
-
-/** What is asked of the view-mode switch. */
-export type ModeEvent =
-  | {
-      /** Switch to a mode; switching to the mode the viewport is in enters it again. */
-      readonly kind: "switch";
-      /** The field `to` of Lean's Swf.ViewMode.ModeEvent.switch. */
-      readonly to: string;
-    }
-  | {
-      /** Leave the mode for the view it was entered from. */
-      readonly kind: "back";
-    }
-;
-/** The descriptor of Swf.ViewMode.ModeEvent: how its values cross the boundary. */
-export function modeEventType(): L.Type<ModeEvent>;
-
-/** A viewport's view settings, as they were when a mode was entered. */
-export interface ViewSettings {
-  /** The view mode the viewport showed. */
-  readonly mode: string;
-  /** The projection it was shown with. */
-  readonly projection: ProjectionSetting;
-  /** The camera's rotation and height. */
-  readonly camera: CameraPose;
-}
-/** The descriptor of Swf.ViewMode.ViewSettings: how its values cross the boundary. */
-export function viewSettingsType(): L.Type<ViewSettings>;
-
-/** What a view-mode event leads to. */
-export type ModeTransition =
-  | {
-      /**
-       * The machine after the event, the mode the viewport switches to, the projection to show it
-       * with when it is the one the view was in before (going back), and the camera's rotation and
-       * height to put back.
-       */
-      readonly kind: "next";
-      /** The field `machine` of Lean's Swf.ViewMode.ModeTransition.next. */
-      readonly machine: ModeMachine;
-      /** The field `mode` of Lean's Swf.ViewMode.ModeTransition.next. */
-      readonly mode: string;
-      /** The field `projection` of Lean's Swf.ViewMode.ModeTransition.next. */
-      readonly projection: L.Option<ProjectionSetting>;
-      /** The field `camera` of Lean's Swf.ViewMode.ModeTransition.next. */
-      readonly camera: L.Option<CameraPose>;
-    }
-  | {
-      /**
-       * The event is refused, `reason` saying why in English: the viewport shows another mode than
-       * the machine is in, or going back from a mode not entered from another view.
-       */
-      readonly kind: "refused";
-      /** The field `reason` of Lean's Swf.ViewMode.ModeTransition.refused. */
-      readonly reason: string;
-    }
-;
-/** The descriptor of Swf.ViewMode.ModeTransition: how its values cross the boundary. */
-export function modeTransitionType(): L.Type<ModeTransition>;
-
 /** The sizes a control offers along one axis, on a grid of steps from its least. */
 export interface AxisRange {
   /** The least size offered. */
@@ -3306,12 +3120,8 @@ export type ExperimentView =
       readonly kind: "panorama";
     }
   | {
-      /** A window in focus. */
+      /** A window in focus: maximized over the whole view. */
       readonly kind: "focus";
-    }
-  | {
-      /** The spatial map. */
-      readonly kind: "map";
     }
 ;
 /** The descriptor of Swf.AppExperiments.ExperimentView: how its values cross the boundary. */
@@ -3373,57 +3183,6 @@ export type FeatureFault =
 /** The descriptor of Swf.AppFeatures.FeatureFault: how its values cross the boundary. */
 export function featureFaultType(): L.Type<FeatureFault>;
 
-/**
- * Where a transition stands: none under way, one due to be shown from the next frame, or one
- * shown since a time.
- */
-export type AppFocusPhase =
-  | {
-      /** Lean's Swf.AppFocus.Phase.idle. */
-      readonly kind: "idle";
-    }
-  | {
-      /** Lean's Swf.AppFocus.Phase.due. */
-      readonly kind: "due";
-    }
-  | {
-      /** Lean's Swf.AppFocus.Phase.running. */
-      readonly kind: "running";
-      /** The field `began` of Lean's Swf.AppFocus.Phase.running. */
-      readonly began: bigint;
-    }
-;
-/** The descriptor of Swf.AppFocus.Phase: how its values cross the boundary. */
-export function appFocusPhaseType(): L.Type<AppFocusPhase>;
-
-/** What the application does. */
-export type TransitionAction =
-  | {
-      /** Nothing. */
-      readonly kind: "none";
-    }
-  | {
-      /** Start a transition from what is shown now to the committed view. */
-      readonly kind: "start";
-    }
-  | {
-      /** End the transition under way: show the committed view at once. */
-      readonly kind: "jump";
-    }
-  | {
-      /** Show the transition this many milliseconds along. */
-      readonly kind: "progress";
-      /** The field `elapsed` of Lean's Swf.AppFocus.TransitionAction.progress. */
-      readonly elapsed: bigint;
-    }
-  | {
-      /** The transition has run its course: show the committed view. */
-      readonly kind: "finish";
-    }
-;
-/** The descriptor of Swf.AppFocus.TransitionAction: how its values cross the boundary. */
-export function transitionActionType(): L.Type<TransitionAction>;
-
 /** A node of the scene, as designating it weighs it. */
 export interface OrbitNode {
   /** The node's kind, such as `group` or `window`. */
@@ -3453,18 +3212,6 @@ export type OrbitCommand =
 ;
 /** The descriptor of Swf.AppOrbit.OrbitCommand: how its values cross the boundary. */
 export function orbitCommandType(): L.Type<OrbitCommand>;
-
-/** Where a window's card stands: its top-left corner on the board, in pixels. */
-export interface OverviewCard {
-  /** The window's place in the windows asked about. */
-  readonly index: bigint;
-  /** Lean's Swf.AppOverview.OverviewCard.x. */
-  readonly x: bigint;
-  /** Lean's Swf.AppOverview.OverviewCard.y. */
-  readonly y: bigint;
-}
-/** The descriptor of Swf.AppOverview.OverviewCard: how its values cross the boundary. */
-export function overviewCardType(): L.Type<OverviewCard>;
 
 /** An edge of a window. */
 export type SnapSide =
@@ -3924,7 +3671,7 @@ export type AckRefusal =
 export function ackRefusalType(): L.Type<AckRefusal>;
 
 /** Where a change of space stands. */
-export type SpacesPhase =
+export type Phase =
   | {
       /** Nothing is under way. */
       readonly kind: "idle";
@@ -3964,7 +3711,7 @@ export type SpacesPhase =
     }
 ;
 /** The descriptor of Swf.Spaces.Phase: how its values cross the boundary. */
-export function spacesPhaseType(): L.Type<SpacesPhase>;
+export function phaseType(): L.Type<Phase>;
 
 /**
  * How the space shown is saved: as the store holds it, changed since, being saved, or not saved
@@ -4104,29 +3851,6 @@ export type Release =
 ;
 /** The descriptor of Swf.Surface.Release: how its values cross the boundary. */
 export function releaseType(): L.Type<Release>;
-
-/** A projection kind's versioned ID and its configuration. */
-export interface ProjectionSetting {
-  /** The projection kind's versioned ID, `<name>/<version>`. */
-  readonly id: string;
-  /** The projection's configuration, as the host gave it. */
-  readonly config: Json;
-}
-/** The descriptor of Swf.ViewMode.ProjectionSetting: how its values cross the boundary. */
-export function projectionSettingType(): L.Type<ProjectionSetting>;
-
-/**
- * Where the camera stands and looks: its rotation, and its height in the world, which the view's
- * middle row shows.
- */
-export interface CameraPose {
-  /** The camera's rotation. */
-  readonly rotation: Quat;
-  /** The camera's height in the world, in world units. */
-  readonly height: number;
-}
-/** The descriptor of Swf.ViewMode.CameraPose: how its values cross the boundary. */
-export function cameraPoseType(): L.Type<CameraPose>;
 
 /** What the moving window lines up with; a neighbour is named by its place in the neighbours. */
 export type SnapConstraint =
@@ -4302,20 +4026,6 @@ export type Requirement =
 /** The descriptor of Swf.Fallback.Requirement: how its values cross the boundary. */
 export function requirementType(): L.Type<Requirement>;
 
-/** A unit quaternion, as the camera's rotation. */
-export interface Quat {
-  /** The x component of the vector part. */
-  readonly x: number;
-  /** The y component of the vector part. */
-  readonly y: number;
-  /** The z component of the vector part. */
-  readonly z: number;
-  /** The scalar part. */
-  readonly w: number;
-}
-/** The descriptor of Swf.ViewMode.Quat: how its values cross the boundary. */
-export function quatType(): L.Type<Quat>;
-
 /** What a centre lines up along. */
 export type SnapLine =
   | {
@@ -4416,7 +4126,7 @@ export class SwfModels {
   experimentOf(f: FeatureFlags): L.Option<Experiment>;
   /**
    * How an experiment is applied in a scene: its modules, and the view that shows its capability
-   * at work: focus on the window selected (the panorama while there is none to show), the map, drags
+   * at work: focus on the window selected (the panorama while there is none to show), drags
    * turning the workspace (the camera while no group is designated), the whole circle for wrapping at
    * the seam, and otherwise the panorama with drags turning the camera.
    *
@@ -4431,23 +4141,26 @@ export class SwfModels {
    */
   featuresUpdate(current: FeatureSettings, patch: Json): FeaturesUpdate;
   /**
-   * What a double press on `window` does while the view frames `framing`, `focusMode` being the
-   * focus's mode: on the window in focus it leaves the focus, as a second double press on a title bar
-   * undoes the first on every desktop; on any other window it focuses it.
+   * What a double press on `window` does while `focused` is the window in focus, if any: on the
+   * window in focus it leaves the focus; on any other window it focuses it.
    *
-   * Lean's Swf.AppFocus.doublePress : Swf.AppFocus.Framing → String → String → Swf.AppFocus.DoublePress
+   * Lean's Swf.AppFocus.doublePress : Option String → String → Swf.AppFocus.DoublePress
    */
-  doublePress(framing: Framing, focusMode: string, window: string): DoublePress;
+  doublePress(focused: L.Option<string>, window: string): DoublePress;
   /**
-   * The transition after an event. A commit that changes the view moves it to what the view frames
-   * then: by a transition when that differs from what it framed and motion is allowed; on with the one
-   * under way when the application only fitted the view; at once otherwise, ending any under way. A
-   * commit that leaves the view as it was keeps what it framed, unless it changed the mode, so the
-   * frame a refocus commits next still moves. A due transition is shown from the next frame on.
+   * The round of window `window`: the IDs of every seat at its tier, its own included, in the
+   * panorama's order. Empty when the window has no seat.
    *
-   * Lean's Swf.AppFocus.transitionStep : Swf.AppFocus.Transition → Swf.AppFocus.TransitionEvent → Swf.AppFocus.TransitionAnswer
+   * Lean's Swf.AppFocus.focusRound : List Swf.AppFocus.Seat → String → List String
    */
-  transitionStep(t: Transition, a: TransitionEvent): TransitionAnswer;
+  focusRound(seats: Array<Seat>, window: string): Array<string>;
+  /**
+   * The window `direction` of `window` in its round, wrapping at either end: none when the window
+   * has no seat. A window alone at its distance is its own next and previous.
+   *
+   * Lean's Swf.AppFocus.focusStep : List Swf.AppFocus.Seat → String → Swf.AppFocus.FocusDirection → Option String
+   */
+  focusStep(seats: Array<Seat>, window: string, direction: FocusDirection): L.Option<string>;
   /**
    * Whether a key binding of `command` stays in the keymap: while the policy is off, none that
    * turns the orbit root does.
@@ -4475,12 +4188,6 @@ export class SwfModels {
    * Lean's Swf.AppOrbit.orbitStep : Swf.AppOrbit.OrbitState → Swf.AppOrbit.OrbitEvent → Swf.AppOrbit.OrbitStep
    */
   orbitStep(s: OrbitState, e: OrbitEvent): OrbitStep;
-  /**
-   * Where every window's card stands on the board, at the largest size offered that holds them.
-   *
-   * Lean's Swf.AppOverview.overviewLayout : Swf.AppOverview.OverviewBoard →   Array Swf.AppOverview.OverviewWindow → Array Swf.AppOverview.OverviewSize → Swf.AppOverview.OverviewAnswer
-   */
-  overviewLayout(board: OverviewBoard, windows: Array<OverviewWindow>, sizes: Array<OverviewSize>): OverviewAnswer;
   /**
    * The scenario under way after an event.
    *
@@ -5200,24 +4907,6 @@ export class SwfModels {
    * Lean's Swf.Surface.unbindGate : Swf.Surface.Presentation → Bool → Swf.Surface.UnbindGate
    */
   unbindGate(p: Presentation, replacing: boolean): UnbindGate;
-  /**
-   * The machine after the viewport's record says it is in `recorded`, by whatever route: none when
-   * it stays as it is (the record shows the mode it is in), else that mode with no view to go back
-   * to.
-   *
-   * Lean's Swf.ViewMode.observed : Swf.ViewMode.ModeMachine → String → Option Swf.ViewMode.ModeMachine
-   */
-  observed(m: ModeMachine, recorded: string): L.Option<ModeMachine>;
-  /**
-   * The next state for an event, from the view the viewport shows now and whether the mode being
-   * left restores the view (leaving it by any route puts the camera back as it was when the mode was
-   * entered). Switching remembers the view it leaves (or, leaving a mode that restores the view, the
-   * view that mode was entered from, since that is the view put back); going back returns to the
-   * remembered view and forgets it.
-   *
-   * Lean's Swf.ViewMode.transition : Swf.ViewMode.ModeMachine → Swf.ViewMode.ModeEvent → Swf.ViewMode.ViewSettings → Bool → Swf.ViewMode.ModeTransition
-   */
-  transition(m: ModeMachine, e: ModeEvent, current: ViewSettings, leavingRestores: boolean): ModeTransition;
   /**
    * The sizes a control offers along one axis whose size is `now`, whose windows need at least
    * `need` (`leastSize`), in steps of `step`, up to about `most`: from `need` brought up to a whole step,

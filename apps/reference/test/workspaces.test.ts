@@ -7,7 +7,7 @@ import { createProjectionRegistry, torus } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PresetId } from '../src/presets.js';
 import { planPreset, presetCommands } from '../src/presets.js';
-import { CAMERA_ID, PANORAMA } from '@swf/navigation';
+import { CAMERA_ID, panoramaProjection } from '@swf/navigation';
 import type { SpaceMemory, Workspaces } from '../src/workspaces.js';
 import {
   createWorkspaces,
@@ -38,8 +38,7 @@ function bare(): Workspace {
       viewport: {
         id: 'main',
         cameraId: CAMERA_ID,
-        mode: PANORAMA.id,
-        projection: PANORAMA.projection,
+        projection: panoramaProjection(360),
         size: { width: 1440, height: 480, devicePixelRatio: 1 },
       },
     },
@@ -374,7 +373,7 @@ describe('the spaces in local storage (FR-127, FR-168, UX-016)', () => {
     expect(() => workspaces.previewImport('broken.json', broken)).toThrow(
       /at line 3, column 13, a value was expected/,
     );
-    const wrong = exported.replace('"swf.workspace/4"', '"swf.workspace/9"');
+    const wrong = exported.replace('"swf.workspace/5"', '"swf.workspace/9"');
     let caught: unknown;
     try {
       workspaces.previewImport('wrong.json', wrong);

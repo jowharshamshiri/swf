@@ -126,7 +126,7 @@ describe('the panorama on the DOM backend (UX-002, WF-01)', () => {
   it('shows the whole 360° scene, notes live and native on their cards, and drawn tiles as labelled proxies', async () => {
     const a = await start({ preset: 'sparse' });
     const f = await frame(a);
-    expect(a.status()).toMatchObject({ backend: 'dom', mode: 'panorama', windows: 6 });
+    expect(a.status()).toMatchObject({ backend: 'dom', focused: null, windows: 6 });
     for (const w of planPreset('sparse', 1)) {
       const modes = modesOf(f, `${w.id}-surface`);
       expect(modes.length, w.id).toBeGreaterThan(0);

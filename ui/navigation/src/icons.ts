@@ -44,9 +44,19 @@ export function kitIcon(name: IconName, document: Document = globalThis.document
   return drawing;
 }
 
-/** The icons of navigation's own controls, the kit's: the close on each window's title bar. */
+/**
+ * The icons of navigation's own controls on each window's title bar, the kit's: the close, focus
+ * (the kit's pane zoom) and going back to the room (its pane unzoom), and the previous and next
+ * window at the focused one's distance.
+ */
 export function kitNavigationIcons(document: Document = globalThis.document): NavigationIcons {
-  return Object.freeze({ close: kitIcon('close', document) });
+  return Object.freeze({
+    close: kitIcon('close', document),
+    focus: kitIcon('pane-zoom', document),
+    leaveFocus: kitIcon('pane-unzoom', document),
+    next: kitIcon('chevron-right', document),
+    previous: kitIcon('back', document),
+  });
 }
 
 /** One SVG element of a kit icon as a part of its drawing. */

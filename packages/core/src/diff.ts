@@ -215,7 +215,7 @@ function viewportEvents(
   const fields: ViewportField[] = [];
   for (const key of [
     'cameraId',
-    'mode',
+    'maximized',
     'navigation',
     'renderer',
     'compositor',

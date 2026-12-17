@@ -12,14 +12,35 @@ import { INTERACTION_API_VERSION } from '@swf/interaction';
 import type { IconDrawing, TitleBarButton } from '@swf/presentation';
 
 /**
- * The buttons on a window's title bar: the host's actions on the window, then navigation's own
- * close at the bar's right end, as an editor's title bar shows its actions before the tab's close.
- * A press on one presses it, and nothing else: it neither moves nor selects the window, and never
- * pairs into a double press.
+ * The buttons on a window's title bar: the host's actions on the window, then navigation's own:
+ * on the window in focus previous and next, then focus, which focuses the window and on the window
+ * in focus leaves the focus, while focus is on, and close at the bar's right end, as an editor's
+ * title bar shows its actions before the tab's close. A press on one presses it, and nothing else:
+ * it neither moves nor selects the window, and never pairs into a double press.
  */
 
 /** The ID of navigation's own button on every window's title bar, which removes the window. */
 export const CLOSE_BUTTON_ID = 'swf.close';
+
+/**
+ * The ID of navigation's own button on every window's title bar while focus is on: it focuses the
+ * window, over the whole view, and on the window in focus leaves the focus.
+ */
+export const FOCUS_BUTTON_ID = 'swf.focus';
+
+/** The ID of the button on the title bar of the window in focus that focuses the next window. */
+export const NEXT_BUTTON_ID = 'swf.focus.next';
+
+/** The ID of the button on the title bar of the window in focus that focuses the previous one. */
+export const PREVIOUS_BUTTON_ID = 'swf.focus.previous';
+
+/** Navigation's own buttons: a host's action takes none of these IDs. */
+export const NAVIGATION_BUTTON_IDS: readonly string[] = Object.freeze([
+  CLOSE_BUTTON_ID,
+  FOCUS_BUTTON_ID,
+  NEXT_BUTTON_ID,
+  PREVIOUS_BUTTON_ID,
+]);
 
 /** The command that presses a button on a window's title bar, as a press on it does. */
 export const PRESS_COMMAND_ID = 'window.press';
@@ -28,8 +49,8 @@ export const PRESS_COMMAND_ID = 'window.press';
 export const TITLE_BUTTON_POLICY_ID = 'swf.navigation.title-button/1';
 
 /**
- * An action the host gives a window, shown as a button on its title bar, before navigation's own
- * close. Its ID is the host's, and not {@link CLOSE_BUTTON_ID}.
+ * An action the host gives a window, shown as a button on its title bar, before navigation's own.
+ * Its ID is the host's, and none of {@link NAVIGATION_BUTTON_IDS}.
  */
 export interface WindowAction extends TitleBarButton {
   /**
@@ -41,15 +62,27 @@ export interface WindowAction extends TitleBarButton {
   run(): void;
 }
 
-/** The icons navigation draws its own controls with: the close on each window's title bar. */
+/**
+ * The icons navigation draws its own controls with on each window's title bar, each an icon drawing
+ * (`iconDrawingIssue`).
+ */
 export interface NavigationIcons {
-  /** The close on each window's title bar: an icon drawing (`iconDrawingIssue`). */
+  /** The close. */
   readonly close: IconDrawing;
+  /** Focus, on a window not in focus: the window given the whole view. */
+  readonly focus: IconDrawing;
+  /** Focus, on the window in focus: the room shown again. */
+  readonly leaveFocus: IconDrawing;
+  /** The next window at the focused window's distance. */
+  readonly next: IconDrawing;
+  /** The previous window at the focused window's distance. */
+  readonly previous: IconDrawing;
 }
 
 /**
  * Presses the button `button` on window `nodeId`'s title bar: navigation's own close removes the
- * window (`removeWindows`), any other runs the host's action. Throws {@link SwfFailure}
+ * window (`removeWindows`), its focus focuses the window or leaves the focus (`swf.focus.toggle`),
+ * its next and previous move the focus, and any other runs the host's action. Throws {@link SwfFailure}
  * (`INVALID_INPUT`) naming the argument at fault for a window that is not one, or a button its bar
  * does not have.
  */

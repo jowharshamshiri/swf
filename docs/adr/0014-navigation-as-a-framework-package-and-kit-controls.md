@@ -1,6 +1,6 @@
 # 0014. Navigation is a framework package, and its controls a separate package on the host's kit
 
-- **Status:** Accepted; amended by [0036](0036-what-navigation-says-stands-in-one-status-line-in-the-hosts-head.md)
+- **Status:** Accepted; amended by [0036](0036-what-navigation-says-stands-in-one-status-line-in-the-hosts-head.md); and by [0037](0037-one-view-and-a-window-in-focus-over-it.md): no view modes, strip, map or overview
 - **Date:** 2026-11-26
 - **Requirements:** FR-185, ARCH-020, DLV-009, UX-001 to UX-016
 

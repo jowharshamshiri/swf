@@ -14,12 +14,11 @@
     Tabs,
   } from '@wsb/uikit/components';
   import {
+    chooseInNavigationSwitch,
     Inspector,
-    chooseInModeSwitcher,
-    ModeSwitcher,
-    modeSwitcherEntry,
-    NavigationCentre,
     navigationKey,
+    NavigationSwitch,
+    navigationSwitchEntry,
     NavigationStatus,
     Panorama,
     Radar,
@@ -27,7 +26,6 @@
     WorldControls,
   } from '@swf/navigation-ui';
   import { DEFAULT_CONFIG } from '../config.js';
-  import { FOCUS_ID } from '@swf/navigation';
   import { handleOf } from '@wsb/uikit/handles';
   import { Application, type CentreAction, type CentreStatus } from '@wsb/uikit/surfaces/application';
   import type { MessageId } from '../messages.js';
@@ -89,14 +87,14 @@
 
   /**
    * The editor's actions, in the head's order. Too narrow a head folds the panel's toggle first,
-   * then the command list, redo and undo, and the view's switcher last (the kit's `CentreAction`).
+   * then the command list, redo and undo, and what a drag turns last (the kit's `CentreAction`).
    */
   const editorActions = $derived.by((): CentreAction[] => {
-    const switcher = modeSwitcherEntry(model, 'mode');
+    const drags = navigationSwitchEntry(model, 'navigation');
     return [
-      ...(switcher === null
+      ...(drags === null
         ? []
-        : [{ value: 'mode', view: modeSwitcher, fold: 4, entry: switcher, onselect: (value: string) => chooseInModeSwitcher(model, value) }]),
+        : [{ value: 'navigation', view: navigationSwitch, fold: 4, entry: drags, onselect: (value: string) => chooseInNavigationSwitch(model, value) }]),
       { value: 'undo', view: undoButton, fold: 3, entry: { value: 'undo', label: t('command.history.undo'), icon: 'undo', shortcut: 'Ctrl+Z', disabled: !model.history.undo }, onselect: undo },
       { value: 'redo', view: redoButton, fold: 2, entry: { value: 'redo', label: t('command.history.redo'), icon: 'redo', shortcut: 'Ctrl+Shift+Z', disabled: !model.history.redo }, onselect: redo },
       { value: 'commands', view: commandsButton, fold: 1, entry: { value: 'commands', label: t('palette.open'), icon: 'search', shortcut: 'F1', disabled: model.app === null }, onselect: openPalette },
@@ -326,6 +324,10 @@
   </EmptyState>
 {/snippet}
 
+{#snippet navigationSwitch()}
+  <NavigationSwitch {model} />
+{/snippet}
+
 {#snippet panorama()}
   <Panorama
     {model}
@@ -365,14 +367,11 @@
       />
     {/if}
     <Stack grow>
-      <NavigationCentre {model} {panorama} />
+      {@render panorama()}
     </Stack>
   </Stack>
 {/snippet}
 
-{#snippet modeSwitcher()}
-  <ModeSwitcher {model} />
-{/snippet}
 
 {#snippet undoButton()}
   <IconButton
@@ -461,11 +460,11 @@
       title={t('panorama.keys')}
       icon="hint"
     />
-  {:else if model.status?.mode === FOCUS_ID}
+  {:else if model.status?.focused != null}
     <StatusItem
       handle={handleOf`application.panel.focus`}
       label={t('focus.hint.short')}
-      title={t('focus.hint')}
+      title={t('focus.hint.keys')}
       icon="hint"
     />
   {:else}

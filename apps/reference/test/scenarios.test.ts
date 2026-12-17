@@ -2,7 +2,7 @@ import type { SceneCommand, SceneState } from '@swf/core';
 import { createWorkspace } from '@swf/core';
 import { describe, expect, it } from 'vitest';
 import { planPreset, presetCommands } from '../src/presets.js';
-import { CAMERA_ID, DEFAULT_FEATURES, FOCUS_ID, poseOf } from '@swf/navigation';
+import { CAMERA_ID, DEFAULT_FEATURES, poseOf } from '@swf/navigation';
 import type { ScenarioWorld } from '../src/scenarios.js';
 import {
   createScenarios,
@@ -23,7 +23,7 @@ function studio() {
   if (seeded.status !== 'committed') {
     throw new Error('the studio could not be seeded');
   }
-  let mode = 'panorama';
+  let focused: string | null = null;
   let heading = 0;
   let spaces: SpaceEntry[] = [];
   let space = 'Studio';
@@ -32,7 +32,7 @@ function studio() {
     const scene: SceneState = ws.getState();
     return {
       scene,
-      mode,
+      focused,
       cameraHeading: heading,
       pose: (id) =>
         scene.nodes.get(id)?.status === 'active' ? poseOf(scene, id, [0, 0, 0]) : null,
@@ -51,8 +51,9 @@ function studio() {
   return {
     world,
     change,
-    show(next: string) {
-      mode = next;
+    /** Shows window `id` in focus, or the room for null. */
+    show(id: string | null) {
+      focused = id;
     },
     face(degrees: number) {
       heading = degrees;
@@ -74,9 +75,9 @@ function studio() {
 }
 
 describe('guided scenarios', () => {
-  it('each start from their first step and have three steps the studio can do, four to save and restore', () => {
+  it('each start from their first step and have the steps the studio can do: two to put a window behind, three to the others, four to save and restore', () => {
     for (const id of SCENARIO_IDS) {
-      expect(SCENARIOS[id].steps).toHaveLength(id === 'restore' ? 4 : 3);
+      expect(SCENARIOS[id].steps).toHaveLength(id === 'restore' ? 4 : id === 'behind' ? 2 : 3);
       expect(SCENARIOS[id].id).toBe(id);
     }
   });
@@ -137,26 +138,25 @@ describe('guided scenarios', () => {
     await scenarios.observe();
     expect(scenarios.status()).toEqual({ scenario: 'focus', steps: 3, done: 0, finished: false });
 
-    // Leaving focus is the last step: done before its turn, it counts for nothing.
-    s.change({ type: 'focus.set', id: 'desk' });
+    // Leaving focus is the last step: the room shown before its turn counts for nothing.
     await scenarios.observe();
     expect(scenarios.status()?.done).toBe(0);
 
-    s.show(FOCUS_ID);
+    s.show('desk');
     await scenarios.observe();
     expect(scenarios.status()?.done).toBe(1);
-    // Focusing a neighbour asks for a change since the step became due: the same focus is none.
+    // Focusing another window asks for a change since the step became due: the same focus is none.
     await scenarios.observe();
     expect(scenarios.status()?.done).toBe(1);
 
-    s.change({ type: 'focus.set', id: 'builds' });
+    s.show('builds');
     await scenarios.observe();
     expect(scenarios.status()?.done).toBe(2);
 
-    s.show('panorama');
+    s.show(null);
     await scenarios.observe();
     expect(scenarios.status()).toEqual({ scenario: 'focus', steps: 3, done: 3, finished: true });
-    s.show(FOCUS_ID);
+    s.show('desk');
     await scenarios.observe();
     expect(scenarios.status()?.done).toBe(3);
     expect(told).toEqual([0, 1, 2, 3]);

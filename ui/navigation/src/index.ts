@@ -7,20 +7,15 @@
  * model; its content stays its own.
  */
 export { default as Panorama } from './Panorama.svelte';
-export { default as NavigationCentre } from './NavigationCentre.svelte';
 export { default as Radar } from './Radar.svelte';
 export { default as ViewControls } from './ViewControls.svelte';
 export { default as WorldControls } from './WorldControls.svelte';
 export { default as Inspector } from './Inspector.svelte';
 export { default as WindowActions } from './WindowActions.svelte';
-export { default as FocusStrip } from './FocusStrip.svelte';
-export { default as MapView } from './MapView.svelte';
-export { default as Overview } from './Overview.svelte';
 export { default as ExperimentPanel } from './ExperimentPanel.svelte';
 export type {
   Announcement,
   CommandRunner,
-  ContentPreview,
   HostContent,
   NavigationModelOptions,
   OrbitScene,
@@ -51,12 +46,14 @@ export type { GuideLayout, GuideWord, PanoramaGuidesOptions } from './panorama-g
 export { PanoramaGuides } from './panorama-guides.js';
 export type { SnapGuideLine, SnapGuidesOptions } from './snap-guides.js';
 export { SNAP_GUIDE_WIDTH, SNAP_GUIDES_LAYER, SnapGuides } from './snap-guides.js';
-export { RADAR_GAUGE, RADAR_MARGIN } from './map-drawer.js';
+export { RADAR_GAUGE, RADAR_MARGIN } from './radar-drawer.js';
 export type { HostStatus } from './status.js';
 export { NavigationStatus } from './status.js';
-export { default as ModeSwitcher } from './ModeSwitcher.svelte';
-export { chooseInModeSwitcher, modeSwitcherEntry } from './mode-entry.js';
-export type { OfferedMode } from './modes.js';
-export { COMPACT_BELOW, compactView, offeredModes } from './modes.js';
 export type { NavigationKeys } from './keys.js';
 export { DEFAULT_NAVIGATION_KEYS, navigationKey, takesTyping } from './keys.js';
+export { default as NavigationSwitch } from './NavigationSwitch.svelte';
+export {
+  COMPACT_BELOW,
+  chooseInNavigationSwitch,
+  navigationSwitchEntry,
+} from './navigation-switch.js';

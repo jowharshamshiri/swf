@@ -71,7 +71,7 @@ describe('messages (UX-015)', () => {
   it('takes a translation pack in place of English, message by message', () => {
     const fr = createMessages('fr', { 'empty.title': 'Aucune fenêtre' });
     expect(fr.format('empty.title')).toBe('Aucune fenêtre');
-    expect(fr.format('mode.panorama')).toBe(ENGLISH['mode.panorama']);
+    expect(fr.format('panorama.label')).toBe(ENGLISH['panorama.label']);
   });
 
   it('refuses a pack naming an unknown message, and a message missing a parameter', () => {

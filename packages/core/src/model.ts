@@ -109,7 +109,7 @@ export const ATTENTION_TONES: readonly AttentionTone[] = Object.freeze(['waiting
 
 /**
  * A node's attention mark: what the host says the window wants of the person while it wants it,
- * in a tone and a sentence, drawn on the window's title bar, its radar dot and its overview card.
+ * in a tone and a sentence, drawn on the window's title bar and its radar dot.
  * The scene keeps it beside the node's record (in {@link SceneState.attention}), as it keeps the
  * selection and the focus: no undo or redo takes it back, and a snapshot does not carry it.
  * Records are frozen.
@@ -228,8 +228,8 @@ export interface ProjectionSetting {
 export type NavigationTarget = 'camera' | 'orbit';
 
 /**
- * One view into the scene: a camera, a projection, a presentation mode, preferred backends and a
- * size. Several viewports share one scene; none of their settings is spatial truth.
+ * One view into the scene: a camera, a projection, the window it shows maximized if any, preferred
+ * backends and a size. Several viewports share one scene; none of their settings is spatial truth.
  */
 export interface ViewportRecord {
   /** Unique within the workspace across every kind of entity. */
@@ -238,8 +238,12 @@ export interface ViewportRecord {
   readonly cameraId: Id;
   /** How the viewport maps the scene onto its area. */
   readonly projection: ProjectionSetting;
-  /** The presentation mode, such as `panorama`, `focus`, `map` or `overview`. */
-  readonly mode: string;
+  /**
+   * The window the viewport shows maximized, over the whole of it, or null for none: view state
+   * that moves nothing. An active, visible window; a window that stops being one is no longer
+   * maximized.
+   */
+  readonly maximized: Id | null;
   /** Size in CSS pixels and device pixels per CSS pixel. */
   readonly size: {
     /** Width in CSS pixels; positive and finite. */

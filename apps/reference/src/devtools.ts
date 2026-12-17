@@ -12,8 +12,8 @@ import { WORKSPACE_GROUP_ID } from './presets.js';
 import {
   CAMERA_ID,
   LAYERED_RENDERER_ID,
-  PANORAMA,
   VIEWPORT_ID,
+  panoramaProjection,
   layoutSurfaces,
 } from '@swf/navigation';
 
@@ -64,11 +64,11 @@ export interface InputMeasures {
   readonly lastTarget: LastTarget | null;
 }
 
-/** Mode navigation measures (AN-006). */
+/** View navigation measures (AN-006). */
 export interface NavigationMeasures {
-  /** Mode changes, by `<from>→<to>`. */
+  /** Changes of the view, by `<from>→<to>`: `room` and `focus`, a window in focus. */
   readonly transitions: Readonly<Record<string, number>>;
-  /** From a change of view mode to the next focus change, in milliseconds. */
+  /** From a change of the view to the next change of the keyboard's window, in milliseconds. */
   readonly focusTimes: {
     readonly count: number;
     readonly last: number | null;
@@ -218,7 +218,10 @@ export function createDevtools(app: ReferenceApp, options: DevtoolsOptions = {})
     travelPx: 0,
   };
   const pointers = new Map<string, { x: number; y: number }>();
-  let mode = app.modes.current();
+  /** What the view shows: the room, or a window in focus over it. */
+  const shownOf = () => (app.view.inFocus() === null ? 'room' : 'focus');
+  let shown = shownOf();
+  let focused = app.view.inFocus();
   let navigatingSince: number | null = null;
 
   const stops: (() => void)[] = [
@@ -241,11 +244,13 @@ export function createDevtools(app: ReferenceApp, options: DevtoolsOptions = {})
           );
           break;
         case 'viewport.updated': {
-          const now = app.modes.current();
-          if (event.payload.viewportId === VIEWPORT_ID && now !== mode) {
-            const key = `${mode}→${now}`;
+          const now = shownOf();
+          const window = app.view.inFocus();
+          if (event.payload.viewportId === VIEWPORT_ID && window !== focused) {
+            const key = `${shown}→${now}`;
             navigation.transitions[key] = (navigation.transitions[key] ?? 0) + 1;
-            mode = now;
+            shown = now;
+            focused = window;
             navigatingSince = clock();
           }
           record(
@@ -637,8 +642,7 @@ export function createDevtools(app: ReferenceApp, options: DevtoolsOptions = {})
             viewport: {
               id: SECOND_VIEWPORT_ID,
               cameraId: CAMERA_ID,
-              mode: PANORAMA.id,
-              projection: PANORAMA.projection,
+              projection: panoramaProjection(360),
               size: {
                 width: Math.max(1, Math.round(box.width)),
                 height: Math.max(1, Math.round(box.height)),

@@ -8,9 +8,6 @@ import { DEFAULT_KEYBOARD_STEPS, ROOM_FLOOR } from '@swf/interaction';
 import {
   CAMERA_ID,
   FIELD_OF_VIEW,
-  FOCUS_ID,
-  OVERVIEW,
-  PANORAMA,
   VIEWPORT_ID,
   cameraHeight,
   fieldOfViewOf,
@@ -27,7 +24,7 @@ import { Host as HostState } from '../src/host.svelte.js';
  * it does round: a window standing anywhere in the world's height, out of the view, is brought into
  * sight by moving the camera up or down, by every way the camera is moved (a drag on the room, the
  * keys, the slider and the command), however far, past the world's top into its bottom, and by
- * every way a window is brought into view (the radar, the overview, focus). The wheel over the room
+ * every way a window is brought into view (the radar, focus). The wheel over the room
  * zooms the field of view and leaves the camera's height alone. What is on screen is what the
  * page's own hit-testing finds there (`elementFromPoint`), drawn by the DOM backend in Chromium.
  */
@@ -253,8 +250,8 @@ async function stand(
   if (app === null) {
     throw new Error('the host has no navigation');
   }
-  if (app.modes.current() !== PANORAMA.id) {
-    await run(m.host, 'swf.mode.switch', { mode: PANORAMA.id });
+  if (app.view.inFocus() !== null) {
+    await run(m.host, 'swf.focus.exit', {});
   }
   app.poseWindow(WINDOW, { heading: 0, reach: ROOM_FLOOR.nearest, y, ...size }, { preview: false });
   // Its content fills it, as a host's document fills its window.
@@ -407,7 +404,7 @@ describe('moving up and down the world (Chromium)', () => {
     if (app === null) {
       throw new Error('the host has no navigation');
     }
-    const fov = () => fieldOfViewOf(app.modes.panorama());
+    const fov = () => fieldOfViewOf(app.view.panorama());
     const slider = () => Number(handle('page.view.fov').getAttribute('aria-valuenow'));
     await run(m.host, 'swf.view.height', { height: 3 });
     await run(m.host, 'swf.view.fov', { degrees: 200 });
@@ -440,7 +437,7 @@ describe('moving up and down the world (Chromium)', () => {
     expect(app.workspace.history().length).toBe(history);
   });
 
-  it('brings a window standing high or low in the world wholly into view, title bar and all, from the radar, the overview and focus', async () => {
+  it('brings a window standing high or low in the world wholly into view, title bar and all, from the radar and in focus', async () => {
     const m = await visit();
     const app = m.host.navigation;
     if (app === null) {
@@ -463,37 +460,27 @@ describe('moving up and down the world (Chromium)', () => {
         bottom: true,
       });
 
-      // The overview's Centre the view on it.
+      // Focus: over the whole view, its title bar at the top and all of it in view.
       await stand(m, y);
-      await run(m.host, 'swf.mode.switch', { mode: OVERVIEW.id });
+      await run(m.host, 'swf.focus.enter', { id: WINDOW });
+      await app.viewport.update();
       await m.settle();
-      await userEvent.click(handle(`page.overview.selected.reveal#${WINDOW}`));
-      await m.settle();
-      expect(app.modes.current()).toBe(PANORAMA.id);
-      expect(onScreen(m.host, m.view), `${String(y)}, the overview`).toEqual({
-        bar: true,
-        bottom: true,
-      });
-
-      // Focus, from the overview.
-      await stand(m, y);
-      await run(m.host, 'swf.mode.switch', { mode: OVERVIEW.id });
-      await m.settle();
-      await userEvent.click(handle(`page.overview.selected.focus#${WINDOW}`));
-      await m.settle();
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await m.settle();
-      expect(app.modes.current()).toBe(FOCUS_ID);
-      expect(onScreen(m.host, m.view), `${String(y)}, in focus`).toEqual({
-        bar: true,
-        bottom: true,
-      });
+      expect(app.view.inFocus()).toBe(WINDOW);
+      // Over the whole view: its bar at the view's top, its card down to the view's bottom, where
+      // the host's panel splitter takes the last dozen pixels, so it is found a little above them.
+      const view = m.view.getBoundingClientRect();
+      const { bar, card } = drawn();
+      expect(onScreen(m.host, m.view).bar, `${String(y)}, in focus`).toBe(true);
+      expect(bar.top, `${String(y)}, in focus`).toBeCloseTo(view.top, 0);
+      expect(card.bottom, `${String(y)}, in focus`).toBeCloseTo(view.bottom, 0);
+      expect(card.width, `${String(y)}, in focus`).toBeCloseTo(view.width, 0);
+      expect(windowAt(m.host, card.left + card.width / 2, card.bottom - 30)).toBe(WINDOW);
       await run(m.host, 'swf.focus.exit', {});
       await m.settle();
     }
   });
 
-  it('brings the title bar of a window taller than the view to the view’s top, from the radar, the overview and a window’s actions, in a short view', async () => {
+  it('brings the title bar of a window taller than the view to the view’s top, from the radar and a window’s actions, in a short view', async () => {
     // A short view with a panel open under it, and a card more than twice its height at the
     // room's nearest place.
     const m = await visit({ width: 1280, height: 700 });
@@ -515,30 +502,11 @@ describe('moving up and down the world (Chromium)', () => {
           await userEvent.click(handle(`page.inspector.window.reveal#${WINDOW}`));
         },
       ],
-      [
-        'the overview’s Centre the view on it',
-        async () => {
-          await run(m.host, 'swf.mode.switch', { mode: OVERVIEW.id });
-          await m.settle();
-          await userEvent.click(handle(`page.overview.selected.reveal#${WINDOW}`));
-        },
-      ],
-      [
-        'the overview’s Focus',
-        async () => {
-          await run(m.host, 'swf.mode.switch', { mode: OVERVIEW.id });
-          await m.settle();
-          await userEvent.click(handle(`page.overview.selected.focus#${WINDOW}`));
-        },
-      ],
     ];
     // Above the camera, and a little below it: either way the card, drawn more than the view's
     // height, has its title bar above the view's top, and part of it in the view.
     for (const y of [3, -1.25]) {
       for (const [way, bring] of ways) {
-        if (app.modes.current() === FOCUS_ID) {
-          await run(m.host, 'swf.focus.exit', {});
-        }
         await stand(m, y, tall);
         app.workspace.dispatch({ type: 'selection.set', ids: [WINDOW] }, { source: 'user' });
         await m.settle();
@@ -553,20 +521,13 @@ describe('moving up and down the world (Chromium)', () => {
         expect(onScreen(m.host, m.view).bar, `${String(y)}, ${way}: its title bar`).toBe(true);
         // Measured as it stands now: the outcome said above it may have moved it down the page.
         const view = m.view.getBoundingClientRect();
-        if (way === 'the overview’s Focus') {
-          // In focus, scaled to the view: the bar at the top of the window's outline, all of it
-          // in view.
-          expect(app.modes.current(), `${String(y)}, ${way}`).toBe(FOCUS_ID);
-          expect(card.bottom).toBeLessThanOrEqual(view.bottom + 1);
-        } else {
-          // Some height brings any window's title bar in: to the view's top, as a window taller
-          // than the view is brought.
-          expect(app.modes.current(), `${String(y)}, ${way}`).toBe(PANORAMA.id);
-          expect(
-            Math.abs(bar.top - view.top),
-            `${String(y)}, ${way}: the bar at the top`,
-          ).toBeLessThan(2);
-        }
+        // Some height brings any window's title bar in: to the view's top, as a window taller
+        // than the view is brought.
+        expect(app.view.inFocus(), `${String(y)}, ${way}`).toBeNull();
+        expect(
+          Math.abs(bar.top - view.top),
+          `${String(y)}, ${way}: the bar at the top`,
+        ).toBeLessThan(2);
         expect(bar.bottom).toBeLessThanOrEqual(card.top + 1);
       }
     }

@@ -313,6 +313,13 @@ class Draft {
     const focusedId =
       this.#focusedId !== null && stillSelectable(this.#focusedId) ? this.#focusedId : null;
     const attention = settleAttention(this.#attention, this.#nodes);
+    // A window removed, archived or hidden by this transaction is no longer maximized.
+    for (const viewport of [...this.#viewports.values()]) {
+      const { maximized } = viewport;
+      if (maximized !== null && effectiveState(this.#nodes, maximized)?.visible !== true) {
+        this.#putViewport({ ...viewport, maximized: null, updatedAt: this.#ctx.now });
+      }
+    }
     return {
       nodes: this.#nodes.freeze(),
       surfaces: this.#surfaces.freeze(),
@@ -419,7 +426,10 @@ class Draft {
       id,
       cameraId: this.#requireCamera(spec['cameraId'], `${path}.cameraId`).id,
       projection: this.#projection(spec['projection'], `${path}.projection`),
-      mode: spec['mode'] === undefined ? 'panorama' : expectNonBlank(spec['mode'], `${path}.mode`),
+      maximized:
+        spec['maximized'] === undefined || spec['maximized'] === null
+          ? null
+          : this.#maximizable(spec['maximized'], `${path}.maximized`),
       size: viewportSize(spec['size'], `${path}.size`),
       navigation:
         spec['navigation'] === undefined
@@ -438,6 +448,18 @@ class Draft {
     this.#created.push(id);
   }
 
+  /** A window a viewport may show maximized: one that is active and visible. */
+  #maximizable(raw: unknown, path: string): Id {
+    const node = this.#requireNode(raw, path);
+    if (node.kind !== 'window') {
+      throw invalid(path, `names ${node.kind} "${node.id}", which is not a window`);
+    }
+    if (effectiveState(this.#nodes, node.id)?.visible !== true) {
+      throw invalid(path, `names window "${node.id}", which is not active and visible`);
+    }
+    return node.id;
+  }
+
   #patchViewport(command: Record<string, unknown>, path: string): void {
     const viewport = this.#requireViewport(command['id'], `${path}.id`);
     const next: Mutable<ViewportRecord> = { ...viewport, updatedAt: this.#ctx.now };
@@ -447,8 +469,11 @@ class Draft {
     if (command['projection'] !== undefined) {
       next.projection = this.#projection(command['projection'], `${path}.projection`);
     }
-    if (command['mode'] !== undefined) {
-      next.mode = expectNonBlank(command['mode'], `${path}.mode`);
+    if (command['maximized'] !== undefined) {
+      next.maximized =
+        command['maximized'] === null
+          ? null
+          : this.#maximizable(command['maximized'], `${path}.maximized`);
     }
     if (command['size'] !== undefined) {
       next.size = viewportSize(command['size'], `${path}.size`);
@@ -1439,7 +1464,7 @@ const VIEWPORT_SPEC_FIELDS = [
   'id',
   'cameraId',
   'projection',
-  'mode',
+  'maximized',
   'size',
   'navigation',
   'renderer',
@@ -1502,7 +1527,7 @@ const COMMAND_FIELDS: Readonly<Record<SceneCommandType, readonly string[]>> = {
     'id',
     'cameraId',
     'projection',
-    'mode',
+    'maximized',
     'size',
     'navigation',
     'renderer',

@@ -1,4 +1,5 @@
 import { worldMatrix } from '@swf/core';
+import type { PickResult } from '@swf/interaction';
 import { createMemoryStore } from '@swf/persistence';
 import type { Representation } from '@swf/presentation';
 import { outlineOf, TITLE_BAR_HEIGHT, titleBarOf, viewGeometryOf } from '@swf/presentation';
@@ -184,13 +185,23 @@ function barOf(app: ReferenceApp, id: string, copy = 0): Rect {
  * along the bar, 2 px in from its top and bottom there, and the run's two ends, clear of the
  * corners, whose zones resize. Throws when no run 20 px long is uncovered.
  */
+/** Whether a pick lands on a button of a title bar. */
+function onButton(picked: PickResult): boolean {
+  return picked.kind === 'hit' && picked.region === 'title-button';
+}
+
 function edgesOf(app: ReferenceApp, id: string): [string, number, number][] {
   const [x, y, w, h] = barOf(app, id);
   const middle = y + h / 2;
   let best: [number, number] | null = null;
   let start: number | null = null;
   for (let px = Math.ceil(x + 22); px <= x + w - 22; px += 1) {
-    const clear = [middle, y + 2, y + h - 2].every((py) => !underNearer(app, id, px, py));
+    // Clear of nearer cards and of the bar's buttons (focus and close at its right end).
+    const clear = [middle, y + 2, y + h - 2].every(
+      (py) =>
+        !underNearer(app, id, px, py) &&
+        !onButton(app.router.pick(app.viewport.viewportId, px, py)),
+    );
     if (clear) {
       start ??= px;
       if (best === null || px - start > best[1] - best[0]) best = [start, px];
@@ -510,12 +521,12 @@ describe('a double press focuses', () => {
       const [middle] = edgesOf(m.app, id);
       if (middle === undefined) throw new Error(`${id} has no middle to its title bar`);
       await doubleAt(m, middle[1], middle[2]);
-      expect(m.app.modes.current()).toBe('focus');
+      expect(m.app.view.inFocus()).not.toBeNull();
       expect(m.app.workspace.getState().focusedId).toBe(id);
       // In focus the window is shown large: its bar is where the focus draws it.
       const [fx, fy, fw, fh] = barOf(m.app, id);
       await doubleAt(m, fx + fw / 2, fy + fh / 2);
-      expect(m.app.modes.current()).toBe('panorama');
+      expect(m.app.view.inFocus()).toBeNull();
     });
   }
 
@@ -529,7 +540,7 @@ describe('a double press focuses', () => {
     await commands.mouse('move', x, y);
     await commands.mouse('double', x, y);
     await m.settle();
-    expect(m.app.modes.current()).toBe('focus');
+    expect(m.app.view.inFocus()).not.toBeNull();
     expect(m.app.workspace.getState().focusedId).toBe('builds');
   });
 });
@@ -563,10 +574,10 @@ describe('a double press on a window’s row', () => {
       await m.settle();
     };
     await open();
-    expect(m.app.modes.current()).toBe('focus');
+    expect(m.app.view.inFocus()).not.toBeNull();
     expect(m.app.workspace.getState().focusedId).toBe('builds');
     await open();
-    expect(m.app.modes.current()).toBe('panorama');
+    expect(m.app.view.inFocus()).toBeNull();
   });
 });
 
@@ -824,7 +835,7 @@ describe('leaving live content by the keyboard', () => {
     // Escape is the note's: the focus stays.
     await userEvent.keyboard('{Escape}');
     await m.settle();
-    expect(m.app.modes.current()).toBe('focus');
+    expect(m.app.view.inFocus()).not.toBeNull();
     // F6: the keyboard is the view's, the window selected, and Escape closes the focus.
     await userEvent.keyboard('{F6}');
     await m.settle();
@@ -833,7 +844,7 @@ describe('leaving live content by the keyboard', () => {
     expect(m.driver.has('application.panel.content')).toBe(false);
     await userEvent.keyboard('{Escape}');
     await m.settle();
-    expect(m.app.modes.current()).toBe('panorama');
+    expect(m.app.view.inFocus()).toBeNull();
   });
 });
 
@@ -925,7 +936,7 @@ describe('fingers, pens and the mouse', () => {
     await tapAt(m, bx + bw / 2, by + bh / 2);
     await tapAt(m, bx + bw / 2 + 20, by + bh / 2);
     await settled(m);
-    expect(m.app.modes.current()).toBe('focus');
+    expect(m.app.view.inFocus()).not.toBeNull();
     expect(m.app.workspace.getState().focusedId).toBe('desk');
   });
 
@@ -936,11 +947,11 @@ describe('fingers, pens and the mouse', () => {
     await clickAt(m, x, y);
     await clickAt(m, x + 12, y);
     await settled(m);
-    expect(m.app.modes.current()).toBe('panorama');
+    expect(m.app.view.inFocus()).toBeNull();
     await clickAt(m, x, y);
     await clickAt(m, x + 6, y);
     await settled(m);
-    expect(m.app.modes.current()).toBe('focus');
+    expect(m.app.view.inFocus()).not.toBeNull();
   });
 
   it('leaves a press just outside a window’s edge to the content of the window drawn there', async () => {

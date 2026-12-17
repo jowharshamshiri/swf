@@ -89,10 +89,14 @@ export interface WheelBurstOptions {
    */
   readonly gestureHeld: () => boolean;
   /**
+   * Whether the room holds still (a window is in focus over it): the wheel then does nothing but
+   * scroll live content that takes it, and every other wheel is kept from the page and the router.
+   */
+  readonly still: () => boolean;
+  /**
    * Zooms the panorama's field of view by a factor (above 1, wider), held within its limits,
    * toward a point of the view, the wheel's: the place drawn there stays drawn there. True when
-   * the view's field of view is the panorama's to set now (false in a mode that frames its own
-   * view, which leaves the wheel to the browser).
+   * the view's field of view is the panorama's to set now (false while a window is in focus).
    */
   readonly zoom: (factor: number, about: readonly [number, number]) => boolean;
   readonly report: (report: BurstReport) => void;
@@ -319,6 +323,13 @@ export function createWheelBursts(options: WheelBurstOptions): WheelBursts {
         apiVersion: INTERACTION_API_VERSION,
         connect(dispatch: (intent: InputIntent) => DispatchResult): () => void {
           return device.connect((intent) => {
+            if (
+              intent.kind === 'wheel' &&
+              options.still() &&
+              router.wheelRoute(intent).route !== 'native'
+            ) {
+              return CONSUMED;
+            }
             if (intent.kind === 'wheel') {
               const what = wheeled(intent);
               if (what?.kind === 'tick') {

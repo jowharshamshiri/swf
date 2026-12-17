@@ -1,5 +1,5 @@
 {
-  "build_key": "599b0f3284a7516a5e82da3de01fb31715246938bf83aaeaa471e8834557a218",
+  "build_key": "253dbf17795cbaadc32edd02d93beef4f641a87cf54bb720878ad4afd3736d9b",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
@@ -8,16 +8,15 @@
   "runtime_abi": 3,
   "worker_identity": "72c9b8a91fbad12998aaf7450234ae878b899b71569b19557121bfd28b049463",
   "input_digests": {
-    "Swf.lean": "22d976bb792a69a361dcd9de7353fe2ab294b9a62ec0b60a14441870627687b9",
+    "Swf.lean": "d508ca4412bd4638284066e39a5c95b621b47855b33121d9b9e8c661e680cbac",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
     "Swf/AppComposition.lean": "7a6a673922943cc4f59b08b897196736d7263797709ddad1740240cb667b22db",
     "Swf/AppCursor.lean": "6f33def074f4dd22d0d8e7ac121a1d1ba16dfea79a67a4433854e8f2a522884a",
-    "Swf/AppDepth.lean": "25f2b92dc3e1f676b790e6dfccf260704a0769d9580435933de89c9eb9c10b5e",
-    "Swf/AppExperiments.lean": "1122d1b5f0846631a6c3338125ea8a5d667c0c2f49883feb4a6ff06bfd929b6b",
-    "Swf/AppFeatures.lean": "7b1dc4456d6763aa09db189419907dc662dbdba9bea7867ca3b6e481ed6cdad9",
-    "Swf/AppFocus.lean": "779441c38c1c4e54f3570930d42ebac90fc448ce1d77a2b82f2808285aecd482",
+    "Swf/AppDepth.lean": "f77d66f6af84d660d25c8fef8db1e59ba0d8774e85bb2edf6f64dd7bbd2cb6da",
+    "Swf/AppExperiments.lean": "5fcc177809f85b798a3673f819c1ce31b338d10bed8aacb3b17bc223f27bbd84",
+    "Swf/AppFeatures.lean": "fa55df0d52bfbe0fd768abfc043650e255852c5869d7a5a7afe3f627780716a0",
+    "Swf/AppFocus.lean": "1ab819edd26e24e96defd54517fee0644c9b521b1a49cf10c490e817caf5057f",
     "Swf/AppOrbit.lean": "52a1d039613f00b068a595be34237b4382f3e54db3d678e425c0f4753d0c1aa0",
-    "Swf/AppOverview.lean": "2d9ebd7f94fb5479d9f7530982949aefe4200f563eb50fe691d7c6c165c0e536",
     "Swf/AppScenarios.lean": "3df1fb42dd429ef2a8869e49beac97ae69f69227d90f46234578a2c4684f6948",
     "Swf/AppSnap.lean": "abde04905df66fb80977c03fef14335e6f1d51cbee5022203d5349e397641e6c",
     "Swf/AppSpacing.lean": "3571be1f63c14c16e45d0ce29dc70cd5b3836023ba8cc859bd752720cbcd6df0",
@@ -41,7 +40,6 @@
     "Swf/Spiral.lean": "19f36d638977c3c8f343487cb88bc56b115b1a942bbafb0804ded28d9a94f8d6",
     "Swf/Stack.lean": "832d36dd3dd7485d3ad489303c6e403d2fc0f5eda4a2a6d9cd2401c76a08bce8",
     "Swf/Surface.lean": "d0989ad8f8807f4c035b196143887112cea53c25c324626e796d8aeb6683dee9",
-    "Swf/ViewMode.lean": "8434ddb64a6d9e9edf6f27677c87b9cb0960347565f63d19381e502aa9b1492c",
     "Swf/World.lean": "a5b36864f963564f3ecfe2edf97193dac4c1d29d0f967b36de943e272c2040e7",
     "lake-manifest.json": "e920afea00424d25243505df8ffefab39b5d72556c2e1fe1932fbea1ac1e8d49",
     "lakefile.toml": "631d9fbb111f105e05bf63939971b7c6703efdaff3fdbc38bd8ec75bc6b96edd",
@@ -50,9 +48,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "c544405707a314211b5f40336f96d2b683d18482ea13a8f4ccf684e95f910482",
-    "index.d.ts": "3e7ac4bd7adb43287932373027f31f889fa13aa7309097b801a4d72e2441eed8",
-    "index.js": "c1663e54ce4cbee3d6c563b04d892bfec3ff1bca1ffc9ef822b4f13a9574f995"
+    "assurance.json": "bbfec5d024eb52de60cd6fd891761e7807b56fd94916fe9acd700ebca7cda6d1",
+    "index.d.ts": "6db6aca1a2ab888bb69e2f2d1f20c5c1df7161cbb09f35ad4a0b6661838d9c8a",
+    "index.js": "affceadb63536f9435da541021cdc6eb3c992e05f1c1f01191521e7048fc7041"
   },
   "platform_products": [
     "program.wasm"

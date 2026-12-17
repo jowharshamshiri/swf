@@ -10,7 +10,6 @@ import type {
   PolicyStatus,
   Pose,
   SpaceStatus,
-  ViewMode,
 } from '@swf/navigation';
 import {
   cameraHeading,
@@ -23,23 +22,8 @@ import type { FrameMetrics, Representation } from '@swf/presentation';
 import type { NavigationMessageId, NavigationMessages } from './messages.js';
 
 /**
- * A small picture of what a binding key's content holds, as the host draws it for a compact view
- * (the focus strip's cards). `revision` changes with its pixels.
- */
-export interface ContentPreview {
-  /** The picture. */
-  readonly source: CanvasImageSource;
-  /** Its width, in its own pixels. */
-  readonly width: number;
-  /** Its height, in its own pixels. */
-  readonly height: number;
-  /** Changes whenever its pixels do. */
-  readonly revision: number;
-}
-
-/**
  * What the host says of its content, which navigation never looks into: what a surface and a
- * window show, in the host's words, and a picture of a surface's content for the focus strip.
+ * window show, in the host's words.
  */
 export interface HostContent {
   /** What a surface shows, in the host's words, or null to name it by its adapter. */
@@ -51,8 +35,6 @@ export interface HostContent {
   }): string | null;
   /** What a window shows, in the host's words, or null when the host says nothing of it. */
   kind(node: NodeRecord): string | null;
-  /** A picture of the content a binding key binds, or null when there is none (yet). */
-  preview(bindingKey: string): ContentPreview | null;
 }
 
 /** The selected window, as the inspector shows it: where it stands as the panorama shows it. */
@@ -283,11 +265,6 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
   /** The capabilities: which are on, their settings, the gesture running and the last one. */
   policies = $state<PolicyStatus | null>(null);
   /**
-   * The view modes offered, in the switcher's order: read again whenever the policies change,
-   * since the focus and map capabilities register theirs while they are on.
-   */
-  modes = $state.raw<readonly ViewMode[]>([]);
-  /**
    * The experiment the capabilities' switches are now, or null for a custom combination (and
    * before a navigation is attached).
    */
@@ -321,8 +298,6 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
   });
   /** Whether there is something to undo and to redo. */
   history = $state({ undo: false, redo: false });
-  /** The window the map was last asked to show, and how many times it has been asked. */
-  mapRequest = $state<{ readonly id: string; readonly count: number } | null>(null);
   /** The last window removed, while it can be undone. */
   removal = $state<Removal | null>(null);
   /** The ended gesture (`policies.ended`) no longer said: dismissed, or undone from where it was said. */
@@ -377,14 +352,11 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
     this.#names = names;
     this.status = navigation.status();
     this.policies = navigation.policies.status();
-    this.modes = navigation.modes.list();
     this.#readSelection();
     this.#readHistory();
     this.#stops.push(
       navigation.policies.subscribe(() => {
         this.policies = navigation.policies.status();
-        // The focus and map capabilities register their modes while they are on.
-        this.modes = navigation.modes.list();
       }),
       navigation.subscribe((status) => {
         this.status = status;
@@ -713,7 +685,7 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
     this.endedDismissed = this.policies?.ended ?? null;
   }
 
-  /** Selects a window, as pressing it in a list or on the map does: nothing else changes. */
+  /** Selects a window, as pressing it in a list or on the radar does: nothing else changes. */
   async select(id: string): Promise<boolean> {
     return this.runNavigation('swf.window.inspect', { id });
   }
@@ -723,15 +695,6 @@ export class NavigationModel<S extends NavigationCommandSpecs = NavigationComman
     const done = await this.runNavigation('swf.window.inspect', { id });
     if (done) {
       this.inspections += 1;
-    }
-    return done;
-  }
-
-  /** Selects a window, shows the map, and centres the map on it. */
-  async showInMap(id: string): Promise<boolean> {
-    const done = await this.runNavigation('swf.window.map', { id });
-    if (done) {
-      this.mapRequest = { id, count: (this.mapRequest?.count ?? 0) + 1 };
     }
     return done;
   }

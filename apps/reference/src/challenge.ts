@@ -15,17 +15,14 @@ import type { MessageId } from './messages.js';
 
 /**
  * The ways of navigating the task compares: turning the camera in the panorama, turning the
- * workspace round the camera, the map, the overview's tiles, and finding by name (the Windows
- * view's search or the command list).
+ * workspace round the camera, and finding by name (the Windows view's search or the command list).
  */
-export const METHOD_IDS = ['camera', 'orbit', 'map', 'overview', 'search'] as const;
+export const METHOD_IDS = ['camera', 'orbit', 'search'] as const;
 export type MethodId = (typeof METHOD_IDS)[number];
 
 export const METHOD_NAMES: Readonly<Record<MethodId, MessageId>> = Object.freeze({
   camera: 'challenge.method.camera',
   orbit: 'challenge.method.orbit',
-  map: 'challenge.method.map',
-  overview: 'challenge.method.overview',
   search: 'challenge.method.search',
 });
 

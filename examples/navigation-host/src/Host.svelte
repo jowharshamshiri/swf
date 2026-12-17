@@ -11,11 +11,10 @@
   import type { BackendId } from '@swf/navigation';
   import {
     ExperimentPanel,
+    chooseInNavigationSwitch,
     Inspector,
-    chooseInModeSwitcher,
-    ModeSwitcher,
-    modeSwitcherEntry,
-    NavigationCentre,
+    NavigationSwitch,
+    navigationSwitchEntry,
     navigationKey,
     NavigationStatus,
     Panorama,
@@ -51,15 +50,15 @@
   }
 
   /**
-   * The centre's actions, in the head's order: the view's switcher where the host shows it, undo and
-   * redo. Too narrow a head folds redo first, then undo, and the switcher last.
+   * The centre's actions, in the head's order: what a drag turns, undo and redo. Too narrow a head
+   * folds redo first, then undo, and what a drag turns last.
    */
   const centreActions = $derived.by((): CentreAction[] => {
-    const switcher = on.switcher ? modeSwitcherEntry(model, 'mode') : null;
+    const drags = navigationSwitchEntry(model, 'navigation');
     return [
-      ...(switcher === null
+      ...(drags === null
         ? []
-        : [{ value: 'mode', view: modeSwitcher, fold: 2, entry: switcher, onselect: (value: string) => chooseInModeSwitcher(model, value) }]),
+        : [{ value: 'navigation', view: navigationSwitch, fold: 2, entry: drags, onselect: (value: string) => chooseInNavigationSwitch(model, value) }]),
       { value: 'undo', view: undoButton, fold: 1, entry: { value: 'undo', label: t('host.undo'), icon: 'undo', shortcut: 'Ctrl+Z', disabled: !model.history.undo }, onselect: undo },
       { value: 'redo', view: redoButton, fold: 0, entry: { value: 'redo', label: t('host.redo'), icon: 'redo', shortcut: 'Ctrl+Shift+Z', disabled: !model.history.redo }, onselect: redo },
     ];
@@ -92,12 +91,8 @@
   });
 
   const toggles = $derived([
-    { key: 'switcher', label: t('host.component.switcher') },
     { key: 'radar', label: t('host.component.radar') },
     { key: 'inspector', label: t('host.component.inspector') },
-    { key: 'strip', label: t('host.component.strip') },
-    { key: 'map', label: t('host.component.map') },
-    { key: 'overview', label: t('host.component.overview') },
     { key: 'experiments', label: t('host.component.experiments') },
   ] as const);
 
@@ -196,18 +191,12 @@
   />
 {/snippet}
 
-{#snippet centreView()}
-  <NavigationCentre
-    {model}
-    {panorama}
-    strip={on.strip ? undefined : null}
-    map={on.map ? undefined : null}
-    overview={on.overview ? undefined : null}
-  />
+{#snippet navigationSwitch()}
+  <NavigationSwitch {model} />
 {/snippet}
 
-{#snippet modeSwitcher()}
-  <ModeSwitcher {model} />
+{#snippet centreView()}
+  {@render panorama()}
 {/snippet}
 
 {#snippet undoButton()}
@@ -238,7 +227,12 @@
       handle={handleOf`application.panel.summary`}
       label={t('host.status.summary', {
         windows: model.status.windows,
-        mode: model.messages.named(`mode.${model.status.mode}`),
+        shown:
+          model.status.focused === null
+            ? t('host.status.room')
+            : t('host.status.focus', {
+                label: model.navigation?.workspace.getState().nodes.get(model.status.focused)?.label ?? model.status.focused,
+              }),
         backend: backendLabel(model.status.backend),
       })}
     />

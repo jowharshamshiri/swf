@@ -9,6 +9,7 @@ import {
   EXPERIMENTS,
   EXPERIMENT_IDS,
   FIELD_OF_VIEW,
+  FOCUS_BUTTON_ID,
   experimentPlan,
   fieldOfViewOf,
 } from '@swf/navigation';
@@ -60,8 +61,7 @@ function installed(m: Mounted) {
   return JSON.stringify({
     enabled: status.features.enabled,
     navigation: status.orbit.navigation,
-    modes: app.modes.list().map((mode) => mode.id),
-    mode: app.modes.current(),
+    focused: app.view.inFocus(),
     policies: app.router.policyIds(),
     keymap: app.router.settings().keymap.map((binding) => binding.command),
     views: [...m.root.querySelectorAll('[data-wsb^="workshop.view#"]')].map((view) =>
@@ -113,16 +113,18 @@ describe('the experiment panel', () => {
       await m.settle();
       const plan = experimentPlan(id, { target: true, orbitRoot: true });
       expect(m.model.policies?.features.enabled, id).toEqual(plan.enabled);
-      expect(app.modes.current(), id).toBe(plan.view === 'panorama' ? 'panorama' : plan.view);
+      expect(app.view.inFocus() === null ? 'panorama' : 'focus', id).toBe(plan.view);
       expect(app.policies.status().orbit.navigation, id).toBe(plan.navigation);
       if (plan.wholeCircle) {
-        expect(fieldOfViewOf(app.modes.panorama()), id).toBe(FIELD_OF_VIEW.max);
+        expect(fieldOfViewOf(app.view.panorama()), id).toBe(FIELD_OF_VIEW.max);
       }
-      // The view switcher offers Focus and the Map exactly while their capabilities are on.
-      const switcher = m.driver.read('editor.actions.mode');
-      const offered = switcher.present ? switcher.text : '';
-      expect(offered.includes(ENGLISH['mode.focus']), id).toBe(plan.enabled.focus);
-      expect(offered.includes(ENGLISH['mode.map']), id).toBe(plan.enabled.map);
+      // The title bars offer focus exactly while its capability is on.
+      const someWindow = [...app.workspace.getState().nodes.values()].find(
+        (n) => n.kind === 'window',
+      );
+      expect(app.titleButtonsOf(someWindow?.id ?? '').includes(FOCUS_BUTTON_ID), id).toBe(
+        plan.enabled.focus,
+      );
       // The panel names it, says how to try it, and marks it in the list.
       expect(heading(m), id).toContain(ENGLISH[EXPERIMENTS[id].name]);
       expect(heading(m), id).toContain(ENGLISH[EXPERIMENTS[id].trial].slice(0, 40));
@@ -140,7 +142,7 @@ describe('the experiment panel', () => {
     expect(app.workspace.getState().selection).toEqual([]);
     m.driver.act(keyed('page.experiments.run', 'focus'), 'press');
     await m.settle();
-    expect(app.modes.current()).toBe('panorama');
+    expect(app.view.inFocus()).toBeNull();
     expect(m.model.policies?.features.enabled.focus).toBe(true);
     expect(heading(m)).toContain('select a window and press F');
     expect(m.model.refusal).toBeNull();
@@ -167,10 +169,10 @@ describe('the experiment panel', () => {
     expect(heading(m)).toContain(ENGLISH['experiment.depth']);
     expect(marked(m)).toEqual(['depth']);
     // Combined with a second, it is custom again; every switch off says none is on.
-    m.driver.act('page.experiments.map.enabled', 'toggle');
+    m.driver.act('page.experiments.orbit.enabled', 'toggle');
     await m.settle();
     expect(heading(m)).toContain(ENGLISH['experiments.custom']);
-    m.driver.act('page.experiments.map.enabled', 'toggle');
+    m.driver.act('page.experiments.orbit.enabled', 'toggle');
     m.driver.act('page.experiments.depth.enabled', 'toggle');
     await m.settle();
     expect(heading(m)).toContain(ENGLISH['experiments.custom.none']);
@@ -212,14 +214,12 @@ describe('the experiment panel', () => {
       { store: createMemoryStore(), autosaveDelayMs: 0 },
       { experiments: false },
     );
-    const app = appOf(m);
     expect(m.driver.has('workshop.view#experiments')).toBe(false);
     expect(m.driver.has('workshop.view#scene')).toBe(true);
     expect(m.model.policies?.features).toEqual(DEFAULT_FEATURES);
     // The everyday controls: the views, what drags turn, the view's sliders, the radar, the
     // inspector and the command list.
     for (const handle of [
-      'editor.actions.mode',
       'editor.actions.navigation',
       'editor.actions.commands',
       'page.view.fov',
@@ -231,12 +231,6 @@ describe('the experiment panel', () => {
     ]) {
       expect(m.driver.has(handle), handle).toBe(true);
     }
-    expect(app.modes.list().map((mode) => mode.id)).toEqual([
-      'panorama',
-      'focus',
-      'map',
-      'overview',
-    ]);
     // The command list offers no experiment, nor any capability's switch.
     m.driver.act('editor.actions.commands', 'press');
     await m.settle();

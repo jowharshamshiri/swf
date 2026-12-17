@@ -5,7 +5,7 @@
   import { tick } from 'svelte';
   import { handleOf } from '@wsb/uikit/handles';
   import type { AppCommandId, AppCommandSpecs } from '../commands.js';
-  import { BACKEND_IDS, CAPABILITY_ORDER, EXPERIMENTS, EXPERIMENT_IDS, FOCUS_ID } from '@swf/navigation';
+  import { BACKEND_IDS, CAPABILITY_ORDER, EXPERIMENTS, EXPERIMENT_IDS } from '@swf/navigation';
   import type { MessageId } from '../messages.js';
   import { PRESET_IDS, PRESETS } from '../presets.js';
   import { SCENARIO_IDS, SCENARIOS } from '../scenarios.js';
@@ -54,14 +54,6 @@
         t('command.preset.load.named', { preset: t(PRESETS[preset].name) }),
         'reference.preset.load',
         { preset },
-      ),
-    ),
-    ...model.modes.map((mode) =>
-      command(
-        `mode.${mode.id}`,
-        t('command.mode.switch.named', { mode: model.messages.named(mode.name) }),
-        'swf.mode.switch',
-        { mode: mode.id },
       ),
     ),
     ...(model.selected === null || model.policies?.features.enabled.focus !== true
@@ -140,14 +132,14 @@
             ),
         ]
       : []),
-    ...(model.status?.mode === FOCUS_ID
+    ...(model.status?.focused != null
       ? [
           command('focus.exit', t('command.focus.exit'), 'swf.focus.exit', {}),
-          command('focus.left', t('command.focus.step.left'), 'swf.focus.step', {
-            direction: 'left',
+          command('focus.previous', t('command.focus.step.previous'), 'swf.focus.step', {
+            direction: 'previous',
           }),
-          command('focus.right', t('command.focus.step.right'), 'swf.focus.step', {
-            direction: 'right',
+          command('focus.next', t('command.focus.step.next'), 'swf.focus.step', {
+            direction: 'next',
           }),
         ]
       : []),

@@ -6,12 +6,9 @@ import {
   CAMERA_ID,
   DEFAULT_FEATURES,
   FIELD_OF_VIEW,
-  FOCUS_ID,
-  MAP,
   MAP_REACH,
   MarkerDrag,
-  ModeRefusal,
-  OVERVIEW,
+  ViewRefusal,
   PolicyRefusal,
   aroundCamera,
   arrangedAround,
@@ -56,28 +53,28 @@ const turnCamera = (ws: Workspace, degrees: number) => {
 
 describe('the panorama’s field of view', () => {
   it('zooms the panorama as a lens does, the share of the world down following the share of the turn across, and changes nothing but the view', () => {
-    const { ws, modes } = policyWorld('sparse');
+    const { ws, view } = policyWorld('sparse');
     const before = layout(ws);
     const history = ws.history().length;
     expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual({
       id: 'torus/1',
       config: { horizontal: 360 },
     });
-    expect(modes.fieldOfView(150).status).toBe('committed');
+    expect(view.fieldOfView(150).status).toBe('committed');
     // Zoomed in 360 / 150 times: heights spread as headings do, the torus panorama showing the
     // same share of the world's height down as of the turn across.
     expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual({
       id: 'torus/1',
       config: { horizontal: 150 },
     });
-    expect(modes.panorama()).toEqual(panoramaProjection(150));
+    expect(view.panorama()).toEqual(panoramaProjection(150));
     expect(layout(ws)).toBe(before);
     // View state: nothing to undo.
     expect(ws.history()).toHaveLength(history);
   });
 
   it('keeps a panorama restored at another field of view as the panorama, as view state', async () => {
-    const { ws, modes } = policyWorld('sparse');
+    const { ws, view } = policyWorld('sparse');
     const history = ws.history().length;
     const restored = ws.dispatch({
       type: 'viewport.patch',
@@ -87,47 +84,34 @@ describe('the panorama’s field of view', () => {
     expect(restored.status).toBe('committed');
     await Promise.resolve();
     expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual(panoramaProjection(200));
-    expect(modes.panorama()).toEqual(panoramaProjection(200));
+    expect(view.panorama()).toEqual(panoramaProjection(200));
     // View state, as the restore was: nothing to undo.
     expect(ws.history().length).toBe(history);
   });
 
-  it('is kept by every panoramic view, and by focus going back', () => {
-    const { ws, modes, policies } = policyWorld('sparse');
-    modes.register(OVERVIEW);
-    expect(modes.fieldOfView(120).status).toBe('committed');
+  it('is kept while a window is in focus over the room, and the room comes back at it', () => {
+    const { ws, view, policies } = policyWorld('sparse');
+    expect(view.fieldOfView(120).status).toBe('committed');
     const projection = () => ws.getState().viewports.get(VIEWPORT)?.projection;
-    expect(modes.switchTo(MAP.id).status).toBe('committed');
-    expect(projection()).toEqual(panoramaProjection(120));
-    expect(modes.switchTo(OVERVIEW.id).status).toBe('committed');
-    expect(projection()).toEqual(panoramaProjection(120));
-    expect(modes.switchTo('panorama').status).toBe('committed');
-    expect(projection()).toEqual(panoramaProjection(120));
-    // Focus frames its window with a projection of its own; leaving it, the panorama's comes back.
     expect(policies.status().features.enabled.focus).toBe(true);
-    expect(modes.switchTo(FOCUS_ID, { target: 'window-01' }).status).toBe('committed');
-    expect(projection()).not.toEqual(panoramaProjection(120));
-    expect(modes.panorama()).toEqual(panoramaProjection(120));
-    expect(modes.back().status).toBe('committed');
+    expect(view.focus('window-01').status).toBe('committed');
     expect(projection()).toEqual(panoramaProjection(120));
-    // Focus left for another view by a switch shows that view at the panorama's field of view.
-    expect(modes.switchTo(FOCUS_ID, { target: 'window-01' }).status).toBe('committed');
-    expect(modes.switchTo(MAP.id).status).toBe('committed');
+    expect(view.leaveFocus().status).toBe('committed');
     expect(projection()).toEqual(panoramaProjection(120));
   });
 
-  it('refuses a field of view out of range, or while focus frames its own view', () => {
-    const { ws, modes } = policyWorld('sparse');
+  it('refuses a field of view out of range, or while a window is in focus', () => {
+    const { ws, view } = policyWorld('sparse');
     for (const degrees of [FIELD_OF_VIEW.min - 1, FIELD_OF_VIEW.max + 1, Number.NaN]) {
-      expect(() => modes.fieldOfView(degrees)).toThrow(
-        expect.objectContaining({ name: 'ModeRefusal', field: 'degrees' }) as Error,
+      expect(() => view.fieldOfView(degrees)).toThrow(
+        expect.objectContaining({ name: 'ViewRefusal', field: 'degrees' }) as Error,
       );
     }
-    modes.switchTo(FOCUS_ID, { target: 'window-01' });
+    view.focus('window-01');
     const framed = ws.getState().viewports.get(VIEWPORT)?.projection;
-    expect(() => modes.fieldOfView(200)).toThrow(ModeRefusal);
-    expect(() => modes.fieldOfView(200)).toThrow(
-      expect.objectContaining({ field: 'mode' }) as Error,
+    expect(() => view.fieldOfView(200)).toThrow(ViewRefusal);
+    expect(() => view.fieldOfView(200)).toThrow(
+      expect.objectContaining({ field: 'focus' }) as Error,
     );
     expect(ws.getState().viewports.get(VIEWPORT)?.projection).toEqual(framed);
   });

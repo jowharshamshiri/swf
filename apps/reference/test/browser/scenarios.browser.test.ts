@@ -7,7 +7,7 @@ import { cameraRotation, projectionFor, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import type { ReferenceApp } from '../../src/app.js';
-import { CAMERA_ID, VIEWPORT_ID, roomMapView, toMap } from '@swf/navigation';
+import { CAMERA_ID, VIEWPORT_ID } from '@swf/navigation';
 import { NOTE_ADAPTER, planPreset, WORKSPACE_GROUP_ID } from '../../src/presets.js';
 import type { ShellModel } from '../../src/shell/model.svelte.js';
 import { endVisits, layout, same, start } from './shell-harness.js';
@@ -88,7 +88,7 @@ const NOTE = Object.freeze({
 });
 
 describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-009)', () => {
-  it('attaches an opaque surface, interacts with it, moves it behind the camera, reveals it by panning and on the map, saves, reloads and recovers every world coordinate', async () => {
+  it('attaches an opaque surface, interacts with it, moves it behind the camera, reveals it by panning and from the windows list, saves, reloads and recovers every world coordinate', async () => {
     const store = createMemoryStore();
     const { model, driver, settle, root } = await start('?preset=empty', {
       store,
@@ -164,29 +164,16 @@ describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-00
         )?.ownerNodeId,
     ]);
 
-    // Moved behind the camera on the map: its marker dragged from in front of the camera's marker
-    // to behind it, one change; the window turns to keep facing the camera.
-    driver.act('editor.actions.mode#map', 'press');
-    await settle();
-    const onMap = (x: number, z: number): [number, number] => {
-      const surface = driver.read('page.map.surface');
-      if (!surface.present) {
-        throw new Error('no map');
-      }
-      const [mx, my] = toMap(roomMapView(surface.box.width, surface.box.height), x, z);
-      return [surface.box.x + mx, surface.box.y + my];
-    };
+    // Moved behind the camera from the inspector's controls: straight behind, one change; the
+    // window turns to keep facing the camera.
+    await model.select(NOTE.id);
     const history = app.workspace.history().length;
-    const [fx, fy] = onMap(0, -NOTE.distance);
-    const [tx, ty] = onMap(0, NOTE.distance);
-    await drag([fx, fy], tx - fx, ty - fy);
+    await model.run('swf.window.pose', { id: NOTE.id, heading: 180 });
     await settle();
     expect(Math.abs(headingOf(app, NOTE.id))).toBeGreaterThan(175);
     expect(app.workspace.history().length).toBe(history + 1);
     const behind = layout(model);
-    driver.act('editor.actions.mode#panorama', 'press');
-    await settle();
-    expect(app.status().mode).toBe('panorama');
+    expect(app.status().focused).toBeNull();
     const view = viewGeometryOf(app.workspace.getState(), VIEWPORT_ID);
     /** Half a turn, in the pixels the panorama draws a turn across. */
     const half = projectionFor(torus, view).periods(view).across / 2;
@@ -204,8 +191,7 @@ describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-00
     // Panning turned the view, never the window.
     expect(layout(model)).toEqual(behind);
 
-    // Revealed on the map: panned back to straight ahead, it is behind the camera again; pressed
-    // on the map, it is revealed from the windows list. Panned from the right, the drag stays in
+    // Revealed from the windows list: panned back to straight ahead, it is behind the camera again. Panned from the right, the drag stays in
     // the view (one reaching its edge would lock the pointer, which automation cannot move).
     await drag([rootBox.right - 40, by], -(half - 4));
     await settle();
@@ -213,22 +199,11 @@ describe('a blank workspace, end to end (§33.2 scenario 1, WF-01, AC-001, AC-00
       rootBox.left + rootBox.width / 2,
       -2,
     );
-    driver.act('editor.actions.mode#map', 'press');
-    await settle();
-    expect(driver.read(`page.map.unit#${NOTE.id}`).present).toBe(true);
-    const m = worldMatrix(app.workspace.getState().nodes, NOTE.id);
-    const [px, py] = onMap(m?.[12] ?? 0, m?.[14] ?? 0);
-    await commands.mouse('move', px, py);
-    await commands.mouse('down', px, py);
-    await commands.mouse('up', px, py);
-    await settle();
-    expect(app.workspace.getState().selection).toEqual([NOTE.id]);
-    expect(layout(model)).toEqual(behind);
     driver.act('workshop.view#windows', 'press');
     await settle();
     driver.act(`page.windows.row.reveal#${NOTE.id}`, 'press');
     await settle();
-    expect(app.status().mode).toBe('panorama');
+    expect(app.status().focused).toBeNull();
     const revealed = pageOf(app, NOTE.id, [0, 0, 0]);
     expect(revealed?.[0]).toBeCloseTo(rootBox.left + rootBox.width / 2, -2);
     expect(layout(model)).toEqual(behind);

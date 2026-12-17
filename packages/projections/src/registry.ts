@@ -207,6 +207,7 @@ export function validateProjectionModule(module: ProjectionModule): void {
       projectionConfig: module.defaultConfig,
       worldWidth: 80,
       worldHeight: 40,
+      maximized: null,
     };
     const place = created.unprojectPoint(200, 100, view);
     if (place.kind !== 'place') {

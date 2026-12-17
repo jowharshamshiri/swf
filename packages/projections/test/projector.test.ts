@@ -8,6 +8,8 @@ import {
   createViewOutput,
   DEFAULT_READING,
   LABEL_CARD,
+  TITLE_BAR_HEIGHT,
+  viewGeometryOf,
 } from '@swf/presentation';
 import { describe, expect, it } from 'vitest';
 import { projectorOf, torus } from '../src/index.js';
@@ -270,5 +272,65 @@ describe('cards at the windows’ projected centres', () => {
       { near: 1, far: 5 },
     );
     expect(fragments.map((f) => f.surfaceId)).toEqual(['mid']);
+  });
+});
+
+describe('a window shown maximized', () => {
+  it('is the only window drawn: its card the whole view under its title bar, at scale 1, in front', () => {
+    const ws = placed(
+      [
+        { id: 'a', heading: 0.4, distance: 7, size: [2, 1] },
+        { id: 'b', heading: -0.3, distance: 4, size: [1, 1] },
+      ],
+      { id: 'ws', projectionKinds: [{ id: 'torus/1', configIssue: () => null }] },
+    );
+    const commit = (commands: SceneCommand[]) => {
+      const result = ws.transaction(commands);
+      if (result.status !== 'committed') {
+        throw new Error(`refused: ${JSON.stringify(result)}`);
+      }
+    };
+    commit([
+      { type: 'camera.create', camera: { id: 'eye', position: [0, 0, 0] } },
+      {
+        type: 'viewport.create',
+        viewport: {
+          id: 'v',
+          cameraId: 'eye',
+          projection: { id: 'torus/1', config: { horizontal: 360 } },
+          size: { width: W, height: H, devicePixelRatio: 1 },
+        },
+      },
+    ]);
+    const drawn = () =>
+      projector.project(
+        ws.getState(),
+        viewGeometryOf(ws.getState(), 'v'),
+        (id) => ws.surfaceGeometry(id),
+        null,
+      );
+    const before = drawn();
+    expect(before.map((f) => f.surfaceId).sort()).toEqual(['a', 'b']);
+
+    commit([{ type: 'viewport.patch', id: 'v', maximized: 'n-a' }]);
+    const fragments = drawn();
+    createViewOutput(ws.getState(), 'v', fragments);
+    expect(fragments).toHaveLength(1);
+    const [f] = fragments;
+    const card = [0, TITLE_BAR_HEIGHT, W, H - TITLE_BAR_HEIGHT];
+    expect(f).toMatchObject({
+      surfaceId: 'a',
+      ordinal: 0,
+      card,
+      bounds: card,
+      scale: 1,
+      representation: 'full',
+      nativeOwner: true,
+      front: true,
+    });
+
+    // Shown in the room again, every window is drawn exactly as it was.
+    commit([{ type: 'viewport.patch', id: 'v', maximized: null }]);
+    expect(drawn()).toEqual(before);
   });
 });

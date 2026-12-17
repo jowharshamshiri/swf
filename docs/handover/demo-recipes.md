@@ -60,7 +60,7 @@ in the command list (Ctrl+Shift+P or F1).
    moves in the panorama as the thumb moves, and letting go is one change. Arrow keys step them;
    a typed number places it exactly.
 6. Select the Project Board and press Break into parts: its other two surfaces become windows of
-   their own beside it, linked to it by dashed lines in the panorama, on the radar and on the map.
+   their own beside it, linked to it by dashed lines in the panorama and on the radar.
    Recombine parts, from the board or a part, puts them back as one change.
 7. With magnetic placement on, drag a window within ten pixels of a spoke (every 15° round you),
    or take it nearer or farther (Shift with the drag, or the wheel) near a ring (3.8, 6.3, 9.2 or
@@ -80,18 +80,15 @@ in the command list (Ctrl+Shift+P or F1).
 2. Turn the camera and drag windows: frames keep pace. The Developer panel's measures show each
    frame's time, the fragments drawn and the writes made.
 
-## Four views of one scene
+## A window in focus over the room
 
-1. Use the view-mode switcher: Panorama, Focus, Map, Overview.
-2. In Map, drag a window on the ground: the panorama below the map shows it move as you drag.
-3. Select a window and choose Focus (or double-press its frame): the view moves to frame it
-   readably, and the strip below shows every window, in the order they lie round you, by name
-   and picture. Press one in the strip, or use Next window, or the arrows from the strip, to focus
-   another; Escape moves back to the mode, camera and projection focus was entered from, exactly.
-4. In Overview, every window is a card where it stands round the camera: straight ahead in the
-   middle, behind at both edges, higher windows above. Press a card to select it, double-press it
-   to focus it; type in the search beside it to fade the cards it leaves out. No mode moves a
-   window.
+1. Press the focus button on a window's title bar (or double-press its bar): the window takes the
+   whole view, its content laid out at the view's size, and nothing else is drawn.
+2. Press the arrows on its title bar, or in the line above the panorama, or Left and Right: the
+   focus goes to the next and previous window at the same distance from the camera, round the
+   circle and past the last to the first.
+3. Press the focus button again, or Escape: the room comes back exactly as it was, the camera, the
+   field of view and every window where they were. Nothing moved while a window was in focus.
 
 ## Navigating with the radar
 
@@ -103,11 +100,12 @@ in the command list (Ctrl+Shift+P or F1).
    drag, and it lands behind the camera, in the shaded band at the panorama's edges.
 4. Select a window and use its actions: bring it in front of the camera, send it behind, centre the
    view on it, focus it. Arrange round spreads every window round the circle on three rings.
-5. With the panorama focused, A and D turn the camera, 1 to 4 show the views and M the map.
+5. With the panorama focused, A and D turn the camera and F gives the selected window the whole
+   view.
 
 ## Independent policies
 
-1. Open Experiments. Choose each numbered experiment, 01 to 08: it turns its capability on and
+1. Open Experiments. Choose each numbered experiment, 01 to 07: it turns its capability on and
    every other off, sets the view up to show it, and its card at the head of the panel says how to
    try it and what to compare with it off. Turn the switches below on and off in any combination:
    the head says it is a custom combination. Then choose Everything combined, and Reset.

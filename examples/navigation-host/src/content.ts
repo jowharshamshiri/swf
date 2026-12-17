@@ -1,7 +1,7 @@
 import type { JsonValue, NodeRecord, SceneCommand } from '@swf/core';
 import type { WindowTraits } from '@swf/navigation';
 import { CAMERA_ID, layoutSurfaces } from '@swf/navigation';
-import type { ContentPreview, HostContent } from '@swf/navigation-ui';
+import type { HostContent } from '@swf/navigation-ui';
 import { cameraRotation } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities } from '@swf/surfaces';
 import { ADAPTER_API_VERSION } from '@swf/surfaces';
@@ -466,41 +466,6 @@ export function createHostViews(document: Document): HostViews {
     detach: () => undefined,
   });
 
-  /** Small pictures of each element's text, for the focus strip, drawn again when it changes. */
-  const pictures = new Map<string, { text: string; picture: ContentPreview }>();
-  const picture = (key: string, text: string): ContentPreview => {
-    const known = pictures.get(key);
-    if (known?.text === text) {
-      return known.picture;
-    }
-    const canvas = make('canvas');
-    canvas.width = 180;
-    canvas.height = 120;
-    const g = canvas.getContext('2d');
-    if (g === null) {
-      throw new Error('a preview has no 2D drawing context');
-    }
-    g.fillStyle = '#f4f4f4';
-    g.fillRect(0, 0, 180, 120);
-    g.fillStyle = '#1f1f1f';
-    g.font = '11px sans-serif';
-    text
-      .split('\n')
-      .flatMap((line) => line.match(/.{1,28}/g) ?? [''])
-      .slice(0, 8)
-      .forEach((line, i) => {
-        g.fillText(line, 8, 16 + i * 13);
-      });
-    const made: ContentPreview = {
-      source: canvas,
-      width: 180,
-      height: 120,
-      revision: (known?.picture.revision ?? 0) + 1,
-    };
-    pictures.set(key, { text, picture: made });
-    return made;
-  };
-
   const kindOf = (node: NodeRecord): Kind | null => {
     const kind = node.metadata[KIND_KEY];
     return typeof kind === 'string' && Object.hasOwn(KINDS, kind) ? (kind as Kind) : null;
@@ -535,20 +500,6 @@ export function createHostViews(document: Document): HostViews {
       kind: (node: NodeRecord) => {
         const kind = kindOf(node);
         return kind === null ? null : KINDS[kind];
-      },
-      preview: (key: string): ContentPreview | null => {
-        if (key === 'clock') {
-          return clock;
-        }
-        const element = elements.get(key);
-        if (element === undefined) {
-          return null;
-        }
-        const text =
-          element instanceof HTMLTextAreaElement
-            ? element.value
-            : element.innerText || element.textContent || '';
-        return picture(key, text);
       },
     }),
     element(key: string): HTMLElement {

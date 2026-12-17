@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURE_IDS, FOCUS_ID, MAP, PANORAMA } from '@swf/navigation';
+import { FEATURE_IDS } from '@swf/navigation';
 import { plannedByKey, planPreset } from '../src/presets.js';
 import { policyWorld } from './policy-world.js';
 
@@ -7,39 +7,17 @@ import { policyWorld } from './policy-world.js';
 const layoutOf = (world: ReturnType<typeof policyWorld>) =>
   JSON.stringify(world.ws.serialize().nodes) + JSON.stringify(world.ws.serialize().surfaces);
 
-describe('the eight modules, each on its own (FR-130, UX-010, AC-015, §33.2 scenario 5)', () => {
-  it('registers the Focus and Map modes only while their features are on, in their places', () => {
+describe('the seven modules, each on its own (FR-130, UX-010, AC-015, §33.2 scenario 5)', () => {
+  it('leaves the focus for the room as it was when focus is turned off', () => {
     const world = policyWorld('sparse');
-    const ids = () => world.modes.list().map((m) => m.id);
-    expect(ids()).toEqual([PANORAMA.id, FOCUS_ID, MAP.id]);
+    const room = () =>
+      JSON.stringify([world.ws.getState().cameras.get('camera'), world.ws.serialize().nodes]);
+    const before = room();
+    expect(world.view.focus('window-02').status).toBe('committed');
+    expect(world.view.inFocus()).toBe('window-02');
     world.policies.configure({ enabled: { focus: false } });
-    expect(ids()).toEqual([PANORAMA.id, MAP.id]);
-    world.policies.configure({ enabled: { map: false } });
-    expect(ids()).toEqual([PANORAMA.id]);
-    // Back on, each comes back to its own place.
-    world.policies.configure({ enabled: { map: true } });
-    world.policies.configure({ enabled: { focus: true } });
-    expect(ids()).toEqual([PANORAMA.id, FOCUS_ID, MAP.id]);
-  });
-
-  it('leaves a mode being shown for the view it came from when its feature is turned off', () => {
-    const world = policyWorld('sparse');
-    const camera = () => JSON.stringify(world.ws.getState().cameras.get('camera')?.rotation);
-    const before = camera();
-    expect(world.modes.switchTo(FOCUS_ID, { target: 'window-02' }).status).toBe('committed');
-    expect(camera()).not.toBe(before);
-    world.policies.configure({ enabled: { focus: false } });
-    expect(world.modes.current()).toBe(PANORAMA.id);
-    expect(camera()).toBe(before);
-    // Focus entered from the map goes back to the map.
-    world.policies.configure({ enabled: { focus: true } });
-    world.modes.switchTo(MAP.id);
-    world.modes.switchTo(FOCUS_ID, { target: 'window-03' });
-    world.policies.configure({ enabled: { focus: false } });
-    expect(world.modes.current()).toBe(MAP.id);
-    expect(camera()).toBe(before);
-    world.policies.configure({ enabled: { map: false } });
-    expect(world.modes.current()).toBe(PANORAMA.id);
+    expect(world.view.inFocus()).toBeNull();
+    expect(room()).toBe(before);
   });
 
   it('turns any one module off and on without touching the layout or the others', () => {
@@ -61,8 +39,9 @@ describe('the eight modules, each on its own (FR-130, UX-010, AC-015, §33.2 sce
     a.policies.configure({ enabled: { focus: false, snap: false }, snap: { reach: 20 } });
     expect(b.policies.status().features.enabled.focus).toBe(true);
     expect(b.policies.status().features.snap.reach).toBe(10);
-    expect(b.modes.list().map((m) => m.id)).toContain(FOCUS_ID);
-    expect(a.modes.list().map((m) => m.id)).not.toContain(FOCUS_ID);
+    expect(b.view.focus('window-02').status).toBe('committed');
+    expect(b.view.inFocus()).toBe('window-02');
+    expect(a.view.inFocus()).toBeNull();
   });
 });
 

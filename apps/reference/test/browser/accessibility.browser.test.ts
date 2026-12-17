@@ -356,12 +356,11 @@ describe('the reference controls (QA-009, UX-013, NFR-024)', () => {
     'moves nothing when the reader asks for reduced motion, and moves nothing on its own anyway (WCAG 2.3.3)',
     async () => {
       await emulate({ reducedMotion: 'reduce' });
-      const { model, root, driver, settle } = await start('?preset=sparse');
+      const { model, root, settle } = await start('?preset=sparse');
       expect(getComputedStyle(root).getPropertyValue('--wsb-motion-base').trim()).toBe('0ms');
-      // Going to a window, focusing it and showing the map are instant: the camera jumps.
+      // Going to a window and focusing it are instant: the camera jumps.
       await model.run('swf.window.reveal', { id: FIRST.id });
       await model.run('swf.focus.enter', { id: FIRST.id });
-      driver.act('editor.actions.mode#map', 'press');
       await settle();
       expect(document.getAnimations().filter((a) => a.playState === 'running')).toEqual([]);
     },
@@ -493,7 +492,10 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
       'swf.window-move/1',
       'swf.window-resize/1',
     ]);
+    // The focus hold moves nothing: a window in focus has the room hold still behind it, so it has
+    // no operation to offer as a control.
     expect(app.router.policyIds().filter((id) => id.startsWith('swf.navigation.'))).toEqual([
+      'swf.navigation.focus-hold/1',
       'swf.navigation.magnetic-move/1',
       'swf.navigation.select-toggle/1',
       'swf.navigation.title-button/1',
@@ -574,11 +576,7 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     // Close the side that floats, as a person would, and the centre's actions fit within it.
     driver.act('workshop.view#scene', 'press');
     await settle();
-    for (const handle of [
-      'editor.actions.mode',
-      'editor.actions.undo',
-      'editor.actions.commands',
-    ]) {
+    for (const handle of ['editor.actions.undo', 'editor.actions.commands']) {
       const box = root.querySelector(`[data-wsb="${handle}"]`)?.getBoundingClientRect();
       expect(box, handle).toBeDefined();
       expect(box?.left ?? -1, handle).toBeGreaterThanOrEqual(0);
@@ -586,11 +584,9 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     }
     driver.act('worktree.view#inspector', 'press');
     await settle();
-    driver.act('editor.actions.mode', 'choose', 'overview');
+    await model.run('swf.focus.enter', { id: FIRST.id });
     await settle();
-    expect(model.status?.mode).toBe('overview');
-    driver.act(`page.overview.tile#${FIRST.id}`, 'press');
-    await settle();
+    expect(model.status?.focused).toBe(FIRST.id);
     expect(model.selected?.id).toBe(FIRST.id);
     expect(root.scrollWidth).toBeLessThanOrEqual(320);
   });

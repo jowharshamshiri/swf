@@ -1,7 +1,7 @@
 {
   "name": "@swf/navigation",
   "version": "0.1.0",
-  "description": "Navigation and spatial interaction for the Spatial Workspace Framework: a host's own content presented in a panorama with focus, the map and radar, the overview and search, orbiting, magnetic snapping, semantic depth, composition, and the capabilities and experiments that switch each on and off, every action a named command.",
+  "description": "Navigation and spatial interaction for the Spatial Workspace Framework: a host's own content presented in a panorama with any one window in focus over it, the radar and search, orbiting, magnetic snapping, semantic depth, composition, and the capabilities and experiments that switch each on and off, every action a named command.",
   "license": "Apache-2.0",
   "private": true,
   "repository": {

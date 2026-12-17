@@ -211,7 +211,6 @@ describe('the experiment panel (brief §5)', () => {
     expect(await run.has('workshop.view#experiments')).toBe(false);
     expect(await run.has('worktree.view#developer')).toBe(false);
     for (const handle of [
-      'editor.actions.mode',
       'editor.actions.navigation',
       'editor.actions.commands',
       'page.view.fov',
@@ -221,10 +220,6 @@ describe('the experiment panel (brief §5)', () => {
     ]) {
       expect(await run.has(handle), handle).toBe(true);
     }
-    // Every capability at work: the map and focus offered, the farther windows represented.
-    const switcher = await run.page.locator('[data-wsb="editor.actions.mode"]').textContent();
-    expect(switcher).toContain('Map');
-    expect(switcher).toContain('Focus');
     expect(run.requests).toEqual([]);
     expect(run.errors).toEqual([]);
     await run.close();

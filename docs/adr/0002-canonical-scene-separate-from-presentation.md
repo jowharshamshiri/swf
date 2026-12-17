@@ -1,6 +1,6 @@
 # 0002. A canonical 3D scene, separate from every presentation of it
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0037](0037-one-view-and-a-window-in-focus-over-it.md): one view, a window in focus over it
 - **Date:** 2026-11-20
 - **Requirements:** FR-001 to FR-032, FR-080, DATA-001 to DATA-007, ARCH-002
 

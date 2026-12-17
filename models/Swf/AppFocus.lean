@@ -1,252 +1,153 @@
 import Lungo
 
 /-!
-The reference application's focus: how the view moves into a focus, between focused windows and
-out of it.
+Focus: one window maximized over the whole view, the room behind it left exactly as it was.
 
-The view moves by a transition: the view is committed at once, and for a short while the
-application shows it moving there from what was shown, frame by frame, then shows the committed
-view itself. A transition starts only when what the view frames changes (its mode, or the window a
-focus frames) and motion is allowed. While one is under way, the application fitting the view
-(to a new size, say) only moves where it goes; any other change of the view, or the operator taking
-the view in hand, ends it at once. A transition's time runs from the first frame that shows it, so
-the frame that lays the new view out, however long it takes, never cuts it short. Times are whole
-milliseconds of a monotonic clock.
+While a window is in focus, next and previous move the focus to another window at the same
+distance from the camera, so a reader who focused one of a kind of window (a host gives each kind a
+distance) goes through every window of that kind and no other. The windows at a distance are taken
+in the panorama's order round the camera, from its left to its right, the higher first where two
+stand at one heading, then by ID, and the round wraps: past the last comes the first. The caller
+measures each window's distance, heading and height and gives them here as whole numbers, so the
+order is exact.
+
+A double press on a window's title bar focuses it, and on the window in focus leaves the focus, as
+a second double press on a title bar undoes the first on every desktop.
 -/
 namespace Swf.AppFocus
 
-/-- What a view frames: its mode, and the window it frames when it frames one (a focus). -/
-structure Framing where
-  mode : String
-  framed : Option String
+/-- A window as focus steps among windows: its ID, the distance it stands at (its tier: windows at
+one tier are a round), and where it stands round the camera and up, each a whole number of the
+caller's units. -/
+structure Seat where
+  /-- The window's ID. -/
+  id : String
+  /-- Its distance from the camera, as the caller measures tiers: equal for windows of one round. -/
+  tier : Int
+  /-- Its heading round the camera, larger to the right as the panorama shows it. -/
+  heading : Int
+  /-- Its height above the camera, larger higher. -/
+  rise : Int
 deriving DecidableEq, Repr
 
-/-- Where a transition stands: none under way, one due to be shown from the next frame, or one
-shown since a time. -/
-inductive Phase where
-  | idle
-  | due
-  | running (began : Nat)
+/-- Which way focus steps. -/
+inductive FocusDirection where
+  /-- To the next window of the round: the one to the right, past the last the first. -/
+  | next
+  /-- To the previous one: the one to the left, before the first the last. -/
+  | previous
 deriving DecidableEq, Repr
 
-/-- The transition: what the committed view was last framed for, where the transition stands, and
-how long one lasts. -/
-structure Transition where
-  framing : Framing
-  phase : Phase
-  duration : Nat
-deriving DecidableEq, Repr
+/-- Whether seat `a` comes before seat `b` in the panorama's order: left of it, or at its heading
+and higher, or as high and before it by ID. -/
+def before (a b : Seat) : Bool :=
+  decide (a.heading < b.heading) ||
+    (decide (a.heading = b.heading) &&
+      (decide (b.rise < a.rise) || (decide (a.rise = b.rise) && decide (a.id ≤ b.id))))
 
-/-- Whether a transition is under way: due or shown. -/
-def Phase.underWay : Phase → Bool
-  | .idle => false
-  | _ => true
+/-- The round of window `window`: the IDs of every seat at its tier, its own included, in the
+panorama's order. Empty when the window has no seat. -/
+def focusRound (seats : List Seat) (window : String) : List String :=
+  match seats.find? (·.id == window) with
+  | none => []
+  | some w => ((seats.filter (·.tier == w.tier)).mergeSort before).map (·.id)
 
-/-- What happens to the view. -/
-inductive TransitionEvent where
-  /-- A commit, with what the view frames after it, whether it changed the view (a camera or a
-  projection), whether it is the application fitting the view rather than the operator changing
-  it, and whether motion is allowed. -/
-  | commit (framing : Framing) (viewChanged : Bool) (fitted : Bool) (motion : Bool)
-  /-- A frame is about to be shown. -/
-  | frame (time : Nat)
-  /-- The operator took the view in hand. -/
-  | interrupt
-deriving DecidableEq, Repr
+/-- The window `direction` of `window` in its round, wrapping at either end: none when the window
+has no seat. A window alone at its distance is its own next and previous. -/
+def focusStep (seats : List Seat) (window : String) (direction : FocusDirection) : Option String :=
+  let r := focusRound seats window
+  match r.findIdx? (· == window) with
+  | none => none
+  | some i =>
+    let n := r.length
+    match direction with
+    | .next => r[(i + 1) % n]?
+    | .previous => r[(i + n - 1) % n]?
 
-/-- What the application does. -/
-inductive TransitionAction where
-  /-- Nothing. -/
-  | none
-  /-- Start a transition from what is shown now to the committed view. -/
-  | start
-  /-- End the transition under way: show the committed view at once. -/
-  | jump
-  /-- Show the transition this many milliseconds along. -/
-  | progress (elapsed : Nat)
-  /-- The transition has run its course: show the committed view. -/
-  | finish
-deriving DecidableEq, Repr
+/-! ## Invariants of the round -/
 
-/-- The transition after an event, and what the application does. -/
-structure TransitionAnswer where
-  transition : Transition
-  action : TransitionAction
-deriving DecidableEq, Repr
+/-- A window without a seat has no round, and focus does not step from it. -/
+@[lungo_claim "lungo.law" subject focusStep]
+theorem unseated_none (seats : List Seat) (window : String) (d : FocusDirection)
+    (h : seats.find? (·.id == window) = none) : focusStep seats window d = none := by
+  simp [focusStep, focusRound, h]
 
-/-- The transition after an event. A commit that changes the view moves it to what the view frames
-then: by a transition when that differs from what it framed and motion is allowed; on with the one
-under way when the application only fitted the view; at once otherwise, ending any under way. A
-commit that leaves the view as it was keeps what it framed, unless it changed the mode, so the
-frame a refocus commits next still moves. A due transition is shown from the next frame on. -/
-def transitionStep (t : Transition) : TransitionEvent → TransitionAnswer
-  | .commit framing viewChanged fitted motion =>
-    if viewChanged then
-      if framing ≠ t.framing ∧ motion = true ∧ 0 < t.duration then
-        ⟨{ t with framing, phase := .due }, .start⟩
-      else if framing = t.framing ∧ fitted = true ∧ t.phase.underWay then ⟨t, .none⟩
-      else
-        ⟨{ t with framing, phase := .idle }, if t.phase.underWay then .jump else .none⟩
-    else if framing.mode ≠ t.framing.mode then
-      ⟨{ t with framing }, .none⟩
-    else ⟨t, .none⟩
-  | .frame time =>
-    match t.phase with
-    | .idle => ⟨t, .none⟩
-    | .due =>
-      if 0 < t.duration then ⟨{ t with phase := .running time }, .progress 0⟩
-      else ⟨{ t with phase := .idle }, .finish⟩
-    | .running began =>
-      if t.duration ≤ time - began then ⟨{ t with phase := .idle }, .finish⟩
-      else ⟨t, .progress (time - began)⟩
-  | .interrupt =>
-    if t.phase.underWay then ⟨{ t with phase := .idle }, .jump⟩ else ⟨t, .none⟩
+/-- Every window of a round stands at the tier of the window whose round it is. -/
+@[lungo_claim "lungo.law" subject focusRound]
+theorem round_same_tier (seats : List Seat) (window v : String) (hv : v ∈ focusRound seats window) :
+    ∃ w s, seats.find? (·.id == window) = some w ∧ s ∈ seats ∧ s.id = v ∧ s.tier = w.tier := by
+  unfold focusRound at hv
+  cases hw : seats.find? (·.id == window) with
+  | none => simp [hw] at hv
+  | some w =>
+    simp only [hw] at hv
+    obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hv
+    have hs' := (List.mergeSort_perm _ _).mem_iff.mp hs
+    obtain ⟨hin, htier⟩ := List.mem_filter.mp hs'
+    exact ⟨w, s, rfl, hin, rfl, by simpa using htier⟩
 
-/-! ## Invariants -/
+/-- Focus steps only within the round: to a window at the same distance. -/
+@[lungo_claim "lungo.law" subject focusStep]
+theorem step_in_round (seats : List Seat) (window v : String) (d : FocusDirection)
+    (h : focusStep seats window d = some v) : v ∈ focusRound seats window := by
+  unfold focusStep at h
+  cases hi : (focusRound seats window).findIdx? (· == window) with
+  | none => simp [hi] at h
+  | some i =>
+    simp only [hi] at h
+    cases d <;> simp only at h <;> exact List.mem_of_getElem? h
 
-/-- A transition starts only on a commit that changes the view to frame something else, with motion
-allowed, and is then due to be shown from the next frame. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem starts_only_on_reframing (t : Transition) (e : TransitionEvent)
-    (hs : (transitionStep t e).action = .start) :
-    ∃ framing fitted, e = .commit framing true fitted true ∧ framing ≠ t.framing ∧
-      (transitionStep t e).transition.phase = .due := by
-  cases e with
-  | commit framing viewChanged fitted motion =>
-    simp only [transitionStep] at hs ⊢
-    by_cases hv : viewChanged = true
-    · subst hv
-      by_cases hc : framing ≠ t.framing ∧ motion = true ∧ 0 < t.duration
-      · obtain ⟨hf, hm, hd⟩ := hc
-        subst hm
-        refine ⟨framing, fitted, rfl, hf, ?_⟩
-        simp [hf, hd]
-      · simp only [ite_true, hc, ite_false] at hs
-        split at hs
-        · cases hs
-        · split at hs <;> cases hs
-    · simp only [hv, Bool.false_eq_true, ite_false] at hs
-      split at hs <;> cases hs
-  | frame time =>
-    simp only [transitionStep] at hs
-    split at hs
-    · cases hs
-    · split at hs <;> cases hs
-    · split at hs <;> cases hs
-  | interrupt =>
-    simp only [transitionStep] at hs
-    split at hs <;> cases hs
+/-- Past the last window of a round, next is the first. -/
+@[lungo_claim "lungo.law" subject focusStep]
+theorem next_wraps (seats : List Seat) (window : String)
+    (h : (focusRound seats window).findIdx? (· == window) = some ((focusRound seats window).length - 1)) :
+    focusStep seats window .next = (focusRound seats window).head? := by
+  have hpos : 0 < (focusRound seats window).length := by
+    obtain ⟨hlt, _⟩ := List.findIdx?_eq_some_iff_getElem.mp h
+    omega
+  simp only [focusStep, h]
+  rw [Nat.sub_add_cancel hpos, Nat.mod_self]
+  cases hr : focusRound seats window with
+  | nil => simp [hr] at hpos
+  | cons a t => simp
 
-/-- Without motion, no transition starts: the view goes where it is committed at once. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem no_motion_no_start (t : Transition) (framing : Framing) (v f : Bool) :
-    (transitionStep t (.commit framing v f false)).action ≠ .start := by
-  simp only [transitionStep]
-  split
-  · split
-    · rename_i h; exact absurd h.2.1 (by simp)
-    · split
-      · simp
-      · split <;> simp
-  · split <;> simp
-
-/-- After a commit that changes the view, the transition knows what the view frames. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem view_change_reframes (t : Transition) (framing : Framing) (f m : Bool) :
-    (transitionStep t (.commit framing true f m)).transition.framing = framing := by
-  simp only [transitionStep, ite_true]
-  split
-  · rfl
-  · split
-    · rename_i h; exact h.1.symm
-    · rfl
-
-/-- The operator changing the view without changing what it frames ends any transition under way:
-the view is shown where it was committed at once. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem operator_change_ends (t : Transition) (m : Bool) :
-    (transitionStep t (.commit t.framing true false m)).transition.phase = .idle := by
-  simp [transitionStep]
-
-/-- The application fitting the view keeps a transition under way going, to the view as fitted. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem fitting_keeps_going (t : Transition) (m : Bool) (hr : t.phase.underWay = true) :
-    transitionStep t (.commit t.framing true true m) = ⟨t, .none⟩ := by
-  simp [transitionStep, hr]
-
-/-- A due transition is shown from the start at the next frame, its time running from then. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem shown_from_first_frame (t : Transition) (time : Nat) (hd : t.phase = .due)
-    (hp : 0 < t.duration) :
-    transitionStep t (.frame time) = ⟨{ t with phase := .running time }, .progress 0⟩ := by
-  simp [transitionStep, hd, hp]
-
-/-- A transition never outlasts its duration: a frame at or past its end finishes it. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem finishes_by_duration (t : Transition) (began time : Nat) (hr : t.phase = .running began)
-    (ht : began + t.duration ≤ time) :
-    transitionStep t (.frame time) = ⟨{ t with phase := .idle }, .finish⟩ := by
-  have : t.duration ≤ time - began := by omega
-  simp [transitionStep, hr, this]
-
-/-- A frame shows a transition along only short of its end. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem progress_within (t : Transition) (time elapsed : Nat)
-    (h : (transitionStep t (.frame time)).action = .progress elapsed) : elapsed < t.duration := by
-  simp only [transitionStep] at h
-  split at h
-  · cases h
-  · split at h
-    · cases h; assumption
-    · cases h
-  · split at h
-    · cases h
-    · cases h; omega
-
-/-- Taking the view in hand ends any transition under way. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem interrupt_ends (t : Transition) :
-    (transitionStep t .interrupt).transition.phase = .idle := by
-  simp only [transitionStep]
-  split
-  · rfl
-  · rename_i h
-    cases hp : t.phase <;> simp_all [Phase.underWay]
-
-/-- What a transition lasts never changes. -/
-@[lungo_claim "lungo.law" subject transitionStep]
-theorem duration_kept (t : Transition) (e : TransitionEvent) :
-    (transitionStep t e).transition.duration = t.duration := by
-  cases e <;> simp only [transitionStep] <;> repeat (first | split | rfl)
+/-- Before the first window of a round, previous is the last. -/
+@[lungo_claim "lungo.law" subject focusStep]
+theorem previous_wraps (seats : List Seat) (window : String)
+    (h : (focusRound seats window).findIdx? (· == window) = some 0) :
+    focusStep seats window .previous = (focusRound seats window).getLast? := by
+  have hpos : 0 < (focusRound seats window).length := by
+    obtain ⟨hlt, _⟩ := List.findIdx?_eq_some_iff_getElem.mp h
+    omega
+  simp only [focusStep, h, Nat.zero_add]
+  rw [Nat.mod_eq_of_lt (by omega), List.getLast?_eq_getElem?]
 
 /-! ## A double press on a window -/
 
 /-- What a double press on a window does. -/
 inductive DoublePress where
-  /-- Focus the window: enter the focus on it, or move the focus to it. -/
+  /-- Focus the window: maximize it, or move the focus to it. -/
   | focus (window : String)
-  /-- Leave the focus, back to the view it was entered from. -/
+  /-- Leave the focus: the room shown again as it was. -/
   | leave
 deriving DecidableEq, Repr
 
-/-- What a double press on `window` does while the view frames `framing`, `focusMode` being the
-focus's mode: on the window in focus it leaves the focus, as a second double press on a title bar
-undoes the first on every desktop; on any other window it focuses it. -/
-def doublePress (framing : Framing) (focusMode : String) (window : String) : DoublePress :=
-  if framing.mode = focusMode ∧ framing.framed = some window then .leave else .focus window
+/-- What a double press on `window` does while `focused` is the window in focus, if any: on the
+window in focus it leaves the focus; on any other window it focuses it. -/
+def doublePress (focused : Option String) (window : String) : DoublePress :=
+  if focused = some window then .leave else .focus window
 
-/-- A double press leaves the focus exactly when the view is in focus on the window pressed. -/
+/-- A double press leaves the focus exactly when it is on the window in focus. -/
 @[lungo_claim "lungo.law" subject doublePress]
-theorem leaves_iff_focused (framing : Framing) (focusMode window : String) :
-    doublePress framing focusMode window = .leave ↔
-      framing.mode = focusMode ∧ framing.framed = some window := by
+theorem leaves_iff_focused (focused : Option String) (window : String) :
+    doublePress focused window = .leave ↔ focused = some window := by
   unfold doublePress
   split <;> simp_all
 
 /-- Otherwise it focuses the window pressed, and no other. -/
 @[lungo_claim "lungo.law" subject doublePress]
-theorem focuses_the_pressed (framing : Framing) (focusMode window other : String) :
-    doublePress framing focusMode window = .focus other → other = window := by
+theorem focuses_the_pressed (focused : Option String) (window other : String) :
+    doublePress focused window = .focus other → other = window := by
   unfold doublePress
   split <;> simp_all
 

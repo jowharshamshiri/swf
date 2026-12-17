@@ -190,11 +190,56 @@ const SIZED: SchemaMigration = Object.freeze({
 });
 
 /**
+ * `swf.workspace/4` to `/5`, one view: a viewport no longer has a view mode (the panorama, focus,
+ * the map or the overview), only the window it shows maximized, none to start with. A viewport
+ * that showed another mode than the panorama is named in a warning: it shows the room, its camera
+ * as that mode left it.
+ */
+const MAXIMIZED: SchemaMigration = Object.freeze({
+  from: 'swf.workspace/4',
+  to: 'swf.workspace/5',
+  migrate(document: Record<string, unknown>) {
+    const viewports = document['viewports'];
+    if (!Array.isArray(viewports)) {
+      throw new Error(`viewports must be a list (got ${JSON.stringify(viewports)})`);
+    }
+    const warnings: string[] = [];
+    const next = viewports.map((raw: unknown, i) => {
+      if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+        throw new Error(`viewports[${String(i)}] must be an object (got ${JSON.stringify(raw)})`);
+      }
+      const { mode, ...viewport } = raw as Record<string, unknown>;
+      if (typeof mode !== 'string' || mode === '') {
+        throw new Error(
+          `viewports[${String(i)}].mode must be the view mode it showed (got ${JSON.stringify(mode)})`,
+        );
+      }
+      if (mode !== 'panorama') {
+        warnings.push(
+          `viewport "${String(viewport['id'])}" showed the ${mode} mode, which is gone: it shows the room`,
+        );
+      }
+      return { ...viewport, maximized: null };
+    });
+    return {
+      document: { ...document, schema: 'swf.workspace/5', viewports: next },
+      warnings,
+    };
+  },
+});
+
+/**
  * The steps of the snapshot format, oldest first: each later format adds the step from the one
  * before, with fixtures of every format still read. `swf.workspace/2` is the room's (`ROOM`),
- * `swf.workspace/3` the torus's (`TORUS`), `swf.workspace/4` the world's size's (`SIZED`).
+ * `swf.workspace/3` the torus's (`TORUS`), `swf.workspace/4` the world's size's (`SIZED`),
+ * `swf.workspace/5` one view's, with a window maximized in place of a view mode (`MAXIMIZED`).
  */
-export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([ROOM, TORUS, SIZED]);
+export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([
+  ROOM,
+  TORUS,
+  SIZED,
+  MAXIMIZED,
+]);
 
 /** One migration step that ran, as a restore reports it. Frozen. */
 export interface MigrationStep {

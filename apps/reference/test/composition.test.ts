@@ -9,7 +9,7 @@ import { planPreset, presetCommands, WORKSPACE_GROUP_ID } from '../src/presets.j
 import type { CompositionPlan } from '@swf/navigation';
 import {
   CAMERA_ID,
-  PANORAMA,
+  panoramaProjection,
   WINDOW_FRAME,
   detachSurface,
   groupWindows,
@@ -38,8 +38,7 @@ function composed(): Workspace {
       viewport: {
         id: 'main',
         cameraId: CAMERA_ID,
-        mode: PANORAMA.id,
-        projection: PANORAMA.projection,
+        projection: panoramaProjection(360),
         // A turn of the presets' world (10 units, 80 pixels each at the full circle) across.
         size: { width: 800, height: 480, devicePixelRatio: 1 },
       },

@@ -3,15 +3,7 @@ import '@wsb/uikit/fonts';
 import { installAutomation } from '@wsb/uikit/automation';
 import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
 import { flushSync, mount, unmount } from 'svelte';
-import {
-  CAMERA_ID,
-  FIELD_OF_VIEW,
-  FOCUS_ID,
-  MAP,
-  OVERVIEW,
-  PANORAMA,
-  VIEWPORT_ID,
-} from '@swf/navigation';
+import { CAMERA_ID, FIELD_OF_VIEW, VIEWPORT_ID } from '@swf/navigation';
 import { cameraRotation } from '@swf/projections';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
@@ -110,9 +102,8 @@ describe('the host page', () => {
       expect(element.isConnected, key).toBe(true);
       expect(element.closest('[data-swf-slot]'), key).not.toBeNull();
     }
-    // The controls: the switcher, the view's controls, the radar, the inspector, the experiments.
+    // The controls: the view's controls, the radar, the inspector, the experiments.
     for (const name of [
-      'editor.actions.mode',
       'page.view.heading',
       'page.view.fov',
       'page.radar.toggle',
@@ -125,7 +116,7 @@ describe('the host page', () => {
   it('keeps its view where the camera has it when the page brings content out of view into view, as a focus or a find does, on either backend', async () => {
     const { host, settle } = await visit();
     // The narrowest view: some of the host's views stand outside it.
-    expect(host.navigation?.modes.fieldOfView(FIELD_OF_VIEW.min).status).toBe('committed');
+    expect(host.navigation?.view.fieldOfView(FIELD_OF_VIEW.min).status).toBe('committed');
     await settle();
     const keys = ['notes', 'tasks', 'run', 'log', 'inbox', 'outbox'];
     const places = () =>
@@ -297,12 +288,14 @@ describe('the host page', () => {
     await settle();
     held('moved');
 
-    // Focus: the window shown readably, then the next, then back out.
+    // Focus: the window over the whole view, then the next at its distance, then back out.
     await run(host, 'swf.focus.enter', { id: 'notes' });
     await settle();
-    expect(host.model.status?.mode).toBe(FOCUS_ID);
+    expect(host.model.status?.focused).toBe('notes');
     held('focused');
-    await run(host, 'swf.focus.step', { direction: 'right' });
+    if (host.navigation !== null && host.navigation.view.focusRound().length > 1) {
+      await run(host, 'swf.focus.step', { direction: 'next' });
+    }
     await run(host, 'swf.focus.exit', {});
     await settle();
     held('out of focus');
@@ -330,14 +323,6 @@ describe('the host page', () => {
     expect(host.model.status?.backend).toBe('geometry');
     held('on the geometry backend');
 
-    // Modes: the map, the overview, and the panorama again.
-    for (const mode of [MAP.id, OVERVIEW.id, PANORAMA.id]) {
-      await run(host, 'swf.mode.switch', { mode });
-      await settle();
-      expect(host.model.status?.mode).toBe(mode);
-      held(`in ${mode}`);
-    }
-
     // Back in the panorama the log is shown again, scrolled where it was left.
     expect(log.getClientRects().length).toBeGreaterThan(0);
     expect(log.scrollTop).toBe(scrolled);
@@ -355,7 +340,6 @@ describe('the host page', () => {
   it('turns each control off on its own, the rest working on', async () => {
     const { host, settle } = await visit();
     const shownBy = {
-      switcher: 'editor.actions.mode',
       radar: 'page.radar.toggle',
       inspector: 'page.inspector',
     } as const;
@@ -381,38 +365,6 @@ describe('the host page', () => {
     await settle();
     expect(handle('page.view.heading')).toBeNull();
     await run(host, 'swf.view.heading', { degrees: 30 });
-
-    // The strip, the map and the overview off: their modes show the panorama whole.
-    host.components = {
-      ...host.components,
-      controls: 'package',
-      strip: false,
-      map: false,
-      overview: false,
-    };
-    await settle();
-    await run(host, 'swf.focus.enter', { id: 'tasks' });
-    await settle();
-    expect(handle('page.focus.strip')).toBeNull();
-    await run(host, 'swf.focus.exit', {});
-    await run(host, 'swf.mode.switch', { mode: MAP.id });
-    await settle();
-    expect(handle('page.map.zoom-in')).toBeNull();
-    await run(host, 'swf.mode.switch', { mode: OVERVIEW.id });
-    await settle();
-    expect(handle('page.overview.board')).toBeNull();
-
-    // Each on: its control is shown in its mode.
-    host.components = { ...host.components, strip: true, map: true, overview: true };
-    await settle();
-    expect(handle('page.overview.board')).not.toBeNull();
-    await run(host, 'swf.mode.switch', { mode: MAP.id });
-    await settle();
-    expect(handle('page.map.zoom-in')).not.toBeNull();
-    await run(host, 'swf.mode.switch', { mode: PANORAMA.id });
-    await run(host, 'swf.focus.enter', { id: 'tasks' });
-    await settle();
-    expect(handle('page.focus.strip')).not.toBeNull();
   });
 
   it('puts its own view controls in the package’s place, driving the same view', async () => {

@@ -1,7 +1,7 @@
 /**
  * Navigation and spatial interaction for the Spatial Workspace Framework: a host's own content
- * presented in one viewport with the view modes (the panorama, focus, the map and the overview),
- * moving between them, the eight capabilities and the experiments that isolate each, search, and
+ * presented in one viewport, the panorama round the camera, any one window of it in focus over the
+ * whole view, the seven capabilities and the experiments that isolate each, search, and
  * the window operations every navigation control runs, each a named command. A host starts it in
  * its element with {@link createNavigation} and its own surface adapters; navigation never looks
  * into the content, which stays the host's.
@@ -59,8 +59,17 @@ export {
   SNAP_SPACING,
   updateFeatures,
 } from './features.js';
-export type { FocusContext, FocusFrame, FocusOptions, Neighbour } from './focus.js';
-export { FOCUS_ID, createFocusMode, focusContext, focusFrame } from './focus.js';
+export {
+  FOCUS_HOLD_COMMAND_ID,
+  FOCUS_HOLD_POLICY_ID,
+  FOCUS_STEP_COMMAND_ID,
+  focusHoldCommand,
+  focusHoldPolicy,
+  focusKeymap,
+  focusStepCommand,
+} from './focus-hold.js';
+export type { FocusDirection } from './focus.js';
+export { FOCUS_DIRECTIONS, focusRound, focusSeats, focusTarget } from './focus.js';
 export { isFreeKey, MAGNETIC_POLICY_ID, MAGNETIC_RESIZE_POLICY_ID } from './magnetic-policy.js';
 export type { Outline, WorldSizeRange } from './world-size.js';
 export { WORLD_SIZE, outlinesOf } from './world-size.js';
@@ -102,7 +111,6 @@ export type {
   ViewShares,
 } from './map.js';
 export {
-  MAP_SCALE,
   MarkerDrag,
   aroundCamera,
   arrangedAround,
@@ -116,25 +124,20 @@ export {
   placedAt,
   MAP_REACH,
   radarView,
-  roomMapView,
   ringStep,
   standingAt,
   toGround,
   toMap,
   traced,
-  zoomed,
 } from './map.js';
-export type { EnterContext, ModeContext, Modes, SwitchOptions, ViewMode } from './modes.js';
+export type { FocusTier, View } from './view.js';
 export {
   FIELD_OF_VIEW,
-  MAP,
-  ModeRefusal,
-  OVERVIEW,
-  PANORAMA,
-  createModes,
+  ViewRefusal,
+  createView,
   fieldOfViewOf,
   panoramaProjection,
-} from './modes.js';
+} from './view.js';
 export type {
   BackendId,
   ChromeTokens,
@@ -157,6 +160,10 @@ export {
 export type { NavigationIcons, PressTitleButton, WindowAction } from './title-buttons.js';
 export {
   CLOSE_BUTTON_ID,
+  FOCUS_BUTTON_ID,
+  NAVIGATION_BUTTON_IDS,
+  NEXT_BUTTON_ID,
+  PREVIOUS_BUTTON_ID,
   PRESS_COMMAND_ID,
   TITLE_BUTTON_POLICY_ID,
   pressCommand,
@@ -173,14 +180,6 @@ export {
   orbitStateOf,
   orbitTransition,
 } from './orbit.js';
-export type {
-  OverviewCard,
-  OverviewEntry,
-  OverviewGroup,
-  OverviewLayout,
-  OverviewScene,
-} from './overview.js';
-export { CARD, CARD_SCALES, layOverview, overviewScene } from './overview.js';
 export type {
   EndedGesture,
   Policies,
@@ -215,14 +214,16 @@ export {
   VISIBILITY_FILTERS,
   createSearch,
 } from './search.js';
-export { distanceFrom, focusCards, representationAt, semanticDepth } from './semantic-depth.js';
+export {
+  READING_CARDS_ID,
+  SEMANTIC_DEPTH_ID,
+  distanceFrom,
+  readingCards,
+  representationAt,
+  semanticDepth,
+} from './semantic-depth.js';
 export type { SpaceStatus } from './space.js';
 export { spaceStatus } from './space.js';
-export type { StripCard, StripLayout, StripMetrics, StripWindow } from './strip.js';
-export { stripLayout, stripWindows } from './strip.js';
-export type { ViewTransitions, ViewTransitionsOptions } from './transition.js';
-export { TRANSITION_MS, TRANSITION_PREVIEW, createViewTransitions } from './transition.js';
 export type { WrapFrame, WrappedInputOptions } from './wrapped-cursor.js';
 export { wrappedInput } from './wrapped-cursor.js';
-export type { CameraPose, ViewSettings } from './mode-machine.js';
 export type { SemanticDepthOptions } from './semantic-depth.js';

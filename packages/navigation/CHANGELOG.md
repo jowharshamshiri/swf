@@ -190,3 +190,23 @@ or a resize's dragged sides) and whether the drag is free. `Snap.guides` gives t
 meets (`SnapGuide`). A resize snaps only the edges it drags, through its own policy
 (`MAGNETIC_RESIZE_POLICY_ID`), and commits once. Ctrl, or ⌘ on a Mac (`isFreeKey`), read at every
 sample, drags freely, and a window picked up snaps only once the pointer has moved past the reach.
+
+One view ([ADR 0037](../../docs/adr/0037-one-view-and-a-window-in-focus-over-it.md)): the view
+modes are gone, with `Modes`, `createModes`, `PANORAMA`, `MAP`, `OVERVIEW`, `ModeRefusal`, the
+mode machine, `focusFrame`, `focusContext`, `FocusOptions`, the view's transitions
+(`createViewTransitions`), the strip's and the overview's layouts, `showInMap`, `focusNeighbours`,
+`MAP_SCALE`, `roomMapView`, `zoomed`, the `map` capability and its experiment, `swf.mode.switch`,
+`swf.mode.back` and `swf.window.map`. `Navigation.view` (`createView`, `View`, `ViewRefusal`) holds
+the panorama's field of view and the window in focus: `focus`, `leaveFocus`, `stepFocus` and
+`focusRound`, focus drawn over the whole view by the projector and the room left exactly as it was.
+Next and previous go through the windows at the focused one's distance (`arrangeDistance`, else
+along the floor) in the panorama's order, wrapping (`focusSeats`, `focusRound`, `focusTarget`;
+`Swf.AppFocus`). Every window's title bar carries focus beside its close (`FOCUS_BUTTON_ID`), and
+the window in focus previous and next (`PREVIOUS_BUTTON_ID`, `NEXT_BUTTON_ID`), named and drawn by
+`NavigationWords` and `NavigationIcons` (`focus`, `leaveFocus`, `next`, `previous`). While a window
+is in focus the room holds still: `focusKeymap` steps the focus by the arrows and binds no other
+room key, `focusHoldPolicy` takes a drag on its bar or frame and moves nothing, and the wheel leaves
+the room as it is. `Navigation.titleButtonsOf` says the buttons a window's bar holds. A view's geometry carries the
+window it shows maximized (`ViewGeometry.maximized`), so a change of it makes a frame due.
+`swf.focus.step` takes `next` or `previous`; `NavigationStatus.focused` says the
+window in focus. `focusCards` is `readingCards`; semantic depth no longer knows focus.

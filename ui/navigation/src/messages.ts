@@ -9,30 +9,21 @@ import type { NavigationCommandId, NavigationWords } from '@swf/navigation';
  * units.
  */
 export const NAVIGATION_ENGLISH = Object.freeze({
-  'mode.label': 'View mode',
-  'mode.panorama': 'Panorama',
-  'mode.focus': 'Focus',
-  'mode.map': 'Map',
-  'mode.overview': 'Overview',
-  'command.mode.switch': 'Switch mode',
-  'command.mode.switch.named': 'Show the {mode} view',
-  'command.mode.back': 'Go back to the view before',
   'command.backend.switch': 'Developer: Switch backend',
   'command.backend.switch.named': 'Developer: Present with the {backend} backend',
   'command.window.reveal': 'Go to window',
   'command.window.reveal.named': 'Go to {label}',
   'command.focus.enter': 'Focus a window',
   'command.focus.enter.named': 'Focus {label}',
-  'command.focus.exit': 'Close focus',
-  'command.focus.toggle': 'Focus a window, or close its focus',
+  'command.focus.exit': 'Back to the room',
+  'command.focus.toggle': 'Focus a window, or go back to the room',
   'command.content.leave': 'Leave the window’s content',
   'content.typing.short': 'Typing in {name} · F6 to leave',
   'content.typing':
     'The keyboard is in {name}’s content, which keeps every key, Escape included. Press F6 to bring the keyboard back to the view, where Escape and the view’s keys act.',
-  'command.focus.step': 'Focus the next window',
-  'command.focus.step.left': 'Focus the next window to the left',
-  'command.focus.step.right': 'Focus the next window to the right',
-  'command.window.map': 'Show a window in the map',
+  'command.focus.step': 'Focus the next or previous window at its distance',
+  'command.focus.step.next': 'Focus the next window at its distance',
+  'command.focus.step.previous': 'Focus the previous window at its distance',
   'command.window.inspect': 'Inspect a window',
   'command.selection.toggle': 'Add a window to the selection, or take it out',
   'command.window.place': 'Place a window',
@@ -69,24 +60,14 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'command.gesture.grab': 'Pick a window up',
   'command.gesture.grab.named': 'Pick up {label}',
   'command.gesture.drop': 'Put the held window down',
-  'focus.label': 'Focused window',
-  'focus.title': 'Focus: {label}',
-  'focus.close': 'Close focus',
-  'focus.context': 'Windows around the focused one',
-  'focus.left': '{label}, {degrees}° left',
-  'focus.right': '{label}, {degrees}° right',
-  'focus.more.left': '{count} more to the left',
-  'focus.more.right': '{count} more to the right',
-  'focus.alone': 'No other windows',
-  'focus.next': 'Next window',
-  'focus.strip.label': 'Every window round you',
-  'focus.strip.role': 'window strip',
-  'focus.strip.hint': 'Every other window, where it lies round you: press one to focus it',
-  'focus.strip.keys': 'Left and right arrows focus the next window that way.',
-  'focus.hint':
-    'Press a window in the strip below to focus it; with the strip’s keyboard stop, ← and → focus the next window that way; Next window steps right; Escape closes the focus.',
-  'focus.hint.short': 'Press a window below to focus it',
-  'focus.strip.hidden': 'Not in the strip: {labels}',
+  'focus.button': 'Focus: give this window the whole view',
+  'focus.leave': 'Back to the room',
+  'focus.next': 'Next window at this distance',
+  'focus.previous': 'Previous window at this distance',
+  'focus.hint': 'In focus: {label}, {at} of {count} at its distance',
+  'focus.hint.alone': 'In focus: {label}, alone at its distance',
+  'focus.hint.keys': '← → or the bar’s arrows step · Escape goes back to the room',
+  'focus.hint.short': '← → next window · Esc: the room',
   'radar.title': 'Radar',
   'radar.label': 'The workspace around the camera, from above',
   'radar.help':
@@ -94,7 +75,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'radar.show': 'Show the radar',
   'radar.hide': 'Hide the radar',
   'radar.legend':
-    'Rings: distance in units · shaded: behind · wedge: what the panorama shows · filled dot: in front · hollow, dashed: behind · faded: out of view · ringed: focused · strip: heights',
+    'Rings: distance in units · shaded: behind · wedge: what the panorama shows · filled dot: in front · hollow, dashed: behind · faded: out of view · ringed: in focus · strip: heights',
   'radar.locate': 'Centre on the selected',
   'radar.arrange': 'Arrange round',
   'view.controls': 'The view',
@@ -102,7 +83,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'view.fov.outside':
     'The panorama is shown {value}° wide, wider or narrower than this control sets.',
   'view.fov.whole': 'Show the whole circle',
-  'view.fov.focus': 'Focus frames its window: close it to set the field of view.',
+  'view.fov.focus': 'A window is in focus: go back to the room to set the field of view.',
   'view.heading': 'Camera heading',
   'view.height': 'Camera height',
   'view.height.units': 'units',
@@ -117,44 +98,6 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'guides.behind': 'Behind the camera',
   'guides.seam': 'Seam',
   'guides.facing': 'Facing {value}°',
-  'map.label': 'The workspace from above',
-  'map.help':
-    'Drag a window to move it, double-press it to focus it, drag the ground to pan, and scroll to zoom. The fields beside the map place the selected window exactly, its height too.',
-  'map.zoom.in': 'Zoom in',
-  'map.zoom.out': 'Zoom out',
-  'map.recentre': 'Centre the map on the camera',
-  'map.scale': '{value} pixels per unit',
-  'map.controls': 'Map',
-  'map.placement': 'Placement',
-  'map.none': 'Nothing selected',
-  'map.none.detail': 'Press a window on the map, or pick one from the windows list, to place it.',
-  'map.x': 'Across (X)',
-  'map.z': 'Ahead and behind (Z)',
-  'map.height': 'Height (Y)',
-  'map.height.hint': 'Units above the camera’s eye level.',
-  'map.number.invalid': 'A position is a number of units.',
-  'map.side.front': 'In front of the camera',
-  'map.side.behind': 'Behind the camera',
-  'map.front': 'In front',
-  'map.behind': 'Behind',
-  'map.camera': 'Camera',
-  'map.ring': '{value} units',
-  'overview.label': 'Every window round the camera, as cards',
-  'overview.help':
-    'Straight ahead is in the middle, behind at both edges, above at the top. Press a card to select its window, double-press it to focus it.',
-  'overview.list': 'Windows found',
-  'overview.none': 'Select a window to act on it.',
-  'overview.shown': '{shown} of {count} windows',
-  'overview.more': 'Show {count} more',
-  'overview.region.ahead': 'Ahead',
-  'overview.region.left': 'Left',
-  'overview.region.right': 'Right',
-  'overview.region.behind': 'Behind',
-  'overview.where': '{heading}° {side} · {distance} units',
-  'overview.parts': '{count} parts',
-  'overview.crowded': 'Too many windows to show {count} cards here',
-  'overview.crowded.detail':
-    'Each window is a dot where it stands; the list beside names every one. A larger view has room for cards.',
   'search.placeholder': 'Labels, tags, colours, categories and groups',
   'search.empty': 'No windows match',
   'search.empty.detail': 'Nothing matches the search and its filters.',
@@ -164,7 +107,6 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'action.reveal': 'Centre the view on it',
   'action.front': 'Bring in front of the camera',
   'action.behind': 'Send behind the camera',
-  'action.map': 'Show in map',
   'action.inspect': 'Inspect',
   'action.select': 'Selected along with the others',
   'view.label': 'The workspace, all the way round',
@@ -173,7 +115,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'panorama.role': 'spatial workspace',
   'panorama.label': 'Panorama',
   'panorama.keys':
-    'Drag a window by its title bar to move it round you, its edges to resize it, and double-click its title bar to focus it; Shift and drag, or the wheel over its title bar, bring it nearer or farther; Ctrl (⌘) and click add it to the selection. Drag the background to look round and up or down; scroll sideways over it to turn the view; turn the wheel over it, or pinch, to zoom in or out toward the pointer; pinch with two fingers on a touchscreen to zoom toward them. Arrows move the selected window, Page Up and Page Down bring it nearer or farther, + and − resize it; N and P select the next and previous window, Enter focuses it, Space picks it up, Delete removes it; Alt with the left and right arrows, or A and D, turn the camera, and Alt with the up and down arrows look up or down; 1 to 4 show the views in the switcher’s order, F shows the selected window in focus, M shows the map, Escape goes back; Tab leaves the view. The Windows view lists every window.',
+    'Drag a window by its title bar to move it round you, its edges to resize it; its title bar’s focus button, or a double click on the bar, gives it the whole view and pressed again shows the room as it was; Shift and drag, or the wheel over its title bar, bring it nearer or farther; Ctrl (⌘) and click add it to the selection. Drag the background to look round and up or down; scroll sideways over it to turn the view; turn the wheel over it, or pinch, to zoom in or out toward the pointer; pinch with two fingers on a touchscreen to zoom toward them. Arrows move the selected window, Page Up and Page Down bring it nearer or farther, + and − resize it; N and P select the next and previous window, Enter focuses it, Space picks it up, Delete removes it; Alt with the left and right arrows, or A and D, turn the camera, and Alt with the up and down arrows look up or down; F gives the selected window the whole view. With a window in focus, the left and right arrows go to the previous and next window at its distance, and Escape goes back to the room; Tab leaves the view. The Windows view lists every window.',
   'panorama.held.keys':
     'Arrows, Page Up/Down and + − change it · Enter or Space puts it down · Escape cancels',
   'where.text': '{heading}° {side}, {distance} units away, {height} units {updown}',
@@ -254,7 +196,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'experiments.title': 'Experiments',
   'experiments.reset': 'Reset to the combined defaults',
   'experiments.reset.detail':
-    'Reset turns all eight on, as Everything combined does, and also puts every setting below back to its default.',
+    'Reset turns all seven on, as Everything combined does, and also puts every setting below back to its default.',
   'experiments.list': 'Try one capability, or all of them',
   'experiments.list.detail':
     'Each numbered experiment turns its capability on and every other off, and sets the view up to show it. Switch any capability below to combine them.',
@@ -267,13 +209,13 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'experiments.custom.none': 'none is on',
   'experiments.current': 'Experiment {number}: {name}',
   'experiment.everything': 'Everything combined',
-  'experiment.everything.summary': 'All eight capabilities in one workspace',
+  'experiment.everything.summary': 'All seven capabilities in one workspace',
   'experiment.everything.trial':
-    'Every capability is on, in the panorama, with drags turning the camera. Move windows, switch views, turn the workspace instead of the camera, focus a window, put windows behind you. Turn any capability off below to see what it adds.',
-  'experiment.focus': 'Focus and context',
-  'experiment.focus.summary': 'Read one window without losing the room',
+    'Every capability is on, in the panorama, with drags turning the camera. Move windows, turn the workspace instead of the camera, focus a window, put windows behind you. Turn any capability off below to see what it adds.',
+  'experiment.focus': 'Focus',
+  'experiment.focus.summary': 'One window over the whole view, the room kept behind it',
   'experiment.focus.trial':
-    'The selected window is framed readably and stays editable, with its neighbours either side a press away; Escape goes back to where you were. With nothing selected, select a window and press F. Turn Focus and context off: the Focus view leaves the switcher and F does nothing.',
+    'The selected window takes the whole view and stays editable; its title bar’s arrows, or ← and →, go to the next and previous window at its distance, and its focus button or Escape shows the room exactly as it was. With nothing selected, select a window and press F. Turn Focus off: the title bars lose their focus button and F does nothing.',
   'experiment.orbit': 'Workspace rotation',
   'experiment.orbit.summary': 'Turn the room, not the view',
   'experiment.orbit.trial':
@@ -286,10 +228,6 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'experiment.cursor.summary': 'Drag past the seam behind you',
   'experiment.cursor.trial':
     'The whole circle is in view. Drag a window past the panorama’s left or right edge: it comes back in at the other, where the seam behind you is, still under the drawn cursor. Turn Seamless 360° off: the drag stops at the edge.',
-  'experiment.map': 'Spatial map',
-  'experiment.map.summary': 'Move things behind you from above',
-  'experiment.map.trial':
-    'The map shows the workspace from above, behind you too. Press a window to select it; drag it to put it anywhere round you, then look in the panorama. Turn Spatial map off: the Map view leaves the switcher and M does nothing; the radar beside the panorama stays.',
   'experiment.snap': 'Magnetic placement',
   'experiment.snap.summary': 'Snap to neighbours, spokes and rings',
   'experiment.snap.trial':
@@ -408,14 +346,12 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'standIn.unavailable': 'Temporarily unavailable: it can be retried',
   'standIn.failed': 'Presentation failed',
   'standIn.elsewhere': 'Shown in another view',
-  'feature.focus': 'focus and context',
-  'feature.map': 'the spatial map',
+  'feature.focus': 'focus',
   'feature.composition': 'multi-surface composition',
   'feature.persistence': 'persistent workspaces',
-  'focus.feature.detail': 'Show one window readably, with the windows around it a press away.',
-  'focus.feature.enabled': 'Offer the Focus view',
-  'map.feature.detail': 'See the scene from above and move windows on the ground.',
-  'map.feature.enabled': 'Offer the Map view',
+  'focus.feature.detail':
+    'Give one window the whole view from its title bar, with next and previous among the windows at its distance.',
+  'focus.feature.enabled': 'Offer focus on the title bars',
   'composition.detail':
     'Rearrange the surfaces a host supplied among windows, and windows among groups. A surface is always moved whole: its own content is never split.',
   'composition.enabled': 'Rearrange surfaces and windows',
@@ -436,7 +372,6 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'command.window.regroup': 'Move a window into a group',
   'command.window.group': 'Group the selected windows',
   'action.focus.off': 'Focus and context is turned off in Experiments',
-  'action.map.off': 'The spatial map is turned off in Experiments',
   'inspector.surfaces': 'Contents',
   'inspector.surfaces.detail':
     'What this window holds, side by side. Each is moved whole, never split.',
@@ -483,8 +418,8 @@ export interface Messages<Id extends string> {
   /** The message with its parameters filled in; numbers formatted for the locale. */
   format(id: Id, params?: MessageParams): string;
   /**
-   * A message named by an ID only the running host knows (a view mode's name, which any module
-   * may register): as {@link format}, or an Error naming an ID the catalogue has not.
+   * A message named by an ID only the running host knows (the name of a command a host adds): as
+   * {@link format}, or an Error naming an ID the catalogue has not.
    */
   named(id: string, params?: MessageParams): string;
   /** A number as the locale writes it. */
@@ -546,8 +481,6 @@ export function createNavigationMessages(
 /** The message naming each navigation command, for a host's command list. */
 export const NAVIGATION_COMMAND_NAMES: Readonly<Record<NavigationCommandId, NavigationMessageId>> =
   Object.freeze({
-    'swf.mode.switch': 'command.mode.switch',
-    'swf.mode.back': 'command.mode.back',
     'swf.backend.switch': 'command.backend.switch',
     'swf.window.reveal': 'command.window.reveal',
     'swf.focus.enter': 'command.focus.enter',
@@ -555,7 +488,6 @@ export const NAVIGATION_COMMAND_NAMES: Readonly<Record<NavigationCommandId, Navi
     'swf.focus.toggle': 'command.focus.toggle',
     'swf.content.leave': 'command.content.leave',
     'swf.focus.step': 'command.focus.step',
-    'swf.window.map': 'command.window.map',
     'swf.window.inspect': 'command.window.inspect',
     'swf.selection.toggle': 'command.selection.toggle',
     'swf.window.place': 'command.window.place',
@@ -599,6 +531,10 @@ export function navigationWords(messages: NavigationMessages): NavigationWords {
     label: messages.format('panorama.label'),
     keys: messages.format('panorama.keys'),
     close: messages.format('window.close'),
+    focus: messages.format('focus.button'),
+    leaveFocus: messages.format('focus.leave'),
+    next: messages.format('focus.next'),
+    previous: messages.format('focus.previous'),
     standIn: (reason: StandInReason) => messages.format(`standIn.${reason}`),
   });
 }

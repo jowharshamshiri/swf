@@ -503,8 +503,8 @@ export interface ViewportSpec {
   readonly cameraId: Id;
   /** A registered projection kind and a configuration it accepts. */
   readonly projection: ProjectionSetting;
-  /** Omitted: `panorama`. */
-  readonly mode?: string;
+  /** The window it shows maximized, active and visible. Omitted or null: none. */
+  readonly maximized?: Id | null;
   /** Width and height in CSS pixels and device pixels per CSS pixel, all positive and finite. */
   readonly size: ViewportRecord['size'];
   /** Omitted: `camera`. */
@@ -537,8 +537,8 @@ export interface PatchViewportCommand {
   readonly cameraId?: Id;
   /** The new projection: a registered kind and a configuration it accepts. */
   readonly projection?: ProjectionSetting;
-  /** The new presentation mode: a non-blank string. */
-  readonly mode?: string;
+  /** The window to show maximized, active and visible, or null to show none. */
+  readonly maximized?: Id | null;
   /** The new size, all three fields given. */
   readonly size?: ViewportRecord['size'];
   /** What a drag on the background turns. */

@@ -92,7 +92,7 @@ export interface AppCommands {
 const DONE: CommandResult = Object.freeze({ status: 'done' });
 
 /**
- * A change that a mode, a policy, the capabilities' validation, composition or the timed task may
+ * A change that the view, a policy, the capabilities' validation, composition or the timed task may
  * refuse: its refusal said as the command's, by its field.
  */
 async function viewChange(change: () => TxResult | PreviewResult | null): Promise<CommandResult> {

@@ -470,12 +470,11 @@ export function depthQueryType() {
       w.u32(0);
       depthBandsType().encode(w, v.bands);
       L.array(L.FLOAT).encode(w, v.distances);
-      L.option(L.NAT).encode(w, v.focused);
     },
     (r) => {
       const c = r.u32();
       if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppDepth.DepthQuery`);
-      return ({ bands: depthBandsType().decode(r), distances: L.array(L.FLOAT).decode(r), focused: L.option(L.NAT).decode(r) });
+      return ({ bands: depthBandsType().decode(r), distances: L.array(L.FLOAT).decode(r) });
     },
   );
 }
@@ -523,7 +522,6 @@ export function featureFlagsType() {
       w.u32(0);
       L.BOOL.encode(w, v.focus);
       L.BOOL.encode(w, v.orbit);
-      L.BOOL.encode(w, v.map);
       L.BOOL.encode(w, v.cursor);
       L.BOOL.encode(w, v.snap);
       L.BOOL.encode(w, v.depth);
@@ -533,7 +531,7 @@ export function featureFlagsType() {
     (r) => {
       const c = r.u32();
       if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppFeatures.FeatureFlags`);
-      return ({ focus: L.BOOL.decode(r), orbit: L.BOOL.decode(r), map: L.BOOL.decode(r), cursor: L.BOOL.decode(r), snap: L.BOOL.decode(r), depth: L.BOOL.decode(r), composition: L.BOOL.decode(r), persistence: L.BOOL.decode(r) });
+      return ({ focus: L.BOOL.decode(r), orbit: L.BOOL.decode(r), cursor: L.BOOL.decode(r), snap: L.BOOL.decode(r), depth: L.BOOL.decode(r), composition: L.BOOL.decode(r), persistence: L.BOOL.decode(r) });
     },
   );
 }
@@ -560,17 +558,14 @@ export function experimentType() {
         case "cursor":
           w.u32(4);
           return;
-        case "map":
+        case "snap":
           w.u32(5);
           return;
-        case "snap":
+        case "composition":
           w.u32(6);
           return;
-        case "composition":
-          w.u32(7);
-          return;
         case "persistence":
-          w.u32(8);
+          w.u32(7);
           return;
         default:
           throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppExperiments.Experiment`);
@@ -584,10 +579,9 @@ export function experimentType() {
         case 2: return ({ kind: "orbit" });
         case 3: return ({ kind: "depth" });
         case 4: return ({ kind: "cursor" });
-        case 5: return ({ kind: "map" });
-        case 6: return ({ kind: "snap" });
-        case 7: return ({ kind: "composition" });
-        case 8: return ({ kind: "persistence" });
+        case 5: return ({ kind: "snap" });
+        case 6: return ({ kind: "composition" });
+        case 7: return ({ kind: "persistence" });
         default: throw new L.MalformedError(`constructor index ${c} of Swf.AppExperiments.Experiment`);
       }
     },
@@ -733,28 +727,10 @@ export function featuresUpdateType() {
   );
 }
 
-/** Describes Swf.AppFocus.Framing for polymorphic functions. */
-export function framingType() {
-  return new L.Type(
-    L.inductiveExpr(22),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.Framing");
-      w.u32(0);
-      L.STRING.encode(w, v.mode);
-      L.option(L.STRING).encode(w, v.framed);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.Framing`);
-      return ({ mode: L.STRING.decode(r), framed: L.option(L.STRING).decode(r) });
-    },
-  );
-}
-
 /** Describes Swf.AppFocus.DoublePress for polymorphic functions. */
 export function doublePressType() {
   return new L.Type(
-    L.inductiveExpr(23),
+    L.inductiveExpr(22),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.DoublePress");
       switch (v.kind) {
@@ -780,76 +756,50 @@ export function doublePressType() {
   );
 }
 
-/** Describes Swf.AppFocus.Transition for polymorphic functions. */
-export function transitionType() {
+/** Describes Swf.AppFocus.Seat for polymorphic functions. */
+export function seatType() {
   return new L.Type(
-    L.inductiveExpr(24),
+    L.inductiveExpr(23),
     (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.Transition");
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.Seat");
       w.u32(0);
-      framingType().encode(w, v.framing);
-      appFocusPhaseType().encode(w, v.phase);
-      L.NAT.encode(w, v.duration);
+      L.STRING.encode(w, v.id);
+      L.INT.encode(w, v.tier);
+      L.INT.encode(w, v.heading);
+      L.INT.encode(w, v.rise);
     },
     (r) => {
       const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.Transition`);
-      return ({ framing: framingType().decode(r), phase: appFocusPhaseType().decode(r), duration: L.NAT.decode(r) });
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.Seat`);
+      return ({ id: L.STRING.decode(r), tier: L.INT.decode(r), heading: L.INT.decode(r), rise: L.INT.decode(r) });
     },
   );
 }
 
-/** Describes Swf.AppFocus.TransitionEvent for polymorphic functions. */
-export function transitionEventType() {
+/** Describes Swf.AppFocus.FocusDirection for polymorphic functions. */
+export function focusDirectionType() {
   return new L.Type(
-    L.inductiveExpr(25),
+    L.inductiveExpr(24),
     (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.TransitionEvent");
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.FocusDirection");
       switch (v.kind) {
-        case "commit":
+        case "next":
           w.u32(0);
-          framingType().encode(w, v.framing);
-          L.BOOL.encode(w, v.viewChanged);
-          L.BOOL.encode(w, v.fitted);
-          L.BOOL.encode(w, v.motion);
           return;
-        case "frame":
+        case "previous":
           w.u32(1);
-          L.NAT.encode(w, v.time);
-          return;
-        case "interrupt":
-          w.u32(2);
           return;
         default:
-          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppFocus.TransitionEvent`);
+          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppFocus.FocusDirection`);
       }
     },
     (r) => {
       const c = r.u32();
       switch (c) {
-        case 0: return ({ kind: "commit", framing: framingType().decode(r), viewChanged: L.BOOL.decode(r), fitted: L.BOOL.decode(r), motion: L.BOOL.decode(r) });
-        case 1: return ({ kind: "frame", time: L.NAT.decode(r) });
-        case 2: return ({ kind: "interrupt" });
-        default: throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.TransitionEvent`);
+        case 0: return ({ kind: "next" });
+        case 1: return ({ kind: "previous" });
+        default: throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.FocusDirection`);
       }
-    },
-  );
-}
-
-/** Describes Swf.AppFocus.TransitionAnswer for polymorphic functions. */
-export function transitionAnswerType() {
-  return new L.Type(
-    L.inductiveExpr(26),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.TransitionAnswer");
-      w.u32(0);
-      transitionType().encode(w, v.transition);
-      transitionActionType().encode(w, v.action);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.TransitionAnswer`);
-      return ({ transition: transitionType().decode(r), action: transitionActionType().decode(r) });
     },
   );
 }
@@ -857,7 +807,7 @@ export function transitionAnswerType() {
 /** Describes Swf.AppOrbit.OrbitState for polymorphic functions. */
 export function orbitStateType() {
   return new L.Type(
-    L.inductiveExpr(27),
+    L.inductiveExpr(25),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitState");
       w.u32(0);
@@ -876,7 +826,7 @@ export function orbitStateType() {
 /** Describes Swf.AppOrbit.OrbitCandidate for polymorphic functions. */
 export function orbitCandidateType() {
   return new L.Type(
-    L.inductiveExpr(28),
+    L.inductiveExpr(26),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitCandidate");
       w.u32(0);
@@ -894,7 +844,7 @@ export function orbitCandidateType() {
 /** Describes Swf.AppOrbit.OrbitEvent for polymorphic functions. */
 export function orbitEventType() {
   return new L.Type(
-    L.inductiveExpr(29),
+    L.inductiveExpr(27),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitEvent");
       switch (v.kind) {
@@ -929,7 +879,7 @@ export function orbitEventType() {
 /** Describes Swf.AppOrbit.OrbitStep for polymorphic functions. */
 export function orbitStepType() {
   return new L.Type(
-    L.inductiveExpr(30),
+    L.inductiveExpr(28),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitStep");
       switch (v.kind) {
@@ -958,100 +908,10 @@ export function orbitStepType() {
   );
 }
 
-/** Describes Swf.AppOverview.OverviewBoard for polymorphic functions. */
-export function overviewBoardType() {
-  return new L.Type(
-    L.inductiveExpr(31),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOverview.OverviewBoard");
-      w.u32(0);
-      L.NAT.encode(w, v.width);
-      L.NAT.encode(w, v.height);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppOverview.OverviewBoard`);
-      return ({ width: L.NAT.decode(r), height: L.NAT.decode(r) });
-    },
-  );
-}
-
-/** Describes Swf.AppOverview.OverviewWindow for polymorphic functions. */
-export function overviewWindowType() {
-  return new L.Type(
-    L.inductiveExpr(32),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOverview.OverviewWindow");
-      w.u32(0);
-      L.NAT.encode(w, v.along);
-      L.NAT.encode(w, v.down);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppOverview.OverviewWindow`);
-      return ({ along: L.NAT.decode(r), down: L.NAT.decode(r) });
-    },
-  );
-}
-
-/** Describes Swf.AppOverview.OverviewSize for polymorphic functions. */
-export function overviewSizeType() {
-  return new L.Type(
-    L.inductiveExpr(33),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOverview.OverviewSize");
-      w.u32(0);
-      L.NAT.encode(w, v.width);
-      L.NAT.encode(w, v.height);
-      L.NAT.encode(w, v.gap);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppOverview.OverviewSize`);
-      return ({ width: L.NAT.decode(r), height: L.NAT.decode(r), gap: L.NAT.decode(r) });
-    },
-  );
-}
-
-/** Describes Swf.AppOverview.OverviewAnswer for polymorphic functions. */
-export function overviewAnswerType() {
-  return new L.Type(
-    L.inductiveExpr(34),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOverview.OverviewAnswer");
-      switch (v.kind) {
-        case "laid":
-          w.u32(0);
-          L.NAT.encode(w, v.size);
-          L.array(overviewCardType()).encode(w, v.cards);
-          return;
-        case "crowded":
-          w.u32(1);
-          return;
-        case "invalid":
-          w.u32(2);
-          L.STRING.encode(w, v.field);
-          return;
-        default:
-          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppOverview.OverviewAnswer`);
-      }
-    },
-    (r) => {
-      const c = r.u32();
-      switch (c) {
-        case 0: return ({ kind: "laid", size: L.NAT.decode(r), cards: L.array(overviewCardType()).decode(r) });
-        case 1: return ({ kind: "crowded" });
-        case 2: return ({ kind: "invalid", field: L.STRING.decode(r) });
-        default: throw new L.MalformedError(`constructor index ${c} of Swf.AppOverview.OverviewAnswer`);
-      }
-    },
-  );
-}
-
 /** Describes Swf.AppScenarios.Guide for polymorphic functions. */
 export function guideType() {
   return new L.Type(
-    L.inductiveExpr(35),
+    L.inductiveExpr(29),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppScenarios.Guide");
       w.u32(0);
@@ -1070,7 +930,7 @@ export function guideType() {
 /** Describes Swf.AppScenarios.GuideEvent for polymorphic functions. */
 export function guideEventType() {
   return new L.Type(
-    L.inductiveExpr(36),
+    L.inductiveExpr(30),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppScenarios.GuideEvent");
       switch (v.kind) {
@@ -1105,7 +965,7 @@ export function guideEventType() {
 /** Describes Swf.AppScenarios.GuideAnswer for polymorphic functions. */
 export function guideAnswerType() {
   return new L.Type(
-    L.inductiveExpr(37),
+    L.inductiveExpr(31),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppScenarios.GuideAnswer");
       switch (v.kind) {
@@ -1138,7 +998,7 @@ export function guideAnswerType() {
 /** Describes Swf.AppSnap.SnapGrip for polymorphic functions. */
 export function snapGripType() {
   return new L.Type(
-    L.inductiveExpr(38),
+    L.inductiveExpr(32),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapGrip");
       switch (v.kind) {
@@ -1168,7 +1028,7 @@ export function snapGripType() {
 /** Describes Swf.AppSnap.SnapSeen for polymorphic functions. */
 export function snapSeenType() {
   return new L.Type(
-    L.inductiveExpr(39),
+    L.inductiveExpr(33),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapSeen");
       w.u32(0);
@@ -1189,7 +1049,7 @@ export function snapSeenType() {
 /** Describes Swf.AppSnap.SnapNeighbour for polymorphic functions. */
 export function snapNeighbourType() {
   return new L.Type(
-    L.inductiveExpr(40),
+    L.inductiveExpr(34),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapNeighbour");
       w.u32(0);
@@ -1207,7 +1067,7 @@ export function snapNeighbourType() {
 /** Describes Swf.AppFeatures.SnapSettings for polymorphic functions. */
 export function snapSettingsType() {
   return new L.Type(
-    L.inductiveExpr(41),
+    L.inductiveExpr(35),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFeatures.SnapSettings");
       w.u32(0);
@@ -1227,7 +1087,7 @@ export function snapSettingsType() {
 /** Describes Swf.AppSnap.SnapScale for polymorphic functions. */
 export function snapScaleType() {
   return new L.Type(
-    L.inductiveExpr(42),
+    L.inductiveExpr(36),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapScale");
       w.u32(0);
@@ -1245,7 +1105,7 @@ export function snapScaleType() {
 /** Describes Swf.AppSnap.SnapOutcome for polymorphic functions. */
 export function snapOutcomeType() {
   return new L.Type(
-    L.inductiveExpr(43),
+    L.inductiveExpr(37),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapOutcome");
       switch (v.kind) {
@@ -1281,7 +1141,7 @@ export function snapOutcomeType() {
 /** Describes Swf.AppSpacing.FloorPoint for polymorphic functions. */
 export function floorPointType() {
   return new L.Type(
-    L.inductiveExpr(44),
+    L.inductiveExpr(38),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSpacing.FloorPoint");
       w.u32(0);
@@ -1299,7 +1159,7 @@ export function floorPointType() {
 /** Describes Swf.AppWheel.Burst for polymorphic functions. */
 export function burstType() {
   return new L.Type(
-    L.inductiveExpr(45),
+    L.inductiveExpr(39),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.Burst");
       w.u32(0);
@@ -1318,7 +1178,7 @@ export function burstType() {
 /** Describes Swf.AppWheel.WheelEvent for polymorphic functions. */
 export function wheelEventType() {
   return new L.Type(
-    L.inductiveExpr(46),
+    L.inductiveExpr(40),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.WheelEvent");
       switch (v.kind) {
@@ -1353,7 +1213,7 @@ export function wheelEventType() {
 /** Describes Swf.AppWheel.WheelOutcome for polymorphic functions. */
 export function wheelOutcomeType() {
   return new L.Type(
-    L.inductiveExpr(47),
+    L.inductiveExpr(41),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.WheelOutcome");
       switch (v.kind) {
@@ -1382,7 +1242,7 @@ export function wheelOutcomeType() {
 /** Describes Swf.AppWorkspaces.ImportIssue for polymorphic functions. */
 export function importIssueType() {
   return new L.Type(
-    L.inductiveExpr(48),
+    L.inductiveExpr(42),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWorkspaces.ImportIssue");
       switch (v.kind) {
@@ -1410,7 +1270,7 @@ export function importIssueType() {
 /** Describes Swf.AppWorkspaces.WorkspacesMachine for polymorphic functions. */
 export function workspacesMachineType() {
   return new L.Type(
-    L.inductiveExpr(49),
+    L.inductiveExpr(43),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWorkspaces.WorkspacesMachine");
       w.u32(0);
@@ -1429,7 +1289,7 @@ export function workspacesMachineType() {
 /** Describes Swf.AppWorkspaces.WorkspacesEvent for polymorphic functions. */
 export function workspacesEventType() {
   return new L.Type(
-    L.inductiveExpr(50),
+    L.inductiveExpr(44),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWorkspaces.WorkspacesEvent");
       switch (v.kind) {
@@ -1475,7 +1335,7 @@ export function workspacesEventType() {
 /** Describes Swf.AppWorkspaces.WorkspacesStep for polymorphic functions. */
 export function workspacesStepType() {
   return new L.Type(
-    L.inductiveExpr(51),
+    L.inductiveExpr(45),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWorkspaces.WorkspacesStep");
       w.u32(0);
@@ -1497,7 +1357,7 @@ export function workspacesStepType() {
 /** Describes Swf.Arbitration.Bid for polymorphic functions. */
 export function bidType() {
   return new L.Type(
-    L.inductiveExpr(52),
+    L.inductiveExpr(46),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.Bid");
       w.u32(0);
@@ -1517,7 +1377,7 @@ export function bidType() {
 /** Describes Swf.Arbitration.BidKind for polymorphic functions. */
 export function bidKindType() {
   return new L.Type(
-    L.inductiveExpr(53),
+    L.inductiveExpr(47),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.BidKind");
       switch (v.kind) {
@@ -1545,7 +1405,7 @@ export function bidKindType() {
 /** Describes Swf.Arbitration.BidOutcome for polymorphic functions. */
 export function bidOutcomeType() {
   return new L.Type(
-    L.inductiveExpr(54),
+    L.inductiveExpr(48),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.BidOutcome");
       switch (v.kind) {
@@ -1579,7 +1439,7 @@ export function bidOutcomeType() {
 /** Describes Swf.Arbitration.Hit for polymorphic functions. */
 export function hitType() {
   return new L.Type(
-    L.inductiveExpr(55),
+    L.inductiveExpr(49),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.Hit");
       w.u32(0);
@@ -1603,7 +1463,7 @@ export function hitType() {
 /** Describes Swf.Arbitration.PickOutcome for polymorphic functions. */
 export function pickOutcomeType() {
   return new L.Type(
-    L.inductiveExpr(56),
+    L.inductiveExpr(50),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.PickOutcome");
       switch (v.kind) {
@@ -1638,7 +1498,7 @@ export function pickOutcomeType() {
 /** Describes Swf.Attention.Mark for polymorphic functions. */
 export function markType() {
   return new L.Type(
-    L.inductiveExpr(57),
+    L.inductiveExpr(51),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.Mark");
       w.u32(0);
@@ -1657,7 +1517,7 @@ export function markType() {
 /** Describes Swf.Attention.AttentionRequest for polymorphic functions. */
 export function attentionRequestType() {
   return new L.Type(
-    L.inductiveExpr(58),
+    L.inductiveExpr(52),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.AttentionRequest");
       switch (v.kind) {
@@ -1689,7 +1549,7 @@ export function attentionRequestType() {
 /** Describes Swf.Attention.NodeState for polymorphic functions. */
 export function nodeStateType() {
   return new L.Type(
-    L.inductiveExpr(59),
+    L.inductiveExpr(53),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.NodeState");
       switch (v.kind) {
@@ -1721,7 +1581,7 @@ export function nodeStateType() {
 /** Describes Swf.Attention.AttentionStep for polymorphic functions. */
 export function attentionStepType() {
   return new L.Type(
-    L.inductiveExpr(60),
+    L.inductiveExpr(54),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.AttentionStep");
       switch (v.kind) {
@@ -1751,7 +1611,7 @@ export function attentionStepType() {
 /** Describes Swf.Fallback.NegotiationContext for polymorphic functions. */
 export function negotiationContextType() {
   return new L.Type(
-    L.inductiveExpr(61),
+    L.inductiveExpr(55),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.NegotiationContext");
       w.u32(0);
@@ -1769,7 +1629,7 @@ export function negotiationContextType() {
 /** Describes Swf.Fallback.FragmentFacts for polymorphic functions. */
 export function fragmentFactsType() {
   return new L.Type(
-    L.inductiveExpr(62),
+    L.inductiveExpr(56),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.FragmentFacts");
       w.u32(0);
@@ -1794,7 +1654,7 @@ export function fragmentFactsType() {
 /** Describes Swf.Fallback.Negotiated for polymorphic functions. */
 export function negotiatedType() {
   return new L.Type(
-    L.inductiveExpr(63),
+    L.inductiveExpr(57),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Negotiated");
       w.u32(0);
@@ -1816,7 +1676,7 @@ export function negotiatedType() {
 /** Describes Swf.Fallback.PolicyIssue for polymorphic functions. */
 export function policyIssueType() {
   return new L.Type(
-    L.inductiveExpr(64),
+    L.inductiveExpr(58),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.PolicyIssue");
       switch (v.kind) {
@@ -1854,7 +1714,7 @@ export function policyIssueType() {
 /** Describes Swf.Fallback.Mode for polymorphic functions. */
 export function modeType() {
   return new L.Type(
-    L.inductiveExpr(65),
+    L.inductiveExpr(59),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Mode");
       switch (v.kind) {
@@ -1894,7 +1754,7 @@ export function modeType() {
 /** Describes Swf.Gesture.GesturePhase for polymorphic functions. */
 export function gesturePhaseType() {
   return new L.Type(
-    L.inductiveExpr(66),
+    L.inductiveExpr(60),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.GesturePhase");
       switch (v.kind) {
@@ -1934,7 +1794,7 @@ export function gesturePhaseType() {
 /** Describes Swf.Gesture.GestureEvent for polymorphic functions. */
 export function gestureEventType() {
   return new L.Type(
-    L.inductiveExpr(67),
+    L.inductiveExpr(61),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.GestureEvent");
       switch (v.kind) {
@@ -1985,7 +1845,7 @@ export function gestureEventType() {
 /** Describes Swf.Gesture.HoldGate for polymorphic functions. */
 export function holdGateType() {
   return new L.Type(
-    L.inductiveExpr(68),
+    L.inductiveExpr(62),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.HoldGate");
       switch (v.kind) {
@@ -2025,7 +1885,7 @@ export function holdGateType() {
 /** Describes Swf.Gesture.PressFacts for polymorphic functions. */
 export function pressFactsType() {
   return new L.Type(
-    L.inductiveExpr(69),
+    L.inductiveExpr(63),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PressFacts");
       w.u32(0);
@@ -2048,7 +1908,7 @@ export function pressFactsType() {
 /** Describes Swf.Gesture.HoverShows for polymorphic functions. */
 export function hoverShowsType() {
   return new L.Type(
-    L.inductiveExpr(70),
+    L.inductiveExpr(64),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.HoverShows");
       switch (v.kind) {
@@ -2100,7 +1960,7 @@ export function hoverShowsType() {
 /** Describes Swf.Gesture.KeyFacts for polymorphic functions. */
 export function keyFactsType() {
   return new L.Type(
-    L.inductiveExpr(71),
+    L.inductiveExpr(65),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.KeyFacts");
       w.u32(0);
@@ -2122,7 +1982,7 @@ export function keyFactsType() {
 /** Describes Swf.Gesture.KeyRoute for polymorphic functions. */
 export function keyRouteType() {
   return new L.Type(
-    L.inductiveExpr(72),
+    L.inductiveExpr(66),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.KeyRoute");
       switch (v.kind) {
@@ -2162,7 +2022,7 @@ export function keyRouteType() {
 /** Describes Swf.Gesture.PointerPhase for polymorphic functions. */
 export function pointerPhaseType() {
   return new L.Type(
-    L.inductiveExpr(73),
+    L.inductiveExpr(67),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PointerPhase");
       switch (v.kind) {
@@ -2202,7 +2062,7 @@ export function pointerPhaseType() {
 /** Describes Swf.Gesture.PointerRoute for polymorphic functions. */
 export function pointerRouteType() {
   return new L.Type(
-    L.inductiveExpr(74),
+    L.inductiveExpr(68),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PointerRoute");
       switch (v.kind) {
@@ -2254,7 +2114,7 @@ export function pointerRouteType() {
 /** Describes Swf.Gesture.PressRoute for polymorphic functions. */
 export function pressRouteType() {
   return new L.Type(
-    L.inductiveExpr(75),
+    L.inductiveExpr(69),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PressRoute");
       switch (v.kind) {
@@ -2294,7 +2154,7 @@ export function pressRouteType() {
 /** Describes Swf.Gesture.Tap for polymorphic functions. */
 export function tapType() {
   return new L.Type(
-    L.inductiveExpr(76),
+    L.inductiveExpr(70),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.Tap");
       w.u32(0);
@@ -2314,7 +2174,7 @@ export function tapType() {
 /** Describes Swf.Gesture.WheelTick for polymorphic functions. */
 export function wheelTickType() {
   return new L.Type(
-    L.inductiveExpr(77),
+    L.inductiveExpr(71),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.WheelTick");
       w.u32(0);
@@ -2333,7 +2193,7 @@ export function wheelTickType() {
 /** Describes Swf.Gesture.WheelFacts for polymorphic functions. */
 export function wheelFactsType() {
   return new L.Type(
-    L.inductiveExpr(78),
+    L.inductiveExpr(72),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.WheelFacts");
       w.u32(0);
@@ -2358,7 +2218,7 @@ export function wheelFactsType() {
 /** Describes Swf.Gesture.WheelRoute for polymorphic functions. */
 export function wheelRouteType() {
   return new L.Type(
-    L.inductiveExpr(79),
+    L.inductiveExpr(73),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.WheelRoute");
       switch (v.kind) {
@@ -2410,7 +2270,7 @@ export function wheelRouteType() {
 /** Describes Swf.Handoff.ViewportState for polymorphic functions. */
 export function viewportStateType() {
   return new L.Type(
-    L.inductiveExpr(80),
+    L.inductiveExpr(74),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.ViewportState");
       switch (v.kind) {
@@ -2454,7 +2314,7 @@ export function viewportStateType() {
 /** Describes Swf.Handoff.HandoffEvent for polymorphic functions. */
 export function handoffEventType() {
   return new L.Type(
-    L.inductiveExpr(81),
+    L.inductiveExpr(75),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.HandoffEvent");
       switch (v.kind) {
@@ -2499,7 +2359,7 @@ export function handoffEventType() {
 /** Describes Swf.Handoff.Attempt for polymorphic functions. */
 export function attemptType() {
   return new L.Type(
-    L.inductiveExpr(82),
+    L.inductiveExpr(76),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.Attempt");
       switch (v.kind) {
@@ -2532,7 +2392,7 @@ export function attemptType() {
 /** Describes Swf.Handoff.Settlement for polymorphic functions. */
 export function settlementType() {
   return new L.Type(
-    L.inductiveExpr(83),
+    L.inductiveExpr(77),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.Settlement");
       switch (v.kind) {
@@ -2565,7 +2425,7 @@ export function settlementType() {
 /** Describes Swf.Handoff.SwapAction for polymorphic functions. */
 export function swapActionType() {
   return new L.Type(
-    L.inductiveExpr(84),
+    L.inductiveExpr(78),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.SwapAction");
       switch (v.kind) {
@@ -2597,7 +2457,7 @@ export function swapActionType() {
 /** Describes Swf.Handoff.SwapStep for polymorphic functions. */
 export function swapStepType() {
   return new L.Type(
-    L.inductiveExpr(85),
+    L.inductiveExpr(79),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.SwapStep");
       switch (v.kind) {
@@ -2626,7 +2486,7 @@ export function swapStepType() {
 /** Describes Swf.Handoff.Validation for polymorphic functions. */
 export function validationType() {
   return new L.Type(
-    L.inductiveExpr(86),
+    L.inductiveExpr(80),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.Validation");
       switch (v.kind) {
@@ -2658,7 +2518,7 @@ export function validationType() {
 /** Describes Swf.Kernel.Lifecycle for polymorphic functions. */
 export function lifecycleType() {
   return new L.Type(
-    L.inductiveExpr(87),
+    L.inductiveExpr(81),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Lifecycle");
       switch (v.kind) {
@@ -2691,7 +2551,7 @@ export function lifecycleType() {
 /** Describes Swf.Kernel.Ledger for polymorphic functions. */
 export function ledgerType() {
   return new L.Type(
-    L.inductiveExpr(88),
+    L.inductiveExpr(82),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Ledger");
       w.u32(0);
@@ -2714,7 +2574,7 @@ export function ledgerType() {
 /** Describes Swf.Kernel.Direction for polymorphic functions. */
 export function directionType() {
   return new L.Type(
-    L.inductiveExpr(89),
+    L.inductiveExpr(83),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Direction");
       switch (v.kind) {
@@ -2742,7 +2602,7 @@ export function directionType() {
 /** Describes Swf.Kernel.Change for polymorphic functions. */
 export function changeType() {
   return new L.Type(
-    L.inductiveExpr(90),
+    L.inductiveExpr(84),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Change");
       switch (v.kind) {
@@ -2776,7 +2636,7 @@ export function changeType() {
 /** Describes Swf.Kernel.Commit for polymorphic functions. */
 export function commitType() {
   return new L.Type(
-    L.inductiveExpr(91),
+    L.inductiveExpr(85),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Commit");
       w.u32(0);
@@ -2798,7 +2658,7 @@ export function commitType() {
 /** Describes Swf.Kernel.TxRequest for polymorphic functions. */
 export function txRequestType() {
   return new L.Type(
-    L.inductiveExpr(92),
+    L.inductiveExpr(86),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.TxRequest");
       w.u32(0);
@@ -2816,7 +2676,7 @@ export function txRequestType() {
 /** Describes Swf.Kernel.TxGate for polymorphic functions. */
 export function txGateType() {
   return new L.Type(
-    L.inductiveExpr(93),
+    L.inductiveExpr(87),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.TxGate");
       switch (v.kind) {
@@ -2856,7 +2716,7 @@ export function txGateType() {
 /** Describes Swf.Kernel.IdleStep for polymorphic functions. */
 export function idleStepType() {
   return new L.Type(
-    L.inductiveExpr(94),
+    L.inductiveExpr(88),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.IdleStep");
       switch (v.kind) {
@@ -2890,7 +2750,7 @@ export function idleStepType() {
 /** Describes Swf.Kernel.Travel for polymorphic functions. */
 export function travelType() {
   return new L.Type(
-    L.inductiveExpr(95),
+    L.inductiveExpr(89),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Travel");
       switch (v.kind) {
@@ -2927,7 +2787,7 @@ export function travelType() {
 /** Describes Swf.Migration.MigrationPlan for polymorphic functions. */
 export function migrationPlanType() {
   return new L.Type(
-    L.inductiveExpr(96),
+    L.inductiveExpr(90),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Migration.MigrationPlan");
       w.u32(0);
@@ -2945,7 +2805,7 @@ export function migrationPlanType() {
 /** Describes Swf.Names.LabelBox for polymorphic functions. */
 export function labelBoxType() {
   return new L.Type(
-    L.inductiveExpr(97),
+    L.inductiveExpr(91),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Names.LabelBox");
       w.u32(0);
@@ -2968,7 +2828,7 @@ export function labelBoxType() {
 /** Describes Swf.Presenter.Slot for polymorphic functions. */
 export function slotType() {
   return new L.Type(
-    L.inductiveExpr(98),
+    L.inductiveExpr(92),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Presenter.Slot");
       switch (v.kind) {
@@ -3000,7 +2860,7 @@ export function slotType() {
 /** Describes Swf.Presenter.SlotEvent for polymorphic functions. */
 export function slotEventType() {
   return new L.Type(
-    L.inductiveExpr(99),
+    L.inductiveExpr(93),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Presenter.SlotEvent");
       switch (v.kind) {
@@ -3032,7 +2892,7 @@ export function slotEventType() {
 /** Describes Swf.Room.RoomLimits for polymorphic functions. */
 export function roomLimitsType() {
   return new L.Type(
-    L.inductiveExpr(100),
+    L.inductiveExpr(94),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomLimits");
       w.u32(0);
@@ -3051,7 +2911,7 @@ export function roomLimitsType() {
 /** Describes Swf.Room.RoomPace for polymorphic functions. */
 export function roomPaceType() {
   return new L.Type(
-    L.inductiveExpr(101),
+    L.inductiveExpr(95),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomPace");
       w.u32(0);
@@ -3069,7 +2929,7 @@ export function roomPaceType() {
 /** Describes Swf.Room.RoomDrag for polymorphic functions. */
 export function roomDragType() {
   return new L.Type(
-    L.inductiveExpr(102),
+    L.inductiveExpr(96),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomDrag");
       w.u32(0);
@@ -3091,7 +2951,7 @@ export function roomDragType() {
 /** Describes Swf.Room.RoomPlace for polymorphic functions. */
 export function roomPlaceType() {
   return new L.Type(
-    L.inductiveExpr(103),
+    L.inductiveExpr(97),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomPlace");
       w.u32(0);
@@ -3110,7 +2970,7 @@ export function roomPlaceType() {
 /** Describes Swf.Room.RoomPoint for polymorphic functions. */
 export function roomPointType() {
   return new L.Type(
-    L.inductiveExpr(104),
+    L.inductiveExpr(98),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomPoint");
       w.u32(0);
@@ -3129,7 +2989,7 @@ export function roomPointType() {
 /** Describes Swf.Room.RevealFacts for polymorphic functions. */
 export function revealFactsType() {
   return new L.Type(
-    L.inductiveExpr(105),
+    L.inductiveExpr(99),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RevealFacts");
       w.u32(0);
@@ -3151,7 +3011,7 @@ export function revealFactsType() {
 /** Describes Swf.Save.SaveMachine for polymorphic functions. */
 export function saveMachineType() {
   return new L.Type(
-    L.inductiveExpr(106),
+    L.inductiveExpr(100),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveMachine");
       w.u32(0);
@@ -3171,7 +3031,7 @@ export function saveMachineType() {
 /** Describes Swf.Save.SaveAnswer for polymorphic functions. */
 export function saveAnswerType() {
   return new L.Type(
-    L.inductiveExpr(107),
+    L.inductiveExpr(101),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveAnswer");
       switch (v.kind) {
@@ -3201,7 +3061,7 @@ export function saveAnswerType() {
 /** Describes Swf.Save.SaveEnd for polymorphic functions. */
 export function saveEndType() {
   return new L.Type(
-    L.inductiveExpr(108),
+    L.inductiveExpr(102),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveEnd");
       w.u32(0);
@@ -3219,18 +3079,18 @@ export function saveEndType() {
 /** Describes Swf.Spaces.SpacesMachine for polymorphic functions. */
 export function spacesMachineType() {
   return new L.Type(
-    L.inductiveExpr(109),
+    L.inductiveExpr(103),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesMachine");
       w.u32(0);
       L.option(L.STRING).encode(w, v.active);
-      spacesPhaseType().encode(w, v.phase);
+      phaseType().encode(w, v.phase);
       L.BOOL.encode(w, v.disposed);
     },
     (r) => {
       const c = r.u32();
       if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Spaces.SpacesMachine`);
-      return ({ active: L.option(L.STRING).decode(r), phase: spacesPhaseType().decode(r), disposed: L.BOOL.decode(r) });
+      return ({ active: L.option(L.STRING).decode(r), phase: phaseType().decode(r), disposed: L.BOOL.decode(r) });
     },
   );
 }
@@ -3238,7 +3098,7 @@ export function spacesMachineType() {
 /** Describes Swf.Spaces.NameIssue for polymorphic functions. */
 export function nameIssueType() {
   return new L.Type(
-    L.inductiveExpr(110),
+    L.inductiveExpr(104),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.NameIssue");
       switch (v.kind) {
@@ -3271,7 +3131,7 @@ export function nameIssueType() {
 /** Describes Swf.Spaces.SpacesEvent for polymorphic functions. */
 export function spacesEventType() {
   return new L.Type(
-    L.inductiveExpr(111),
+    L.inductiveExpr(105),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesEvent");
       switch (v.kind) {
@@ -3349,7 +3209,7 @@ export function spacesEventType() {
 /** Describes Swf.Spaces.SpacesStep for polymorphic functions. */
 export function spacesStepType() {
   return new L.Type(
-    L.inductiveExpr(112),
+    L.inductiveExpr(106),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesStep");
       w.u32(0);
@@ -3375,7 +3235,7 @@ export function spacesStepType() {
 /** Describes Swf.Spiral.Place for polymorphic functions. */
 export function placeType() {
   return new L.Type(
-    L.inductiveExpr(113),
+    L.inductiveExpr(107),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spiral.Place");
       w.u32(0);
@@ -3393,7 +3253,7 @@ export function placeType() {
 /** Describes Swf.World.WorldSize for polymorphic functions. */
 export function worldSizeType() {
   return new L.Type(
-    L.inductiveExpr(114),
+    L.inductiveExpr(108),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.WorldSize");
       w.u32(0);
@@ -3411,7 +3271,7 @@ export function worldSizeType() {
 /** Describes Swf.World.Footprint for polymorphic functions. */
 export function footprintType() {
   return new L.Type(
-    L.inductiveExpr(115),
+    L.inductiveExpr(109),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.Footprint");
       w.u32(0);
@@ -3431,7 +3291,7 @@ export function footprintType() {
 /** Describes Swf.Spiral.SpiralPlace for polymorphic functions. */
 export function spiralPlaceType() {
   return new L.Type(
-    L.inductiveExpr(116),
+    L.inductiveExpr(110),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spiral.SpiralPlace");
       w.u32(0);
@@ -3451,7 +3311,7 @@ export function spiralPlaceType() {
 /** Describes Swf.Stack.StackChain for polymorphic functions. */
 export function stackChainType() {
   return new L.Type(
-    L.inductiveExpr(117),
+    L.inductiveExpr(111),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Stack.StackChain");
       w.u32(0);
@@ -3471,7 +3331,7 @@ export function stackChainType() {
 /** Describes Swf.Stack.StackPlace for polymorphic functions. */
 export function stackPlaceType() {
   return new L.Type(
-    L.inductiveExpr(118),
+    L.inductiveExpr(112),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Stack.StackPlace");
       w.u32(0);
@@ -3492,7 +3352,7 @@ export function stackPlaceType() {
 /** Describes Swf.Surface.Presentation for polymorphic functions. */
 export function presentationType() {
   return new L.Type(
-    L.inductiveExpr(119),
+    L.inductiveExpr(113),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.Presentation");
       switch (v.kind) {
@@ -3545,7 +3405,7 @@ export function presentationType() {
 /** Describes Swf.Surface.SurfaceRefusal for polymorphic functions. */
 export function surfaceRefusalType() {
   return new L.Type(
-    L.inductiveExpr(120),
+    L.inductiveExpr(114),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.SurfaceRefusal");
       switch (v.kind) {
@@ -3605,7 +3465,7 @@ export function surfaceRefusalType() {
 /** Describes Swf.Surface.HandoverFacts for polymorphic functions. */
 export function handoverFactsType() {
   return new L.Type(
-    L.inductiveExpr(121),
+    L.inductiveExpr(115),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.HandoverFacts");
       w.u32(0);
@@ -3624,7 +3484,7 @@ export function handoverFactsType() {
 /** Describes Swf.Surface.PresentFacts for polymorphic functions. */
 export function presentFactsType() {
   return new L.Type(
-    L.inductiveExpr(122),
+    L.inductiveExpr(116),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.PresentFacts");
       w.u32(0);
@@ -3649,7 +3509,7 @@ export function presentFactsType() {
 /** Describes Swf.Surface.SurfaceEvent for polymorphic functions. */
 export function surfaceEventType() {
   return new L.Type(
-    L.inductiveExpr(123),
+    L.inductiveExpr(117),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.SurfaceEvent");
       switch (v.kind) {
@@ -3703,7 +3563,7 @@ export function surfaceEventType() {
 /** Describes Swf.Surface.SurfaceStep for polymorphic functions. */
 export function surfaceStepType() {
   return new L.Type(
-    L.inductiveExpr(124),
+    L.inductiveExpr(118),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.SurfaceStep");
       w.u32(0);
@@ -3721,7 +3581,7 @@ export function surfaceStepType() {
 /** Describes Swf.Surface.UnbindGate for polymorphic functions. */
 export function unbindGateType() {
   return new L.Type(
-    L.inductiveExpr(125),
+    L.inductiveExpr(119),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.UnbindGate");
       switch (v.kind) {
@@ -3751,109 +3611,10 @@ export function unbindGateType() {
   );
 }
 
-/** Describes Swf.ViewMode.ModeMachine for polymorphic functions. */
-export function modeMachineType() {
-  return new L.Type(
-    L.inductiveExpr(126),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.ModeMachine");
-      w.u32(0);
-      L.STRING.encode(w, v.mode);
-      L.option(viewSettingsType()).encode(w, v.origin);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.ModeMachine`);
-      return ({ mode: L.STRING.decode(r), origin: L.option(viewSettingsType()).decode(r) });
-    },
-  );
-}
-
-/** Describes Swf.ViewMode.ModeEvent for polymorphic functions. */
-export function modeEventType() {
-  return new L.Type(
-    L.inductiveExpr(127),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.ModeEvent");
-      switch (v.kind) {
-        case "switch":
-          w.u32(0);
-          L.STRING.encode(w, v.to);
-          return;
-        case "back":
-          w.u32(1);
-          return;
-        default:
-          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.ViewMode.ModeEvent`);
-      }
-    },
-    (r) => {
-      const c = r.u32();
-      switch (c) {
-        case 0: return ({ kind: "switch", to: L.STRING.decode(r) });
-        case 1: return ({ kind: "back" });
-        default: throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.ModeEvent`);
-      }
-    },
-  );
-}
-
-/** Describes Swf.ViewMode.ViewSettings for polymorphic functions. */
-export function viewSettingsType() {
-  return new L.Type(
-    L.inductiveExpr(128),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.ViewSettings");
-      w.u32(0);
-      L.STRING.encode(w, v.mode);
-      projectionSettingType().encode(w, v.projection);
-      cameraPoseType().encode(w, v.camera);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.ViewSettings`);
-      return ({ mode: L.STRING.decode(r), projection: projectionSettingType().decode(r), camera: cameraPoseType().decode(r) });
-    },
-  );
-}
-
-/** Describes Swf.ViewMode.ModeTransition for polymorphic functions. */
-export function modeTransitionType() {
-  return new L.Type(
-    L.inductiveExpr(129),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.ModeTransition");
-      switch (v.kind) {
-        case "next":
-          w.u32(0);
-          modeMachineType().encode(w, v.machine);
-          L.STRING.encode(w, v.mode);
-          L.option(projectionSettingType()).encode(w, v.projection);
-          L.option(cameraPoseType()).encode(w, v.camera);
-          return;
-        case "refused":
-          w.u32(1);
-          L.STRING.encode(w, v.reason);
-          return;
-        default:
-          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.ViewMode.ModeTransition`);
-      }
-    },
-    (r) => {
-      const c = r.u32();
-      switch (c) {
-        case 0: return ({ kind: "next", machine: modeMachineType().decode(r), mode: L.STRING.decode(r), projection: L.option(projectionSettingType()).decode(r), camera: L.option(cameraPoseType()).decode(r) });
-        case 1: return ({ kind: "refused", reason: L.STRING.decode(r) });
-        default: throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.ModeTransition`);
-      }
-    },
-  );
-}
-
 /** Describes Swf.World.AxisRange for polymorphic functions. */
 export function axisRangeType() {
   return new L.Type(
-    L.inductiveExpr(130),
+    L.inductiveExpr(120),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.AxisRange");
       w.u32(0);
@@ -3871,7 +3632,7 @@ export function axisRangeType() {
 /** Describes Swf.AppChallenge.ChallengeRun for polymorphic functions. */
 export function challengeRunType() {
   return new L.Type(
-    L.inductiveExpr(131),
+    L.inductiveExpr(121),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppChallenge.ChallengeRun");
       w.u32(0);
@@ -3891,7 +3652,7 @@ export function challengeRunType() {
 /** Describes Swf.AppChallenge.ChallengeRecord for polymorphic functions. */
 export function challengeRecordType() {
   return new L.Type(
-    L.inductiveExpr(132),
+    L.inductiveExpr(122),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppChallenge.ChallengeRecord");
       w.u32(0);
@@ -3911,7 +3672,7 @@ export function challengeRecordType() {
 /** Describes Swf.AppComposition.CompNode for polymorphic functions. */
 export function compNodeType() {
   return new L.Type(
-    L.inductiveExpr(133),
+    L.inductiveExpr(123),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompNode");
       w.u32(0);
@@ -3934,7 +3695,7 @@ export function compNodeType() {
 /** Describes Swf.AppComposition.CompSurface for polymorphic functions. */
 export function compSurfaceType() {
   return new L.Type(
-    L.inductiveExpr(134),
+    L.inductiveExpr(124),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompSurface");
       w.u32(0);
@@ -3953,7 +3714,7 @@ export function compSurfaceType() {
 /** Describes Swf.AppComposition.CompRef for polymorphic functions. */
 export function compRefType() {
   return new L.Type(
-    L.inductiveExpr(135),
+    L.inductiveExpr(125),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompRef");
       w.u32(0);
@@ -3971,7 +3732,7 @@ export function compRefType() {
 /** Describes Swf.AppComposition.CompTarget for polymorphic functions. */
 export function compTargetType() {
   return new L.Type(
-    L.inductiveExpr(136),
+    L.inductiveExpr(126),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompTarget");
       switch (v.kind) {
@@ -4002,7 +3763,7 @@ export function compTargetType() {
 /** Describes Swf.AppComposition.CompInto for polymorphic functions. */
 export function compIntoType() {
   return new L.Type(
-    L.inductiveExpr(137),
+    L.inductiveExpr(127),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompInto");
       switch (v.kind) {
@@ -4034,7 +3795,7 @@ export function compIntoType() {
 /** Describes Swf.AppCursor.PointerLock for polymorphic functions. */
 export function pointerLockType() {
   return new L.Type(
-    L.inductiveExpr(138),
+    L.inductiveExpr(128),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppCursor.PointerLock");
       switch (v.kind) {
@@ -4081,7 +3842,7 @@ export function pointerLockType() {
 /** Describes Swf.AppCursor.WrapPhase for polymorphic functions. */
 export function wrapPhaseType() {
   return new L.Type(
-    L.inductiveExpr(139),
+    L.inductiveExpr(129),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppCursor.WrapPhase");
       switch (v.kind) {
@@ -4117,7 +3878,7 @@ export function wrapPhaseType() {
 /** Describes Swf.AppCursor.CursorAction for polymorphic functions. */
 export function cursorActionType() {
   return new L.Type(
-    L.inductiveExpr(140),
+    L.inductiveExpr(130),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppCursor.CursorAction");
       switch (v.kind) {
@@ -4162,7 +3923,7 @@ export function cursorActionType() {
 /** Describes Swf.AppFeatures.DepthBands for polymorphic functions. */
 export function depthBandsType() {
   return new L.Type(
-    L.inductiveExpr(141),
+    L.inductiveExpr(131),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFeatures.DepthBands");
       w.u32(0);
@@ -4180,7 +3941,7 @@ export function depthBandsType() {
 /** Describes Swf.AppDepth.DepthBand for polymorphic functions. */
 export function depthBandType() {
   return new L.Type(
-    L.inductiveExpr(142),
+    L.inductiveExpr(132),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppDepth.DepthBand");
       switch (v.kind) {
@@ -4212,7 +3973,7 @@ export function depthBandType() {
 /** Describes Swf.AppExperiments.ExperimentView for polymorphic functions. */
 export function experimentViewType() {
   return new L.Type(
-    L.inductiveExpr(143),
+    L.inductiveExpr(133),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppExperiments.ExperimentView");
       switch (v.kind) {
@@ -4221,9 +3982,6 @@ export function experimentViewType() {
           return;
         case "focus":
           w.u32(1);
-          return;
-        case "map":
-          w.u32(2);
           return;
         default:
           throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppExperiments.ExperimentView`);
@@ -4234,7 +3992,6 @@ export function experimentViewType() {
       switch (c) {
         case 0: return ({ kind: "panorama" });
         case 1: return ({ kind: "focus" });
-        case 2: return ({ kind: "map" });
         default: throw new L.MalformedError(`constructor index ${c} of Swf.AppExperiments.ExperimentView`);
       }
     },
@@ -4244,7 +4001,7 @@ export function experimentViewType() {
 /** Describes Swf.AppOrbit.OrbitNavigation for polymorphic functions. */
 export function orbitNavigationType() {
   return new L.Type(
-    L.inductiveExpr(144),
+    L.inductiveExpr(134),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitNavigation");
       switch (v.kind) {
@@ -4272,7 +4029,7 @@ export function orbitNavigationType() {
 /** Describes Swf.AppFeatures.FeatureFault for polymorphic functions. */
 export function featureFaultType() {
   return new L.Type(
-    L.inductiveExpr(145),
+    L.inductiveExpr(135),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFeatures.FeatureFault");
       switch (v.kind) {
@@ -4321,84 +4078,10 @@ export function featureFaultType() {
   );
 }
 
-/** Describes Swf.AppFocus.Phase for polymorphic functions. */
-export function appFocusPhaseType() {
-  return new L.Type(
-    L.inductiveExpr(146),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.Phase");
-      switch (v.kind) {
-        case "idle":
-          w.u32(0);
-          return;
-        case "due":
-          w.u32(1);
-          return;
-        case "running":
-          w.u32(2);
-          L.NAT.encode(w, v.began);
-          return;
-        default:
-          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppFocus.Phase`);
-      }
-    },
-    (r) => {
-      const c = r.u32();
-      switch (c) {
-        case 0: return ({ kind: "idle" });
-        case 1: return ({ kind: "due" });
-        case 2: return ({ kind: "running", began: L.NAT.decode(r) });
-        default: throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.Phase`);
-      }
-    },
-  );
-}
-
-/** Describes Swf.AppFocus.TransitionAction for polymorphic functions. */
-export function transitionActionType() {
-  return new L.Type(
-    L.inductiveExpr(147),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFocus.TransitionAction");
-      switch (v.kind) {
-        case "none":
-          w.u32(0);
-          return;
-        case "start":
-          w.u32(1);
-          return;
-        case "jump":
-          w.u32(2);
-          return;
-        case "progress":
-          w.u32(3);
-          L.NAT.encode(w, v.elapsed);
-          return;
-        case "finish":
-          w.u32(4);
-          return;
-        default:
-          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.AppFocus.TransitionAction`);
-      }
-    },
-    (r) => {
-      const c = r.u32();
-      switch (c) {
-        case 0: return ({ kind: "none" });
-        case 1: return ({ kind: "start" });
-        case 2: return ({ kind: "jump" });
-        case 3: return ({ kind: "progress", elapsed: L.NAT.decode(r) });
-        case 4: return ({ kind: "finish" });
-        default: throw new L.MalformedError(`constructor index ${c} of Swf.AppFocus.TransitionAction`);
-      }
-    },
-  );
-}
-
 /** Describes Swf.AppOrbit.OrbitNode for polymorphic functions. */
 export function orbitNodeType() {
   return new L.Type(
-    L.inductiveExpr(148),
+    L.inductiveExpr(136),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitNode");
       w.u32(0);
@@ -4417,7 +4100,7 @@ export function orbitNodeType() {
 /** Describes Swf.AppOrbit.OrbitCommand for polymorphic functions. */
 export function orbitCommandType() {
   return new L.Type(
-    L.inductiveExpr(149),
+    L.inductiveExpr(137),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitCommand");
       switch (v.kind) {
@@ -4444,29 +4127,10 @@ export function orbitCommandType() {
   );
 }
 
-/** Describes Swf.AppOverview.OverviewCard for polymorphic functions. */
-export function overviewCardType() {
-  return new L.Type(
-    L.inductiveExpr(150),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOverview.OverviewCard");
-      w.u32(0);
-      L.NAT.encode(w, v.index);
-      L.INT.encode(w, v.x);
-      L.INT.encode(w, v.y);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.AppOverview.OverviewCard`);
-      return ({ index: L.NAT.decode(r), x: L.INT.decode(r), y: L.INT.decode(r) });
-    },
-  );
-}
-
 /** Describes Swf.AppSnap.SnapSide for polymorphic functions. */
 export function snapSideType() {
   return new L.Type(
-    L.inductiveExpr(151),
+    L.inductiveExpr(138),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapSide");
       switch (v.kind) {
@@ -4502,7 +4166,7 @@ export function snapSideType() {
 /** Describes Swf.AppSnap.SnapCandidate for polymorphic functions. */
 export function snapCandidateType() {
   return new L.Type(
-    L.inductiveExpr(152),
+    L.inductiveExpr(139),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapCandidate");
       w.u32(0);
@@ -4520,7 +4184,7 @@ export function snapCandidateType() {
 /** Describes Swf.AppWheel.Carries for polymorphic functions. */
 export function carriesType() {
   return new L.Type(
-    L.inductiveExpr(153),
+    L.inductiveExpr(140),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.Carries");
       switch (v.kind) {
@@ -4548,7 +4212,7 @@ export function carriesType() {
 /** Describes Swf.AppWheel.WheelStep for polymorphic functions. */
 export function wheelStepType() {
   return new L.Type(
-    L.inductiveExpr(154),
+    L.inductiveExpr(141),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.WheelStep");
       w.u32(0);
@@ -4566,7 +4230,7 @@ export function wheelStepType() {
 /** Describes Swf.AppWorkspaces.SaverState for polymorphic functions. */
 export function appWorkspacesSaverStateType() {
   return new L.Type(
-    L.inductiveExpr(155),
+    L.inductiveExpr(142),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWorkspaces.SaverState");
       switch (v.kind) {
@@ -4602,7 +4266,7 @@ export function appWorkspacesSaverStateType() {
 /** Describes Swf.Arbitration.HitRegion for polymorphic functions. */
 export function hitRegionType() {
   return new L.Type(
-    L.inductiveExpr(156),
+    L.inductiveExpr(143),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.HitRegion");
       switch (v.kind) {
@@ -4638,7 +4302,7 @@ export function hitRegionType() {
 /** Describes Swf.Arbitration.PickOrder for polymorphic functions. */
 export function pickOrderType() {
   return new L.Type(
-    L.inductiveExpr(157),
+    L.inductiveExpr(144),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.PickOrder");
       w.u32(0);
@@ -4657,7 +4321,7 @@ export function pickOrderType() {
 /** Describes Swf.Attention.Tone for polymorphic functions. */
 export function toneType() {
   return new L.Type(
-    L.inductiveExpr(158),
+    L.inductiveExpr(145),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.Tone");
       switch (v.kind) {
@@ -4685,7 +4349,7 @@ export function toneType() {
 /** Describes Swf.Attention.AttentionRefusal for polymorphic functions. */
 export function attentionRefusalType() {
   return new L.Type(
-    L.inductiveExpr(159),
+    L.inductiveExpr(146),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.AttentionRefusal");
       switch (v.kind) {
@@ -4718,7 +4382,7 @@ export function attentionRefusalType() {
 /** Describes Swf.Fallback.RendererCapabilities for polymorphic functions. */
 export function rendererCapabilitiesType() {
   return new L.Type(
-    L.inductiveExpr(160),
+    L.inductiveExpr(147),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.RendererCapabilities");
       w.u32(0);
@@ -4737,7 +4401,7 @@ export function rendererCapabilitiesType() {
 /** Describes Swf.Fallback.CompositorCapabilities for polymorphic functions. */
 export function compositorCapabilitiesType() {
   return new L.Type(
-    L.inductiveExpr(161),
+    L.inductiveExpr(148),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.CompositorCapabilities");
       w.u32(0);
@@ -4757,7 +4421,7 @@ export function compositorCapabilitiesType() {
 /** Describes Swf.Fallback.HandleCapabilities for polymorphic functions. */
 export function handleCapabilitiesType() {
   return new L.Type(
-    L.inductiveExpr(162),
+    L.inductiveExpr(149),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.HandleCapabilities");
       w.u32(0);
@@ -4778,7 +4442,7 @@ export function handleCapabilitiesType() {
 /** Describes Swf.Fallback.Gap for polymorphic functions. */
 export function gapType() {
   return new L.Type(
-    L.inductiveExpr(163),
+    L.inductiveExpr(150),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Gap");
       w.u32(0);
@@ -4797,7 +4461,7 @@ export function gapType() {
 /** Describes Swf.Fallback.ShapeFidelity for polymorphic functions. */
 export function shapeFidelityType() {
   return new L.Type(
-    L.inductiveExpr(164),
+    L.inductiveExpr(151),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.ShapeFidelity");
       switch (v.kind) {
@@ -4829,7 +4493,7 @@ export function shapeFidelityType() {
 /** Describes Swf.Fallback.Fidelity for polymorphic functions. */
 export function fidelityType() {
   return new L.Type(
-    L.inductiveExpr(165),
+    L.inductiveExpr(152),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Fidelity");
       switch (v.kind) {
@@ -4869,7 +4533,7 @@ export function fidelityType() {
 /** Describes Swf.Fallback.Interaction for polymorphic functions. */
 export function interactionType() {
   return new L.Type(
-    L.inductiveExpr(166),
+    L.inductiveExpr(153),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Interaction");
       switch (v.kind) {
@@ -4901,7 +4565,7 @@ export function interactionType() {
 /** Describes Swf.Fallback.LayerCategory for polymorphic functions. */
 export function layerCategoryType() {
   return new L.Type(
-    L.inductiveExpr(167),
+    L.inductiveExpr(154),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.LayerCategory");
       switch (v.kind) {
@@ -4945,7 +4609,7 @@ export function layerCategoryType() {
 /** Describes Swf.Gesture.Finish for polymorphic functions. */
 export function finishType() {
   return new L.Type(
-    L.inductiveExpr(168),
+    L.inductiveExpr(155),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.Finish");
       switch (v.kind) {
@@ -4977,7 +4641,7 @@ export function finishType() {
 /** Describes Swf.Gesture.PressPick for polymorphic functions. */
 export function pressPickType() {
   return new L.Type(
-    L.inductiveExpr(169),
+    L.inductiveExpr(156),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PressPick");
       switch (v.kind) {
@@ -5009,7 +4673,7 @@ export function pressPickType() {
 /** Describes Swf.Gesture.Region for polymorphic functions. */
 export function regionType() {
   return new L.Type(
-    L.inductiveExpr(170),
+    L.inductiveExpr(157),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.Region");
       switch (v.kind) {
@@ -5057,7 +4721,7 @@ export function regionType() {
 /** Describes Swf.Gesture.KeyPhase for polymorphic functions. */
 export function keyPhaseType() {
   return new L.Type(
-    L.inductiveExpr(171),
+    L.inductiveExpr(158),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.KeyPhase");
       switch (v.kind) {
@@ -5085,7 +4749,7 @@ export function keyPhaseType() {
 /** Describes Swf.Handoff.SwapUndo for polymorphic functions. */
 export function swapUndoType() {
   return new L.Type(
-    L.inductiveExpr(172),
+    L.inductiveExpr(159),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.SwapUndo");
       switch (v.kind) {
@@ -5121,7 +4785,7 @@ export function swapUndoType() {
 /** Describes Swf.Save.SaveState for polymorphic functions. */
 export function saveStateType() {
   return new L.Type(
-    L.inductiveExpr(173),
+    L.inductiveExpr(160),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveState");
       switch (v.kind) {
@@ -5157,7 +4821,7 @@ export function saveStateType() {
 /** Describes Swf.Save.AckRefusal for polymorphic functions. */
 export function ackRefusalType() {
   return new L.Type(
-    L.inductiveExpr(174),
+    L.inductiveExpr(161),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.AckRefusal");
       switch (v.kind) {
@@ -5183,9 +4847,9 @@ export function ackRefusalType() {
 }
 
 /** Describes Swf.Spaces.Phase for polymorphic functions. */
-export function spacesPhaseType() {
+export function phaseType() {
   return new L.Type(
-    L.inductiveExpr(175),
+    L.inductiveExpr(162),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.Phase");
       switch (v.kind) {
@@ -5234,7 +4898,7 @@ export function spacesPhaseType() {
 /** Describes Swf.Spaces.SaverState for polymorphic functions. */
 export function spacesSaverStateType() {
   return new L.Type(
-    L.inductiveExpr(176),
+    L.inductiveExpr(163),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SaverState");
       switch (v.kind) {
@@ -5270,7 +4934,7 @@ export function spacesSaverStateType() {
 /** Describes Swf.Spaces.SpacesRefusal for polymorphic functions. */
 export function spacesRefusalType() {
   return new L.Type(
-    L.inductiveExpr(177),
+    L.inductiveExpr(164),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesRefusal");
       switch (v.kind) {
@@ -5322,7 +4986,7 @@ export function spacesRefusalType() {
 /** Describes Swf.Stack.StackSide for polymorphic functions. */
 export function stackSideType() {
   return new L.Type(
-    L.inductiveExpr(178),
+    L.inductiveExpr(165),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Stack.StackSide");
       switch (v.kind) {
@@ -5350,7 +5014,7 @@ export function stackSideType() {
 /** Describes Swf.Surface.UnboundReason for polymorphic functions. */
 export function unboundReasonType() {
   return new L.Type(
-    L.inductiveExpr(179),
+    L.inductiveExpr(166),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.UnboundReason");
       switch (v.kind) {
@@ -5386,7 +5050,7 @@ export function unboundReasonType() {
 /** Describes Swf.Surface.Resolution for polymorphic functions. */
 export function resolutionType() {
   return new L.Type(
-    L.inductiveExpr(180),
+    L.inductiveExpr(167),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.Resolution");
       switch (v.kind) {
@@ -5418,7 +5082,7 @@ export function resolutionType() {
 /** Describes Swf.Surface.Release for polymorphic functions. */
 export function releaseType() {
   return new L.Type(
-    L.inductiveExpr(181),
+    L.inductiveExpr(168),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.Release");
       switch (v.kind) {
@@ -5444,46 +5108,10 @@ export function releaseType() {
   );
 }
 
-/** Describes Swf.ViewMode.ProjectionSetting for polymorphic functions. */
-export function projectionSettingType() {
-  return new L.Type(
-    L.inductiveExpr(182),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.ProjectionSetting");
-      w.u32(0);
-      L.STRING.encode(w, v.id);
-      jsonType().encode(w, v.config);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.ProjectionSetting`);
-      return ({ id: L.STRING.decode(r), config: jsonType().decode(r) });
-    },
-  );
-}
-
-/** Describes Swf.ViewMode.CameraPose for polymorphic functions. */
-export function cameraPoseType() {
-  return new L.Type(
-    L.inductiveExpr(183),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.CameraPose");
-      w.u32(0);
-      quatType().encode(w, v.rotation);
-      L.FLOAT.encode(w, v.height);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.CameraPose`);
-      return ({ rotation: quatType().decode(r), height: L.FLOAT.decode(r) });
-    },
-  );
-}
-
 /** Describes Swf.AppSnap.SnapConstraint for polymorphic functions. */
 export function snapConstraintType() {
   return new L.Type(
-    L.inductiveExpr(184),
+    L.inductiveExpr(169),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapConstraint");
       switch (v.kind) {
@@ -5530,7 +5158,7 @@ export function snapConstraintType() {
 /** Describes Swf.AppWheel.WheelAction for polymorphic functions. */
 export function wheelActionType() {
   return new L.Type(
-    L.inductiveExpr(185),
+    L.inductiveExpr(170),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.WheelAction");
       switch (v.kind) {
@@ -5564,7 +5192,7 @@ export function wheelActionType() {
 /** Describes Swf.Attention.SentenceIssue for polymorphic functions. */
 export function sentenceIssueType() {
   return new L.Type(
-    L.inductiveExpr(186),
+    L.inductiveExpr(171),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.SentenceIssue");
       switch (v.kind) {
@@ -5601,7 +5229,7 @@ export function sentenceIssueType() {
 /** Describes Swf.Fallback.Strategy for polymorphic functions. */
 export function strategyType() {
   return new L.Type(
-    L.inductiveExpr(187),
+    L.inductiveExpr(172),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Strategy");
       switch (v.kind) {
@@ -5633,7 +5261,7 @@ export function strategyType() {
 /** Describes Swf.Fallback.TransformMode for polymorphic functions. */
 export function transformModeType() {
   return new L.Type(
-    L.inductiveExpr(188),
+    L.inductiveExpr(173),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.TransformMode");
       switch (v.kind) {
@@ -5669,7 +5297,7 @@ export function transformModeType() {
 /** Describes Swf.Fallback.Clip for polymorphic functions. */
 export function clipType() {
   return new L.Type(
-    L.inductiveExpr(189),
+    L.inductiveExpr(174),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Clip");
       switch (v.kind) {
@@ -5701,7 +5329,7 @@ export function clipType() {
 /** Describes Swf.Fallback.Requirement for polymorphic functions. */
 export function requirementType() {
   return new L.Type(
-    L.inductiveExpr(190),
+    L.inductiveExpr(175),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Requirement");
       switch (v.kind) {
@@ -5742,30 +5370,10 @@ export function requirementType() {
   );
 }
 
-/** Describes Swf.ViewMode.Quat for polymorphic functions. */
-export function quatType() {
-  return new L.Type(
-    L.inductiveExpr(191),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.ViewMode.Quat");
-      w.u32(0);
-      L.FLOAT.encode(w, v.x);
-      L.FLOAT.encode(w, v.y);
-      L.FLOAT.encode(w, v.z);
-      L.FLOAT.encode(w, v.w);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.ViewMode.Quat`);
-      return ({ x: L.FLOAT.decode(r), y: L.FLOAT.decode(r), z: L.FLOAT.decode(r), w: L.FLOAT.decode(r) });
-    },
-  );
-}
-
 /** Describes Swf.AppSnap.SnapLine for polymorphic functions. */
 export function snapLineType() {
   return new L.Type(
-    L.inductiveExpr(192),
+    L.inductiveExpr(176),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapLine");
       switch (v.kind) {
@@ -7051,7 +6659,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppDepth.depthBands"
       ],
       "specifications": [],
-      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i : Nat) (hi : i < q.distances.size),\n      q.focused ≠ some i →\n        ∃ hi',\n          (out[i] = Swf.AppDepth.DepthBand.full ↔ Swf.Order.floatKey q.distances[i] < Swf.Order.floatKey q.bands.full) ∧\n            (out[i] = Swf.AppDepth.DepthBand.label ↔\n              Swf.Order.floatKey q.bands.full ≤ Swf.Order.floatKey q.distances[i] ∧\n                Swf.Order.floatKey q.bands.compact ≤ Swf.Order.floatKey q.distances[i])",
+      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i : Nat) (hi : i < q.distances.size),\n      ∃ hi',\n        (out[i] = Swf.AppDepth.DepthBand.full ↔ Swf.Order.floatKey q.distances[i] < Swf.Order.floatKey q.bands.full) ∧\n          (out[i] = Swf.AppDepth.DepthBand.label ↔\n            Swf.Order.floatKey q.bands.full ≤ Swf.Order.floatKey q.distances[i] ∧\n              Swf.Order.floatKey q.bands.compact ≤ Swf.Order.floatKey q.distances[i])",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7063,50 +6671,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "9c59c8bbe5d49d635220b281a87943dca06c6e7a098f771137cdce7c6ce794fa",
+      "fingerprint": "99363f2b55888b6b8b487a76cd85bc03c70f2d123ebc4877304d017747fda56e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 81,
+          "line": 78,
           "column": 1
         },
         "end": {
-          "line": 101,
+          "line": 98,
           "column": 35
-        }
-      }
-    },
-    {
-      "name": "Swf.AppDepth.focused_full",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppDepth.depthBands"
-      ],
-      "specifications": [],
-      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i : Nat), i < q.distances.size → q.focused = some i → ∃ hi', out[i] = Swf.AppDepth.DepthBand.full",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "9ada6f4a9c579234cd2819080e755eb95bfe4cb101bb84abef6849c2a33c94b9",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppDepth.lean",
-        "start": {
-          "line": 103,
-          "column": 1
-        },
-        "end": {
-          "line": 110,
-          "column": 42
         }
       }
     },
@@ -7129,16 +6704,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "6c52fffb94d03001383a6616ff4944f1cf2e16d134b6e645dfb172abe1d05c15",
+      "fingerprint": "608f956fc61be8e122386239427eb6443d9c570ed8bb46cfadfd3b65684b5485",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 157,
+          "line": 143,
           "column": 1
         },
         "end": {
-          "line": 161,
+          "line": 147,
           "column": 23
         }
       }
@@ -7162,16 +6737,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4078d1f87ae60b4c1c79b7594593c53f482b0363cc1bc88457073aefd5d39d4b",
+      "fingerprint": "b85d0d2f7d506f34ba9683eb9de546a1cd29fb348e2bb8b2385ea0b85329887d",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 142,
+          "line": 128,
           "column": 1
         },
         "end": {
-          "line": 155,
+          "line": 141,
           "column": 14
         }
       }
@@ -7183,7 +6758,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppDepth.depthBands"
       ],
       "specifications": [],
-      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i j : Nat) (hi : i < q.distances.size) (hj : j < q.distances.size),\n      q.focused ≠ some i →\n        q.focused ≠ some j →\n          Swf.Order.floatKey q.distances[i] ≤ Swf.Order.floatKey q.distances[j] → ∃ hi' hj', out[j].shown ≤ out[i].shown",
+      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i j : Nat) (hi : i < q.distances.size) (hj : j < q.distances.size),\n      Swf.Order.floatKey q.distances[i] ≤ Swf.Order.floatKey q.distances[j] → ∃ hi' hj', out[j].shown ≤ out[i].shown",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7195,16 +6770,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "de7cd66dadc867a40eed9881b9ddc2bcb0db9cb42f3e7f4766e5e09895248b5d",
+      "fingerprint": "0aed57e1cc7d3dc5ca3967b64b0880d0ed14c1ca3624473c3a4bd8b1a16fd78e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 128,
+          "line": 116,
           "column": 1
         },
         "end": {
-          "line": 140,
+          "line": 126,
           "column": 39
         }
       }
@@ -7228,16 +6803,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "8dcd826d1ab8e69c5b1aef803e7d5c10988fa558f17aa2b059ee2bfa8031f4df",
+      "fingerprint": "bca9fe2ad6c71b4bcaa69125e6b6665aa7c94147572268dba9a21492eb941b19",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 112,
+          "line": 100,
           "column": 1
         },
         "end": {
-          "line": 118,
+          "line": 106,
           "column": 7
         }
       }
@@ -7260,16 +6835,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "359964be7b4dbf56439f794fd64a5e276a080b20a884eb0add94afc3d770080d",
+      "fingerprint": "bf1fb2e01fa2f9cdd3348f3fedab26ed3e55ab7570120c41cfb9c9fc6f8ea5e8",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 182,
+          "line": 173,
           "column": 1
         },
         "end": {
-          "line": 192,
+          "line": 183,
           "column": 37
         }
       }
@@ -7291,16 +6866,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c59959f472d3f62ba06ae08818eec83dd0ac6ddf14ac402ca8d0a7ca9862936f",
+      "fingerprint": "41653670250e178fb2590169d5d64947cebb2d38512f598be174a1ede875b08e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 160,
+          "line": 151,
           "column": 1
         },
         "end": {
-          "line": 168,
+          "line": 159,
           "column": 30
         }
       }
@@ -7312,7 +6887,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppExperiments.experimentPlan"
       ],
       "specifications": [],
-      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  e ≠ Swf.AppExperiments.Experiment.focus ∧\n      e ≠ Swf.AppExperiments.Experiment.map ∧ e ≠ Swf.AppExperiments.Experiment.orbit →\n    (Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.panorama ∧\n      (Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.camera",
+      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  e ≠ Swf.AppExperiments.Experiment.focus ∧ e ≠ Swf.AppExperiments.Experiment.orbit →\n    (Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.panorama ∧\n      (Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.camera",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7322,16 +6897,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "a542d9d119cdba0e47f1d3190826f41e4d6759ffa435cc3346496c38760b2e59",
+      "fingerprint": "da1501fc76a5635e6a307b7c70b6091479f839b2b9398dee9039289610018469",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 226,
+          "line": 215,
           "column": 1
         },
         "end": {
-          "line": 233,
+          "line": 222,
           "column": 40
         }
       }
@@ -7353,16 +6928,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "79c0528d0bd355638344d33a8f16cc474fd21c14613d925c9823fc794b01aa7a",
+      "fingerprint": "dabef07dcf11e1bf967e346e24f5725118459e1aac2f570bf68d4bb4892ba7ec",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 194,
+          "line": 185,
           "column": 1
         },
         "end": {
-          "line": 199,
+          "line": 190,
           "column": 22
         }
       }
@@ -7374,7 +6949,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppExperiments.experimentPlan"
       ],
       "specifications": [],
-      "statement": "∀ (c : Swf.AppExperiments.ExperimentContext),\n  (c.target = true →\n      (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.focus c).view =\n        Swf.AppExperiments.ExperimentView.focus) ∧\n    (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.map c).view =\n        Swf.AppExperiments.ExperimentView.map ∧\n      (c.orbitRoot = true →\n          (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.orbit c).navigation =\n            Swf.AppOrbit.OrbitNavigation.orbit) ∧\n        (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.cursor c).wholeCircle = true",
+      "statement": "∀ (c : Swf.AppExperiments.ExperimentContext),\n  (c.target = true →\n      (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.focus c).view =\n        Swf.AppExperiments.ExperimentView.focus) ∧\n    (c.orbitRoot = true →\n        (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.orbit c).navigation =\n          Swf.AppOrbit.OrbitNavigation.orbit) ∧\n      (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.cursor c).wholeCircle = true",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7384,17 +6959,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "cf7d0d5099fb510d1989272d3dfb491254b9f2ce91f1d3260c6cb84c7ea4b8c2",
+      "fingerprint": "564d79bc9bc8ef0e4688f4fc7e9e0be4174e0c350b03b9d631a2537cba1eccb0",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 216,
+          "line": 206,
           "column": 1
         },
         "end": {
-          "line": 224,
-          "column": 75
+          "line": 213,
+          "column": 70
         }
       }
     },
@@ -7405,7 +6980,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppExperiments.experimentPlan"
       ],
       "specifications": [],
-      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  ((Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.focus →\n      (Swf.AppExperiments.experimentPlan e c).enabled.focus = true ∧ c.target = true) ∧\n    ((Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.map →\n        (Swf.AppExperiments.experimentPlan e c).enabled.map = true) ∧\n      ((Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.orbit →\n          (Swf.AppExperiments.experimentPlan e c).enabled.orbit = true ∧ c.orbitRoot = true) ∧\n        ((Swf.AppExperiments.experimentPlan e c).wholeCircle = true →\n          (Swf.AppExperiments.experimentPlan e c).enabled.cursor = true)",
+      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  ((Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.focus →\n      (Swf.AppExperiments.experimentPlan e c).enabled.focus = true ∧ c.target = true) ∧\n    ((Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.orbit →\n        (Swf.AppExperiments.experimentPlan e c).enabled.orbit = true ∧ c.orbitRoot = true) ∧\n      ((Swf.AppExperiments.experimentPlan e c).wholeCircle = true →\n        (Swf.AppExperiments.experimentPlan e c).enabled.cursor = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7415,16 +6990,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "ac7b9871d7971ac7dbb3f3100eff06d7ed74f36d6f7b197793ae7389d9ed594e",
+      "fingerprint": "75f8ab8e8d7e98b640b2f2e44caa9a7bda0c02eb02215e2fe9cb4c40d9d4b708",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 201,
+          "line": 192,
           "column": 1
         },
         "end": {
-          "line": 214,
+          "line": 204,
           "column": 103
         }
       }
@@ -7444,16 +7019,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fa53282fd5bf8ef71eedac0329c8738647c91ec23d314c728ea9ea335046e5b0",
+      "fingerprint": "4d21ed4d174ba491c6723e14ce2c8191ec4e684d5740262dd9131ccc34bcaf63",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 170,
+          "line": 161,
           "column": 1
         },
         "end": {
-          "line": 173,
+          "line": 164,
           "column": 21
         }
       }
@@ -7475,16 +7050,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "88b6466aea185728d7dce5fafaa5d4e3e6913241cf291f5147c56e59f9a1c804",
+      "fingerprint": "1d753078666ba84e64e5300c45633d32667a07476f582b06d0c14fad3df2758e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 175,
+          "line": 166,
           "column": 1
         },
         "end": {
-          "line": 180,
+          "line": 171,
           "column": 19
         }
       }
@@ -7508,16 +7083,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "787f2148b6d483f992855ec7b9bf8a1d3973695b0e93b0e022684ff7ccae842d",
+      "fingerprint": "28bd2c7c0d2647817a3c7944c775803a67c5d922c124360c416ea18d7edab09d",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 314,
+          "line": 311,
           "column": 1
         },
         "end": {
-          "line": 339,
+          "line": 336,
           "column": 112
         }
       }
@@ -7541,16 +7116,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fcda9ee56439651d57f09318d493af4482fe628e97825c6d21033573f2dc0960",
+      "fingerprint": "36c763f8ae5fba8226fbfbf46ec322801fc9c82f097c861e39bc0cbaa4a8a569",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 384,
+          "line": 381,
           "column": 1
         },
         "end": {
-          "line": 399,
+          "line": 396,
           "column": 60
         }
       }
@@ -7574,16 +7149,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "2617c2c57654f521c627ad8f098a70dbf300eb2b1ed6eb372665942baa2c6290",
+      "fingerprint": "67f67d03e00d795afde0552643e2172e2ed45b2eb9711743ac45918fd0dc07b5",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 377,
+          "line": 374,
           "column": 1
         },
         "end": {
-          "line": 382,
+          "line": 379,
           "column": 17
         }
       }
@@ -7607,16 +7182,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "a3037cb198013ff5ac7dbb5c99a83bf16a3ee7f96026fc87ca225ee2a7583fd1",
+      "fingerprint": "51476fa3a051d5fd479b1bd21b2611434652e77cd44d4265c620503a5c19cd17",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 341,
+          "line": 338,
           "column": 1
         },
         "end": {
-          "line": 345,
+          "line": 342,
           "column": 86
         }
       }
@@ -7640,16 +7215,16 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "b7dc2dd66be5306dc0927fc1ba12e8f29f15b34d52a942f2160c2fa11e945738",
+      "fingerprint": "3d0fa03f67039d84c6357e3643a039ea60790630c48c9a3af1f8c4dfaaa52f87",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 354,
+          "line": 351,
           "column": 1
         },
         "end": {
-          "line": 375,
+          "line": 372,
           "column": 70
         }
       }
@@ -7673,111 +7248,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "113b160ec1c78d0c626b9f2c9944b09aff77f15b53e473fc53193ef29b34d6ae",
+      "fingerprint": "ba0578cee5403df27f0b2865df89ffce0e7de7411368dffc2bd497c0150b72d0",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 347,
+          "line": 344,
           "column": 1
         },
         "end": {
-          "line": 352,
+          "line": 349,
           "column": 81
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.duration_kept",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (e : Swf.AppFocus.TransitionEvent),\n  (Swf.AppFocus.transitionStep t e).transition.duration = t.duration",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "5dee2a786ea15d385c052fc9ef0333e1fba9a419b34be60e2df962e0693cec46",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 216,
-          "column": 1
-        },
-        "end": {
-          "line": 220,
-          "column": 74
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.finishes_by_duration",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (began time : Nat),\n  t.phase = Swf.AppFocus.Phase.running began →\n    began + t.duration ≤ time →\n      Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.frame time) =\n        { transition := { framing := t.framing, phase := Swf.AppFocus.Phase.idle, duration := t.duration },\n          action := Swf.AppFocus.TransitionAction.finish }",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "7d6af7bb266dd2c12ff0aae4b3801f7fa35070eaf60432494e723d1f993792a6",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 184,
-          "column": 1
-        },
-        "end": {
-          "line": 190,
-          "column": 34
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.fitting_keeps_going",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (m : Bool),\n  t.phase.underWay = true →\n    Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit t.framing true true m) =\n      { transition := t, action := Swf.AppFocus.TransitionAction.none }",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "a8613ca6d214dff2e63a4cea02fb05038a9ee911a44db35dc98786624cb8b622",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 171,
-          "column": 1
-        },
-        "end": {
-          "line": 175,
-          "column": 28
         }
       }
     },
@@ -7788,7 +7269,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppFocus.doublePress"
       ],
       "specifications": [],
-      "statement": "∀ (framing : Swf.AppFocus.Framing) (focusMode window other : String),\n  Swf.AppFocus.doublePress framing focusMode window = Swf.AppFocus.DoublePress.focus other → other = window",
+      "statement": "∀ (focused : Option String) (window other : String),\n  Swf.AppFocus.doublePress focused window = Swf.AppFocus.DoublePress.focus other → other = window",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7798,48 +7279,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "e9f93e579b7603e8853adba6f68d73baf83876de918a261101e5a7cc26256092",
+      "fingerprint": "f878ec20e71aa46db20a24ee23a5fd6f18e4947f7a1e9826a8cc5723395019b8",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 246,
+          "line": 147,
           "column": 1
         },
         "end": {
-          "line": 251,
+          "line": 152,
           "column": 21
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.interrupt_ends",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition),\n  (Swf.AppFocus.transitionStep t Swf.AppFocus.TransitionEvent.interrupt).transition.phase = Swf.AppFocus.Phase.idle",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "422708da79e26887a643fd0819c2490448a984341c71c5d24bc28bd1bc427e77",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 206,
-          "column": 1
-        },
-        "end": {
-          "line": 214,
-          "column": 53
         }
       }
     },
@@ -7850,7 +7300,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.AppFocus.doublePress"
       ],
       "specifications": [],
-      "statement": "∀ (framing : Swf.AppFocus.Framing) (focusMode window : String),\n  Swf.AppFocus.doublePress framing focusMode window = Swf.AppFocus.DoublePress.leave ↔\n    framing.mode = focusMode ∧ framing.framed = some window",
+      "statement": "∀ (focused : Option String) (window : String),\n  Swf.AppFocus.doublePress focused window = Swf.AppFocus.DoublePress.leave ↔ focused = some window",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -7860,38 +7310,7 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "64d94576f8540332e4759d350b2c25b3d9935b95cc75de4bf345c790dc4d1aee",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 238,
-          "column": 1
-        },
-        "end": {
-          "line": 244,
-          "column": 21
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.no_motion_no_start",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (framing : Swf.AppFocus.Framing) (v f : Bool),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit framing v f false)).action ≠\n    Swf.AppFocus.TransitionAction.start",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "c08f730bb071c17b891bcb926cab960afddb97b31e88d239de685bb8f378f2d1",
+      "fingerprint": "e4808877f45da4d88849279f80f28b281ea5c0b8ebdd333bfa20ce5653a1048a",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
@@ -7900,53 +7319,23 @@ export const ASSURANCE = L.parseAssurance({
           "column": 1
         },
         "end": {
-          "line": 151,
-          "column": 19
+          "line": 145,
+          "column": 21
         }
       }
     },
     {
-      "name": "Swf.AppFocus.operator_change_ends",
+      "name": "Swf.AppFocus.next_wraps",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusStep"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (m : Bool),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit t.framing true false m)).transition.phase =\n    Swf.AppFocus.Phase.idle",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window : String),\n  List.findIdx? (fun x => x == window) (Swf.AppFocus.focusRound seats window) =\n      some ((Swf.AppFocus.focusRound seats window).length - 1) →\n    Swf.AppFocus.focusStep seats window Swf.AppFocus.FocusDirection.next = (Swf.AppFocus.focusRound seats window).head?",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "ba63d15e9d186d8851a1d0ac78663990f12c631edad4881d5a9da41f019ec60f",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 164,
-          "column": 1
-        },
-        "end": {
-          "line": 169,
-          "column": 24
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.progress_within",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (time elapsed : Nat),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.frame time)).action =\n      Swf.AppFocus.TransitionAction.progress elapsed →\n    elapsed < t.duration",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
+          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -7954,110 +7343,149 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "b6ce3db6a7658588a3e8a66b8e1643cebf379035f45ad9221fcaa32b6b0bbc9f",
+      "fingerprint": "f1feb9ca42c04f83ca7a2d2256df25de6e6b34d579b71f522db5fce888591787",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 192,
+          "line": 100,
           "column": 1
         },
         "end": {
-          "line": 204,
+          "line": 112,
           "column": 21
         }
       }
     },
     {
-      "name": "Swf.AppFocus.shown_from_first_frame",
+      "name": "Swf.AppFocus.previous_wraps",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusStep"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (time : Nat),\n  t.phase = Swf.AppFocus.Phase.due →\n    0 < t.duration →\n      Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.frame time) =\n        { transition := { framing := t.framing, phase := Swf.AppFocus.Phase.running time, duration := t.duration },\n          action := Swf.AppFocus.TransitionAction.progress 0 }",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window : String),\n  List.findIdx? (fun x => x == window) (Swf.AppFocus.focusRound seats window) = some 0 →\n    Swf.AppFocus.focusStep seats window Swf.AppFocus.FocusDirection.previous =\n      (Swf.AppFocus.focusRound seats window).getLast?",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c1a53179822b12d4f21d06ea534a0b9cb047d0c0b43ecff7397e5966ca1f4038",
+      "fingerprint": "eb5d86ceb6fa97951b82d1c211611af01da03f7a3eefcef185e71bdb3c05404b",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 177,
+          "line": 114,
           "column": 1
         },
         "end": {
-          "line": 182,
-          "column": 32
+          "line": 123,
+          "column": 62
         }
       }
     },
     {
-      "name": "Swf.AppFocus.starts_only_on_reframing",
+      "name": "Swf.AppFocus.round_same_tier",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusRound"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (e : Swf.AppFocus.TransitionEvent),\n  (Swf.AppFocus.transitionStep t e).action = Swf.AppFocus.TransitionAction.start →\n    ∃ framing fitted,\n      e = Swf.AppFocus.TransitionEvent.commit framing true fitted true ∧\n        framing ≠ t.framing ∧ (Swf.AppFocus.transitionStep t e).transition.phase = Swf.AppFocus.Phase.due",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window v : String),\n  v ∈ Swf.AppFocus.focusRound seats window →\n    ∃ w s, List.find? (fun x => x.id == window) seats = some w ∧ s ∈ seats ∧ s.id = v ∧ s.tier = w.tier",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4cb5f6a4ba607d48ad3221cb8b41fe22c20f9d84a598c5ab2bfaabcf09c97375",
+      "fingerprint": "dd484f4eb3e9626eebd6ffca1fcbb48f9d5a9f01bbbca7db9d1f393c921e931f",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 107,
+          "line": 75,
           "column": 1
         },
         "end": {
-          "line": 138,
-          "column": 29
+          "line": 87,
+          "column": 54
         }
       }
     },
     {
-      "name": "Swf.AppFocus.view_change_reframes",
+      "name": "Swf.AppFocus.step_in_round",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusStep"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (framing : Swf.AppFocus.Framing) (f m : Bool),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit framing true f m)).transition.framing = framing",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window v : String) (d : Swf.AppFocus.FocusDirection),\n  Swf.AppFocus.focusStep seats window d = some v → v ∈ Swf.AppFocus.focusRound seats window",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "5cc3afcb0b9b66156a8bca7182cc080825898b2e76d4265c4fa87cc51ff370a1",
+      "fingerprint": "4b5fc836c9134b609084c5dd9efa203fdbb63b807aec0edcf6a905f06177ed20",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 153,
+          "line": 89,
           "column": 1
         },
         "end": {
-          "line": 162,
-          "column": 10
+          "line": 98,
+          "column": 64
+        }
+      }
+    },
+    {
+      "name": "Swf.AppFocus.unseated_none",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppFocus.focusStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window : String) (d : Swf.AppFocus.FocusDirection),\n  List.find? (fun x => x.id == window) seats = none → Swf.AppFocus.focusStep seats window d = none",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "e4e3a7db39733df92975c460646e225c665ec96e15e3448161802102b1ffcd7b",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppFocus.lean",
+        "start": {
+          "line": 69,
+          "column": 1
+        },
+        "end": {
+          "line": 73,
+          "column": 34
         }
       }
     },
@@ -8341,264 +7769,6 @@ export const ASSURANCE = L.parseAssurance({
         "end": {
           "line": 174,
           "column": 19
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.card_at_heading",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∃ s,\n      sizes[k]? = some s ∧\n        ∀ (p : Swf.AppOverview.OverviewCard),\n          p ∈ cards.toList → p.x = Swf.AppOverview.acrossAt board s windows[p.index]!",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "d8a8db8cc05d345cb0f0985ef7a3951d9557205bf2b8cb0e456c1b22fbab9fd1",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 386,
-          "column": 1
-        },
-        "end": {
-          "line": 393,
-          "column": 64
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.cards_never_overlap",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∃ s,\n      sizes[k]? = some s ∧\n        List.Pairwise (fun p q => Swf.AppOverview.crowds s p.x q.x = true → p.y + ↑s.height + ↑s.gap ≤ q.y) cards.toList",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "fc57cf0e03396e96dba7b4955e2cf287c0bb08ffef4280817edb5321dcbbd1ff",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 395,
-          "column": 1
-        },
-        "end": {
-          "line": 404,
-          "column": 54
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.cards_on_board",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∃ s,\n      sizes[k]? = some s ∧\n        ∀ (p : Swf.AppOverview.OverviewCard),\n          p ∈ cards.toList → 0 ≤ p.x ∧ p.x + ↑s.width ≤ ↑board.width ∧ 0 ≤ p.y ∧ p.y + ↑s.height ≤ ↑board.height",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "3ad59bf79ffd4236ce47919fc8e3a8591f9ebf3302917e61a58ff544ce25c8ee",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 433,
-          "column": 1
-        },
-        "end": {
-          "line": 453,
-          "column": 44
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.crowded_only_when_none_holds",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.crowded →\n    ∀ (t : Swf.AppOverview.OverviewSize), t ∈ sizes.toList → Swf.AppOverview.laysAt board windows t = false",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "f8458d62cdf8f123451247e17e4aa42892fea84a440528c7ecea168b26514696",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 465,
-          "column": 1
-        },
-        "end": {
-          "line": 476,
-          "column": 59
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.every_window_once",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    (List.map (fun x => x.index) cards.toList).Perm (List.range windows.size)",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "ac32da45988bfc7a3613dd47ee776c1e6d175981b9b3d5653b66dbe05e6bab33",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 376,
-          "column": 1
-        },
-        "end": {
-          "line": 384,
-          "column": 32
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.higher_window_above",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    List.Pairwise (fun p q => windows[p.index]!.down ≤ windows[q.index]!.down) cards.toList",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "f18322834b77e51ba13cd76dcad8bcae967a10f48b04fa8057bb0022fd45f0df",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 406,
-          "column": 1
-        },
-        "end": {
-          "line": 419,
-          "column": 56
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.largest_size_that_holds",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∀ (j : Nat),\n      j < k → ∀ (t : Swf.AppOverview.OverviewSize), sizes[j]? = some t → Swf.AppOverview.laysAt board windows t = false",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "b3074da9a555833166041c41f956805db46d3537727b53dbba73f32bdd7ced0e",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 455,
-          "column": 1
-        },
-        "end": {
-          "line": 463,
-          "column": 15
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.out_of_range_refused",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (field : String),\n  Swf.AppOverview.overviewInvalid windows sizes = some field →\n    Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.invalid field",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "01be758cf4e1f244b571fa151db01ef555cbde9db28a84201af2f8d3b89e5332",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 478,
-          "column": 1
-        },
-        "end": {
-          "line": 483,
-          "column": 27
         }
       }
     },
@@ -15999,225 +15169,6 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
-      "name": "Swf.ViewMode.back_restores_entry_view",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (v current : Swf.ViewMode.ViewSettings) (r : Bool),\n  current.mode = m.mode →\n    m.origin = some v →\n      Swf.ViewMode.transition m Swf.ViewMode.ModeEvent.back current r =\n        Swf.ViewMode.ModeTransition.next (Swf.ViewMode.initial v.mode) v.mode (some v.projection)\n          (if r = true then some v.camera else none)",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "b70520d9a527e916393ec5a011ad0808a310e55c48bdfcd055fb7fa0ef63b855",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 112,
-          "column": 1
-        },
-        "end": {
-          "line": 119,
-          "column": 28
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.back_without_origin_refused",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (current : Swf.ViewMode.ViewSettings) (r : Bool),\n  m.origin = none →\n    ∃ reason,\n      Swf.ViewMode.transition m Swf.ViewMode.ModeEvent.back current r = Swf.ViewMode.ModeTransition.refused reason",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "6c82dccf960e069ef9665ebad6a3c59b89fbe19136947881d16af1511c14e985",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 121,
-          "column": 1
-        },
-        "end": {
-          "line": 125,
-          "column": 68
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.mismatch_refused",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (e : Swf.ViewMode.ModeEvent) (current : Swf.ViewMode.ViewSettings) (r : Bool),\n  current.mode ≠ m.mode → ∃ reason, Swf.ViewMode.transition m e current r = Swf.ViewMode.ModeTransition.refused reason",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "f5312e192fed9027d13fd0d5c420e05994f25ac68cba2c891a87e87a0cc65125",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 106,
-          "column": 1
-        },
-        "end": {
-          "line": 110,
-          "column": 23
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.next_mode_consistent",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m m' : Swf.ViewMode.ModeMachine) (e : Swf.ViewMode.ModeEvent) (current : Swf.ViewMode.ViewSettings) (r : Bool)\n  (mode : String) (p : Option Swf.ViewMode.ProjectionSetting) (c : Option Swf.ViewMode.CameraPose),\n  Swf.ViewMode.transition m e current r = Swf.ViewMode.ModeTransition.next m' mode p c → m'.mode = mode",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "8cc27f5ace05d23a4bbc8f300bcd81cef8535e4b46eb773fc798dae93ef150f4",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 145,
-          "column": 1
-        },
-        "end": {
-          "line": 161,
-          "column": 55
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.observed_follows_record",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.observed"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (recorded : String),\n  Swf.ViewMode.observed m m.mode = none ∧\n    (m.mode ≠ recorded → Swf.ViewMode.observed m recorded = some { mode := recorded, origin := none })",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "e4bc5d81bf096d0d607f007535dec6916b7f2080925a04867c573f1800ee669e",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 163,
-          "column": 1
-        },
-        "end": {
-          "line": 169,
-          "column": 71
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.reenter_keeps_origin",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (current : Swf.ViewMode.ViewSettings) (r : Bool),\n  current.mode = m.mode →\n    Swf.ViewMode.transition m (Swf.ViewMode.ModeEvent.switch m.mode) current r =\n      Swf.ViewMode.ModeTransition.next m m.mode none none",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "3412d85cd7c8168458d4a72630844990bfd045e1bb97bd61e391dbec30650061",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 127,
-          "column": 1
-        },
-        "end": {
-          "line": 132,
-          "column": 24
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.switch_remembers_view_left",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (current : Swf.ViewMode.ViewSettings) (to : String) (r : Bool),\n  current.mode = m.mode →\n    to ≠ m.mode →\n      Swf.ViewMode.transition m (Swf.ViewMode.ModeEvent.switch to) current r =\n        Swf.ViewMode.ModeTransition.next\n          { mode := to, origin := some ((if r = true then m.origin else none).getD current) } to none\n          (Option.map (fun x => x.camera) (if r = true then m.origin else none))",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "346537e04fc3e225349aa01c78e53578b7cfd581d51b2e85a5270859654b1609",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 134,
-          "column": 1
-        },
-        "end": {
-          "line": 143,
-          "column": 28
-        }
-      }
-    },
-    {
       "name": "Swf.World.least_at_least_the_floor",
       "relation": "lungo.law",
       "subjects": [
@@ -16967,7 +15918,7 @@ export const ASSURANCE = L.parseAssurance({
         ],
         "depends_on_sorry": false,
         "unsafe_dependencies": [
-          "_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map"
+          "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map"
         ],
         "partial_dependencies": [],
         "extern_dependencies": [
@@ -17015,13 +15966,11 @@ export const ASSURANCE = L.parseAssurance({
           "lean_uint64_to_float",
           "lean_uint64_to_nat",
           "lean_usize_add",
-          "lean_usize_dec_lt",
-          "lean_usize_to_nat"
+          "lean_usize_dec_lt"
         ]
       },
       "claims": [
         "Swf.AppDepth.band_by_thresholds",
-        "Swf.AppDepth.focused_full",
         "Swf.AppDepth.invalid_bands_refused",
         "Swf.AppDepth.invalid_distance_refused",
         "Swf.AppDepth.monotone",
@@ -17034,12 +15983,12 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 55,
+          "line": 52,
           "column": 1
         },
         "end": {
-          "line": 62,
-          "column": 100
+          "line": 59,
+          "column": 48
         }
       }
     },
@@ -17068,11 +16017,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 105,
+          "line": 99,
           "column": 1
         },
         "end": {
-          "line": 107,
+          "line": 101,
           "column": 62
         }
       }
@@ -17106,11 +16055,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 138,
+          "line": 130,
           "column": 1
         },
         "end": {
-          "line": 153,
+          "line": 144,
           "column": 42
         }
       }
@@ -17189,11 +16138,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 214,
+          "line": 211,
           "column": 1
         },
         "end": {
-          "line": 221,
+          "line": 218,
           "column": 45
         }
       }
@@ -17222,44 +16171,41 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 232,
+          "line": 135,
           "column": 1
         },
         "end": {
-          "line": 236,
-          "column": 92
+          "line": 138,
+          "column": 58
         }
       }
     },
     {
-      "name": "Swf.AppFocus.transitionStep",
+      "name": "Swf.AppFocus.focusRound",
       "module": "Swf.AppFocus",
       "async": false,
       "trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false,
         "unsafe_dependencies": [],
         "partial_dependencies": [],
         "extern_dependencies": [
-          "lean_nat_dec_le",
-          "lean_nat_dec_lt",
+          "lean_int_dec_eq",
+          "lean_int_dec_lt",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_shiftr",
           "lean_nat_sub",
-          "lean_string_dec_eq"
+          "lean_string_dec_eq",
+          "lean_string_dec_lt"
         ]
       },
       "claims": [
-        "Swf.AppFocus.duration_kept",
-        "Swf.AppFocus.finishes_by_duration",
-        "Swf.AppFocus.fitting_keeps_going",
-        "Swf.AppFocus.interrupt_ends",
-        "Swf.AppFocus.no_motion_no_start",
-        "Swf.AppFocus.operator_change_ends",
-        "Swf.AppFocus.progress_within",
-        "Swf.AppFocus.shown_from_first_frame",
-        "Swf.AppFocus.starts_only_on_reframing",
-        "Swf.AppFocus.view_change_reframes"
+        "Swf.AppFocus.round_same_tier"
       ],
       "assumptions": [],
       "facilities": [],
@@ -17268,12 +16214,59 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 77,
+          "line": 48,
           "column": 1
         },
         "end": {
-          "line": 103,
-          "column": 80
+          "line": 53,
+          "column": 78
+        }
+      }
+    },
+    {
+      "name": "Swf.AppFocus.focusStep",
+      "module": "Swf.AppFocus",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_int_dec_eq",
+          "lean_int_dec_lt",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_mod",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_string_dec_eq",
+          "lean_string_dec_lt"
+        ]
+      },
+      "claims": [
+        "Swf.AppFocus.next_wraps",
+        "Swf.AppFocus.previous_wraps",
+        "Swf.AppFocus.step_in_round",
+        "Swf.AppFocus.unseated_none"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppFocus.lean",
+        "start": {
+          "line": 55,
+          "column": 1
+        },
+        "end": {
+          "line": 65,
+          "column": 39
         }
       }
     },
@@ -17414,72 +16407,6 @@ export const ASSURANCE = L.parseAssurance({
         "end": {
           "line": 105,
           "column": 84
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.overviewLayout",
-      "module": "Swf.AppOverview",
-      "async": false,
-      "trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false,
-        "unsafe_dependencies": [],
-        "partial_dependencies": [],
-        "extern_dependencies": [
-          "lean_array_fget_borrowed",
-          "lean_array_get_borrowed",
-          "lean_array_get_size",
-          "lean_array_mk",
-          "lean_array_to_list",
-          "lean_int_add",
-          "lean_int_dec_le",
-          "lean_int_dec_lt",
-          "lean_int_sub",
-          "lean_nat_add",
-          "lean_nat_dec_eq",
-          "lean_nat_dec_le",
-          "lean_nat_dec_lt",
-          "lean_nat_div",
-          "lean_nat_mod",
-          "lean_nat_mul",
-          "lean_nat_pow",
-          "lean_nat_shiftr",
-          "lean_nat_sub",
-          "lean_nat_to_int",
-          "lean_string_append",
-          "lean_string_mk",
-          "lean_string_of_usize",
-          "lean_system_platform_nbits",
-          "lean_usize_of_nat"
-        ]
-      },
-      "claims": [
-        "Swf.AppOverview.card_at_heading",
-        "Swf.AppOverview.cards_never_overlap",
-        "Swf.AppOverview.cards_on_board",
-        "Swf.AppOverview.crowded_only_when_none_holds",
-        "Swf.AppOverview.every_window_once",
-        "Swf.AppOverview.higher_window_above",
-        "Swf.AppOverview.largest_size_that_holds",
-        "Swf.AppOverview.out_of_range_refused"
-      ],
-      "assumptions": [],
-      "facilities": [],
-      "roles": [],
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 150,
-          "column": 1
-        },
-        "end": {
-          "line": 158,
-          "column": 23
         }
       }
     },
@@ -21186,78 +20113,6 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
-      "name": "Swf.ViewMode.observed",
-      "module": "Swf.ViewMode",
-      "async": false,
-      "trust": {
-        "axioms": [],
-        "depends_on_sorry": false,
-        "unsafe_dependencies": [],
-        "partial_dependencies": [],
-        "extern_dependencies": [
-          "lean_string_dec_eq"
-        ]
-      },
-      "claims": [
-        "Swf.ViewMode.observed_follows_record"
-      ],
-      "assumptions": [],
-      "facilities": [],
-      "roles": [],
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 74,
-          "column": 1
-        },
-        "end": {
-          "line": 78,
-          "column": 62
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.transition",
-      "module": "Swf.ViewMode",
-      "async": false,
-      "trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false,
-        "unsafe_dependencies": [],
-        "partial_dependencies": [],
-        "extern_dependencies": [
-          "lean_string_append",
-          "lean_string_dec_eq"
-        ]
-      },
-      "claims": [
-        "Swf.ViewMode.back_restores_entry_view",
-        "Swf.ViewMode.back_without_origin_refused",
-        "Swf.ViewMode.mismatch_refused",
-        "Swf.ViewMode.next_mode_consistent",
-        "Swf.ViewMode.reenter_keeps_origin",
-        "Swf.ViewMode.switch_remembers_view_left"
-      ],
-      "assumptions": [],
-      "facilities": [],
-      "roles": [],
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 80,
-          "column": 1
-        },
-        "end": {
-          "line": 102,
-          "column": 84
-        }
-      }
-    },
-    {
       "name": "Swf.World.axisRange",
       "module": "Swf.World",
       "async": false,
@@ -21505,28 +20360,22 @@ export const leanTypes = Object.freeze({
   "Swf.AppCursor.WrapFrame": Object.freeze({ fingerprint: "98b0f065648d8d9f8400ef72b4cd6417fd3f75f0e36f11cca59917607e38b3a9", type: wrapFrameType }),
   "Swf.AppCursor.WrapSample": Object.freeze({ fingerprint: "4ad79f07dee05c706c9883a05cc3f80b134c61310af882906d0083b27167bf65", type: wrapSampleType }),
   "Swf.AppCursor.SampleStep": Object.freeze({ fingerprint: "eaf2d1c4c9edaabfcaeb12dd25ed02a52ec677bdd68ea74c02a63c289d6cbf82", type: sampleStepType }),
-  "Swf.AppDepth.DepthQuery": Object.freeze({ fingerprint: "c0a4fd17fa88fb5d52a00b7108f6fd22a9906f0e6bf12e281e59ac9e87a82bfb", type: depthQueryType }),
+  "Swf.AppDepth.DepthQuery": Object.freeze({ fingerprint: "4747f15a1fa3b48d2da302e2d8e088185afffd79719cd6baa21a3197a64824be", type: depthQueryType }),
   "Swf.AppDepth.DepthAnswer": Object.freeze({ fingerprint: "989cb3c1acd36cbed2e785c4bc15e761c6955cd7b7fb792d04676ab9de87f244", type: depthAnswerType }),
-  "Swf.AppFeatures.FeatureFlags": Object.freeze({ fingerprint: "f729fbb16ceb9f4fbc7e135667e7070147891ce24847c17c1cb2d75802451617", type: featureFlagsType }),
-  "Swf.AppExperiments.Experiment": Object.freeze({ fingerprint: "5dc379864a8e36c4b9647e95ed0d55bf8fb89f7806375cfa8e54bbdb388d3598", type: experimentType }),
+  "Swf.AppFeatures.FeatureFlags": Object.freeze({ fingerprint: "7c6c0166a356cabd3a177e82edac158e0e0cf17e5310eab6d5abe825902d2688", type: featureFlagsType }),
+  "Swf.AppExperiments.Experiment": Object.freeze({ fingerprint: "26309733bac9aa39cc9cf0e8d52b32517a2886613cc1a7f231be076041668399", type: experimentType }),
   "Swf.AppExperiments.ExperimentContext": Object.freeze({ fingerprint: "02d4b10b9af301db26e1b5d72ebf14dc59af69a9125ba3566988af769b83475a", type: experimentContextType }),
-  "Swf.AppExperiments.ExperimentPlan": Object.freeze({ fingerprint: "77efd20c085837299d5d04b5bfc44cacdade7300e65041356fecba225b8a846e", type: experimentPlanType }),
-  "Swf.AppFeatures.FeatureSettings": Object.freeze({ fingerprint: "b145411347553172d95d82ae0d565189db8fdda5feea51fc00cd8ea3dcb24552", type: featureSettingsType }),
+  "Swf.AppExperiments.ExperimentPlan": Object.freeze({ fingerprint: "e45faa1f02e6bd6792813ade97b7e6ac0ae2ea61b4b065c2feb7bb52f0706e62", type: experimentPlanType }),
+  "Swf.AppFeatures.FeatureSettings": Object.freeze({ fingerprint: "f4e8ad6b9621e3b25293386ac583a3dfaf25d43c77ab2b714391e71029e1ea3d", type: featureSettingsType }),
   "Swf.Json": Object.freeze({ fingerprint: "44adb8c006802c79becdc00b1fa4e555bcbcd2b22f75fd40160944f233b7f49e", type: jsonType }),
-  "Swf.AppFeatures.FeaturesUpdate": Object.freeze({ fingerprint: "81a0b4d181da3eaa0dd36cf7ae5fa79f4aecbe34faf2c4c92a2a8edd4a7689be", type: featuresUpdateType }),
-  "Swf.AppFocus.Framing": Object.freeze({ fingerprint: "10c08d6780f3d662c83f835c48f293b9377bcef8049d5a500905b4417cd01d88", type: framingType }),
+  "Swf.AppFeatures.FeaturesUpdate": Object.freeze({ fingerprint: "8d327576d00a0e67fcafbe2ac3b88f5b765ae1c511c6ea3e592705fecfe86151", type: featuresUpdateType }),
   "Swf.AppFocus.DoublePress": Object.freeze({ fingerprint: "4f9aaa8e6ddcb45c2530e923cd59d587dfd1ad4eab227f11e1522f39ac629099", type: doublePressType }),
-  "Swf.AppFocus.Transition": Object.freeze({ fingerprint: "74fc580daa6a6f1540bdb6f084e4875165cf5877a8691d1fb18cde94ad3ffa6d", type: transitionType }),
-  "Swf.AppFocus.TransitionEvent": Object.freeze({ fingerprint: "61e5388515467df579b027a64eab6457b99aec0973b6dd3c8d17919acaa273b3", type: transitionEventType }),
-  "Swf.AppFocus.TransitionAnswer": Object.freeze({ fingerprint: "8af8a5989fd5a0d1236e70ab6f53e9e3dc3efb6372305b462702ff2ad1d7b669", type: transitionAnswerType }),
+  "Swf.AppFocus.Seat": Object.freeze({ fingerprint: "424759c68a46aa411b7186e8357675129690029251a65c8050db8feff1580c88", type: seatType }),
+  "Swf.AppFocus.FocusDirection": Object.freeze({ fingerprint: "c8545532b49f3bb83e4c053639d3bd5732be9242da06f60f0e2dff37d40e4e90", type: focusDirectionType }),
   "Swf.AppOrbit.OrbitState": Object.freeze({ fingerprint: "4f3a6fe55bfa54943759447b963f7ab7fc928f6c4858e32da376f7c964ea08ed", type: orbitStateType }),
   "Swf.AppOrbit.OrbitCandidate": Object.freeze({ fingerprint: "af4008d5d204b958c06bc3fbb12c23d54049cb243d6905d58bd2655ed051e83e", type: orbitCandidateType }),
   "Swf.AppOrbit.OrbitEvent": Object.freeze({ fingerprint: "83e7b135b5619ce76d3f12aef584bf7366435ef4c8cd4324a02185eb69d176af", type: orbitEventType }),
   "Swf.AppOrbit.OrbitStep": Object.freeze({ fingerprint: "278d5d60a411a8478ae39552a53b683f3707f67019cb14742e714e6f6a7a3701", type: orbitStepType }),
-  "Swf.AppOverview.OverviewBoard": Object.freeze({ fingerprint: "c7fd7a30b1298103e5b644ed5aaa8140d8ec97fa81808e2ac03b19dce2ace333", type: overviewBoardType }),
-  "Swf.AppOverview.OverviewWindow": Object.freeze({ fingerprint: "37167d41dd4b39020eafebb5cc34caa1b73c1e96c455c0c69a86d65f8a0060cc", type: overviewWindowType }),
-  "Swf.AppOverview.OverviewSize": Object.freeze({ fingerprint: "12908786362998ec54f6d3e3d754622d9865f8e2a9308d970039668fedeea538", type: overviewSizeType }),
-  "Swf.AppOverview.OverviewAnswer": Object.freeze({ fingerprint: "95a9cd912a2e9189bbf0f5ffe75055a59513aedd2dec351650fee688309992f6", type: overviewAnswerType }),
   "Swf.AppScenarios.Guide": Object.freeze({ fingerprint: "67702e2c8ff90e842f9a67cea064f52213639e0707553fa98d8be9e862c18648", type: guideType }),
   "Swf.AppScenarios.GuideEvent": Object.freeze({ fingerprint: "9e32195c125e2a896675cf891fd8f580d40e2a5281ef9460c9365e57963fc5e0", type: guideEventType }),
   "Swf.AppScenarios.GuideAnswer": Object.freeze({ fingerprint: "9b54e2e2a7d78e9cc23d22190d9573a0dd475a529b8bcb8a1e5ef6375768695f", type: guideAnswerType }),
@@ -21618,10 +20467,6 @@ export const leanTypes = Object.freeze({
   "Swf.Surface.SurfaceEvent": Object.freeze({ fingerprint: "0c6cadd2c7db9df401c57271d8b73849b769a6a1a22f29fd0dc9ac144631d148", type: surfaceEventType }),
   "Swf.Surface.SurfaceStep": Object.freeze({ fingerprint: "5306c6525e496409de3bb82f52827aebb8d1a3161fa3020205c91acbd2e13006", type: surfaceStepType }),
   "Swf.Surface.UnbindGate": Object.freeze({ fingerprint: "f327e7ac7a91a1447ebcecd4a0cb00f7bff7083da603fed056bd68a1c277fe5b", type: unbindGateType }),
-  "Swf.ViewMode.ModeMachine": Object.freeze({ fingerprint: "cc29d33b5d792dd449a71bbe840243aca1f96c8a82ad701b9e0cd7e2dc1d3182", type: modeMachineType }),
-  "Swf.ViewMode.ModeEvent": Object.freeze({ fingerprint: "feb6feb87a7e30d7693c96d0493a238c99e4e00601abc124d6b93b1888d68a96", type: modeEventType }),
-  "Swf.ViewMode.ViewSettings": Object.freeze({ fingerprint: "a71c12d0d39208ba32be955f54fe93872df76b95ac2e7f982557a45dbecb727e", type: viewSettingsType }),
-  "Swf.ViewMode.ModeTransition": Object.freeze({ fingerprint: "25ad9645cfe642dc85728cd474d683928054ac5f327d4721983a901d790b37d2", type: modeTransitionType }),
   "Swf.World.AxisRange": Object.freeze({ fingerprint: "e0d79a2f70013ca37eb256ece0b689307209607c273e8e9b05c484ca50c36ac8", type: axisRangeType }),
   "Swf.AppChallenge.ChallengeRun": Object.freeze({ fingerprint: "c60615c96d50e8e5f5d982b520b219b8b6473a214f81e82e67cf7dbce51f060a", type: challengeRunType }),
   "Swf.AppChallenge.ChallengeRecord": Object.freeze({ fingerprint: "872f395ce35761c2577e264ccae9bc1d9a6f9381d44f9c27f14aafdbc91d5f50", type: challengeRecordType }),
@@ -21635,14 +20480,11 @@ export const leanTypes = Object.freeze({
   "Swf.AppCursor.CursorAction": Object.freeze({ fingerprint: "b67f19fac0a81b6ea0d4c1abb7cc8e372ccee2df88b450712ac3ea199031ff71", type: cursorActionType }),
   "Swf.AppFeatures.DepthBands": Object.freeze({ fingerprint: "47cbf10bfab4e99c1377fcade549955082e62a85f7050e711cf0d587716c46b8", type: depthBandsType }),
   "Swf.AppDepth.DepthBand": Object.freeze({ fingerprint: "12523f6663a79c2798632bf724ddb95e9ff0321115b723b8d3e75f9e23a02476", type: depthBandType }),
-  "Swf.AppExperiments.ExperimentView": Object.freeze({ fingerprint: "e601b76bb8ec0d3b05c41ad56a8e531cf6a23d8ce97dfc998c58849541cdf252", type: experimentViewType }),
+  "Swf.AppExperiments.ExperimentView": Object.freeze({ fingerprint: "fa00acd1e37b4f170d1dd955df78bc1caeb43f79ecffbcfdd1ee56c297fbbec2", type: experimentViewType }),
   "Swf.AppOrbit.OrbitNavigation": Object.freeze({ fingerprint: "8cbc5241413f47546748cc0185a9073e1b4552a41fabf4d515036072ea5afbf0", type: orbitNavigationType }),
   "Swf.AppFeatures.FeatureFault": Object.freeze({ fingerprint: "74edcb60ca96ae178b38bce7644709b214c8089a00d96da261b3077831c945bf", type: featureFaultType }),
-  "Swf.AppFocus.Phase": Object.freeze({ fingerprint: "1dfb178154c5a73055d6b74c9a2a33fd94dd039990c2a839b8109f9897d3f9ad", type: appFocusPhaseType }),
-  "Swf.AppFocus.TransitionAction": Object.freeze({ fingerprint: "8b2d63c85e0fce9c45ac1829cffa7a042aaab33e4c8dd08327e9c2289fa88ee0", type: transitionActionType }),
   "Swf.AppOrbit.OrbitNode": Object.freeze({ fingerprint: "f536e1c61b51e4c6625d7255be347867ab85921cc3ed7edbaf674d8bd403bcbf", type: orbitNodeType }),
   "Swf.AppOrbit.OrbitCommand": Object.freeze({ fingerprint: "ca02c4137f9f4fadca31e768c381ff3c0896742bcff44fc7f2d3ca3ff5b8e469", type: orbitCommandType }),
-  "Swf.AppOverview.OverviewCard": Object.freeze({ fingerprint: "dae499427b82a3dd91afcd48de34d3d01a794350a36ef6224e33469a5077a184", type: overviewCardType }),
   "Swf.AppSnap.SnapSide": Object.freeze({ fingerprint: "c4afcd6088a0b03b4e16781a66df20c09fafc4527820e2c6ad9474273095d889", type: snapSideType }),
   "Swf.AppSnap.SnapCandidate": Object.freeze({ fingerprint: "7e72d6eb8602e6fd5e7f43e11f428241cac2d64ae75be357249fd76e3ea7797c", type: snapCandidateType }),
   "Swf.AppWheel.Carries": Object.freeze({ fingerprint: "c9e2a584a1d307d1c4d1ff66f24eaea9b225ac02f768ac176890419846ccbbc8", type: carriesType }),
@@ -21667,15 +20509,13 @@ export const leanTypes = Object.freeze({
   "Swf.Handoff.SwapUndo": Object.freeze({ fingerprint: "a331502436983228bd62cfdc240724cff0485ef3726020d7fe05d50a3b41abc3", type: swapUndoType }),
   "Swf.Save.SaveState": Object.freeze({ fingerprint: "ae6ddcd17f2d87663d31fb876b46dd9ea0372d089378bd4509e4e6fae3d9770d", type: saveStateType }),
   "Swf.Save.AckRefusal": Object.freeze({ fingerprint: "2f6eef547b4857866a273a8b018782b993df476b5a619fa70564b0a935bb0549", type: ackRefusalType }),
-  "Swf.Spaces.Phase": Object.freeze({ fingerprint: "f8b7e6374d1761ac61a231b8d015c2a30c51a96450610f4cf153658f837ff727", type: spacesPhaseType }),
+  "Swf.Spaces.Phase": Object.freeze({ fingerprint: "f8b7e6374d1761ac61a231b8d015c2a30c51a96450610f4cf153658f837ff727", type: phaseType }),
   "Swf.Spaces.SaverState": Object.freeze({ fingerprint: "499a1831bd7e797d15df2a8f6fc33941129207382e6928aaad05f21a418433ab", type: spacesSaverStateType }),
   "Swf.Spaces.SpacesRefusal": Object.freeze({ fingerprint: "883b57bfb9d95ecd0107231335d68554af02182d872170f7722babf4cde6472f", type: spacesRefusalType }),
   "Swf.Stack.StackSide": Object.freeze({ fingerprint: "ea2ae945368776edba9376a74959cb1bdd2f2f281578db46cbaaef5a597464cf", type: stackSideType }),
   "Swf.Surface.UnboundReason": Object.freeze({ fingerprint: "95fa7fe593058c7d2614587e173ffcc81e640a3b40fdf6ca0ca1edf836cdfd93", type: unboundReasonType }),
   "Swf.Surface.Resolution": Object.freeze({ fingerprint: "e2697939765fdef91752d7e809bf26ceb8684639c2f384a72e2562e02c6beb41", type: resolutionType }),
   "Swf.Surface.Release": Object.freeze({ fingerprint: "c86983c9af4e3ad8cd45eb8729699fbcd25fce764f7d43da2b19763c672fafeb", type: releaseType }),
-  "Swf.ViewMode.ProjectionSetting": Object.freeze({ fingerprint: "97b34823a98c76e376fd8ca30ade4a7f301eeb0077d62d331825fc32f174adbf", type: projectionSettingType }),
-  "Swf.ViewMode.CameraPose": Object.freeze({ fingerprint: "04b69a33878b624b68d7e005849f23d11745ab0026ff17abcb5a91b75bb7d44e", type: cameraPoseType }),
   "Swf.AppSnap.SnapConstraint": Object.freeze({ fingerprint: "677476e14573becf4e335afbeeb021f42f32ad39863dd3c44bcdc8774986b30a", type: snapConstraintType }),
   "Swf.AppWheel.WheelAction": Object.freeze({ fingerprint: "07bc193064b7fe99323dbf8f6c8caa476d435742b110027252555f106c99a6d3", type: wheelActionType }),
   "Swf.Attention.SentenceIssue": Object.freeze({ fingerprint: "8f5a4c0fbc20c394b989d6daede7fd0de8f2ed6df81b0ba004a8d21324fd3976", type: sentenceIssueType }),
@@ -21683,7 +20523,6 @@ export const leanTypes = Object.freeze({
   "Swf.Fallback.TransformMode": Object.freeze({ fingerprint: "2a4b8b93f5cb1a459e477132dd8b25c77dd354e4f13b6211f852f8e47e16681c", type: transformModeType }),
   "Swf.Fallback.Clip": Object.freeze({ fingerprint: "e92fbc8fa4ed8d35fa9a45d4a3649b143d08e2674e787b9190d3b6bc675389ad", type: clipType }),
   "Swf.Fallback.Requirement": Object.freeze({ fingerprint: "3bff8e4a7c2e0078c0527d7784e2e85c858a735831dd78fca1f2eec7a3ea6599", type: requirementType }),
-  "Swf.ViewMode.Quat": Object.freeze({ fingerprint: "e8a26ff475b891483592b41e9ed64c444f631505486a1cd3299c5ddcfbf1a7a7", type: quatType }),
   "Swf.AppSnap.SnapLine": Object.freeze({ fingerprint: "5ed1cda2ac75da4372ad8dbf81638a234fadf1f8523ebad71cea57c4c488b275", type: snapLineType }),
 });
 
@@ -21729,11 +20568,14 @@ export class SwfModels {
   featuresUpdate(current, patch) {
     return this.#program.invoke("swf_models__call_l_Swf_dAppFeatures_dfeaturesUpdate", [], [[featureSettingsType(), current], [jsonType(), patch]], L.value(featuresUpdateType()));
   }
-  doublePress(framing, focusMode, window) {
-    return this.#program.invoke("swf_models__call_l_Swf_dAppFocus_ddoublePress", [], [[framingType(), framing], [L.STRING, focusMode], [L.STRING, window]], L.value(doublePressType()));
+  doublePress(focused, window) {
+    return this.#program.invoke("swf_models__call_l_Swf_dAppFocus_ddoublePress", [], [[L.option(L.STRING), focused], [L.STRING, window]], L.value(doublePressType()));
   }
-  transitionStep(t, a) {
-    return this.#program.invoke("swf_models__call_l_Swf_dAppFocus_dtransitionStep", [], [[transitionType(), t], [transitionEventType(), a]], L.value(transitionAnswerType()));
+  focusRound(seats, window) {
+    return this.#program.invoke("swf_models__call_l_Swf_dAppFocus_dfocusRound", [], [[L.list(seatType()), seats], [L.STRING, window]], L.value(L.list(L.STRING)));
+  }
+  focusStep(seats, window, direction) {
+    return this.#program.invoke("swf_models__call_l_Swf_dAppFocus_dfocusStep", [], [[L.list(seatType()), seats], [L.STRING, window], [focusDirectionType(), direction]], L.value(L.option(L.STRING)));
   }
   orbitKeepsBinding(enabled, command) {
     return this.#program.invoke("swf_models__call_l_Swf_dAppOrbit_dorbitKeepsBinding", [], [[L.BOOL, enabled], [L.STRING, command]], L.value(L.BOOL));
@@ -21746,9 +20588,6 @@ export class SwfModels {
   }
   orbitStep(s, e) {
     return this.#program.invoke("swf_models__call_l_Swf_dAppOrbit_dorbitStep", [], [[orbitStateType(), s], [orbitEventType(), e]], L.value(orbitStepType()));
-  }
-  overviewLayout(board, windows, sizes) {
-    return this.#program.invoke("swf_models__call_l_Swf_dAppOverview_doverviewLayout", [], [[overviewBoardType(), board], [L.array(overviewWindowType()), windows], [L.array(overviewSizeType()), sizes]], L.value(overviewAnswerType()));
   }
   guideStep(current, a) {
     return this.#program.invoke("swf_models__call_l_Swf_dAppScenarios_dguideStep", [], [[L.option(guideType()), current], [guideEventType(), a]], L.value(guideAnswerType()));
@@ -22010,12 +20849,6 @@ export class SwfModels {
   }
   unbindGate(p, replacing) {
     return this.#program.invoke("swf_models__call_l_Swf_dSurface_dunbindGate", [], [[presentationType(), p], [L.BOOL, replacing]], L.value(unbindGateType()));
-  }
-  observed(m, recorded) {
-    return this.#program.invoke("swf_models__call_l_Swf_dViewMode_dobserved", [], [[modeMachineType(), m], [L.STRING, recorded]], L.value(L.option(modeMachineType())));
-  }
-  transition(m, e, current, leavingRestores) {
-    return this.#program.invoke("swf_models__call_l_Swf_dViewMode_dtransition", [], [[modeMachineType(), m], [modeEventType(), e], [viewSettingsType(), current], [L.BOOL, leavingRestores]], L.value(modeTransitionType()));
   }
   axisRange(most, step, now, need) {
     return this.#program.invoke("swf_models__call_l_Swf_dWorld_daxisRange", [], [[L.FLOAT, most], [L.FLOAT, step], [L.FLOAT, now], [L.FLOAT, need]], L.value(axisRangeType()));

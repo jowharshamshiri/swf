@@ -6,10 +6,11 @@ import type { ExperimentId } from './experiments.js';
 import { EXPERIMENT_IDS } from './experiments.js';
 import type { FeatureId } from './features.js';
 import { FEATURE_IDS, FeatureError } from './features.js';
-import { FOCUS_ID } from './focus.js';
-import { ModeRefusal, PANORAMA } from './modes.js';
+import type { FocusDirection } from './focus.js';
+import { FOCUS_DIRECTIONS } from './focus.js';
 import type { BackendId, Navigation } from './navigation.js';
-import { BACKEND_IDS, framingOf } from './navigation.js';
+import { BACKEND_IDS } from './navigation.js';
+import { ViewRefusal } from './view.js';
 import { PolicyRefusal } from './policies.js';
 
 /**
@@ -19,13 +20,6 @@ import { PolicyRefusal } from './policies.js';
  * checks them and the scene, and says what it refused by field, never throwing for either.
  */
 export interface NavigationCommandSpecs {
-  /** Shows a view mode. */
-  'swf.mode.switch': {
-    /** The mode's ID, one registered: `panorama`, `focus` or `map` while on, `overview`. */
-    readonly mode: string;
-  };
-  /** Leaves the view shown for the one it was opened from, or the panorama when there is none. */
-  'swf.mode.back': Readonly<Record<string, never>>;
   /** Presents the viewport with a backend, handing its live content over. */
   'swf.backend.switch': {
     /** The backend: `dom` or `geometry`. */
@@ -36,16 +30,19 @@ export interface NavigationCommandSpecs {
     /** The window's ID. */
     readonly id: string;
   };
-  /** Shows a window in focus: the one named, or the selected one. Refused while focus is off. */
+  /**
+   * Shows a window in focus, maximized over the whole view: the one named, or the selected one.
+   * Refused while focus is off.
+   */
   'swf.focus.enter': {
     /** The window's ID; left out, the selected window. */
     readonly id?: string;
   };
-  /** Leaves focus for the view it was entered from, putting the view back. */
+  /** Leaves the focus: the room shown again exactly as it was. */
   'swf.focus.exit': Readonly<Record<string, never>>;
   /**
-   * What a double press on a window does: focuses it, or leaves the focus when it is the window in
-   * focus (`doublePress` of the Lean model `Swf.AppFocus`).
+   * What a double press on a window's title bar, or its focus button, does: focuses it, or leaves
+   * the focus when it is the window in focus (`doublePress` of the Lean model `Swf.AppFocus`).
    */
   'swf.focus.toggle': {
     /** The window's ID. */
@@ -57,15 +54,13 @@ export interface NavigationCommandSpecs {
    * among the selected (`selectionOnPress`). Refused while no window's content has the keyboard.
    */
   'swf.content.leave': Readonly<Record<string, never>>;
-  /** Focuses the next window round the reader that way, round the circle past the last. */
+  /**
+   * Moves the focus to the next or the previous window at the focused window's distance, in the
+   * panorama's order round the camera, past the last the first.
+   */
   'swf.focus.step': {
-    /** Which way: `left` or `right`. */
-    readonly direction: 'left' | 'right';
-  };
-  /** Selects a window and shows the map. Refused while the map is off. */
-  'swf.window.map': {
-    /** The window's ID. */
-    readonly id: string;
+    /** Which way: `next` (to the right) or `previous`. */
+    readonly direction: FocusDirection;
   };
   /** Selects a window, so the inspector shows it. */
   'swf.window.inspect': {
@@ -346,7 +341,7 @@ export function refusalOf(error: unknown): {
   /** Why it was refused. */
   readonly message: string;
 } | null {
-  return error instanceof ModeRefusal ||
+  return error instanceof ViewRefusal ||
     error instanceof PolicyRefusal ||
     error instanceof FeatureError ||
     error instanceof CompositionRefusal
@@ -355,7 +350,7 @@ export function refusalOf(error: unknown): {
 }
 
 /**
- * A change that a mode, a policy or the capabilities' validation may refuse: its refusal said as
+ * A change that the view, a policy or the capabilities' validation may refuse: its refusal said as
  * the command's, by its field. A change that needs no commit (it is already so) is done.
  */
 async function viewChange(change: () => TxResult | PreviewResult | null): Promise<CommandResult> {
@@ -417,8 +412,6 @@ function newGroupId(state: SceneState): string {
 
 /** Every navigation command's ID, in a stable order: the order a command list shows them in. */
 export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.freeze([
-  'swf.mode.switch',
-  'swf.mode.back',
   'swf.backend.switch',
   'swf.window.reveal',
   'swf.focus.enter',
@@ -426,7 +419,6 @@ export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.fre
   'swf.focus.toggle',
   'swf.content.leave',
   'swf.focus.step',
-  'swf.window.map',
   'swf.window.inspect',
   'swf.selection.toggle',
   'swf.window.place',
@@ -552,25 +544,6 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
     (params: P): Promise<CommandResult> =>
       Promise.resolve(run(params));
   const handlers: Handlers = {
-    'swf.mode.switch': async ({ mode }) => {
-      if (
-        !navigation()
-          .modes.list()
-          .some((m) => m.id === mode)
-      ) {
-        return rejected('mode', `no mode "${mode}" is registered`);
-      }
-      return viewChange(() => navigation().modes.switchTo(mode));
-    },
-    'swf.mode.back': async () => {
-      const modes = navigation().modes;
-      if (modes.current() === PANORAMA.id) {
-        return rejected('mode', 'the panorama is shown already');
-      }
-      return viewChange(() =>
-        modes.enteredFrom() === null ? modes.switchTo(PANORAMA.id) : modes.back(),
-      );
-    },
     'swf.backend.switch': async ({ backend }) => {
       if (!(BACKEND_IDS as readonly string[]).includes(backend)) {
         return rejected('backend', `a backend must be one of ${BACKEND_IDS.join(', ')}`);
@@ -592,15 +565,18 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       if (id !== undefined && !isWindow(id)) {
         return rejected('id', `no window "${id}"`);
       }
-      return viewChange(() =>
-        navigation().modes.switchTo(FOCUS_ID, id === undefined ? {} : { target: id }),
-      );
+      const state = navigation().workspace.getState();
+      const target = id ?? state.selection[0] ?? state.focusedId;
+      if (target === null) {
+        return rejected('id', 'select a window to focus');
+      }
+      return viewChange(() => navigation().view.focus(target));
     },
     'swf.focus.exit': async () => {
-      if (navigation().modes.current() !== FOCUS_ID) {
-        return rejected('mode', 'no window is in focus');
+      if (navigation().view.inFocus() === null) {
+        return rejected('focus', 'no window is in focus');
       }
-      return viewChange(() => navigation().modes.back());
+      return viewChange(() => navigation().view.leaveFocus());
     },
     'swf.content.leave': async () => {
       const app = navigation();
@@ -634,39 +610,20 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       if (!isWindow(id)) {
         return rejected('id', `no window "${id}"`);
       }
-      const decided = models.doublePress(
-        framingOf(navigation().workspace.getState()),
-        FOCUS_ID,
-        id,
-      );
+      const view = navigation().view;
+      const decided = models.doublePress(view.inFocus(), id);
       return decided.kind === 'leave'
-        ? viewChange(() => navigation().modes.back())
-        : viewChange(() => navigation().modes.switchTo(FOCUS_ID, { target: decided.window }));
+        ? viewChange(() => view.leaveFocus())
+        : viewChange(() => view.focus(decided.window));
     },
     'swf.focus.step': async ({ direction }) => {
-      if (!(['left', 'right'] as readonly string[]).includes(direction)) {
-        return rejected('direction', 'a direction must be left or right');
+      if (!(FOCUS_DIRECTIONS as readonly string[]).includes(direction)) {
+        return rejected('direction', `a direction must be one of ${FOCUS_DIRECTIONS.join(', ')}`);
       }
-      // Round the circle: past the last window that way, the farthest the other way is next.
-      const around = navigation().focusNeighbours();
-      const next =
-        around === null
-          ? undefined
-          : (around[direction][0] ?? around[direction === 'left' ? 'right' : 'left'].at(-1));
-      if (next === undefined) {
-        return rejected('direction', 'no other window to focus');
+      if (navigation().view.inFocus() === null) {
+        return rejected('focus', 'no window is in focus');
       }
-      return viewChange(() => navigation().modes.switchTo(FOCUS_ID, { target: next.id }));
-    },
-    'swf.window.map': async ({ id }) => {
-      const mapOff = off('map', 'the map');
-      if (mapOff !== null) {
-        return mapOff;
-      }
-      if (!isWindow(id)) {
-        return rejected('id', `no window "${id}"`);
-      }
-      return committed(navigation().showInMap(id));
+      return viewChange(() => navigation().view.stepFocus(direction));
     },
     'swf.window.inspect': async ({ id }) => {
       if (!isWindow(id)) {
@@ -849,8 +806,7 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
         ),
       );
     },
-    'swf.view.fov': async ({ degrees }) =>
-      viewChange(() => navigation().modes.fieldOfView(degrees)),
+    'swf.view.fov': async ({ degrees }) => viewChange(() => navigation().view.fieldOfView(degrees)),
     'swf.view.heading': async ({ degrees }) =>
       finite(degrees, 'degrees', 'degrees') ?? committed(navigation().turnCamera(degrees)),
     'swf.view.height': async ({ height }) => viewChange(() => navigation().raiseCamera(height)),

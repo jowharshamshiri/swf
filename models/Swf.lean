@@ -1,5 +1,4 @@
 import Swf.Json
-import Swf.ViewMode
 import Swf.Kernel
 import Swf.Hierarchy
 import Swf.Surface
@@ -24,7 +23,6 @@ import Swf.AppScenarios
 import Swf.AppChallenge
 import Swf.AppWheel
 import Swf.Names
-import Swf.AppOverview
 import Swf.AppFocus
 import Swf.AppExperiments
 import Swf.Room

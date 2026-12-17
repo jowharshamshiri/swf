@@ -63,3 +63,6 @@ whole period spans (`periods`, `ProjectionPeriods`: `across`, `down`, `heightSca
 a corner four times, each copy at its own depth. The camera looks level: `cameraRotation(heading)`
 takes a heading alone and `headingOf` reads it, in place of `headingPitchOf`; a tilted or rolled
 camera is refused, naming it.
+
+A viewport that shows a window maximized draws it alone: its card the whole view under its title
+bar, at scale 1, so its content is laid out at the view's own size, in front.

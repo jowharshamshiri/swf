@@ -8,7 +8,8 @@
 //    with Undo while undo takes back that and nothing later), the newest first; then how the last
 //    gesture ended, which never hides a message still waiting, so one comes back once a gesture
 //    ends;
-// 4. a hint: in focus, the window focused with Next and Close focus; elsewhere what background
+// 4. a hint: with a window in focus, its name and its place among the windows at its distance,
+//    with Previous, Next and Back to the room; elsewhere what background
 //    drags turn while workspace orbit is on, or how windows are handled, with Undo.
 //
 // What the line says is announced once as it changes, never at each step of a drag: a gesture is
@@ -16,7 +17,6 @@
 // model says aloud itself (a quick action's outcome, a window held from the keyboard), not at all.
 import type { SceneState } from '@swf/core';
 import type { SnapConstraint } from '@swf/navigation';
-import { FOCUS_ID } from '@swf/navigation';
 import type { CentreStatus, CentreStatusControl } from '@wsb/uikit/surfaces/application';
 import { handleOf } from '@wsb/uikit/handles';
 import type { NavigationMessageId } from './messages.js';
@@ -368,28 +368,39 @@ export class NavigationStatus {
     if (focus !== null) {
       const controls: CentreStatusControl[] = [];
       if (!focus.alone) {
-        controls.push({
-          handle: handleOf`page.focus.next`,
-          label: this.#t('focus.next'),
-          icon: 'chevron-right',
-          onpress: () => {
-            void model.run('swf.focus.step', { direction: 'right' });
+        controls.push(
+          {
+            handle: handleOf`page.focus.previous`,
+            label: this.#t('focus.previous'),
+            icon: 'back',
+            onpress: () => {
+              void model.run('swf.focus.step', { direction: 'previous' });
+            },
           },
-        });
+          {
+            handle: handleOf`page.focus.next`,
+            label: this.#t('focus.next'),
+            icon: 'chevron-right',
+            onpress: () => {
+              void model.run('swf.focus.step', { direction: 'next' });
+            },
+          },
+        );
       }
       controls.push({
-        handle: handleOf`page.focus.close`,
-        label: this.#t('focus.close'),
+        handle: handleOf`page.focus.leave`,
+        label: this.#t('focus.leave'),
         icon: 'pane-unzoom',
-        compact: true,
         onpress: () => {
           void model.run('swf.focus.exit', {});
         },
       });
       return {
         handle: handleOf`page.focus`,
-        label: this.#t('focus.label'),
-        text: this.#t('focus.title', { label: focus.label }),
+        label: this.#t('focus.hint.keys'),
+        text: focus.alone
+          ? this.#t('focus.hint.alone', { label: focus.label })
+          : this.#t('focus.hint', { label: focus.label, at: focus.at, count: focus.count }),
         announce: null,
         controls,
       };
@@ -427,21 +438,29 @@ export class NavigationStatus {
     };
   }
 
-  #focus(): { readonly label: string; readonly alone: boolean } | null {
+  /**
+   * The window in focus, as the line says it: its name, and where it stands in the round of the
+   * windows at its distance (one of how many), alone when it is the only one.
+   */
+  #focus(): {
+    readonly label: string;
+    readonly alone: boolean;
+    readonly at: number;
+    readonly count: number;
+  } | null {
     const model = this.#model;
     const app = model.navigation;
     const state = this.#scene().state;
-    if (app === null || state === null || model.status?.mode !== FOCUS_ID) {
+    const id = model.status?.focused ?? null;
+    if (app === null || state === null || id === null) {
       return null;
     }
-    const id = state.focusedId;
-    const context = app.focusNeighbours();
-    if (id === null || context === null) {
-      return null;
-    }
+    const round = app.view.focusRound();
     return {
       label: state.nodes.get(id)?.label ?? id,
-      alone: context.left.length === 0 && context.right.length === 0,
+      alone: round.length <= 1,
+      at: round.indexOf(id) + 1,
+      count: round.length,
     };
   }
 }

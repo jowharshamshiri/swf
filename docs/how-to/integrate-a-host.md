@@ -251,9 +251,8 @@ disposal releases.
 ## Show the whole navigation experience
 
 Steps 1 to 5 build a viewport by hand. A host that wants what the reference application shows (the
-view modes and the view moving between them, focus with its strip, the map and the radar, the
-overview with search, workspace orbit, magnetic snapping, semantic depth, composition, and every
-action as a named command) makes it with `@swf/navigation` in one call, with its own adapters:
+room round the camera with any one window in focus over it, the radar, search, workspace orbit,
+magnetic snapping, semantic depth, composition, and every action as a named command) makes it with `@swf/navigation` in one call, with its own adapters:
 
 ```ts
 import { createNavigation, createNavigationCommands } from '@swf/navigation';
@@ -265,13 +264,13 @@ const navigation = await createNavigation({
   windows: {
     partOfKey: 'host.partOf', // where a window made from another's surface keeps its origin
     searchKeys: ['host.kind'], // the host's metadata search reads
-    category: (node) => kindOf(node), // the overview's grouping
+    category: (node) => kindOf(node), // the category a window is listed in
     arrangeKey: (node) => kindOf(node) ?? '', // what arranging round the camera orders by
     stackOn: (node) => baseOf(node), // the window it stands on when arranged, or null
     arrangeStyle: (base) => 'spiral', // the windows on a base: on a 'stack' or round it on a 'spiral'
-    arrangeDistance: (node) => distanceOf(node), // how far out arranging stands it, by what it is
+    arrangeDistance: (node) => distanceOf(node), // how far out arranging stands it, and the windows focus steps through
     newWindowFor: (surface) => ({ tags: [], metadata: {} }), // a composed window's own
-    actions: (node) => actionsOf(node), // buttons on a window's title bar, before its close
+    actions: (node) => actionsOf(node), // buttons on a window's title bar, before focus and close
   },
   backend: 'geometry',
   chrome: KIT_CHROME, // the custom properties window chrome is drawn in
@@ -293,7 +292,7 @@ forms) gives a reading distance too: the distance along the floor, in world unit
 window shown in full is drawn at exactly its own size at the reading field of view, its content's
 CSS pixels the screen's. Give the distance it opens windows at; a window in full r units out is then
 drawn at `R / r` of its size there, smaller and smaller as it moves away and larger as it comes
-near, times the zoom of the field of view, and focus frames its window as without it
+near, times the zoom of the field of view
 ([ADR 0020](../adr/0020-windows-in-full-drawn-by-perspective.md),
 [ADR 0022](../adr/0022-the-field-of-view-zooms-as-a-lens.md)).
 
@@ -321,11 +320,8 @@ to the navigation, and the components it wants, each taking only that model.
   // model.attach(navigation, createNavigationCommands(() => navigation), NAVIGATION_COMMAND_NAMES);
 </script>
 
-{#snippet panorama()}
-  <Panorama {model} onsurface={start} />
-{/snippet}
-<NavigationCentre {model} {panorama} />
-<ModeSwitcher {model} />
+<Panorama {model} onsurface={start} />
+<NavigationSwitch {model} />
 <Radar {model} open ontoggle={…} />
 <Inspector {model} />
 <WorldControls {model} />
@@ -335,20 +331,19 @@ to the navigation, and the components it wants, each taking only that model.
 `WorldControls` holds the world's width and height sliders, which run `swf.world.size`; place it
 where the host has room for two more sliders, beside the inspector or under the view's controls.
 
-- **Turn one off** by not mounting it; the rest work on. `NavigationCentre` takes `strip`, `map`
-  and `overview` as `null` to leave each out (its mode then shows the panorama whole), and
-  `Panorama` takes `controls` as `null` to show no view controls.
+- **Turn one off** by not mounting it; the rest work on. `Panorama` takes `controls` as `null` to
+  show no view controls.
 - **Replace one** with a component of the host's own that reads the same model and runs the same
-  commands (`model.runNavigation`): `Panorama`'s `controls`, and `NavigationCentre`'s `strip`, `map`
-  and `overview`, take the host's snippet in the package's place.
+  commands (`model.runNavigation`): `Panorama`'s `controls` takes the host's snippet in the
+  package's place.
 - **Style them** through the kit's theme, which every control draws from, and window chrome through
   the `ChromeTokens` the host gives `createNavigation`.
-- **Give them the host's words** for its content in `HostContent` (what a surface and a window show,
-  and the strip's pictures), its empty state through `Panorama`'s `empty`, its problems and
+- **Give them the host's words** for its content in `HostContent` (what a surface and a window
+  show), its empty state through `Panorama`'s `empty`, its problems and
   messages through `NavigationStatus` (below), and navigation's keys through
   `navigationKey(model, event)` in its page's key handler.
 - **Say what navigation says in the head**: navigation's status line goes at the start of the
-  centre's head, beside the view modes, as the kit's `CentreState.status`. Make one
+  centre's head, as the kit's `CentreState.status`. Make one
   `NavigationStatus` for the model and read it in a `$derived`, with the host's own problem and
   message (`HostStatus`, each a `CentreStatus` or null): it gives one thing at a time, a problem,
   the gesture under way, a message with its undo, or a hint, and the panorama never moves for it
@@ -367,8 +362,11 @@ where the host has room for two more sliders, beside the inspector or under the 
 - **Act on a window from its title bar**: `WindowTraits.actions` gives each window the host's
   actions (`WindowAction`: an ID, a label said as its tooltip and its name to assistive
   technology, an icon, such as `kitIcon(name)` draws from the kit, and what it does), shown as
-  buttons on its title bar before navigation's own close, which removes the window from the
-  workspace and leaves its content as it is. A tap on a button presses it and nothing else; the
+  buttons on its title bar before navigation's own: focus, which gives the window the whole view
+  and pressed again gives the room back as it was (with previous and next before it on the window
+  in focus, stepping through the windows at its distance), and close, which removes the window
+  from the workspace and leaves its content as it is (`NavigationWords` and `NavigationIcons` name
+  and draw them). A tap on a button presses it and nothing else; the
   command `window.press` `{ nodeId, button }` presses it from a key or a program
   ([ADR 0024](../adr/0024-buttons-on-a-windows-title-bar.md)). The actions are read at every
   frame: when what they rest on changes outside the scene, ask for a frame with
@@ -382,8 +380,8 @@ where the host has room for two more sliders, beside the inspector or under the 
   ```
 
 - **Mark a window that needs its reader** with `attention.set`, kept outside the reader's history,
-  and clear it with `attention: null` once what it said has passed; its title bar, its dot on the
-  radar and the map, and its overview card and row show it, in `ChromeTokens.waiting` or
+  and clear it with `attention: null` once what it said has passed; its title bar and its dot on
+  the radar show it, in `ChromeTokens.waiting` or
   `ChromeTokens.alert`:
 
   ```ts

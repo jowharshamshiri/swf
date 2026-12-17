@@ -7,15 +7,13 @@ import type { MapView } from '@swf/navigation';
 import { PART_OF_KEY } from '../src/presets.js';
 import {
   CAMERA_ID,
-  MAP_SCALE,
   MarkerDrag,
-  PANORAMA,
+  panoramaProjection,
   mapScene,
   markerAt,
   placedAt,
   toGround,
   toMap,
-  zoomed,
 } from '@swf/navigation';
 
 function scene() {
@@ -32,8 +30,7 @@ function scene() {
       viewport: {
         id: 'v',
         cameraId: CAMERA_ID,
-        mode: PANORAMA.id,
-        projection: PANORAMA.projection,
+        projection: panoramaProjection(360),
         size: { width: 800, height: 400, devicePixelRatio: 1 },
       },
     },
@@ -51,15 +48,11 @@ function origin(ws: ReturnType<typeof scene>, id: string) {
   return [m[12], m[13], m[14]] as const;
 }
 
-describe('the spatial map (FR-124, UX-004, WF-05)', () => {
+describe('the room from above, as the radar draws it and moves windows on it (FR-124, UX-004, WF-05)', () => {
   it('maps the ground plane both ways, straight ahead up the page', () => {
     expect(toMap(VIEW, 0, -1)).toEqual([300, 140]);
     expect(toMap(VIEW, 1, 0)).toEqual([360, 200]);
     expect(toGround(VIEW, 360, 140)).toEqual([1, -1]);
-    const zoom = zoomed(VIEW, 2, 450, 100);
-    // The ground under the pointer stays under it.
-    expect(toGround(zoom, 450, 100)).toEqual(toGround(VIEW, 450, 100));
-    expect(zoomed(VIEW, 1000, 0, 0).scale).toBe(MAP_SCALE.max);
   });
 
   it('shows the camera, and each window in front of or behind it', () => {
@@ -104,7 +97,7 @@ describe('the spatial map (FR-124, UX-004, WF-05)', () => {
     const [x, after, z] = origin(ws, 'window-07');
     expect(x).toBeCloseTo(3, 12);
     expect(z).toBeCloseTo(0, 12);
-    // Its height is the depth control's, not the map's.
+    // Its height is the depth control's, not the radar's.
     expect(after).toBeCloseTo(y, 12);
     // Moved round to the right of the camera, it stands as upright as it stood.
     expect(ws.getState().nodes.get('window-07')?.transform.rotation).toEqual(rotation);

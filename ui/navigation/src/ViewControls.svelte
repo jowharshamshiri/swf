@@ -43,11 +43,12 @@
     if (record === undefined) {
       return null;
     }
-    const panoramic = app.modes.list().find((m) => m.id === record.mode)?.panoramic === true;
+    // With a window in focus the room holds still behind it: its field of view waits.
+    const panoramic = record.maximized === null;
     const turned = orbitHeading(state);
     return {
       panoramic,
-      fov: fieldOfViewOf(panoramic ? record.projection : app.modes.panorama()),
+      fov: fieldOfViewOf(record.projection),
       heading: cameraHeading(state, VIEWPORT_ID) * DEGREES,
       height: cameraHeight(state, VIEWPORT_ID),
       world: state.world.height,

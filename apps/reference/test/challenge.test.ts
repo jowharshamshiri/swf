@@ -34,7 +34,7 @@ describe('the timed window-finding task', () => {
   it('names a window behind the camera whenever one is, never the one selected', () => {
     for (const draw of [0, 0.25, 0.5, 0.75, 0.999]) {
       const { challenge } = task([draw]);
-      const run = challenge.start('map', windows, 'back');
+      const run = challenge.start('orbit', windows, 'back');
       // Only "rear" is behind and not selected.
       expect(run?.target).toBe('rear');
       expect(run?.label).toBe('Rear');
@@ -65,7 +65,7 @@ describe('the timed window-finding task', () => {
     challenge.subscribe(() => tells.push(challenge.status().run?.actions ?? -1));
     // Presses before a run count for nothing.
     challenge.act();
-    const run = challenge.start('overview', windows, null);
+    const run = challenge.start('search', windows, null);
     expect(run?.target).toBe('back');
     challenge.act();
     challenge.act();
@@ -78,7 +78,7 @@ describe('the timed window-finding task', () => {
     const status = challenge.status();
     expect(status.run).toBeNull();
     expect(status.records).toEqual([
-      { target: 'back', label: 'Back', method: 'overview', ms: 1250, actions: 3 },
+      { target: 'back', label: 'Back', method: 'search', ms: 1250, actions: 3 },
     ]);
     // Told once as the run started, at each counted press, and as it ended.
     expect(tells).toEqual([0, 1, 2, 3, -1]);
@@ -93,7 +93,7 @@ describe('the timed window-finding task', () => {
     challenge.start('camera', windows, null);
     challenge.removed();
     expect(challenge.status()).toMatchObject({ run: null, records: [], ended: 'removed' });
-    challenge.start('map', windows, null);
+    challenge.start('orbit', windows, null);
     expect(challenge.status().ended).toBeNull();
     challenge.cancel();
     expect(challenge.status()).toMatchObject({ run: null, records: [], ended: null });
@@ -109,7 +109,7 @@ describe('the timed window-finding task', () => {
   });
 
   it('sums the runs up by way of navigating, in the ways’ order', () => {
-    const record = (method: 'camera' | 'map', ms: number, actions: number) => ({
+    const record = (method: 'camera' | 'orbit', ms: number, actions: number) => ({
       target: 'back',
       label: 'Back',
       method,
@@ -117,10 +117,10 @@ describe('the timed window-finding task', () => {
       actions,
     });
     expect(
-      summarize([record('map', 3000, 4), record('camera', 5000, 9), record('map', 1000, 2)]),
+      summarize([record('orbit', 3000, 4), record('camera', 5000, 9), record('orbit', 1000, 2)]),
     ).toEqual([
       { method: 'camera', runs: 1, bestMs: 5000, meanMs: 5000, meanActions: 9 },
-      { method: 'map', runs: 2, bestMs: 1000, meanMs: 2000, meanActions: 3 },
+      { method: 'orbit', runs: 2, bestMs: 1000, meanMs: 2000, meanActions: 3 },
     ]);
     expect(summarize([])).toEqual([]);
   });

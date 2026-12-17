@@ -815,7 +815,7 @@
             "horizontal": 360
           }
         },
-        "mode": "panorama",
+        "maximized": null,
         "size": {
           "width": 800,
           "height": 480,

@@ -120,8 +120,8 @@ node is active, and announced by `attention.changed`
 ([ADR 0023](../adr/0023-attention-marks-as-view-state.md)). Both backends write it on the title bar
 after the name, in the tone's ink (`ChromeInks`, `GeometryInks`: `waiting`, `alert`), sharing a
 narrow bar by `titleBarShares`; the DOM backend marks it `data-swf-attention` with the tone. In
-`@swf/navigation` a map or radar marker and an overview entry carry it (`MapMarker.attention`,
-`OverviewEntry.attention`), and `ChromeTokens` names the tones' inks.
+`@swf/navigation` a radar marker carries it (`MapMarker.attention`), and `ChromeTokens` names the
+tones' inks.
 
 A card shows no rotation. A window or surface that carries a rotation of its own (set by a host
 through `node.patch` or `surface.patch`), or a surface whose geometry is not a `rect`, is drawn
@@ -131,4 +131,6 @@ upright as its rectangle, and the framework says so: the fragment's `geometricFi
 camera. Snapshots of format `swf.workspace/1` are migrated to `swf.workspace/2`, which stands every
 window and surface upright and names each in a warning, those to `swf.workspace/3`, which draws
 every panorama as the torus, levels every camera that looked up or down and gives the scene a world
-40 units high, and those to `swf.workspace/4`, which gives the world a width of twice its height.
+40 units high, those to `swf.workspace/4`, which gives the world a width of twice its height, and
+those to `swf.workspace/5`, which gives each viewport the window it shows maximized in place of a
+view mode.

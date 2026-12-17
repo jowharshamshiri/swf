@@ -3,7 +3,7 @@ import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import type { AppCommandId, AppCommandSpecs } from './commands.js';
 import type { DepthBands, FeatureId, Pose } from '@swf/navigation';
-import { FOCUS_ID, wrapDegrees } from '@swf/navigation';
+import { wrapDegrees } from '@swf/navigation';
 import type { MessageId } from './messages.js';
 import type { SpaceEntry } from '@swf/persistence';
 import { DEFAULT_SPACE } from './config.js';
@@ -13,7 +13,7 @@ import { DEFAULT_SPACE } from './config.js';
  * behaviours in the studio scene, a few steps at a time. A scenario starts from the studio as it is
  * planned (one undoable change, so undo brings back the workspace it replaced), with the features it
  * shows turned on; it says the step due, and ticks it off once the operator has done it, by any
- * route the application offers (the panorama, the keyboard, the inspector, the map, the command
+ * route the application offers (the panorama, the keyboard, the inspector, the radar, the command
  * list). Each step can also be shown: the application does it as its own controls would. How a
  * scenario advances is the Lean model `Swf.AppScenarios` (models/Swf/AppScenarios.lean); what each
  * step's condition reads is the scene, here.
@@ -26,7 +26,8 @@ export type ScenarioId = (typeof SCENARIO_IDS)[number];
 export interface ScenarioWorld {
   /** The committed scene. */
   readonly scene: SceneState;
-  readonly mode: string;
+  /** The window in focus, over the whole view, or null while the room is shown. */
+  readonly focused: string | null;
   /** Where the camera faces, in degrees to the right of straight ahead. */
   readonly cameraHeading: number;
   /** How a window stands in the committed scene, or null when there is no such window. */
@@ -40,11 +41,11 @@ export interface ScenarioWorld {
   readonly switches: number;
 }
 
-/** What showing a step does: one of the application's commands, or a shell action. */
-export type Demonstration =
-  | { readonly kind: 'command'; readonly command: Command }
-  /** Shows a window on the map, centred there. */
-  | { readonly kind: 'map'; readonly id: string };
+/** What showing a step does: one of the application's commands. */
+export interface Demonstration {
+  readonly kind: 'command';
+  readonly command: Command;
+}
 
 /** One of the application's commands with its parameters. */
 export type Command = {
@@ -174,7 +175,7 @@ const behind: Scenario = {
   id: 'behind',
   name: 'scenario.behind',
   summary: 'scenario.behind.summary',
-  features: ['map'],
+  features: [],
   steps: [
     {
       id: 'select',
@@ -193,13 +194,6 @@ const behind: Scenario = {
         const [x, , z] = poseIn(world, DESK).position;
         return command('swf.window.place', { id: DESK, x: -x, z: -z });
       },
-    },
-    {
-      id: 'map',
-      text: 'scenario.behind.map',
-      hint: 'scenario.behind.map.hint',
-      holds: (world) => world.mode === 'map' && selected(world, DESK),
-      show: () => ({ kind: 'map', id: DESK }),
     },
   ],
 };
@@ -228,7 +222,7 @@ const hidden: Scenario = {
       id: 'read',
       text: 'scenario.hidden.read',
       hint: 'scenario.hidden.read.hint',
-      holds: (world) => world.mode === FOCUS_ID && world.scene.focusedId === MESSAGES,
+      holds: (world) => world.focused === MESSAGES,
       show: () => command('swf.focus.enter', { id: MESSAGES }),
     },
   ],
@@ -282,24 +276,22 @@ const focus: Scenario = {
       id: 'enter',
       text: 'scenario.focus.enter',
       hint: 'scenario.focus.enter.hint',
-      holds: (world) => world.mode === FOCUS_ID,
+      holds: (world) => world.focused !== null,
       show: () => command('swf.focus.enter', { id: DESK }),
     },
     {
       id: 'switch',
       text: 'scenario.focus.switch',
       hint: 'scenario.focus.switch.hint',
-      holds: (world, due) =>
-        world.mode === FOCUS_ID &&
-        world.scene.focusedId !== null &&
-        world.scene.focusedId !== last(due).scene.focusedId,
-      show: () => command('swf.focus.step', { direction: 'right' }),
+      holds: (world, due) => world.focused !== null && world.focused !== last(due).focused,
+      show: (world) =>
+        command('swf.focus.enter', { id: world.focused === MESSAGES ? DESK : MESSAGES }),
     },
     {
       id: 'leave',
       text: 'scenario.focus.leave',
       hint: 'scenario.focus.leave.hint',
-      holds: (world) => world.mode !== FOCUS_ID,
+      holds: (world) => world.focused === null,
       show: () => command('swf.focus.exit', {}),
     },
   ],

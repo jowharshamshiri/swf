@@ -16,6 +16,7 @@ import {
   frontFor,
   fragmentId,
   representationFor,
+  TITLE_BAR_HEIGHT,
   viewGeometryIssue,
   windowCard,
 } from '@swf/presentation';
@@ -83,7 +84,10 @@ function axisScale(m: Mat4, i: 0 | 1): number {
  * (`Projection.periods`: a turn across, the world's height down) wherever that copy shows, so a
  * card across the seam behind the camera at the full circle, or across the world's top and bottom
  * in a view that shows them, is drawn on both sides, its widest part the native owner. Each copy
- * is as far from the eye as it is drawn. A card drawn upright and facing the camera shows no rotation, and draws a surface
+ * is as far from the eye as it is drawn. A window the view shows maximized (`ViewGeometry.maximized`)
+ * is the only one drawn: its card is the whole view under its title bar, drawn at scale 1,
+ * so its content is laid out at the view's own size, and in front; the others are not drawn at
+ * all. A card drawn upright and facing the camera shows no rotation, and draws a surface
  * as its rectangle: a window or surface carrying a rotation of its own, or a surface of another
  * shape than `rect`, is placed `approximate`, so a host is told. A surface the scene
  * shows but that has no resolved geometry is an inconsistency, reported as {@link SwfFailure}
@@ -104,6 +108,9 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
       const fieldOfView = (domain.fieldOfView * 180) / Math.PI;
       const eye = [view.camera[12], view.camera[13], view.camera[14]] as const;
       const fragments: ProjectedFragment[] = [];
+      if (view.maximized !== null) {
+        return maximizedFragments(scene, view, geometry, view.maximized, eye);
+      }
       for (const surfaceId of shownSurfaces(scene)) {
         const surface = scene.surfaces.get(surfaceId);
         const node = surface === undefined ? undefined : scene.nodes.get(surface.ownerNodeId);
@@ -200,6 +207,76 @@ export function projectorOf(module: ProjectionModule): ViewProjector {
       return fragments;
     },
   });
+}
+
+/**
+ * The fragments of a window shown maximized: its card the whole view under its title bar, at scale
+ * 1, in front; its surfaces lie on it where they lie on the window, across and up, so a surface
+ * that fills its window fills the view.
+ */
+function maximizedFragments(
+  scene: SceneState,
+  view: ViewGeometry,
+  geometry: GeometryOf,
+  windowId: Id,
+  eye: readonly [number, number, number],
+): ProjectedFragment[] {
+  const node = scene.nodes.get(windowId);
+  const world = worldMatrix(scene.nodes, windowId);
+  if (node === undefined || world === undefined) {
+    throw new SwfFailure(
+      makeError(
+        'INVALID_INPUT',
+        `viewport "${view.viewportId}" shows window "${windowId}" maximized, which is not in the scene`,
+        { workspaceId: scene.workspaceId, entityId: windowId },
+      ),
+    );
+  }
+  const card: ScreenRect = [
+    0,
+    TITLE_BAR_HEIGHT,
+    view.width,
+    Math.max(0, view.height - TITLE_BAR_HEIGHT),
+  ];
+  const toX = card[2] / Math.max(1e-9, node.bounds[0]);
+  const toY = card[3] / Math.max(1e-9, node.bounds[1]);
+  const [cx, cy] = [card[0] + card[2] / 2, card[1] + card[3] / 2];
+  const depth = Math.max(
+    view.near,
+    Math.hypot(world[12] - eye[0], world[13] - eye[1], world[14] - eye[2]),
+  );
+  const fragments: ProjectedFragment[] = [];
+  for (const surfaceId of shownSurfaces(scene)) {
+    const surface = scene.surfaces.get(surfaceId);
+    if (surface?.ownerNodeId !== windowId) {
+      continue;
+    }
+    const placed = resolved(scene, geometry, surfaceId);
+    const [sx, sy] = surface.transform.position;
+    const width = surface.bounds[0] * surface.transform.scale[0] * toX;
+    const height = surface.bounds[1] * surface.transform.scale[1] * toY;
+    fragments.push({
+      id: fragmentId(view.viewportId, surfaceId, 0),
+      surfaceId,
+      viewportId: view.viewportId,
+      ordinal: 0,
+      bounds: [cx + sx * toX - width / 2, cy - sy * toY - height / 2, width, height],
+      card,
+      scale: 1,
+      representation: 'full',
+      depth,
+      geometricFidelity:
+        upright(node.transform.rotation) &&
+        upright(surface.transform.rotation) &&
+        placed.kind === 'rect' &&
+        placed.fidelity === 'exact'
+          ? 'exact'
+          : 'approximate',
+      nativeOwner: true,
+      front: true,
+    });
+  }
+  return fragments;
 }
 
 /**

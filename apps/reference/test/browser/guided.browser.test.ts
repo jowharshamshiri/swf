@@ -2,13 +2,7 @@ import { keyed } from '@wsb/uikit/handles';
 import { createMemoryStore } from '@swf/persistence';
 import { describe, expect, it } from 'vitest';
 import type { ReferenceApp } from '../../src/app.js';
-import {
-  DEFAULT_FEATURES,
-  FOCUS_ID,
-  VIEWPORT_ID,
-  cameraHeading,
-  wrapDegrees,
-} from '@swf/navigation';
+import { DEFAULT_FEATURES, VIEWPORT_ID, cameraHeading, wrapDegrees } from '@swf/navigation';
 import { ADDED_REACH } from '../../src/presets.js';
 import type { ScenarioId } from '../../src/scenarios.js';
 import { SCENARIO_LAYOUT } from '../../src/scenarios.js';
@@ -19,7 +13,7 @@ import { start } from './shell-harness.js';
 /**
  * The guided scenarios and the timed task, driven as an operator drives them: every scenario
  * started from the Scenarios view, each step done through the application's own controls (the
- * panorama's view modes, the command list, the inspector, the Workspaces view, the keyboard, or the
+ * panorama, focus, the command list, the inspector, the Workspaces view, the keyboard, or the
  * step's Show me), and ticked off in the view as it is done.
  */
 
@@ -54,7 +48,7 @@ async function begin(id: ScenarioId): Promise<Mounted> {
   await due(m, 1);
   // It starts from the studio, in the panorama.
   expect(m.model.scene?.preset).toBe('studio');
-  expect(m.model.status?.mode).toBe('panorama');
+  expect(m.model.status?.focused).toBeNull();
   return m;
 }
 
@@ -98,7 +92,7 @@ describe('the guided scenarios, driven from the Scenarios view', () => {
     }
   });
 
-  it('puts a window behind the camera, and finds it there on the map', async () => {
+  it('puts a window behind the camera', async () => {
     const m = await begin('behind');
     const app = appOf(m.model);
     expect(offCamera(app, 'desk')).toBeLessThan(90);
@@ -106,11 +100,8 @@ describe('the guided scenarios, driven from the Scenarios view', () => {
     await due(m, 2);
     // Behind the camera, by its angle in the inspector: straight behind, where the camera faces.
     m.driver.act('page.inspector.pose.number#heading', 'set', '180');
-    await due(m, 3);
-    expect(offCamera(app, 'desk')).toBeGreaterThan(90);
-    m.driver.act('editor.actions.mode#map', 'press');
     await due(m, 'finished');
-    expect(m.model.status?.mode).toBe('map');
+    expect(offCamera(app, 'desk')).toBeGreaterThan(90);
   });
 
   it('reaches a window behind the camera without turning round, faces it and reads it', async () => {
@@ -121,9 +112,9 @@ describe('the guided scenarios, driven from the Scenarios view', () => {
     await goTo(m, 'Messages', 'messages');
     await due(m, 3);
     expect(offCamera(app, 'messages')).toBeLessThan(30);
-    m.driver.act('editor.actions.mode#focus', 'press');
+    await m.model.run('swf.focus.enter', { id: 'messages' });
     await due(m, 'finished');
-    expect(m.model.status?.mode).toBe(FOCUS_ID);
+    expect(m.model.status?.focused).not.toBeNull();
     expect(app.workspace.getState().focusedId).toBe('messages');
   });
 
@@ -151,14 +142,14 @@ describe('the guided scenarios, driven from the Scenarios view', () => {
     const app = appOf(m.model);
     await showMe(m);
     await due(m, 2);
-    expect(m.model.status?.mode).toBe(FOCUS_ID);
+    expect(m.model.status?.focused).not.toBeNull();
     const first = app.workspace.getState().focusedId;
     await showMe(m);
     await due(m, 3);
     expect(app.workspace.getState().focusedId).not.toBe(first);
     m.driver.act('page.panorama', 'key', 'Escape');
     await due(m, 'finished');
-    expect(m.model.status?.mode).toBe('panorama');
+    expect(m.model.status?.focused).toBeNull();
   });
 
   it('detaches a surface from the board in the inspector, moves it into another window and back', async () => {
@@ -213,11 +204,11 @@ describe('the timed window-finding task, driven from the Scenarios view', () => 
     m.driver.act('workshop.view#scenarios', 'press');
     await m.settle();
 
-    // By the map: the task shows it, names a window behind the camera, and it is pressed there.
-    m.driver.act('page.challenge.method', 'choose', 'map');
+    // By turning the workspace: the task names a window behind the camera, found by name here.
+    m.driver.act('page.challenge.method', 'choose', 'orbit');
     m.driver.act('page.challenge.start', 'press');
     await m.settle();
-    expect(m.model.status?.mode).toBe('map');
+    expect(m.model.status?.focused).toBeNull();
     const run = m.model.challenge?.run;
     if (run == null) {
       throw new Error('no run started');
@@ -236,7 +227,7 @@ describe('the timed window-finding task, driven from the Scenarios view', () => 
     await m.settle();
     await expect.poll(() => m.model.challenge?.records.length).toBe(1);
     const record = m.model.challenge?.records[0];
-    expect(record).toMatchObject({ target: run.target, method: 'map' });
+    expect(record).toMatchObject({ target: run.target, method: 'orbit' });
     expect(record?.ms).toBeGreaterThan(0);
     // The press that opened the command list, and the press that picked the window.
     expect(record?.actions).toBeGreaterThanOrEqual(2);
@@ -246,7 +237,7 @@ describe('the timed window-finding task, driven from the Scenarios view', () => 
     m.driver.act('page.challenge.method', 'choose', 'search');
     m.driver.act('page.challenge.start', 'press');
     await m.settle();
-    expect(m.model.status?.mode).toBe('panorama');
+    expect(m.model.status?.focused).toBeNull();
     m.driver.act('page.challenge.cancel', 'press');
     await m.settle();
     expect(m.model.challenge?.run).toBeNull();
@@ -259,10 +250,10 @@ describe('the timed window-finding task, driven from the Scenarios view', () => 
     }
     await goTo(m, second.label, second.target);
     await expect.poll(() => m.model.challenge?.records.length).toBe(2);
-    expect(m.model.challenge?.records.map((r) => r.method)).toEqual(['map', 'search']);
+    expect(m.model.challenge?.records.map((r) => r.method)).toEqual(['orbit', 'search']);
     // The runs, and each way's summary, are on screen.
     const panel = m.driver.read('page.challenge');
-    expect(panel.present && panel.text).toContain('The map');
+    expect(panel.present && panel.text).toContain('Turning the workspace');
     expect(panel.present && panel.text).toContain('Searching by name');
 
     m.driver.act('page.challenge.clear', 'press');

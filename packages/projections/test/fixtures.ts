@@ -51,6 +51,7 @@ export function setup(options: ViewOptions = {}): { projection: Projection; view
       projectionConfig: config,
       worldWidth: options.worldWidth ?? WORLD_WIDTH,
       worldHeight: options.worldHeight ?? WORLD,
+      maximized: null,
     },
   };
 }

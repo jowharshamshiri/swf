@@ -14,7 +14,7 @@ import {
   snapshotLimits,
   validateDocument,
 } from '../src/index.js';
-import schemaFile from '../src/schema/swf.workspace-4.schema.json?raw';
+import schemaFile from '../src/schema/swf.workspace-5.schema.json?raw';
 import { commit, edited, layout, persistenceOf, REMOVE, workspace } from './fixtures.js';
 
 const schemaAccepts = new Ajv2020({ strict: true, allowUnionTypes: true }).compile(SNAPSHOT_SCHEMA);
@@ -65,7 +65,7 @@ describe('the snapshot format (FR-160, FR-161, DATA-014, DATA-018, §15.2)', () 
       adapterTypeId: 'host.editor/1',
     });
     expect(document.cameras[0]?.position).toEqual([0, 1.6, 0]);
-    expect(document.viewports[0]).toMatchObject({ mode: 'panorama', size: { width: 1600 } });
+    expect(document.viewports[0]).toMatchObject({ maximized: null, size: { width: 1600 } });
     expect(Object.keys(document)).toEqual([
       'schema',
       'engine',
@@ -113,7 +113,7 @@ describe('the published schema and the validator (SEC-011, DATA-018)', () => {
   it('rejects, with the schema, every malformed field, naming the path', async () => {
     const document = await captured();
     const cases: [string, unknown, string][] = [
-      ['schema', 'swf.workspace/5', 'schema'],
+      ['schema', 'swf.workspace/6', 'schema'],
       ['engine', 'swf persistence', 'engine'],
       ['createdAt', -1, 'createdAt'],
       ['revision', 1.5, 'revision'],
@@ -141,6 +141,8 @@ describe('the published schema and the validator (SEC-011, DATA-018)', () => {
       ['cameras.0.near', 0, 'cameras[0].near'],
       ['viewports.0.size.devicePixelRatio', 0, 'viewports[0].size.devicePixelRatio'],
       ['viewports.0.navigation', 'fly', 'viewports[0].navigation'],
+      ['viewports.0.maximized', '', 'viewports[0].maximized'],
+      ['viewports.0.mode', 'panorama', 'viewports[0].mode'],
       ['viewports.0.renderer', 'dom', 'viewports[0].renderer'],
       ['selection', ['a', 'a'], 'selection[1]'],
       ['policies', { interaction: {} }, 'policies.interaction'],
@@ -262,7 +264,7 @@ describe('the published schema and the validator (SEC-011, DATA-018)', () => {
     expect(fail(polluted)).toMatchObject({ path: 'extensions.ext.x.data.__proto__' });
     expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
     expect(
-      fail(text.replace('"schema":"swf.workspace/4"', '"schema":"swf.workspace/0"')),
+      fail(text.replace('"schema":"swf.workspace/5"', '"schema":"swf.workspace/0"')),
     ).toMatchObject({
       path: 'schema',
       details: { sourceVersion: 'swf.workspace/0' },

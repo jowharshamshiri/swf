@@ -1,6 +1,6 @@
 # 0023. A window's attention mark is view state beside its node
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0037](0037-one-view-and-a-window-in-focus-over-it.md): the overview and the map are gone
 - **Date:** 2026-12-07
 
 ## Context

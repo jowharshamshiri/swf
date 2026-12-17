@@ -57,8 +57,7 @@
       value: id,
       label: t(METHOD_NAMES[id]),
       disabled:
-        (id === 'orbit' && model.policies?.features.enabled.orbit !== true) ||
-        (id === 'map' && model.policies?.features.enabled.map !== true),
+        id === 'orbit' && model.policies?.features.enabled.orbit !== true,
     })),
   );
   // The clock a run is timed by, read every tenth of a second while one is under way.

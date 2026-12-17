@@ -9,18 +9,12 @@ import type { FeatureSettings } from '@swf/navigation';
 import {
   CAMERA_ID,
   DEFAULT_FEATURES,
-  FOCUS_ID,
-  MAP,
-  MarkerDrag,
-  OVERVIEW,
-  PANORAMA,
   detachSurface,
   distanceFrom,
   fieldOfViewOf,
-  focusContext,
   mergeWindow,
   moveSurface,
-  placedAt,
+  panoramaProjection,
   representationAt,
   updateFeatures,
 } from '@swf/navigation';
@@ -29,8 +23,8 @@ import type { PolicyWorld } from './policy-world.js';
 import { centreOf, drag, H, onCard, policyWorld, VIEWPORT, W } from './policy-world.js';
 
 /**
- * Golden scenes and scripted interaction traces (QA-012): each of the four view modes and each of
- * the eight behaviour modules works a seeded scene through a fixed script, and what it did (the
+ * Golden scenes and scripted interaction traces (QA-012): the room, a window in focus over it, and
+ * each of the seven behaviour modules works a seeded scene through a fixed script, and what it did (the
  * workspace's operation trace) and where it left the scene (its canonical snapshot) must match the
  * committed fixture exactly, to 1e-9 (NFR-012). A change in behaviour shows as a changed fixture,
  * to be reviewed and committed deliberately (`vitest -u`).
@@ -53,7 +47,6 @@ function rounded(value: JsonValue): JsonValue {
 /** A seeded scene with the reference policies, on a clock that stands still, traced. */
 function scripted(scene: PresetId, features: FeatureSettings = DEFAULT_FEATURES) {
   const world = policyWorld(scene, features, { now: () => 0 });
-  world.modes.register(OVERVIEW);
   const trace = createOperationTrace({ workspace: world.ws });
   return { world, trace };
 }
@@ -93,7 +86,7 @@ const golden = (name: string) => `./fixtures/golden/${name}.json`;
 
 const camera = (ws: Workspace) => ws.getState().cameras.get(CAMERA_ID)?.rotation;
 
-describe('golden scenes and scripted traces: the four view modes (QA-012)', () => {
+describe('golden scenes and scripted traces: the room and a window in focus (QA-012)', () => {
   it('panorama: a window dragged by its frame, and the camera turned by the background', async () => {
     const { world, trace } = scripted('sparse');
     const bounds = world.ws.getState().nodes.get('window-02')?.bounds;
@@ -105,65 +98,30 @@ describe('golden scenes and scripted traces: the four view modes (QA-012)', () =
     await expect(record(world, trace)).toMatchFileSnapshot(golden('mode-panorama'));
   });
 
-  it('focus: one window shown readably, then its right neighbour, then the panorama back', async () => {
+  it('focus: one window over the whole view, then the next at its distance, then the room back as it was', async () => {
     const { world, trace } = scripted('sparse');
     const before = camera(world.ws);
-    expect(world.modes.switchTo(FOCUS_ID, { target: 'window-03' }).status).toBe('committed');
-    const eye = world.ws.getState().cameras.get(CAMERA_ID)?.position ?? [0, 0, 0];
-    const next = focusContext(world.ws.getState(), 'window-03', eye).right[0]?.id ?? '';
-    expect(world.modes.switchTo(FOCUS_ID, { target: next }).status).toBe('committed');
-    world.modes.back({ source: 'user' });
-    expect(world.modes.current()).toBe(PANORAMA.id);
+    expect(world.view.focus('window-03').status).toBe('committed');
+    const round = world.view.focusRound();
+    if (round.length > 1) {
+      expect(world.view.stepFocus('next').status).toBe('committed');
+    }
+    const next = world.view.inFocus();
+    world.view.leaveFocus();
+    expect(world.view.inFocus()).toBeNull();
     expect(camera(world.ws)).toEqual(before);
-    await expect(record(world, trace, { neighbour: next })).toMatchFileSnapshot(
+    await expect(record(world, trace, { round: [...round], next })).toMatchFileSnapshot(
       golden('mode-focus'),
     );
   });
-
-  it('map: a window carried behind the camera on the ground, then raised', async () => {
-    const { world, trace } = scripted('seam');
-    expect(world.modes.switchTo(MAP.id).status).toBe('committed');
-    const m = world.ws.getState().nodes.get('window-07')?.transform.position ?? [0, 0, 0];
-    const marker = new MarkerDrag(world.ws, VIEWPORT, 'window-07', [m[0] + 0.1, m[2]]);
-    expect(marker.moveTo(m[0] + 1.1, m[2] + 2)).toBe(true);
-    expect(marker.commit()?.status).toBe('committed');
-    const raised = placedAt(world.ws.getState(), 'window-07', [0, 0, 0], { y: 1.25 });
-    if (raised === null) {
-      throw new Error('window-07 cannot be placed');
-    }
-    world.ws.dispatch(
-      { type: 'node.patch', id: 'window-07', transform: raised },
-      { source: 'user' },
-    );
-    world.modes.back({ source: 'user' });
-    await expect(record(world, trace)).toMatchFileSnapshot(golden('mode-map'));
-  });
-
-  it('overview: a tile selected and opened in focus, then back to the overview and the panorama', async () => {
-    const { world, trace } = scripted('sparse');
-    expect(world.modes.switchTo(OVERVIEW.id).status).toBe('committed');
-    world.ws.transaction(
-      [
-        { type: 'selection.set', ids: ['window-05'] },
-        { type: 'focus.set', id: 'window-05' },
-      ],
-      { source: 'user' },
-    );
-    expect(world.modes.switchTo(FOCUS_ID, { target: 'window-05' }).status).toBe('committed');
-    world.modes.back({ source: 'user' });
-    expect(world.modes.current()).toBe(OVERVIEW.id);
-    expect(world.modes.switchTo(PANORAMA.id).status).toBe('committed');
-    await expect(record(world, trace)).toMatchFileSnapshot(golden('mode-overview'));
-  });
 });
 
-describe('golden scenes and scripted traces: the eight behaviour modules (QA-012)', () => {
+describe('golden scenes and scripted traces: the seven behaviour modules (QA-012)', () => {
   const only = (enabled: Partial<FeatureSettings['enabled']>) =>
     updateFeatures(DEFAULT_FEATURES, {
       enabled: {
         focus: false,
         orbit: false,
-        map: false,
         cursor: false,
         snap: false,
         depth: false,
@@ -173,16 +131,19 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
       },
     });
 
-  it('focus and context: stepping through the context to the left and back', async () => {
+  it('focus: stepping back through the windows at its distance, then the room back', async () => {
     const { world, trace } = scripted('sparse', only({ focus: true }));
-    world.modes.switchTo(FOCUS_ID, { target: 'window-04' });
-    const eye = world.ws.getState().cameras.get(CAMERA_ID)?.position ?? [0, 0, 0];
-    const left = focusContext(world.ws.getState(), 'window-04', eye).left.map((n) => n.id);
-    for (const id of left.slice(0, 2)) {
-      world.modes.switchTo(FOCUS_ID, { target: id });
+    world.view.focus('window-04');
+    const round = world.view.focusRound();
+    const stepped: (string | null)[] = [];
+    for (let i = 0; i < Math.min(2, round.length - 1); i += 1) {
+      world.view.stepFocus('previous');
+      stepped.push(world.view.inFocus());
     }
-    world.modes.back({ source: 'user' });
-    await expect(record(world, trace, { left })).toMatchFileSnapshot(golden('module-focus'));
+    world.view.leaveFocus();
+    await expect(record(world, trace, { round: [...round], stepped })).toMatchFileSnapshot(
+      golden('module-focus'),
+    );
   });
 
   it('workspace orbit: the designated group turned by a drag and by command, the camera still', async () => {
@@ -194,17 +155,6 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
     expect(world.policies.turnWorkspace(15).status).toBe('committed');
     expect(camera(world.ws)).toEqual(before);
     await expect(record(world, trace)).toMatchFileSnapshot(golden('module-orbit'));
-  });
-
-  it('spatial map: a window carried round the camera stands upright', async () => {
-    const { world, trace } = scripted('sparse', only({ map: true }));
-    world.modes.switchTo(MAP.id);
-    const m = world.ws.getState().nodes.get('window-01')?.transform.position ?? [0, 0, 0];
-    const marker = new MarkerDrag(world.ws, VIEWPORT, 'window-01', [m[0], m[2]]);
-    marker.moveTo(m[0] + 2, m[2] - 1);
-    marker.moveTo(3, 0);
-    marker.commit();
-    await expect(record(world, trace)).toMatchFileSnapshot(golden('module-map'));
   });
 
   it('wrapped cursor: a window carried past the right edge comes in at the left', async () => {
@@ -250,7 +200,7 @@ describe('golden scenes and scripted traces: the eight behaviour modules (QA-012
       if (node.kind === 'window') {
         tiers[node.id] = representationAt(
           distanceFrom(state, node.id, view),
-          fieldOfViewOf(state.viewports.get(VIEWPORT)?.projection ?? PANORAMA.projection),
+          fieldOfViewOf(state.viewports.get(VIEWPORT)?.projection ?? panoramaProjection(360)),
           bands,
           DEFAULT_READING,
         );

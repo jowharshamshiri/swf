@@ -220,10 +220,10 @@ describe('the keyboard alone (§33.2 scenario 10, AC-014, UX-012, FR-109)', () =
 
     // Focus it, and leave the focus with Escape.
     await palette(`Focus ${first.label}`);
-    expect(model.status?.mode).toBe('focus');
+    expect(model.status?.focused).toBe(first.id);
     expect(app.workspace.getState().focusedId).toBe(first.id);
     await keys('{Escape}');
-    expect(model.status?.mode).toBe('panorama');
+    expect(model.status?.focused).toBeNull();
 
     // Save with Ctrl+S, and a new visit restores exactly this layout.
     await keys('{Control>}s{/Control}');

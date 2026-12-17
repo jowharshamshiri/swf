@@ -1,4 +1,3 @@
-import type { Framing } from '@swf/models';
 import type { ChromeInks } from '@swf/backend-dom';
 import {
   animationFrames,
@@ -28,7 +27,8 @@ import type {
   TxResult,
   Workspace,
 } from '@swf/core';
-import { createWorkspace, makeError, SwfFailure } from '@swf/core';
+import { createWorkspace, makeError, SwfFailure, worldMatrix } from '@swf/core';
+import { models } from '@swf/models';
 import type {
   CommandOutcome,
   DispatchResult,
@@ -80,12 +80,14 @@ import type { ExperimentId } from './experiments.js';
 import { experimentPlan } from './experiments.js';
 import type { FeaturePatch, FeatureSettings } from './features.js';
 import { ARRANGE_RINGS, DEFAULT_FEATURES, FeatureError, updateFeatures } from './features.js';
-import type { FocusContext } from './focus.js';
-import { createFocusMode, FOCUS_ID, focusContext } from './focus.js';
 import { MANIPULATION_POLICIES } from './manipulation.js';
 import type { NavigationIcons, WindowAction } from './title-buttons.js';
 import {
   CLOSE_BUTTON_ID,
+  FOCUS_BUTTON_ID,
+  NAVIGATION_BUTTON_IDS,
+  NEXT_BUTTON_ID,
+  PREVIOUS_BUTTON_ID,
   PRESS_COMMAND_ID,
   pressCommand,
   titleButtonPolicy,
@@ -103,17 +105,15 @@ import type { ArrangeStyle, BasePlace } from './spiral.js';
 import { ARRANGE_STYLES, spiralPlace } from './spiral.js';
 import { stackedPlace } from './stack.js';
 import { outlinesOf } from './world-size.js';
-import type { Modes } from './modes.js';
+import { focusHoldCommand, focusHoldPolicy, focusStepCommand } from './focus-hold.js';
+import type { FocusTier, View } from './view.js';
 import {
-  createModes,
+  createView,
   FIELD_OF_VIEW,
   fieldOfViewOf,
-  MAP,
-  ModeRefusal,
-  OVERVIEW,
-  PANORAMA,
   panoramaProjection,
-} from './modes.js';
+  ViewRefusal,
+} from './view.js';
 import { revealLook } from './reveal.js';
 import type { Policies } from './policies.js';
 import { createPolicies, PolicyRefusal } from './policies.js';
@@ -121,20 +121,9 @@ import type { Pose, PoseTarget } from './pose.js';
 import { posedPatch, poseOf } from './pose.js';
 import type { Attachment, Search } from './search.js';
 import { createSearch } from './search.js';
-import type { ViewTransitions } from './transition.js';
-import { createViewTransitions } from './transition.js';
 
 /** The viewport navigation presents the workspace in. */
 export const VIEWPORT_ID = 'main';
-
-/**
- * What the viewport frames in a state, as the focus model (`Swf.AppFocus`) takes it: its mode, and
- * the window in focus while it shows the focus.
- */
-export function framingOf(state: SceneState): Framing {
-  const mode = state.viewports.get(VIEWPORT_ID)?.mode ?? PANORAMA.id;
-  return { mode, framed: mode === FOCUS_ID ? state.focusedId : null };
-}
 
 /** The camera the viewport looks through. */
 export const CAMERA_ID = 'camera';
@@ -147,9 +136,6 @@ export type BackendId = (typeof BACKEND_IDS)[number];
 
 /** The layered renderer: live content from the DOM, everything else drawn on canvases. */
 export const LAYERED_RENDERER_ID = 'swf.layered-renderer/1';
-
-/** How focus shows a window: three-quarters of the view, at most two and a half times its size. */
-const FOCUS = Object.freeze({ fill: 0.75, maxMagnification: 2.5 });
 
 /** Each backend, with the other as its fallback. */
 const BACKENDS: Readonly<Record<BackendId, readonly BackendChoice[]>> = Object.freeze({
@@ -277,6 +263,18 @@ export interface NavigationWords {
    * technology: it removes the window from the workspace, leaving its content as it is.
    */
   readonly close: string;
+  /**
+   * What the focus on each window's title bar does, said as its tooltip and its name to assistive
+   * technology: `focus` on a window not in focus (it is given the whole view), `leaveFocus` on the
+   * window in focus (the room is shown again as it was).
+   */
+  readonly focus: string;
+  /** As {@link NavigationWords.focus}, on the window in focus. */
+  readonly leaveFocus: string;
+  /** What the next on the title bar of the window in focus does. */
+  readonly next: string;
+  /** What the previous on the title bar of the window in focus does. */
+  readonly previous: string;
   /** What a stand-in for a window's content says, for each reason it stands in. */
   standIn(reason: StandInReason): string;
 }
@@ -338,7 +336,7 @@ export interface WindowsRemoved {
 
 /**
  * What the host says of its windows, which navigation never looks into: how a window made from
- * another's surface is linked to it, what the overview groups and arrangement orders by, which
+ * another's surface is linked to it, what the Windows view groups and arrangement orders by, which
  * metadata search reads, and what a window composition makes for a surface is given.
  */
 export interface WindowTraits {
@@ -349,7 +347,7 @@ export interface WindowTraits {
   readonly partOfKey: string;
   /** The metadata keys of the host's that search matches text against. */
   readonly searchKeys: readonly string[];
-  /** The category the overview shows a window in, or null for none. */
+  /** The category a window is listed in, or null for none. */
   readonly category: (node: NodeRecord) => string | null;
   /**
    * The colours a window's title bar is drawn in (the colour of what it holds, say), or null for a
@@ -481,8 +479,8 @@ export interface NavigationStatus {
   readonly windows: number;
   /** The backend the viewport is presented with, or null while it has none (degraded). */
   readonly backend: BackendId | null;
-  /** The view mode shown. */
-  readonly mode: string;
+  /** The window in focus, over the whole view, or null while the room is shown. */
+  readonly focused: Id | null;
 }
 
 /** How navigation starts in a host's element. */
@@ -501,7 +499,7 @@ export interface NavigationOptions {
   readonly chrome: ChromeTokens;
   /** What the viewport's element and the stand-ins say. */
   readonly words: NavigationWords;
-  /** The icons of navigation's own controls on the windows: the close on each title bar. */
+  /** The icons of navigation's own controls on the windows' title bars. */
   readonly icons: NavigationIcons;
   /** The window whose animation frames pace presentation. Default: the root's. */
   readonly window?: Window;
@@ -509,7 +507,7 @@ export interface NavigationOptions {
    * The distance R along the floor, in world units, at which a window shown in full is drawn at
    * exactly its own size at the reading field of view, its content's CSS pixels the screen's: a
    * window in full r units out is drawn at `R / r` of its size there, larger nearer and smaller
-   * farther, continuously, and focus still frames its window as it does. For a host whose windows
+   * farther, continuously. For a host whose windows
    * hold live content read and worked in where they stand. Default: the card rules' own scale
    * (`cardScale`), which draws a window in full at a little less than its own size at the usual
    * distances.
@@ -534,9 +532,9 @@ export interface NavigationOptions {
 
 /**
  * A host's spatial workspace with the whole navigation experience: one viewport in the host's
- * element showing the host's content in a panorama, with the view modes (the panorama, focus, the
- * map and the overview) and moving between them, the eight capabilities (focus, workspace orbit,
- * the map, the wrapped cursor, magnetic snapping, semantic depth, composition, and saving, which
+ * element showing the host's content in a panorama, any one window of it in focus over the whole
+ * view, the seven capabilities (focus, workspace orbit, the wrapped cursor, magnetic snapping,
+ * semantic depth, composition, and saving, which
  * the host's own saving follows), search, and the window operations its controls run. Every member
  * is the framework's public API; the host owns its element and its content, and `dispose` gives
  * both back as they were.
@@ -558,14 +556,12 @@ export interface Navigation {
   readonly viewport: PresentedViewport;
   /** Input: the keys, pointer gestures, policies and spatial commands. */
   readonly router: InteractionRouter;
-  /** The view modes. */
-  readonly modes: Modes;
+  /** The view: the panorama's field of view, and the window in focus. */
+  readonly view: View;
   /** Finding windows by their labels, tags, the host's searchable metadata and groups. */
   readonly search: Search;
-  /** The eight capabilities, each turned on and off on its own, and their policies. */
+  /** The seven capabilities, each turned on and off on its own, and their policies. */
   readonly policies: Policies;
-  /** The view's transitions into a focus, between focused windows and out of it. */
-  readonly transitions: ViewTransitions;
   /** What the host said of its windows. */
   readonly windows: WindowTraits;
   /**
@@ -579,6 +575,12 @@ export interface Navigation {
   subscribe(listener: (status: NavigationStatus) => void): () => void;
   /** The window a window is a part of, under the host's {@link WindowTraits.partOfKey}. */
   partOf(node: NodeRecord): Id | null;
+  /**
+   * The IDs of the buttons on a window's title bar as they stand now, left to right: the host's
+   * actions, then navigation's own (previous and next on the window in focus, focus while it is on,
+   * and close); none for an ID that is no active window.
+   */
+  titleButtonsOf(id: Id): readonly string[];
   /** Presents the viewport with another backend, handing its live content over. */
   switchBackend(backend: BackendId): Promise<SwitchOutcome>;
   /**
@@ -586,13 +588,11 @@ export interface Navigation {
    * camera up or down the world as far as the window's outline, title bar included, needs to be in
    * sight: kept when it is wholly in view already, else centred down the view, or, taller than the
    * view, its title bar at the top (`revealLook`). While the camera stays where this leaves it, the
-   * window is brought into view again whenever the view's size changes (the panorama growing back
-   * as the overview or the map gives way to it). The window itself does not move. Throws an Error
-   * naming an ID that is no window.
+   * window is brought into view again whenever the view's size changes. The window itself does not
+   * move. While a window is in focus, the room behind it stays as it is and the focus moves to this
+   * window instead. Throws an Error naming an ID that is no window.
    */
   revealWindow(id: string): TxResult;
-  /** Selects a window and shows the map. */
-  showInMap(id: string): TxResult;
   /**
    * Puts a window at a world position (each coordinate left out stays as it is), inside the room:
    * one undoable commit.
@@ -659,12 +659,10 @@ export interface Navigation {
   turnCamera(degrees: number): TxResult;
   /**
    * Moves the camera to a height in the world, in world units, wrapped by the world's height,
-   * keeping its heading: view state, never undone. Throws {@link ModeRefusal} naming `height` for
+   * keeping its heading: view state, never undone. Throws {@link ViewRefusal} naming `height` for
    * one that is not a finite number.
    */
   raiseCamera(height: number): TxResult;
-  /** The windows around the focused one while focus is shown; null otherwise. */
-  focusNeighbours(): FocusContext | null;
   /** How a window stands as the panorama shows it now (a held window where it is held). */
   poseOf(id: string): Pose | null;
   /**
@@ -693,10 +691,10 @@ export interface Navigation {
   /**
    * Applies an experiment ({@link experimentPlan}): turns the capabilities on and off through
    * {@link Policies.configure}, then sets the view up to show the capability it isolates through
-   * the modes and the orbit policy, as their own controls do: the view mode, what a background
-   * drag turns, and the whole circle in view. Changes no window, and nothing undo puts back: each
-   * result is a commit of view state, in the order made. Throws a `FeatureError`, a `ModeRefusal`
-   * or a `PolicyRefusal` when a step is refused.
+   * the view and the orbit policy, as their own controls do: the window selected in focus or the
+   * room, what a background drag turns, and the whole circle in view. Changes no window, and
+   * nothing undo puts back: each result is a commit of view state, in the order made. Throws a
+   * `FeatureError`, a `ViewRefusal` or a `PolicyRefusal` when a step is refused.
    */
   applyExperiment(id: ExperimentId): readonly TxResult[];
   /** Calls `listener` with every input intent dispatched and its result; returns what stops it. */
@@ -727,7 +725,7 @@ interface Mount {
 /**
  * Starts navigation in a host's element: a workspace with the torus panorama, the
  * host's adapters, the DOM and geometry backends, the presenter, input with the panorama's direct
- * manipulation, the view modes, the capabilities' policies, the view's transitions and search,
+ * manipulation, the view and its focus, the capabilities' policies and search,
  * every one registered through the framework's public API. The workspace starts empty but for
  * its camera and viewport: the host adds its windows by transactions. Throws an Error when the
  * root is not in a window, a `ValidationError` from the workspace for an option it refuses.
@@ -806,7 +804,6 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       viewport: {
         id: VIEWPORT_ID,
         cameraId: CAMERA_ID,
-        mode: PANORAMA.id,
         projection: panoramaProjection(readingFieldOfView),
         size: sizeOf(box.width, box.height),
       },
@@ -822,19 +819,27 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   }
 
   const { words } = options;
-  if (typeof words.close !== 'string' || words.close.trim() === '') {
-    throw new Error("words.close says what a window's close does, and is not blank");
-  }
-  const closeIssue = iconDrawingIssue(options.icons.close);
-  if (closeIssue !== null) {
-    throw new Error(`icons.close: ${closeIssue}`);
-  }
-  /** Navigation's own button on every window's title bar, at its right end. */
-  const closeButton: TitleBarButton = Object.freeze({
-    id: CLOSE_BUTTON_ID,
-    label: words.close,
-    icon: options.icons.close,
-  });
+  /** Navigation's own button `id`, named by `words[key]` and drawn by `icons[key]`. */
+  const ownButton = (
+    id: string,
+    key: 'close' | 'focus' | 'leaveFocus' | 'next' | 'previous',
+  ): TitleBarButton => {
+    const label: unknown = words[key];
+    if (typeof label !== 'string' || label.trim() === '') {
+      throw new Error(`words.${key} says what a title bar's button does, and is not blank`);
+    }
+    const issue = iconDrawingIssue(options.icons[key]);
+    if (issue !== null) {
+      throw new Error(`icons.${key}: ${issue}`);
+    }
+    return Object.freeze({ id, label, icon: options.icons[key] });
+  };
+  /** Navigation's own buttons on the windows' title bars, close at the bar's right end. */
+  const closeButton = ownButton(CLOSE_BUTTON_ID, 'close');
+  const focusButton = ownButton(FOCUS_BUTTON_ID, 'focus');
+  const leaveButton = ownButton(FOCUS_BUTTON_ID, 'leaveFocus');
+  const nextButton = ownButton(NEXT_BUTTON_ID, 'next');
+  const previousButton = ownButton(PREVIOUS_BUTTON_ID, 'previous');
   const domChrome = domInks(options.chrome);
   const geometryInks = resolvedInks(document, options.chrome);
   const standIn = (reason: StandInReason) => words.standIn(reason);
@@ -851,8 +856,10 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     return node === undefined ? null : options.windows.titleBar(node, state);
   };
   /**
-   * The buttons on a window's title bar, as they stand: the host's actions on it, then navigation's
-   * own close; none for a node that is not an active window.
+   * The buttons on a window's title bar, as they stand: the host's actions on it, then
+   * navigation's own: previous and next on the window in focus, focus while focus is on, and close;
+   * none for a node that is not an active window. Focus stands in the same place on a window in
+   * focus and out of it, second from the right.
    */
   const buttonsOf = (nodeId: Id): readonly (TitleBarButton | WindowAction)[] => {
     const state = workspace.getState();
@@ -860,7 +867,20 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     if (node?.kind !== 'window' || node.status !== 'active') {
       return [];
     }
-    return [...(options.windows.actions?.(node, state) ?? []), closeButton];
+    const actions = options.windows.actions?.(node, state) ?? [];
+    const taken = actions.find((action) => NAVIGATION_BUTTON_IDS.includes(action.id));
+    if (taken !== undefined) {
+      throw new Error(
+        `the host's action "${taken.id}" on window "${nodeId}" takes the ID of navigation's own button`,
+      );
+    }
+    if (!policies.status().features.enabled.focus) {
+      return [...actions, closeButton];
+    }
+    const inFocus = state.viewports.get(VIEWPORT_ID)?.maximized === nodeId;
+    return inFocus
+      ? [...actions, previousButton, nextButton, leaveButton, closeButton]
+      : [...actions, focusButton, closeButton];
   };
   const renderers: Readonly<Record<BackendId, () => () => void>> = {
     dom: () =>
@@ -947,6 +967,30 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         `names no button on the title bar of window "${nodeId}" (got ${JSON.stringify(button)})`,
       );
     }
+    if (button === FOCUS_BUTTON_ID || button === NEXT_BUTTON_ID || button === PREVIOUS_BUTTON_ID) {
+      try {
+        const result =
+          button === FOCUS_BUTTON_ID
+            ? models.doublePress(roomView.inFocus(), nodeId).kind === 'leave'
+              ? roomView.leaveFocus()
+              : roomView.focus(nodeId)
+            : roomView.stepFocus(button === NEXT_BUTTON_ID ? 'next' : 'previous');
+        if (result.status === 'queued') {
+          throw new SwfFailure(
+            makeError(
+              'INVALID_TRANSITION',
+              'focus cannot change inside a workspace event listener',
+            ),
+          );
+        }
+        return result;
+      } catch (error) {
+        if (error instanceof ViewRefusal) {
+          return { status: 'unchanged', reason: error.message };
+        }
+        throw error;
+      }
+    }
     if (button === CLOSE_BUTTON_ID) {
       const result = navigation.removeWindows([nodeId]);
       if (result.status === 'queued') {
@@ -1029,36 +1073,38 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       },
     ],
   });
-  const focusOptions = Object.freeze({ ...FOCUS, readingFieldOfView });
   /** The pose the inspector's controls show and have not committed yet, by window. */
   let posePreview: { readonly nodeId: Id; readonly previewId: string } | null = null;
-  const modes = createModes(workspace, VIEWPORT_ID);
-  modes.register(PANORAMA);
-  // Focus and the map are capabilities: the policies register them while they are on, after the
-  // panorama and before the overview, which is where a mode switcher lists them.
+  /**
+   * The distance a window stands at, as focus takes the windows of a round: the host's distance
+   * for it, else how far it stands along the floor from the camera.
+   */
+  const tierOf: FocusTier = (node, state) => {
+    const hosted = windows.arrangeDistance?.(node, state);
+    if (hosted !== undefined) {
+      return hosted;
+    }
+    const world = worldMatrix(state.nodes, node.id);
+    const eye = state.cameras.get(CAMERA_ID)?.position;
+    if (world === undefined || eye === undefined) {
+      throw new Error(`window "${node.id}" has no place to measure its distance from`);
+    }
+    return Math.hypot(world[12] - eye[0], world[14] - eye[2]);
+  };
+  const roomView = createView(workspace, VIEWPORT_ID, tierOf);
+  // While a window is in focus the room holds still: its keys step the focus, a drag on the
+  // window's bar or frame moves nothing.
+  router.registerCommand(focusStepCommand(roomView));
+  router.registerCommand(focusHoldCommand);
+  router.registerPolicy(focusHoldPolicy(roomView, VIEWPORT_ID));
   const policies = createPolicies({
     workspace,
     router,
     projections,
     viewportId: VIEWPORT_ID,
-    modes,
-    focusMode: createFocusMode(focusOptions),
-    focusOptions,
+    view: roomView,
     reading,
-    mapMode: MAP,
-    homeModeId: PANORAMA.id,
     features,
-  });
-  modes.register(OVERVIEW);
-  // Into a focus, from one focused window to another, and out of it, the view moves there.
-  const reducedMotion = view.matchMedia('(prefers-reduced-motion: reduce)');
-  const transitions = createViewTransitions({
-    workspace,
-    viewportIds: [VIEWPORT_ID],
-    framing: framingOf,
-    frames,
-    now: timer,
-    motion: () => !reducedMotion.matches,
   });
   const inputs = new Set<(input: ObservedInput) => void>();
   /** The device's adapter, with every dispatch it makes told to those observing input. */
@@ -1199,7 +1245,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       windows: count,
       backend:
         mount.viewport.state === 'active' ? backendOf(mount.viewport.backend?.renderer) : null,
-      mode: modes.current(),
+      focused: roomView.inFocus(),
     });
   };
   const announce = () => {
@@ -1208,7 +1254,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       lastStatus !== null &&
       lastStatus.windows === next.windows &&
       lastStatus.backend === next.backend &&
-      lastStatus.mode === next.mode
+      lastStatus.focused === next.focused
     ) {
       return;
     }
@@ -1219,10 +1265,9 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   };
   /**
    * The window last brought into view (`revealWindow`) and the camera's rotation and position that
-   * left: while the camera stays so, a change of the view's size (the panorama growing back as the
-   * overview or the map gives way to it, the host's page resized) brings the window into view again
-   * at the new size, as focus fits its window again. Moving the camera, another mode shown, or the
-   * window going, ends it.
+   * left: while the camera stays so, a change of the view's size (the host's page resized) brings the
+   * window into view again at the new size. Moving the camera, or the window going, ends it; while a
+   * window is in focus the room behind it is left as it is.
    */
   let revealed: {
     readonly id: Id;
@@ -1263,15 +1308,16 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     }
     const state = workspace.getState();
     const camera = state.cameras.get(CAMERA_ID);
-    const mode = state.viewports.get(VIEWPORT_ID)?.mode;
     if (
       camera === undefined ||
       camera.rotation.some((v, i) => v !== kept.rotation[i]) ||
       camera.position.some((v, i) => v !== kept.position[i]) ||
-      state.nodes.get(kept.id)?.kind !== 'window' ||
-      mode !== PANORAMA.id
+      state.nodes.get(kept.id)?.kind !== 'window'
     ) {
       revealed = null;
+      return;
+    }
+    if (roomView.inFocus() !== null) {
       return;
     }
     const look = lookAt(kept.id);
@@ -1380,10 +1426,9 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     presenter,
     viewport: mount.viewport,
     router,
-    modes,
+    view: roomView,
     search,
     policies,
-    transitions,
     windows,
     reading,
     status,
@@ -1394,6 +1439,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       };
     },
     partOf: (node) => partOf(node, partKey),
+    titleButtonsOf: (id) => Object.freeze(buttonsOf(id).map((button) => button.id)),
     async switchBackend(backend) {
       const [choice] = BACKENDS[backend];
       if (choice === undefined) {
@@ -1408,10 +1454,9 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       if (node?.kind !== 'window') {
         throw new Error(`no window "${id}"`);
       }
-      // From the map or the overview, the panorama grows back once it is shown alone: the window
-      // is fitted again at that size (`refitRevealed`).
-      if (modes.current() !== PANORAMA.id) {
-        modes.switchTo(PANORAMA.id);
+      // In focus, the focus moves to it and the room behind stays as it was.
+      if (roomView.inFocus() !== null) {
+        return roomView.focus(id);
       }
       const look = lookAt(id);
       const [x, , z] = camera().position;
@@ -1430,13 +1475,6 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       );
       keepRevealed(id, result);
       return result;
-    },
-    showInMap(id) {
-      const selected = workspace.dispatch({ type: 'selection.set', ids: [id] }, { source: 'user' });
-      if (selected.status !== 'committed' || modes.current() === MAP.id) {
-        return selected;
-      }
-      return modes.switchTo(MAP.id);
     },
     placeWindow(id, at) {
       const state = workspace.getState();
@@ -1571,7 +1609,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     },
     raiseCamera(height) {
       if (typeof height !== 'number' || !Number.isFinite(height)) {
-        throw new ModeRefusal(
+        throw new ViewRefusal(
           'height',
           `the camera's height is a finite number of world units (got ${String(height)})`,
         );
@@ -1586,13 +1624,6 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         },
         { source: 'user' },
       );
-    },
-    focusNeighbours() {
-      const state = workspace.getState();
-      const eye = state.cameras.get(CAMERA_ID);
-      return modes.current() !== FOCUS_ID || state.focusedId === null || eye === undefined
-        ? null
-        : focusContext(state, state.focusedId, eye.position);
     },
     poseOf(id) {
       const scene = workspace.getPresented();
@@ -1637,15 +1668,6 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
         }
         return false;
       };
-      // Focus is on a window about to go: leave it first, putting its view back.
-      const focused = state.focusedId;
-      if (
-        modes.current() === FOCUS_ID &&
-        focused !== null &&
-        (named.has(focused) || within(focused))
-      ) {
-        modes.back({ source: 'system' });
-      }
       const labels = ids.map((id) => state.nodes.get(id)?.label ?? id);
       const said = (outcome: TxOutcome) => {
         if (outcome.status === 'committed') {
@@ -1718,9 +1740,10 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       });
       policies.configure({ enabled: plan.enabled });
       const changes: TxResult[] = [];
-      const target = { panorama: PANORAMA.id, focus: FOCUS_ID, map: MAP.id }[plan.view];
-      if (modes.current() !== target) {
-        changes.push(modes.switchTo(target));
+      if (plan.view === 'focus' && shown !== null && shown !== roomView.inFocus()) {
+        changes.push(roomView.focus(shown));
+      } else if (plan.view === 'panorama' && roomView.inFocus() !== null) {
+        changes.push(roomView.leaveFocus());
       }
       if (policies.status().orbit.navigation !== plan.navigation) {
         const navigated = policies.navigate(plan.navigation);
@@ -1728,8 +1751,8 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           changes.push(navigated);
         }
       }
-      if (plan.wholeCircle && fieldOfViewOf(modes.panorama()) !== FIELD_OF_VIEW.max) {
-        changes.push(modes.fieldOfView(FIELD_OF_VIEW.max));
+      if (plan.wholeCircle && fieldOfViewOf(roomView.panorama()) !== FIELD_OF_VIEW.max) {
+        changes.push(roomView.fieldOfView(FIELD_OF_VIEW.max));
       }
       return changes;
     },
@@ -1768,13 +1791,11 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   async function release(): Promise<void> {
     inputs.clear();
     search.dispose();
-    transitions.dispose();
     await mount.release();
     unwatch();
     unwatchPresenter();
     listeners.clear();
     removalListeners.clear();
-    modes.dispose();
     policies.dispose();
     stopHover();
     router.dispose();

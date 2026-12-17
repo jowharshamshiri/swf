@@ -209,6 +209,7 @@ describe('viewport views', () => {
       projectionConfig: { horizontal: 90 },
       worldWidth: 10,
       worldHeight: 5,
+      maximized: null,
     });
     // The side camera looks along +X.
     expect(view.camera[8]).toBeCloseTo(-1, 12);

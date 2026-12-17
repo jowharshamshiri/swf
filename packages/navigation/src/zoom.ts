@@ -17,8 +17,8 @@ import type { ScreenPoint, ViewGeometry } from '@swf/presentation';
 import { viewGeometryOf } from '@swf/presentation';
 import type { Projection, ProjectionRegistry } from '@swf/projections';
 import { cameraRotation, headingOf, projectionFor } from '@swf/projections';
-import type { Modes } from './modes.js';
-import { FIELD_OF_VIEW, fieldOfViewOf, panoramaProjection } from './modes.js';
+import type { View } from './view.js';
+import { FIELD_OF_VIEW, fieldOfViewOf, panoramaProjection } from './view.js';
 
 /**
  * Zooming the panorama toward a point, as an image viewer or a map zooms toward the pointer: the
@@ -63,8 +63,8 @@ export interface ViewZoomOptions {
   /** The projections the viewport's view is drawn by. */
   readonly projections: ProjectionRegistry;
   readonly viewportId: Id;
-  /** The modes: the panorama's field of view is set only while a panoramic one is shown. */
-  readonly modes: Modes;
+  /** The view: the panorama's field of view is set only while no window is in focus. */
+  readonly view: View;
 }
 
 /** Zooming a viewport's panorama toward a point of its view. */
@@ -73,9 +73,8 @@ export interface ViewZoom {
    * Zooms the panorama's field of view by `factor` (above 1 wider, below narrower), held within
    * {@link FIELD_OF_VIEW}, toward `about`, a point of the view in its CSS pixels, or toward the
    * view's middle for null: the place drawn there stays drawn there. True when the panorama's
-   * field of view is the view's to set now (a panoramic mode is shown), whether or not the limits
-   * left it room to change; false in a mode that frames its own view (focus), which is left as it
-   * is. Throws a RangeError for a factor that is not a positive finite number.
+   * field of view is the view's to set now (no window is in focus), whether or not the limits
+   * left it room to change; false while a window is in focus, the room behind it left as it is. Throws a RangeError for a factor that is not a positive finite number.
    */
   by(factor: number, about: ScreenPoint | null): boolean;
   /** The command `view.zoom` (`{ factor }`): {@link ViewZoom.by} toward the view's middle. */
@@ -84,16 +83,16 @@ export interface ViewZoom {
    * Two fingers pressed on the background zoom the panorama as they spread and close, the place
    * under their middle as they went down staying under their middle as it moves: view state,
    * applied as they go, put back when the gesture is cancelled. `swf.pinch-zoom/1`, priority 10,
-   * operation `view.zoom`; it claims only while a panoramic mode is shown.
+   * operation `view.zoom`; it claims only while no window is in focus.
    */
   readonly policy: InteractionPolicy;
 }
 
 export function createViewZoom(options: ViewZoomOptions): ViewZoom {
-  const { workspace, projections, viewportId, modes } = options;
+  const { workspace, projections, viewportId, view } = options;
 
-  /** Whether the shown mode is panoramic: the panorama's field of view is the view's to set. */
-  const panoramic = () => modes.list().find((mode) => mode.id === modes.current())?.panoramic;
+  /** Whether the room is shown: the panorama's field of view is the view's to set. */
+  const panoramic = () => view.inFocus() === null;
 
   const baseOf = (state: SceneState): ZoomBase => {
     const viewport = state.viewports.get(viewportId);
@@ -172,13 +171,13 @@ export function createViewZoom(options: ViewZoomOptions): ViewZoom {
 
   /**
    * The zoom by `factor` toward `about`: its commit, `null` when the limits left the field of view
-   * as it is, or `framed` when the shown mode frames its own view.
+   * as it is, or `framed` while a window is in focus.
    */
   const zoom = (factor: number, about: ScreenPoint | null): TxResult | null | 'framed' => {
     if (!(Number.isFinite(factor) && factor > 0)) {
       throw new RangeError(`a zoom's factor is a positive finite number (got ${String(factor)})`);
     }
-    if (panoramic() !== true) {
+    if (!panoramic()) {
       return 'framed';
     }
     const state = workspace.getState();
@@ -213,7 +212,7 @@ export function createViewZoom(options: ViewZoomOptions): ViewZoom {
       if (result === 'framed') {
         return {
           status: 'unchanged',
-          reason: `the ${modes.current()} mode frames its own view: leave it to zoom the panorama`,
+          reason: `window "${String(view.inFocus())}" is in focus: leave the focus to zoom the room behind it`,
         };
       }
       if (result === null) {
@@ -248,7 +247,7 @@ export function createViewZoom(options: ViewZoomOptions): ViewZoom {
 
     update(pointers: readonly PointerIntent[]): void {
       const spread = spreadOf(pointers);
-      if (!(spread >= 1) || !(this.#spread >= 1) || panoramic() !== true) {
+      if (!(spread >= 1) || !(this.#spread >= 1) || !panoramic()) {
         return;
       }
       // Spread apart, the view narrows by as much as the fingers spread: what is under them grows
@@ -302,7 +301,7 @@ export function createViewZoom(options: ViewZoomOptions): ViewZoom {
         context.viewportId !== viewportId ||
         context.region !== 'background' ||
         context.pointers.length !== 2 ||
-        panoramic() !== true
+        !panoramic()
       ) {
         return null;
       }

@@ -67,14 +67,13 @@ holds small hosts, each run by the tests.
   Storage and IndexedDB stores, the save state machine, and named spaces: several workspaces in
   one store, switched in one call.
 - `@swf/navigation`: the whole navigation experience for a host's own content. `createNavigation`
-  presents the host's surfaces in one viewport in the host's element, through both backends, with
-  the view modes (the panorama, focus with its strip, the map and the overview) and the view moving
-  between them, the eight capabilities (focus, workspace orbit, the map and radar, the wrapped
-  cursor, magnetic snapping, semantic depth, composition, and saving, which the host's own saving
-  follows) and the experiments that isolate each, search, and the window operations every
-  navigation control runs, each a named `swf.*` command (`createNavigationCommands`). It also
-  exports the geometry a host's own controls draw from: the map and radar, the focus strip and the
-  overview's layout. A host says which window a window stands on by default (`stackOn`) and how the
+  presents the host's surfaces in one viewport in the host's element, through both backends: the
+  panorama round the camera, and any one window in focus over the whole of it (`Navigation.view`),
+  the seven capabilities (focus, workspace orbit, the wrapped cursor, magnetic snapping, semantic
+  depth, composition, and saving, which the host's own saving follows) and the experiments that
+  isolate each, search, and the window operations every navigation control runs, each a named
+  `swf.*` command (`createNavigationCommands`). It also exports the geometry a host's own controls
+  draw from: the room from above, as the radar draws it. A host says which window a window stands on by default (`stackOn`) and how the
   windows on a base are arranged round it (`arrangeStyle`): on its stack, edge to edge at the
   stack's nearer end, as wide as the base (`Swf.Stack`), or on its spiral, round it layer by layer
   from north, counter-clockwise, each drawn its cell's size (`Swf.Spiral`); arranging follows it,
@@ -82,9 +81,8 @@ holds small hosts, each run by the tests.
   stands each window (`arrangeDistance`), stacked ones included, from what the window is. It never
   looks into the content.
 - `@swf/navigation-ui` (`ui/navigation`): the navigation controls for a host built on the wsb UI
-  kit, the workbench's: the panorama with its bars and guides, the centre by mode, the view
-  switcher, the view's controls, the radar, the inspector, the focus strip, the map, the overview
-  and the experiment panel, each a Svelte component taking one `NavigationModel` and using only the
+  kit, the workbench's: the panorama with its bars and guides, what a background drag turns, the
+  view's controls, the radar, the inspector and the experiment panel, each a Svelte component taking one `NavigationModel` and using only the
   framework's public entry points. A host turns each on or off, styles it through the kit's theme,
   or puts a control of its own in its place
   ([Integrate SWF into a host](docs/how-to/integrate-a-host.md#show-the-whole-navigation-experience)).
@@ -195,8 +193,8 @@ it has touched since is refused with `CONFLICT`
 ([ADR 0018](docs/adr/0018-a-hosts-own-changes-outside-the-history.md)).
 
 A window can carry an attention mark: a tone (`waiting` for a window that waits on its reader,
-`alert` for one that needs them now) and a sentence saying why, which the title bar, the radar and
-the overview show. `attention.set` gives an active node its mark, in the place of any it had, or
+`alert` for one that needs them now) and a sentence saying why, which the title bar and the radar
+show. `attention.set` gives an active node its mark, in the place of any it had, or
 clears it with `attention: null`; the scene's `attention` table holds each active node's mark, and
 `attention.changed` announces it as it is set, changed, cleared or dropped. A mark is view state:
 never recorded for undo, never in a snapshot, and gone with its node once the node is archived,
@@ -743,7 +741,7 @@ a window too small for even that has its bar drawn bare, with no name and no but
 tooltip. Where a nearer window's card
 lies over a window's bar, the bar is hidden there and the press is the nearer window's; a window
 wholly covered, or drawn so small that its bar is drawn bare, is reached from the radar,
-the overview or the keyboard. Its colours are the host's for that window (`chrome.titleBars`, a
+search or the keyboard. Its colours are the host's for that window (`chrome.titleBars`, a
 `TitleBarColouring`: a fill, and text that stands out from it by 4.5:1), else `ground` with its
 name in `text`; the selected window's bar is edged in `selected`, the focused one's in `focused`.
 A window's attention mark is written on its bar after its name (`data-swf-title-name`), its
@@ -1048,10 +1046,10 @@ of another document opened in the workspace's place is restored with `{ history:
 instead: the history starts afresh with it, leaving nothing to undo or redo, so no undo ever
 brings the replaced scene back into it.
 
-A snapshot document adds the format (`swf.workspace/4`), the engine that wrote it, when it was
+A snapshot document adds the format (`swf.workspace/5`), the engine that wrote it, when it was
 taken, the policies' parameters and the extensions' state; the scene it holds includes the world's
 width and height. Its JSON Schema is published with the
-package (`@swf/persistence/schema/swf.workspace-4.schema.json`, also `SNAPSHOT_SCHEMA`), and the
+package (`@swf/persistence/schema/swf.workspace-5.schema.json`, also `SNAPSHOT_SCHEMA`), and the
 validator enforces everything the schema says, plus what a schema cannot: unit rotations, a
 camera's far beyond its near, unique IDs, references that hold, a hierarchy without cycles, data
 nested at most 64 levels deep, and the size limits. Reading a snapshot checks its size before
@@ -1096,7 +1094,10 @@ is drawn as a flat card in the room) and names each one it stood upright in a wa
 across, levels every camera that looked up or down, naming it and how far in a warning, and gives
 the scene a world 40 units high, every window's position kept; and from `swf.workspace/3` to
 `swf.workspace/4`, which gives the world a width of twice its height, so a turn spans about what a
-view twice as wide as it is high showed of it. Every later format adds its step. The fixtures in `packages/persistence/fixtures` of each format still read must
+view twice as wide as it is high showed of it; and from `swf.workspace/4` to `swf.workspace/5`, which
+gives each viewport the window it shows maximized (`maximized`, none) in place of the view mode it
+recorded, naming in a warning each that showed another than the panorama. Every later format adds
+its step. The fixtures in `packages/persistence/fixtures` of each format still read must
 restore as the current format's fixtures, and those write back byte for byte. A host can add steps of its own with `migrations`, such as a converter of its earlier layout
 format.
 
@@ -1181,16 +1182,15 @@ scene four ways: as a 360° panorama around the camera, in focus, on a map from 
 Its window is built from wsb's UI kit (`@wsb/uikit`) with Svelte 5, and nothing else: every
 control, look and automation handle is the kit's. The scene's controls and the windows (with their
 search) are on the left; the radar and what is selected are on the right; the panorama is the whole
-centre, with the view mode, what a drag turns, the command list and the panel across its top and
+centre, with what a drag turns, the command list and the panel across its top and
 the view's own controls (field of view, camera heading, camera height, workspace turned) above it; the panel below
 it says where things stand: how many windows the space holds, how many the panorama shows, how many
 lie behind you, where the camera faces, and how many windows are shown whole, as a compact preview
 and by their name alone. Which backend presents the panorama is chosen in the Developer panel. In a
 narrow window one side at a time floats
-over the panorama, and a panorama narrower than 600 CSS pixels (a phone's) has the view mode as a
-list across its top, leaving what drags turn to the command list and the experiment panel, so
-the actions stay within it: at 320 pixels the scene, the overview, selection and the inspector are
-all there. Ctrl+Shift+P or F1 opens the command list, which runs every command and goes
+over the panorama, and a panorama narrower than 600 CSS pixels (a phone's) leaves what drags turn
+to the command list and the experiment panel, so the actions stay within it: at 320 pixels the
+scene, a window in focus, selection and the inspector are all there. Ctrl+Shift+P or F1 opens the command list, which runs every command and goes
 to any window by its name. The page installs the kit's automation driver as
 `window.wsbAutomation`, which presses controls by their handles as a person does. The page
 mounts the window in the body's first element (`#app`), which the kit lays out as the whole
@@ -1259,11 +1259,10 @@ one.
 
 Every string the application shows is a message with a stable ID, in English unless a translation
 pack is given, and each action is a command with a stable ID (`reference.preset.load`,
-`reference.scene.reset`, `reference.scene.reseed`, `swf.mode.switch`,
-`swf.mode.back`, `swf.view.fov`, `swf.view.heading`, `swf.view.height`,
+`reference.scene.reset`, `reference.scene.reseed`, `swf.view.fov`, `swf.view.heading`, `swf.view.height`,
 `swf.backend.switch`, `swf.window.reveal`, `swf.window.bringFront`,
 `swf.window.sendBehind`, `swf.window.arrange`, `swf.focus.enter`,
-`swf.focus.exit`, `swf.focus.toggle`, `swf.focus.step`, `swf.window.map`,
+`swf.focus.exit`, `swf.focus.toggle`, `swf.focus.step`,
 `swf.window.inspect`, `swf.window.place`, `reference.window.nudge`,
 `reference.window.turn`, `reference.window.resize`, `reference.window.size`,
 `reference.window.face`, `swf.window.lock`, `swf.gesture.grab`,
@@ -1295,16 +1294,16 @@ gesture, saving and restoring.
   names "Panorama" and describes by its keys (`aria-description`). With the keyboard there, the
   framework's keymap acts on the selected window (arrows, Page Up/Down, `[` `]`, `+` `-`, N and
   P, Enter, Space to pick it up), A and D turn the camera as Alt with Left and Right do, Alt with
-  Up and Down looks up and down, 1 to 4
-  show the views in the switcher's order, F shows the selected window in focus, M shows the map
-  and Escape leaves the map or the overview for the view it was opened from; the panel's hint lists
-  the keys. These single keys act only while the panorama has the keyboard. While it has the keyboard
+  Up and Down looks up and down, and F gives the selected window the whole view; with a window in
+  focus Left and Right go to the previous and next window at its distance and every key that would
+  move the room behind it does nothing, and Escape gives the room back; the panel's hint lists the
+  keys. These single keys act only while the panorama has the keyboard. While it has the keyboard
   the kit's view draws its focus ring inside its own edge. Tab leaves it, through the windows' own
   content, which keeps its own keys. The selected window is outlined in the kit's focus colour and
   the focused one in its warning colour, in both backends and appearances.
 - **Anywhere but a field or a window's content**: Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes,
   Ctrl+S saves the workspace now (Cmd on a Mac), Escape cancels the gesture running (a drag, or a
-  window held from the keyboard) or else closes focus, and Ctrl+Shift+P or F1 opens the command
+  window held from the keyboard) or else gives the room back from a window in focus, and Ctrl+Shift+P or F1 opens the command
   list, which also goes to the panorama, picks the selected window up, and locks or unlocks it.
 - **The inspector's Place** moves the selected window a step at a time (left, right, up, down,
   nearer, farther), resizes it (0.1 units), picks it up and puts it down, takes its exact place
@@ -1332,114 +1331,47 @@ gesture, saving and restoring.
   the view into and out of a focus only when motion is allowed (the camera jumps otherwise).
   Windows' content is the host's and outside the framework's accessibility guarantee.
 
-### View modes
+### The room and focus
 
-The modes switcher across the top of the centre shows the one scene four ways. A mode is the
-viewport's view setting, never a placement: switching mode changes no window's world transform,
-ID or surface association, and the panorama stays presented in the same element throughout, so no
-content is attached or detached by a switch.
+There is one view: the room, the panorama round the camera, and any one window of it in focus over
+the whole of it. Focus is view state, never a placement: focusing a window changes no window's
+world transform, ID or surface association, and the panorama stays presented in the same element
+throughout, so no content is attached or detached by it.
 
-- **Panorama**: the world round the camera, as much of its width and height as the view holds at
+- **The room**: the world round the camera, as much of its width and height as the view holds at
   the field of view. The field of view (24° to 360°, set above the panorama) zooms it as a lens
   does, the windows' sizes and their spacing across and down alike; the world's width and height
   (the side's World width and World height sliders) are how much room there is round the camera
   and up and down it, the same for every viewer, so the panorama shows the whole circle at 360°
-  only when the world fits the view. The map and the overview show the panorama at the same field
-  of view, and focus, which frames its window with a projection of its own, puts it back when it
-  closes. Under the windows the panorama shades what lies behind the camera and names it, and
-  where it shows the whole circle it marks the seam where its edges meet: a window carried past
-  one edge comes in at the other, its heading moving on without a jump.
-- **Focus**: the selected (or focused) window shown readably, its card and title bar filling
-  three-quarters of the view at most two and a half times its content's own size, by turning the
-  camera to face it and moving it to the window's height, so the window's card and title bar stand
-  in the middle of the view, and scaling its card, its title bar at the same scale, so its whole
-  outline is in view; a view with no height refuses the focus,
-  saying why. The window
-  in focus stands in front of every other, all of every other included (its representation policy's
-  `frontOf`): drawn after them and picked first, so all of its content is its own. Inside its live
-  content the content keeps every key, Escape included; F6 (`swf.content.leave`, which a host may
-  bind to another key, `navigationKey`'s `NavigationKeys`) brings the keyboard back to the view,
-  the window selected, where Escape closes the focus, and the status bar says when a window's
-  content has the keyboard and how to leave it. Its content stays live: a note is the same element, edited in place. A
-  bar above names it, steps to the next window to the right (round the circle, past the last) and
-  closes the focus. Under it, with a movable edge between them, the focus strip holds a card for
-  every window: the focused one in the middle, the others left and right of it in the order they
-  lie round the camera, behind it at the ends, each as far from the middle as it lies round where
-  room allows and never over another. A card is the window's name, in the kit's stage units, over
-  the host's own picture of what it holds: a tile's drawing (the very drawable the panorama draws)
-  or a note drawn small in its colours with what is written in it, drawn again as it changes. The
-  cards lie in one row while they fit at a width their names can be read at, in two staggered rows
-  when not; when even two rows cannot hold them, the nearest each way are kept and the rest named
-  above the strip. Pressing a card focuses its window; from the strip's keyboard stop, the arrows
-  step to the next window either way; above it the nearest two each way are named with how far
-  round each lies, each a press away.
-  A double press on a window's title bar, frame or stand-in in the panorama (the router's
-  `pointer.doublePressed`), on its dot on the radar or the map, on its card in the overview or on
-  its row in the Windows view focuses it, and on the window in focus closes the focus
-  (`swf.focus.toggle`, decided by `Swf.AppFocus.doublePress`); a double press on live content stays
-  the content's. Focus follows the workspace's focus, so focusing a window from any
-  list, tile or the map frames that one; a resize fits the frame again. Escape or the bar's close
-  button leaves focus for the mode, projection and camera it was entered from, exactly, and
-  leaving it for any other mode puts the camera back too. Entering a focus, moving it to another
-  window and leaving it are committed at once and shown moving there over about a quarter of a
-  second, from the first frame that shows the new view, as a preview of the view's own records,
-  the camera turning, the field of view zooming and the camera moving up or down the world evenly,
-  the short way round;
-  the operator turning the camera or taking a window in hand ends the move at once, and with
-  reduced motion asked for the view goes there at once. On the DOM backend, which cannot draw, a
-  focused tile is shown by its stand-in.
-- **Map**: the scene from above, with straight ahead of the default camera up the page: the
-  camera and its heading, the ground in front of it and behind it shaded apart, the wedge the
-  panorama shows while its field of view is less than the circle, rings a world unit apart (five
-  zoomed out), their distances written down the line behind the camera every ring or every second,
-  fifth or tenth as room allows, and each window as the line it stands on, filled in front and
-  hollow and dashed behind, faded while the panorama does not show it, ringed while it is focused,
-  badged above its right in its tone's colour while it carries an attention mark (the radar draws
-  it so too), with its name. In front and behind are named where the line through the camera meets the map's
-  edges. A name is the size the kit writes it, to the right of its window's mark, or to its left,
-  above or below it where that runs off the map or onto another name; it is dropped only where
-  every one of those places overlaps a name already written, and the selected and the focused
-  windows' names are always written (the Lean model `Swf.Names`).
-  A press takes a window's mark within 12 pixels of it for a mouse, 22 for a finger or a pen (a
-  24 or a 44 pixel target, whatever the mark's drawing); of marks nearer each other than that, the
-  one nearest the press takes it, so they split the space between them.
-  Pressing a window selects it; dragging it (past the same slop as the panorama's) moves it on the
-  ground as far as the pointer moves, the point it was grabbed by staying under the pointer,
-  previewed in every view as it goes (the panorama below the map shows it move) and committed once
-  when let go; Escape puts it back. A press that does not drag moves nothing. A window keeps its height
-  and stands upright wherever it is moved, and with magnetic positioning on it snaps to the windows
-  beside it as a move in the panorama does. The map starts holding the whole room (14 units out)
-  and keeps doing so as it is resized, until it is panned or zoomed. Dragging the ground pans, the wheel and
-  the zoom buttons zoom, and the fields beside the map place the selected window exactly, its
-  height (which a map from above cannot show) included.
-- **Overview**: every window at once, as a card on a board that is the whole world round the
-  camera unrolled as the panorama unrolls it, a torus laid flat: straight ahead in the middle, left
-  and right a quarter of the way to each edge, behind at both edges (shaded), the camera's height
-  dashed across the middle and the world's seam dashed at the top and bottom, half the world's
-  height above and below it, the regions named along the top. A card stands across the board
-  exactly at its window's heading, and down it as near its height above the camera's, the short way
-  round the world, as the cards beside it allow, never overlapping one, the higher window's above; the board takes the largest card size that holds
-  every window, and says so where none does, drawing each window as a dot where it stands (the
-  Lean model `Swf.AppOverview`). A card names its window and, large enough, says where it is
-  (heading and distance), its group, what it shows and how many parts it is composed of; its strip
-  is its group's colour, named beside the board. A window's attention mark badges its card's top
-  right corner in its tone's colour (beside its dot where the board draws no cards), and the card
-  says its sentence, then where the window is, its marks left to its row. It is selected in the selection's colour, ringed
-  while focused, and faded while the panorama does not show it or the search leaves it out.
-  Pressing a card selects its window, a double press focuses it. Beside the board, the search and
-  the windows it finds, as a list, a page at a time with the rest a press away, a marked window's
-  row saying its mark's sentence beside its icon in the mark's tone: pressing a row
-  selects it, opening it (a double press or Enter) focuses it, and the selected window's actions
-  stand at the head. The board and the list are read from the scene each time it changes and keep
-  nothing of their own: a card and a row are the window's own ID.
-
-The map and the overview take the top of the centre over the live panorama, with a movable edge
-between them.
+  only when the world fits the view. Under the windows the panorama shades what lies behind the
+  camera and names it, and where it shows the whole circle it marks the seam where its edges meet:
+  a window carried past one edge comes in at the other, its heading moving on without a jump.
+- **A window in focus**: every window's title bar carries a focus button, the kit's pane zoom,
+  beside its close (navigation's own, `FOCUS_BUTTON_ID`, while the focus capability is on).
+  Pressing it, a double press on the title bar (`swf.focus.toggle`, decided by
+  `Swf.AppFocus.doublePress`), F with the window selected, or Focus among its actions gives the
+  window the whole view: its card is the viewport under its title bar, drawn at scale 1, so its
+  content is laid out at the view's own size, and no other window is drawn (the viewport's record
+  names it, `maximized`). Its title bar then carries previous and next before the same focus
+  button, which gives the room back, and the status line says it is in focus, its place among the
+  windows at its distance (2 of 5) with Previous, Next and Back to the room, the kit's buttons.
+  Next and previous (`swf.focus.step`, the arrows across) go to the next or previous window at the
+  focused one's distance from the camera, the host's distance for the window
+  (`WindowTraits.arrangeDistance`) or, for a host that gives none, how far it stands along the
+  floor, in the panorama's order round the camera, wrapping past either end (`Swf.AppFocus`). While
+  a window is in focus the room holds still behind it: the camera, the field of view and every
+  window stay as they are, a drag on the focused window's bar or frame moves nothing, the wheel
+  scrolls only the content that takes it, and the keys that would move the room do nothing; going
+  to a window from a list moves the focus to it. Back to the room (the same button, Escape, or
+  `swf.focus.exit`) shows the room exactly as it was. Inside its live content the content keeps
+  every key, Escape included; F6 (`swf.content.leave`, which a host may bind to another key,
+  `navigationKey`'s `NavigationKeys`) brings the keyboard back to the view. A window in focus that
+  is closed, hidden or archived leaves the room shown.
 
 ### The radar and the view's controls
 
-The radar is at the top of the right side, above what is selected, in every view: the map's
-drawing, always centred on the camera and scaled to hold every window inside its rim, with the
+The radar is at the top of the right side, above what is selected: the room from above, always
+centred on the camera and scaled to hold every window inside its rim, with the
 distance of each ring and the bearings round the rim written on it, and a line saying what its
 marks mean. Beside it, at its right, a strip shows the world's height round the camera: the share
 the view shows across its middle, the world's seam dashed at both ends, half the world's height
@@ -1472,42 +1404,40 @@ selected window's bar edged in the selection's colour; a far window shown by its
 named beside its mark where the name can be read (see Presenting in the browser). So a window is
 found and told apart by its name and frame, never by reading its coordinates.
 
-Each window's actions, in the inspector, the Windows view's rows and the overview, focus it,
-centre the view on it (looking up or down as far as its title bar and bottom edge need to be in
-sight), bring it straight in front of the camera or send it straight behind (at the
-distance and height it stands, facing the camera; one undoable change each), and show it in the
-map.
+Each window's actions, in the inspector and the Windows view's rows, focus it, centre the view on
+it (looking up or down as far as its title bar and bottom edge need to be in sight), and bring it
+straight in front of the camera or send it straight behind (at the distance and height it stands,
+facing the camera; one undoable change each).
 
 ### Behaviour modules
 
-Eight behaviour modules are modules of their own, each installed only through the framework's
-public contracts: focus and context, workspace orbit (the workspace's rotation), semantic depth,
-the wrapped cursor (seamless 360° interaction), the spatial map, magnetic positioning,
-composition, and saving and opening workspaces (persistent workspaces). All are on by default.
-Turning one off removes its hooks and its controls (a mode leaves the switcher, after the view
-showing it goes back to where it came from; a view leaves the side; its commands are refused, saying
-it is off) and never changes the scene's data, its layout or what is saved, and none needs another.
+Seven behaviour modules are modules of their own, each installed only through the framework's
+public contracts: focus, workspace orbit (the workspace's rotation), semantic depth, the wrapped
+cursor (seamless 360° interaction), magnetic positioning, composition, and saving and opening
+workspaces (persistent workspaces). All are on by default. Turning one off removes its hooks and
+its controls (focus leaves the title bars, a window in focus giving the room back; a view leaves
+the side; its commands are refused, saying it is off) and never changes the scene's data, its layout or what is saved, and none needs another.
 Each application holds its own modules: nothing is shared between two of them. The radar beside the
 panorama is an everyday control and stays whatever is on.
 
-The **experiment panel** (Experiments, on the left; an everyday build leaves it out) tries the eight
+The **experiment panel** (Experiments, on the left; an everyday build leaves it out) tries the seven
 capabilities one at a time or together. Its head says which experiment the switches are now and how
 to try it, comparing the behaviour with the capability off; any other combination is said to be a
-custom one, naming what is on. Under it are the experiments: **Everything combined** and **01 Focus
-and context** to **08 Persistent workspaces**, each turning its capability on and every other off
+custom one, naming what is on. Under it are the experiments: **Everything combined** and **01
+Focus** to **07 Persistent workspaces**, each turning its capability on and every other off
 and setting the view up to show it (`swf.experiment.run`): focus on the selected window (the
 panorama while none is selected), drags turning the workspace (while a group is designated), the
-widest field of view for the seamless 360° experiment, the map, and otherwise the panorama with
-drags turning the camera. An experiment changes no window and nothing undo puts back. Then the
-eight switches, which combine the capabilities in any way, and the settings of those that have
-any; Reset turns all eight on and puts the settings back. The panel holds only configuration: it
+widest field of view for the seamless 360° experiment, and otherwise the panorama with drags
+turning the camera. An experiment changes no window and nothing undo puts back. Then the seven
+switches, which combine the capabilities in any way, and the settings of those that have any;
+Reset turns all seven on and puts the settings back. The panel holds only configuration: it
 runs the commands that turn the modules on and off and set the view, and none of a capability's
 behaviour is in it. Which modules an experiment turns on, how it sets the view up, and which
 experiment a combination is are the Lean model `Swf.AppExperiments`. The command list offers the
 experiments and the switches while the panel is there.
 
-- **Focus and context** and **the spatial map** are the Focus and Map view modes, offered while
-  they are on.
+- **Focus** is the focus button on every window's title bar, and its keys and commands, offered
+  while it is on.
 
 - **Workspace orbit** turns a designated group round the camera, as an ordinary scene change that
   undo puts back; turning the camera instead changes only the view and is never undone. What a drag
@@ -1626,39 +1556,38 @@ at a time, in the studio. Starting a scenario loads the studio as it is planned,
 the scenario shows turned on and the panorama shown: one undoable step, so undo brings back the
 workspace it replaced. The view lists the scenario's steps; the step due says the ways the
 application offers to do it, and is ticked off as soon as it is done, by any of them: the panorama,
-the keyboard, the inspector, the map, the Windows view or the command list. **Show me** does the
+the keyboard, the inspector, the radar, the Windows view or the command list. **Show me** does the
 step due as the application's own controls would. Start again begins the scenario afresh; Stop
 leaves it.
 
-- **Put a window behind you**: select the Writing Desk, move it behind the camera, and see it on the
-  map.
+- **Put a window behind you**: select the Writing Desk, and move it behind the camera.
 - **Reach a window you cannot see**: select Tasks, high up behind the camera, without turning round;
   turn to face it; read it in focus.
 - **Change a window's depth**: select Media Notes, far enough away that only its label shows; bring
   it nearer than semantic depth's full band, where its content shows; push it back beyond the
   compact band.
-- **Switch focus between windows**: focus a window, focus one of its neighbours, leave focus.
+- **Switch focus between windows**: focus a window, focus another, and go back to the room.
 - **Compose surfaces**: detach Sources from the Project Board, move it into the Writing Desk, and put
   it back on the board.
 - **Save and restore a layout**: save the studio as the space “Studio layout”, change it, switch to
   the Studio space and back, and find every window where it was left.
 
-A step that waits for a change (a neighbour focused, the layout changed, a space switched to)
+A step that waits for a change (another window in focus, the layout changed, a space switched to)
 counts only a change made after it became due. A step whose window has been removed cannot be done
 or shown, and says so: undo, or start the scenario again.
 
 ### Finding a window, timed
 
 Under the scenarios, **Find a window** is an optional timed task for comparing ways of navigating:
-turning the camera, turning the workspace, the map, the overview, or searching by name. Pick one
-and press Start: the view the way navigates in is shown, and the task names a window to find,
+turning the camera, turning the workspace, or searching by name. Pick one and press Start: the room
+is shown, with what a drag turns set for the way, and the task names a window to find,
 behind the camera whenever one is and never the window already selected. It counts every press and
 key made anywhere in the page, and the run ends the moment that window is selected, by any route,
 recording the window, the way, the time in milliseconds and the presses and keys. The runs of the
 visit are listed, latest first, and summed up by way (runs, best and average time, average presses
 and keys); Clear the runs forgets them. A run whose window is removed ends unfinished, saying so;
-Give up ends one without a record. A way whose feature is off (the workspace orbit, the map) cannot
-be picked.
+Give up ends one without a record. A way whose feature is off (the workspace orbit) cannot be
+picked.
 
 ### Developer panel
 
@@ -1705,7 +1634,7 @@ value), distance from the camera, group or ID, either way round; ties go by name
 list draws only the rows in view and reads the results in pages of 50, so hundreds are all
 reachable and none is cut off; when nothing matches it says so and offers to clear the filters or
 reset the search. Each result can be focused, centred on in the panorama, brought in front of the
-camera, sent behind it, shown in the map or inspected; only bringing and sending move it.
+camera, sent behind it or inspected; only bringing and sending move it.
 
 ## State machines and decision logic
 
@@ -1735,7 +1664,6 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.Attention`      | Each window's attention mark: what `attention.set` does to the marks (a mark on an active node in place of any it had, a sentence a mark can say), which it refuses and why, and which marks a commit keeps, one per active node                                                                                      |
 | `Swf.Presenter`      | Which viewport IDs the presenter admits and lists: one viewport per ID, listed once it started, its ID freed when it is disposed or fails to start                                                                                                                                                                    |
 | `Swf.Room`           | The world every window stands in, wrapping round and up and down by one rule (`wrap`): a drag's, the wheel's and a drop's place for a window, kept along the floor and wrapped both ways, and its readings at the floor's ends; the camera moved up and down the world, and the height that brings a window into view |
-| `Swf.ViewMode`       | The reference application's view-mode switch and the view a mode returns to                                                                                                                                                                                                                                           |
 | `Swf.Order`          | An order key for doubles, so the models' claims about order (priorities, distances) are proved over integers                                                                                                                                                                                                          |
 | `Swf.AppOrbit`       | The reference application's workspace orbit: which group it turns, what a background drag navigates, and the commands of each change                                                                                                                                                                                  |
 | `Swf.AppCursor`      | Which pointers the wrapped cursor carries across the seams, at the sides and at the top and bottom, and where, when it locks the pointer to the view and lets it go, what a lost lock ends, and when its cursor is drawn                                                                                              |
@@ -1751,8 +1679,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.Stack`          | Which windows stand stacked on a base, edge to edge above and below it (heights compared the short way round the world), and where a window put on the stack goes: in the base's column, as wide, at the nearer end, above on a tie, ends a rounding apart a tie                                                      |
 | `Swf.Spiral`         | Where a window put on a spiral round a base goes: the first place no window covers, layer by layer, each layer from north counter-clockwise round the base, corners included, its windows drawn their cells' sizes, edge to edge                                                                                      |
 | `Swf.AppSpacing`     | Where a window a snap put on a spoke round the camera goes when another stands too near it: the first clear spoke either side, its distance and height kept                                                                                                                                                           |
-| `Swf.AppOverview`    | Where each window's card stands on the overview's board (across at its heading, down by its height above the camera's the short way round the world, never overlapping, the higher above, at the largest size that holds them all)                                                                                    |
-| `Swf.AppFocus`       | When the view moves into a focus, between focused windows and out of it: when a move starts, goes on through a fit, finishes or ends at once                                                                                                                                                                          |
+| `Swf.AppFocus`       | A window in focus: the round of the windows at its distance in the panorama's order round the camera, next and previous wrapping at either end, and a double press focusing a window or giving the room back                                                                                                          |
 
 `lungo.toml` names the exports and requires a proved claim of every one (`require-claims`); a claim
 proved with `sorry` fails the build. Read what was proved of an export with
@@ -1911,8 +1838,8 @@ never shows), and headless Firefox composites in software. The heap is measured 
 Firefox's results that count are therefore from a Linux desktop, where it has the focus and
 composites at 60 Hz.
 
-Golden scenes and scripted interaction traces of the reference application's four view modes
-and eight behaviour modules are committed under `apps/reference/test/fixtures/golden` (QA-012):
+Golden scenes and scripted interaction traces of the reference application's room, a window in
+focus over it, and its seven behaviour modules are committed under `apps/reference/test/fixtures/golden` (QA-012):
 a change in behaviour shows as a changed fixture, reviewed and updated with `npx vitest -u`.
 
 The reference application's browser tests check its accessibility with axe-core (WCAG 2.2 A and

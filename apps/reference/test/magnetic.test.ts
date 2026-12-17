@@ -537,7 +537,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
     // The room's lens, 85°: a degree is some 9 pixels, so a spoke caught within a degree or two
     // would pull a window farther than the reach.
     const w = scene({ heading: 30 });
-    expect(w.modes.fieldOfView(85).status).toBe('committed');
+    expect(w.view.fieldOfView(85).status).toBe('committed');
     expect(w.policies.status().features.snap.spoke).toBe(15);
     dragBar(w, 'b', [6 - apart(w, 'b', 'left', 'a', 'right', false), 0]);
     expect(Math.abs(apart(w, 'b', 'left', 'a', 'right', false))).toBeLessThan(0.5);
@@ -606,7 +606,7 @@ describe('a magnetic move (FR-125, UX-007, BR-004)', () => {
         const w = scene({ heading: 60 });
         w.policies.configure({ snap: { spoke: 0 } });
         if (degrees !== 360) {
-          expect(w.modes.fieldOfView(degrees).status).toBe('committed');
+          expect(w.view.fieldOfView(degrees).status).toBe('committed');
         }
         dragBar(w, 'b', [gap - apart(w, 'b', 'left', 'a', 'right', false), 0]);
         const now = apart(w, 'b', 'left', 'a', 'right', false);

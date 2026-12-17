@@ -21,11 +21,10 @@ function refusal(patch: unknown): string | null {
 }
 
 describe('feature settings (FR-130, UX-010, §29, CFG-001)', () => {
-  it('turns all eight modules on in the combined defaults, with the specification’s snap distance', () => {
+  it('turns all seven modules on in the combined defaults, with the specification’s snap distance', () => {
     expect(FEATURE_IDS).toEqual([
       'focus',
       'orbit',
-      'map',
       'cursor',
       'snap',
       'depth',

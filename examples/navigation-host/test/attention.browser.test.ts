@@ -5,7 +5,7 @@ import { ROOT_CLASS, setAppearance, setDensity } from '@wsb/uikit/primitives';
 import { mount, unmount } from 'svelte';
 import type { Attention } from '@swf/core';
 import type { Navigation } from '@swf/navigation';
-import { mapScene, OVERVIEW, PANORAMA, radarView, toMap, VIEWPORT_ID } from '@swf/navigation';
+import { mapScene, radarView, toMap, VIEWPORT_ID } from '@swf/navigation';
 import { RADAR_GAUGE, RADAR_MARGIN } from '@swf/navigation-ui';
 import { afterEach, describe, expect, it } from 'vitest';
 import Host from '../src/Host.svelte';
@@ -13,9 +13,8 @@ import { Host as HostState } from '../src/host.svelte.js';
 
 /**
  * A window's attention mark as the whole navigation experience shows it: set through the
- * framework's public API, it is said on the window's title bar, badged on its radar dot and on its
- * overview card (whose list row says it, its icon in the kit's tone), each in the kit's tone colour;
- * cleared, it is gone from all three.
+ * framework's public API, it is said on the window's title bar and badged on its radar dot, each in
+ * the kit's tone colour; cleared, it is gone from both.
  */
 
 const visits: { host: HostState; page: ReturnType<typeof mount>; root: HTMLElement }[] = [];
@@ -58,9 +57,6 @@ async function visit(): Promise<{ host: HostState; app: Navigation; settle: () =
   await settle();
   return { host, app, settle };
 }
-
-/** The element a kit handle marks, or null. */
-const handle = (name: string) => document.querySelector<HTMLElement>(`[data-wsb="${name}"]`);
 
 /** A colour token of the kit as this page resolves it, as `rgb(r, g, b)`. */
 function token(name: string): string {
@@ -115,7 +111,7 @@ function ground(scene: ReturnType<typeof mapScene>, id: string): [number, number
   return [marker.x, marker.z];
 }
 
-/** What the page shows of a window's mark on its title bar, its radar dot and its overview card. */
+/** What the page shows of a window's mark on its title bar and its radar dot. */
 interface Shown {
   readonly bar: { readonly sentence: string; readonly fill: string } | null;
   readonly radar: string;
@@ -144,40 +140,8 @@ function onBarAndRadar(app: Navigation, id: string): Shown {
   };
 }
 
-function onOverview(id: string): {
-  readonly says: string | null;
-  readonly marks: boolean;
-  readonly badge: string;
-  readonly row: { readonly says: string | null; readonly icon: string };
-} {
-  const unit = handle(`page.overview.board.unit#${id}`);
-  const canvas = document.querySelector<HTMLCanvasElement>(
-    '[data-wsb="page.overview.board"] canvas',
-  );
-  if (unit === null || canvas === null) {
-    throw new Error(`no overview card for "${id}"`);
-  }
-  const box = unit.getBoundingClientRect();
-  const row = handle(`page.overview.tile#${id}`);
-  const icon = row?.querySelector<HTMLElement>('.wsb-list-item__icon');
-  if (row == null || icon == null) {
-    throw new Error(`no overview row for "${id}"`);
-  }
-  return {
-    says: unit.querySelector('.wsb-stage__unit-content strong')?.textContent ?? null,
-    // Its group, kind and parts, which a marked card leaves to its row: it holds two lines.
-    marks: unit.querySelector('.wsb-stage__unit-content ul') !== null,
-    // The badge's centre: inside the card's top right corner.
-    badge: pixel(canvas, box.right - 9, box.top + 9),
-    row: {
-      says: row.querySelector('.wsb-list-item__description')?.textContent.trim() ?? null,
-      icon: getComputedStyle(icon).color,
-    },
-  };
-}
-
 describe('a window’s attention mark', () => {
-  it('shows on its title bar, its radar dot and its overview card, in the kit’s tones, and is gone from all three once cleared', async () => {
+  it('shows on its title bar and its radar dot, in the kit’s tones, and is gone from both once cleared', async () => {
     const { host, app, settle } = await visit();
     // The title bar as the DOM backend draws it (the geometry backend's is drawn on its canvas).
     if (host.model.status?.backend !== 'dom') {
@@ -215,34 +179,8 @@ describe('a window’s attention mark', () => {
       radar: alertInk,
     });
 
-    // The overview: the card badged and saying the sentence, then where the window is, in place of
-    // its marks; its row saying it before the groups the window is in, beside an icon in the tone.
-    expect(await host.model.runNavigation('swf.mode.switch', { mode: OVERVIEW.id })).toBe(true);
-    await settle();
-    expect(onOverview(id)).toEqual({
-      says: 'The build failed',
-      marks: false,
-      badge: alertInk,
-      row: { says: 'The build failed · In Desk', icon: alertInk },
-    });
-    await set({ tone: 'waiting', sentence: 'Waiting for an answer' });
-    expect(onOverview(id)).toEqual({
-      says: 'Waiting for an answer',
-      marks: false,
-      badge: waitingInk,
-      row: { says: 'Waiting for an answer · In Desk', icon: waitingInk },
-    });
-
-    // Cleared: gone from the card, its row, the bar and the radar.
+    // Cleared: gone from the bar and the radar.
     await set(null);
-    const cleared = onOverview(id);
-    expect(cleared.says).toBeNull();
-    expect(cleared.marks).toBe(true);
-    expect(cleared.row.says).toBe('In Desk');
-    expect([waitingInk, alertInk]).not.toContain(cleared.row.icon);
-    expect([waitingInk, alertInk]).not.toContain(cleared.badge);
-    expect(await host.model.runNavigation('swf.mode.switch', { mode: PANORAMA.id })).toBe(true);
-    await settle();
     const after = onBarAndRadar(app, id);
     expect(after.bar).toBeNull();
     expect([waitingInk, alertInk]).not.toContain(after.radar);

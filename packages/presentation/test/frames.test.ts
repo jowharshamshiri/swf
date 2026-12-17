@@ -109,6 +109,7 @@ const VIEW = (profile: ProjectionProfile): ViewGeometry => ({
   projectionConfig: null,
   worldWidth: 80,
   worldHeight: 40,
+  maximized: null,
 });
 
 describe('presentation fragment IDs', () => {

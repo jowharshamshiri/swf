@@ -155,3 +155,10 @@ flush, level and centre in that order. It proves that a flush edge meets its nei
 that a level one is exactly level, that a resize moves only a dragged edge, that a free drag follows
 the pointer, that spokes and rings pull no farther than their reach, that a gesture keeping a
 window's distance never moves it nearer or farther, and which snap wins.
+
+One view: `Swf.ViewMode` and `Swf.AppOverview` are gone, and `Swf.AppFocus` decides a window in
+focus: `focusRound` the windows at its distance in the panorama's order, `focusStep` the next or
+previous, wrapping (claims `round_same_tier`, `step_in_round`, `next_wraps`, `previous_wraps`,
+`unseated_none`), and `doublePress` focusing a window or giving the room back. `Swf.AppFeatures`
+and `Swf.AppExperiments` have seven capabilities, without the map; `Swf.AppDepth` no longer takes a
+focused window.

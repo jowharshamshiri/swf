@@ -27,3 +27,8 @@ camera that looked up or down, naming it and how far in a warning, and gives the
 units high, every window's position kept; the step from `swf.workspace/3` gives the world a width
 of twice its height. A snapshot whose world is missing or has no positive width or height is
 refused, naming the field.
+
+The snapshot format is `swf.workspace/5`, its schema published as
+`@swf/persistence/schema/swf.workspace-5.schema.json`: a viewport holds the window it shows
+maximized (`maximized`) in place of a view mode. The step from `swf.workspace/4` gives each none,
+naming in a warning each viewport that showed another mode than the panorama.

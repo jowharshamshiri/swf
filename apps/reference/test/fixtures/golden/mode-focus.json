@@ -14,23 +14,11 @@
         "changedNodeIds": [],
         "changedSurfaceIds": [],
         "commandTypes": [
-          "viewport.patch",
           "selection.set",
           "focus.set",
-          "camera.patch"
+          "viewport.patch"
         ],
         "commands": [
-          {
-            "id": "main",
-            "mode": "focus",
-            "projection": {
-              "config": {
-                "horizontal": 360
-              },
-              "id": "torus/1"
-            },
-            "type": "viewport.patch"
-          },
           {
             "ids": [
               "window-03"
@@ -42,19 +30,9 @@
             "type": "focus.set"
           },
           {
-            "id": "camera",
-            "position": [
-              0,
-              0.005,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.853095806,
-              0,
-              0.521754297
-            ],
-            "type": "camera.patch"
+            "id": "main",
+            "maximized": "window-03",
+            "type": "viewport.patch"
           }
         ],
         "error": null,
@@ -71,47 +49,13 @@
         "changedNodeIds": [],
         "changedSurfaceIds": [],
         "commandTypes": [
-          "viewport.patch",
-          "selection.set",
-          "focus.set",
-          "camera.patch"
+          "viewport.patch"
         ],
         "commands": [
           {
             "id": "main",
-            "mode": "focus",
-            "projection": {
-              "config": {
-                "horizontal": 360
-              },
-              "id": "torus/1"
-            },
+            "maximized": null,
             "type": "viewport.patch"
-          },
-          {
-            "ids": [
-              "window-04"
-            ],
-            "type": "selection.set"
-          },
-          {
-            "id": "window-04",
-            "type": "focus.set"
-          },
-          {
-            "id": "camera",
-            "position": [
-              0,
-              0.055,
-              0
-            ],
-            "rotation": [
-              0,
-              0.99756405,
-              0,
-              0.069756474
-            ],
-            "type": "camera.patch"
           }
         ],
         "error": null,
@@ -122,84 +66,6 @@
         "seq": 2,
         "source": "user",
         "transactionId": "test/tx-3"
-      },
-      {
-        "causeId": null,
-        "changedNodeIds": [],
-        "changedSurfaceIds": [],
-        "commandTypes": [
-          "camera.patch"
-        ],
-        "commands": [
-          {
-            "id": "camera",
-            "position": [
-              0,
-              0.055,
-              0
-            ],
-            "rotation": [
-              0,
-              0.99756405,
-              0,
-              0.069756474
-            ],
-            "type": "camera.patch"
-          }
-        ],
-        "error": null,
-        "history": null,
-        "outcome": "committed",
-        "previousRevision": 3,
-        "revision": 4,
-        "seq": 3,
-        "source": "system",
-        "transactionId": "test/tx-4"
-      },
-      {
-        "causeId": null,
-        "changedNodeIds": [],
-        "changedSurfaceIds": [],
-        "commandTypes": [
-          "camera.patch",
-          "viewport.patch"
-        ],
-        "commands": [
-          {
-            "id": "camera",
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "type": "camera.patch"
-          },
-          {
-            "id": "main",
-            "mode": "panorama",
-            "projection": {
-              "config": {
-                "horizontal": 360
-              },
-              "id": "torus/1"
-            },
-            "type": "viewport.patch"
-          }
-        ],
-        "error": null,
-        "history": null,
-        "outcome": "committed",
-        "previousRevision": 4,
-        "revision": 5,
-        "seq": 4,
-        "source": "user",
-        "transactionId": "test/tx-5"
       }
     ],
     "trace": "swf.operation-trace/1",
@@ -207,7 +73,7 @@
   },
   "scene": {
     "workspaceId": "test",
-    "revision": 5,
+    "revision": 3,
     "rootIds": [
       "workspace"
     ],
@@ -900,7 +766,7 @@
             "horizontal": 360
           }
         },
-        "mode": "panorama",
+        "maximized": null,
         "size": {
           "width": 800,
           "height": 480,
@@ -921,9 +787,12 @@
       "height": 6
     },
     "selection": [
-      "window-04"
+      "window-03"
     ],
-    "focusedId": "window-04"
+    "focusedId": "window-03"
   },
-  "neighbour": "window-04"
+  "round": [
+    "window-03"
+  ],
+  "next": "window-03"
 }

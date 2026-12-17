@@ -147,6 +147,7 @@ function view(profile: ProjectionProfile): ViewGeometry {
     projectionConfig: null,
     worldWidth: 80,
     worldHeight: 40,
+    maximized: null,
   });
 }
 

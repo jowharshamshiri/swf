@@ -42,7 +42,9 @@ flat card) and names each one it stood upright in a warning; from `swf.workspace
 levels every camera that looked up or down, naming it and how far in a warning, and gives the scene
 a world 40 units high, every window's position kept; and from `swf.workspace/3` to
 `swf.workspace/4`, which gives the world a width of twice its height, a turn spanning about what a
-view twice as wide as it is high showed of it. When the framework adds a snapshot
+view twice as wide as it is high showed of it; and from `swf.workspace/4` to `swf.workspace/5`,
+which gives each viewport the window it shows maximized, none, in place of the view mode it
+recorded, naming in a warning each that showed another than the panorama. When the framework adds a snapshot
 format, its step joins them, and the fixtures
 of every older format it still reads (`packages/persistence/fixtures/`) must restore and write
 back unchanged; the release's compatibility matrix lists the formats each release reads.

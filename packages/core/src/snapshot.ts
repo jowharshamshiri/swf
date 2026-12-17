@@ -133,7 +133,7 @@ const VIEWPORT_FIELDS = [
   'id',
   'cameraId',
   'projection',
-  'mode',
+  'maximized',
   'size',
   'navigation',
   'renderer',
@@ -246,7 +246,7 @@ export function viewportSnapshot(viewport: ViewportRecord): ViewportRecord {
     id: viewport.id,
     cameraId: viewport.cameraId,
     projection: { id: viewport.projection.id, config: canonicalJson(viewport.projection.config) },
-    mode: viewport.mode,
+    maximized: viewport.maximized,
     size: {
       width: viewport.size.width,
       height: viewport.size.height,
@@ -409,7 +409,7 @@ function checkViewport(value: unknown, path: string): ViewportRecord {
       id: expectVersionedId(projection['id'], `${path}.projection.id`),
       config: canonicalJson(copyJson(projection['config'], `${path}.projection.config`)),
     },
-    mode: expectNonBlank(r['mode'], `${path}.mode`),
+    maximized: r['maximized'] === null ? null : expectId(r['maximized'], `${path}.maximized`),
     size: {
       width: expectPositive(size['width'], `${path}.size.width`),
       height: expectPositive(size['height'], `${path}.size.height`),
@@ -573,6 +573,9 @@ function checkReferences(s: SceneSnapshot): void {
   s.viewports.forEach((v, i) => {
     if (!cameras.has(v.cameraId)) {
       throw invalid(`viewports[${i}].cameraId`, `refers to missing camera "${v.cameraId}"`);
+    }
+    if (v.maximized !== null && node(v.maximized, `viewports[${i}].maximized`).kind !== 'window') {
+      throw invalid(`viewports[${i}].maximized`, `names "${v.maximized}", which is not a window`);
     }
   });
   if (s.orbitRootId !== null) {

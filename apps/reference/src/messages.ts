@@ -273,8 +273,8 @@ const OWN = Object.freeze({
   'dev.input.picks.value': '{picks}, {ambiguous} ambiguous',
   'dev.input.pickTime': 'Hit query (last / longest)',
   'dev.input.cancels': 'Gestures cancelled',
-  'dev.navigation.transitions': 'Mode changes',
-  'dev.navigation.focus': 'Mode change to focus',
+  'dev.navigation.transitions': 'View changes',
+  'dev.navigation.focus': 'View change to the keyboard’s window',
   'dev.navigation.travel': 'Pointer travel',
   'dev.persistence.bytes': 'Last snapshot (bytes)',
   'dev.persistence.times': 'Save / capture / write / restore',
@@ -309,29 +309,25 @@ const OWN = Object.freeze({
   'scenarios.stop': 'Stop',
   'scenarios.cannot': 'This step cannot be shown: {reason}',
   'scenario.behind': 'Put a window behind you',
-  'scenario.behind.summary':
-    'Move a window from in front of the camera to behind it, then find it there on the map.',
+  'scenario.behind.summary': 'Move a window from in front of the camera to behind it.',
   'scenario.behind.select': 'Select the Writing Desk.',
   'scenario.behind.select.hint':
     'Press it in the panorama, its row in the Windows view, or its name in the command list (Ctrl+Shift+P).',
   'scenario.behind.move': 'Move it behind the camera.',
   'scenario.behind.move.hint':
-    'Press Send behind the camera among its actions, drag it round the camera on the radar or the map, drag its title bar past either edge of the panorama, or set its Angle in the inspector half a turn from the camera heading (180° while the camera faces 0°).',
-  'scenario.behind.map': 'See it on the map.',
-  'scenario.behind.map.hint':
-    'Switch the view mode to Map, or press Show in map for it in the Windows view: it stands in the shaded half behind the camera.',
+    'Press Send behind the camera among its actions, drag it round the camera on the radar, drag its title bar past either edge of the panorama, or set its Angle in the inspector half a turn from the camera heading (180° while the camera faces 0°).',
   'scenario.hidden': 'Reach a window you cannot see',
   'scenario.hidden.summary':
     'Messages hangs high up behind the camera. Find it without looking round, bring it in front of you and read it.',
   'scenario.hidden.find': 'Select Messages without turning round.',
   'scenario.hidden.find.hint':
-    'Type its name in the Windows view’s search or in the command list, or press it on the radar, the map or in the overview.',
+    'Type its name in the Windows view’s search or in the command list, or press it on the radar.',
   'scenario.hidden.face': 'Turn to face it.',
   'scenario.hidden.face.hint':
     'Press Centre the view on it among its actions, pick it in the command list, or drag the panorama’s background until it is in front of you.',
   'scenario.hidden.read': 'Read it in focus.',
   'scenario.hidden.read.hint':
-    'Switch the view mode to Focus with Messages selected, or press Focus on its row in the Windows view.',
+    'Press the focus button on its title bar, or Focus on its row in the Windows view.',
   'scenario.depth': 'Change a window’s depth',
   'scenario.depth.summary':
     'Media Notes is far away, so only its label shows. Bring it near to see its content, then push it back.',
@@ -339,19 +335,19 @@ const OWN = Object.freeze({
   'scenario.depth.select.hint': 'Press its label in the panorama, or its row in the Windows view.',
   'scenario.depth.near': 'Bring it nearer than {full} units.',
   'scenario.depth.near.hint':
-    'Hold Shift and drag it up or scroll up over its title bar, lower its Distance in the inspector, or drag it towards the camera on the map. Nearer than {full} units it shows its content in full.',
+    'Hold Shift and drag it up or scroll up over its title bar, lower its Distance in the inspector, or drag it towards the camera on the radar. Nearer than {full} units it shows its content in full.',
   'scenario.depth.far': 'Push it back beyond {compact} units.',
   'scenario.depth.far.hint':
     'Hold Shift and drag it down or scroll down over its title bar, or raise its Distance in the inspector. From {full} units it shows a compact preview; beyond {compact}, its label alone.',
   'scenario.focus': 'Switch focus between windows',
   'scenario.focus.summary':
-    'Read one window full size with the rest of the room a press away, move to its neighbour, then step back out.',
+    'Give one window the whole view, go to the next window at its distance, then go back to the room as it was.',
   'scenario.focus.enter': 'Focus a window.',
   'scenario.focus.enter.hint':
-    'Select a window and switch the view mode to Focus, or press Focus on a row of the Windows view.',
-  'scenario.focus.switch': 'Focus one of its neighbours.',
+    'Press the focus button on a window’s title bar, or Focus on a row of the Windows view.',
+  'scenario.focus.switch': 'Focus another window.',
   'scenario.focus.switch.hint':
-    'Press a window in the row under the focused one, or use Focus the next window to the right in the command list.',
+    'Press Focus on another row of the Windows view, pick another window in the command list, or press the arrows on its title bar where another window stands at its distance.',
   'scenario.focus.leave': 'Leave focus.',
   'scenario.focus.leave.hint':
     'Press Escape, or the close button on the focus bar: the view goes back to where it was.',
@@ -390,8 +386,6 @@ const OWN = Object.freeze({
   'challenge.method': 'Navigate by',
   'challenge.method.camera': 'Turning the camera',
   'challenge.method.orbit': 'Turning the workspace',
-  'challenge.method.map': 'The map',
-  'challenge.method.overview': 'The overview',
   'challenge.method.search': 'Searching by name',
   'challenge.start': 'Start',
   'challenge.again': 'Run again',

@@ -94,3 +94,15 @@ first, then how the last gesture ended), or a hint (the window in focus with Nex
 what background drags turn, how windows are handled). The panorama draws no bars or notices, and
 its `notices` and `bars` are gone: a host says its own through `HostStatus`.
 `NavigationModel.dismissEnded` stops saying how the last gesture ended.
+
+One view ([ADR 0037](../../docs/adr/0037-one-view-and-a-window-in-focus-over-it.md)):
+`NavigationCentre`, `ModeSwitcher`, `modeSwitcherEntry`, `chooseInModeSwitcher`, `offeredModes`,
+`compactView`, `FocusStrip`, `MapView` and `Overview` are gone, with `ContentPreview` and
+`HostContent.preview`, `NavigationModel.modes`, `mapRequest` and `showInMap`, and their messages;
+a host shows `Panorama` as its centre. What a drag on the background turns is its own control,
+`NavigationSwitch` (`editor.actions.navigation`), with `navigationSwitchEntry` and
+`chooseInNavigationSwitch` for a head that folds it into its menu. The radar draws through `RadarDrawer` alone. With a window
+in focus the status line says it and its place among the windows at its distance, with Previous,
+Next and Back to the room (`page.focus.previous`, `page.focus.next`, `page.focus.leave`); F gives the
+selected window the whole view and Escape gives the room back. `kitNavigationIcons` draws focus,
+back to the room, next and previous with the kit's pane zoom, pane unzoom, chevron and back.

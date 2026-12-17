@@ -5,8 +5,8 @@ import Swf.AppFeatures
 /-!
 The reference application's semantic depth: each window is represented by how far it is from the
 camera, in bands. Nearer than the full band it shows its content; within the compact band, a
-compact preview stands for it; beyond, its label alone. The window focus presents is shown in full
-whatever its distance. A frame asks once for every window of the scene: the distances in, the
+compact preview stands for it; beyond, its label alone. A window in focus is no part of it: focus
+shows that window over the whole view, in full. A frame asks once for every window of the scene: the distances in, the
 representations out. The distances themselves are geometry, measured by the application.
 -/
 namespace Swf.AppDepth
@@ -30,9 +30,6 @@ structure DepthQuery where
   bands : DepthBands
   /-- Each window's distance from the camera, in world units. -/
   distances : Array Float
-  /-- The window presented in full whatever its distance, by its place in `distances`: the
-  focused one, while the focus mode shows it. -/
-  focused : Option Nat
 
 /-- The answer for the windows of one frame: their representations, or why none can be given. -/
 inductive DepthAnswer where
@@ -59,7 +56,7 @@ def depthBands (q : DepthQuery) : DepthAnswer :=
     match (List.range q.distances.size).find? (fun i => !distanceOk q.distances[i]!) with
     | some i => .invalidDistance i
     | none =>
-      .bands (q.distances.mapIdx fun i d => if q.focused = some i then .full else bandAt q.bands d)
+      .bands (q.distances.map (bandAt q.bands))
 
 /-! ## Invariants -/
 
@@ -70,7 +67,7 @@ def DepthBand.shown : DepthBand → Nat
   | .full => 2
 
 theorem depthBands_bands {q : DepthQuery} {out : Array DepthBand} (h : depthBands q = .bands out) :
-    out = q.distances.mapIdx fun i d => if q.focused = some i then .full else bandAt q.bands d := by
+    out = q.distances.map (bandAt q.bands) := by
   unfold depthBands at h
   split at h
   · cases h
@@ -78,12 +75,12 @@ theorem depthBands_bands {q : DepthQuery} {out : Array DepthBand} (h : depthBand
     · cases h
     · cases h; rfl
 
-/-- Every window gets the band its distance falls in, unless it is the one focus presents: full
+/-- Every window gets the band its distance falls in: full
 nearer than the full band's end, a compact preview nearer than the compact band's end, its label
 alone beyond. -/
 @[lungo_claim "lungo.law" subject depthBands]
 theorem band_by_thresholds (q : DepthQuery) (out : Array DepthBand) (h : depthBands q = .bands out)
-    (i : Nat) (hi : i < q.distances.size) (hf : q.focused ≠ some i) :
+    (i : Nat) (hi : i < q.distances.size) :
     ∃ hi' : i < out.size,
       (out[i] = .full ↔ floatKey q.distances[i] < floatKey q.bands.full) ∧
       (out[i] = .label ↔
@@ -92,22 +89,13 @@ theorem band_by_thresholds (q : DepthQuery) (out : Array DepthBand) (h : depthBa
   have ho := depthBands_bands h
   subst ho
   refine ⟨by simpa using hi, ?_⟩
-  simp only [Array.getElem_mapIdx, hf, ite_false, bandAt]
+  simp only [Array.getElem_map, bandAt]
   constructor
   · split <;> simp_all
     split <;> simp_all
   · split
     · simp_all; omega
     · split <;> simp_all <;> omega
-
-/-- The window focus presents is shown in full, whatever its distance. -/
-@[lungo_claim "lungo.law" subject depthBands]
-theorem focused_full (q : DepthQuery) (out : Array DepthBand) (h : depthBands q = .bands out)
-    (i : Nat) (hi : i < q.distances.size) (hf : q.focused = some i) :
-    ∃ hi' : i < out.size, out[i] = .full := by
-  have ho := depthBands_bands h
-  subst ho
-  exact ⟨by simpa using hi, by simp [hf]⟩
 
 /-- A frame answers for every window it asks about, in their order. -/
 @[lungo_claim "lungo.law" subject depthBands]
@@ -125,18 +113,16 @@ theorem bandAt_monotone (b : DepthBands) (d₁ d₂ : Float) (h : floatKey d₁ 
     by_cases h3 : floatKey d₁ < floatKey b.compact <;> by_cases h4 : floatKey d₂ < floatKey b.compact <;>
     simp [h1, h2, h3, h4, DepthBand.shown] <;> omega
 
-/-- Farther never shows more: of two windows of a frame (neither the one focus presents), the
-farther one shows no more than the nearer one. -/
+/-- Farther never shows more: of two windows of a frame, the farther one shows no more than the nearer one. -/
 @[lungo_claim "lungo.law" subject depthBands]
 theorem monotone (q : DepthQuery) (out : Array DepthBand) (h : depthBands q = .bands out)
     (i j : Nat) (hi : i < q.distances.size) (hj : j < q.distances.size)
-    (hfi : q.focused ≠ some i) (hfj : q.focused ≠ some j)
     (hd : floatKey q.distances[i] ≤ floatKey q.distances[j]) :
     ∃ (hi' : i < out.size) (hj' : j < out.size), out[j].shown ≤ out[i].shown := by
   have ho := depthBands_bands h
   subst ho
   refine ⟨by simpa using hi, by simpa using hj, ?_⟩
-  simp only [Array.getElem_mapIdx, hfi, hfj, ite_false]
+  simp only [Array.getElem_map]
   exact bandAt_monotone q.bands _ _ hd
 
 /-- A distance that is not finite and zero or more is refused, by its place. -/

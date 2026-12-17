@@ -1,7 +1,7 @@
 # 0036. What navigation says stands in one status line in the host's head
 
 - **Status:** Accepted; amends [0014](0014-navigation-as-a-framework-package-and-kit-controls.md):
-  a host no longer passes the panorama notices or bars
+  a host no longer passes the panorama notices or bars; amended by [0037](0037-one-view-and-a-window-in-focus-over-it.md): the hint of a window in focus
 - **Date:** 2026-12-16
 - **Requirements:** UX-011, UX-013
 

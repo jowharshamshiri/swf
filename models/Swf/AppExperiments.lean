@@ -3,10 +3,10 @@ import Swf.AppFeatures
 import Swf.AppOrbit
 
 /-!
-The reference application's experiments: its eight capabilities tried one at a time, or all
+The reference application's experiments: its seven capabilities tried one at a time, or all
 together. An experiment is configuration alone: which of the feature modules are on, and how the
-view is set up to show the one it isolates (the view mode, what a drag on the panorama's background
-turns, whether the whole circle is in view). It never changes a window. This model decides each
+view is set up to show the one it isolates (the room or a window maximized in it, what a drag on
+the panorama's background turns, whether the whole circle is in view). It never changes a window. This model decides each
 experiment's switches and its setup from what the scene offers, and which experiment a combination
 of switches is, if any: a combination that is no experiment's is a custom one. How turning a module
 on or off acts is the feature modules' own business, decided where they are.
@@ -16,9 +16,9 @@ namespace Swf.AppExperiments
 open Swf.AppFeatures (FeatureFlags)
 open Swf.AppOrbit (OrbitNavigation)
 
-/-- The eight capabilities, in the order the experiments number them. -/
+/-- The seven capabilities, in the order the experiments number them. -/
 inductive Capability where
-  /-- Focus and context: the Focus view mode. -/
+  /-- Focus: one window maximized, with next and previous among the windows at its distance. -/
   | focus
   /-- Workspace rotation: background drags turn a designated group round the camera. -/
   | orbit
@@ -26,8 +26,6 @@ inductive Capability where
   | depth
   /-- Seamless 360° interaction: pointers wrapped at the seam. -/
   | cursor
-  /-- The spatial map: the Map view mode. -/
-  | map
   /-- Magnetic placement. -/
   | snap
   /-- Multi-surface composition. -/
@@ -42,7 +40,6 @@ def holds (f : FeatureFlags) : Capability → Bool
   | .orbit => f.orbit
   | .depth => f.depth
   | .cursor => f.cursor
-  | .map => f.map
   | .snap => f.snap
   | .composition => f.composition
   | .persistence => f.persistence
@@ -51,7 +48,7 @@ def holds (f : FeatureFlags) : Capability → Bool
 inductive Experiment where
   /-- Every capability on, together. -/
   | everything
-  /-- 01: focus and context alone. -/
+  /-- 01: focus alone. -/
   | focus
   /-- 02: workspace rotation alone. -/
   | orbit
@@ -59,19 +56,17 @@ inductive Experiment where
   | depth
   /-- 04: seamless 360° interaction alone. -/
   | cursor
-  /-- 05: the spatial map alone. -/
-  | map
-  /-- 06: magnetic placement alone. -/
+  /-- 05: magnetic placement alone. -/
   | snap
-  /-- 07: multi-surface composition alone. -/
+  /-- 06: multi-surface composition alone. -/
   | composition
-  /-- 08: persistent workspaces alone. -/
+  /-- 07: persistent workspaces alone. -/
   | persistence
 deriving DecidableEq
 
 /-- The experiments, in the order they are offered. -/
 def experiments : List Experiment :=
-  [.everything, .focus, .orbit, .depth, .cursor, .map, .snap, .composition, .persistence]
+  [.everything, .focus, .orbit, .depth, .cursor, .snap, .composition, .persistence]
 
 /-- The capability an experiment isolates: none for every capability together. -/
 def isolates : Experiment → Option Capability
@@ -80,20 +75,19 @@ def isolates : Experiment → Option Capability
   | .orbit => some .orbit
   | .depth => some .depth
   | .cursor => some .cursor
-  | .map => some .map
   | .snap => some .snap
   | .composition => some .composition
   | .persistence => some .persistence
 
 /-- Exactly one capability's module on. -/
 def only (c : Capability) : FeatureFlags :=
-  { focus := c = .focus, orbit := c = .orbit, map := c = .map, cursor := c = .cursor,
+  { focus := c = .focus, orbit := c = .orbit, cursor := c = .cursor,
     snap := c = .snap, depth := c = .depth, composition := c = .composition,
     persistence := c = .persistence }
 
 /-- Every module on. -/
 def allOn : FeatureFlags :=
-  { focus := true, orbit := true, map := true, cursor := true, snap := true, depth := true,
+  { focus := true, orbit := true, cursor := true, snap := true, depth := true,
     composition := true, persistence := true }
 
 /-- The modules an experiment turns on: the one it isolates alone, or every one. -/
@@ -110,10 +104,8 @@ def experimentOf (f : FeatureFlags) : Option Experiment :=
 inductive ExperimentView where
   /-- The 360° panorama. -/
   | panorama
-  /-- A window in focus. -/
+  /-- A window in focus: maximized over the whole view. -/
   | focus
-  /-- The spatial map. -/
-  | map
 deriving DecidableEq
 
 /-- What the scene offers an experiment's setup. -/
@@ -136,7 +128,7 @@ structure ExperimentPlan where
   wholeCircle : Bool
 
 /-- How an experiment is applied in a scene: its modules, and the view that shows its capability
-at work: focus on the window selected (the panorama while there is none to show), the map, drags
+at work: focus on the window selected (the panorama while there is none to show), drags
 turning the workspace (the camera while no group is designated), the whole circle for wrapping at
 the seam, and otherwise the panorama with drags turning the camera. -/
 def experimentPlan (e : Experiment) (c : ExperimentContext) : ExperimentPlan :=
@@ -144,7 +136,6 @@ def experimentPlan (e : Experiment) (c : ExperimentContext) : ExperimentPlan :=
     view :=
       match e with
       | .focus => if c.target then .focus else .panorama
-      | .map => .map
       | _ => .panorama
     navigation :=
       match e with
@@ -199,13 +190,12 @@ theorem plan_recognised (e : Experiment) (c : ExperimentContext) :
   ⟨rfl, recognised e⟩
 
 /-- An experiment's setup uses only what its modules turn on and the scene offers: focus with
-focus on and a window to show, the map with the map on, drags turning the workspace with orbit on
+focus on and a window to show, drags turning the workspace with orbit on
 and a group designated, and the whole circle with wrapping on. -/
 @[lungo_claim "lungo.law" subject experimentPlan]
 theorem plan_uses_what_is_on (e : Experiment) (c : ExperimentContext) :
     ((experimentPlan e c).view = .focus →
         (experimentPlan e c).enabled.focus = true ∧ c.target = true) ∧
-      ((experimentPlan e c).view = .map → (experimentPlan e c).enabled.map = true) ∧
       ((experimentPlan e c).navigation = .orbit →
         (experimentPlan e c).enabled.orbit = true ∧ c.orbitRoot = true) ∧
       ((experimentPlan e c).wholeCircle = true → (experimentPlan e c).enabled.cursor = true) := by
@@ -214,22 +204,21 @@ theorem plan_uses_what_is_on (e : Experiment) (c : ExperimentContext) :
     cases target <;> cases orbitRoot <;> simp [experimentPlan, experimentFlags, isolates, only, allOn]
 
 /-- An experiment shows its capability whenever the scene lets it: focus on the window there is,
-the map, drags turning the designated group, and the whole circle for wrapping at the seam. -/
+drags turning the designated group, and the whole circle for wrapping at the seam. -/
 @[lungo_claim "lungo.law" subject experimentPlan]
 theorem plan_shows_capability (c : ExperimentContext) :
     (c.target = true → (experimentPlan .focus c).view = .focus) ∧
-      (experimentPlan .map c).view = .map ∧
       (c.orbitRoot = true → (experimentPlan .orbit c).navigation = .orbit) ∧
       (experimentPlan .cursor c).wholeCircle = true := by
-  refine ⟨fun h => ?_, rfl, fun h => ?_, rfl⟩ <;> simp [experimentPlan, h]
+  refine ⟨fun h => ?_, fun h => ?_, rfl⟩ <;> simp [experimentPlan, h]
 
 /-- Every other experiment is shown in the panorama with drags turning the camera, the view
 widened only for wrapping. -/
 @[lungo_claim "lungo.law" subject experimentPlan]
 theorem plan_otherwise_panorama (e : Experiment) (c : ExperimentContext)
-    (h : e ≠ .focus ∧ e ≠ .map ∧ e ≠ .orbit) :
+    (h : e ≠ .focus ∧ e ≠ .orbit) :
     (experimentPlan e c).view = .panorama ∧ (experimentPlan e c).navigation = .camera := by
-  obtain ⟨h1, h2, h3⟩ := h
+  obtain ⟨h1, h2⟩ := h
   cases e <;> simp_all [experimentPlan]
 
 end Swf.AppExperiments

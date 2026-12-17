@@ -59,6 +59,7 @@ function frame(placed: 'exact' | 'approximate' = 'exact', bound = true, scale = 
     projectionConfig: null,
     worldWidth: 80,
     worldHeight: 40,
+    maximized: null,
   };
   return planFrame({
     scene,

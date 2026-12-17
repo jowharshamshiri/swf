@@ -1929,7 +1929,7 @@
             "horizontal": 360
           }
         },
-        "mode": "panorama",
+        "maximized": null,
         "size": {
           "width": 800,
           "height": 480,
@@ -1953,7 +1953,7 @@
     "focusedId": null
   },
   "stored": {
-    "schema": "swf.workspace/4",
+    "schema": "swf.workspace/5",
     "engine": "swf.persistence/1",
     "createdAt": 0,
     "workspaceId": "test",
@@ -2751,7 +2751,7 @@
             "horizontal": 360
           }
         },
-        "mode": "panorama",
+        "maximized": null,
         "size": {
           "width": 800,
           "height": 480,

@@ -73,14 +73,14 @@ describe('the status bar’s hints', () => {
       app.root.focus();
       await m.settle();
       whole(m, HINTS.keys, ENGLISH['panorama.keys.short']);
-      // In focus: how to move it.
+      // In focus: how to step and go back.
       app.root.blur();
       await m.model.run('swf.focus.enter', { id: 'builds' });
       await m.settle();
       whole(m, HINTS.focus, ENGLISH['focus.hint.short']);
       // Each says the whole of itself when asked (its title).
       expect(m.root.querySelector(`[data-wsb="${HINTS.focus}"]`)?.getAttribute('title')).toBe(
-        ENGLISH['focus.hint'],
+        ENGLISH['focus.hint.keys'],
       );
     });
 

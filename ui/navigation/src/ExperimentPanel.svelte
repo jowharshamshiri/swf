@@ -1,6 +1,6 @@
 <script lang="ts">
   // THE EXPERIMENT PANEL, optional (a build can leave it out, keeping every capability on): the
-  // eight capabilities tried one at a time or together. At its head, what the current combination
+  // seven capabilities tried one at a time or together. At its head, what the current combination
   // is and how to try it; then the numbered experiments, each turning its capability on and the
   // rest off and setting the view up to show it (Everything combined turns all eight on); then each
   // capability's switch, in the experiments' order, with its settings under it: workspace rotation

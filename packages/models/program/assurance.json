@@ -1257,7 +1257,7 @@
         "Swf.AppDepth.depthBands"
       ],
       "specifications": [],
-      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i : Nat) (hi : i < q.distances.size),\n      q.focused ≠ some i →\n        ∃ hi',\n          (out[i] = Swf.AppDepth.DepthBand.full ↔ Swf.Order.floatKey q.distances[i] < Swf.Order.floatKey q.bands.full) ∧\n            (out[i] = Swf.AppDepth.DepthBand.label ↔\n              Swf.Order.floatKey q.bands.full ≤ Swf.Order.floatKey q.distances[i] ∧\n                Swf.Order.floatKey q.bands.compact ≤ Swf.Order.floatKey q.distances[i])",
+      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i : Nat) (hi : i < q.distances.size),\n      ∃ hi',\n        (out[i] = Swf.AppDepth.DepthBand.full ↔ Swf.Order.floatKey q.distances[i] < Swf.Order.floatKey q.bands.full) ∧\n          (out[i] = Swf.AppDepth.DepthBand.label ↔\n            Swf.Order.floatKey q.bands.full ≤ Swf.Order.floatKey q.distances[i] ∧\n              Swf.Order.floatKey q.bands.compact ≤ Swf.Order.floatKey q.distances[i])",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -1269,50 +1269,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "9c59c8bbe5d49d635220b281a87943dca06c6e7a098f771137cdce7c6ce794fa",
+      "fingerprint": "99363f2b55888b6b8b487a76cd85bc03c70f2d123ebc4877304d017747fda56e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 81,
+          "line": 78,
           "column": 1
         },
         "end": {
-          "line": 101,
+          "line": 98,
           "column": 35
-        }
-      }
-    },
-    {
-      "name": "Swf.AppDepth.focused_full",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppDepth.depthBands"
-      ],
-      "specifications": [],
-      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i : Nat), i < q.distances.size → q.focused = some i → ∃ hi', out[i] = Swf.AppDepth.DepthBand.full",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "9ada6f4a9c579234cd2819080e755eb95bfe4cb101bb84abef6849c2a33c94b9",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppDepth.lean",
-        "start": {
-          "line": 103,
-          "column": 1
-        },
-        "end": {
-          "line": 110,
-          "column": 42
         }
       }
     },
@@ -1335,16 +1302,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "6c52fffb94d03001383a6616ff4944f1cf2e16d134b6e645dfb172abe1d05c15",
+      "fingerprint": "608f956fc61be8e122386239427eb6443d9c570ed8bb46cfadfd3b65684b5485",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 157,
+          "line": 143,
           "column": 1
         },
         "end": {
-          "line": 161,
+          "line": 147,
           "column": 23
         }
       }
@@ -1368,16 +1335,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4078d1f87ae60b4c1c79b7594593c53f482b0363cc1bc88457073aefd5d39d4b",
+      "fingerprint": "b85d0d2f7d506f34ba9683eb9de546a1cd29fb348e2bb8b2385ea0b85329887d",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 142,
+          "line": 128,
           "column": 1
         },
         "end": {
-          "line": 155,
+          "line": 141,
           "column": 14
         }
       }
@@ -1389,7 +1356,7 @@
         "Swf.AppDepth.depthBands"
       ],
       "specifications": [],
-      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i j : Nat) (hi : i < q.distances.size) (hj : j < q.distances.size),\n      q.focused ≠ some i →\n        q.focused ≠ some j →\n          Swf.Order.floatKey q.distances[i] ≤ Swf.Order.floatKey q.distances[j] → ∃ hi' hj', out[j].shown ≤ out[i].shown",
+      "statement": "∀ (q : Swf.AppDepth.DepthQuery) (out : Array Swf.AppDepth.DepthBand),\n  Swf.AppDepth.depthBands q = Swf.AppDepth.DepthAnswer.bands out →\n    ∀ (i j : Nat) (hi : i < q.distances.size) (hj : j < q.distances.size),\n      Swf.Order.floatKey q.distances[i] ≤ Swf.Order.floatKey q.distances[j] → ∃ hi' hj', out[j].shown ≤ out[i].shown",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -1401,16 +1368,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "de7cd66dadc867a40eed9881b9ddc2bcb0db9cb42f3e7f4766e5e09895248b5d",
+      "fingerprint": "0aed57e1cc7d3dc5ca3967b64b0880d0ed14c1ca3624473c3a4bd8b1a16fd78e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 128,
+          "line": 116,
           "column": 1
         },
         "end": {
-          "line": 140,
+          "line": 126,
           "column": 39
         }
       }
@@ -1434,16 +1401,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "8dcd826d1ab8e69c5b1aef803e7d5c10988fa558f17aa2b059ee2bfa8031f4df",
+      "fingerprint": "bca9fe2ad6c71b4bcaa69125e6b6665aa7c94147572268dba9a21492eb941b19",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 112,
+          "line": 100,
           "column": 1
         },
         "end": {
-          "line": 118,
+          "line": 106,
           "column": 7
         }
       }
@@ -1466,16 +1433,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "359964be7b4dbf56439f794fd64a5e276a080b20a884eb0add94afc3d770080d",
+      "fingerprint": "bf1fb2e01fa2f9cdd3348f3fedab26ed3e55ab7570120c41cfb9c9fc6f8ea5e8",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 182,
+          "line": 173,
           "column": 1
         },
         "end": {
-          "line": 192,
+          "line": 183,
           "column": 37
         }
       }
@@ -1497,16 +1464,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c59959f472d3f62ba06ae08818eec83dd0ac6ddf14ac402ca8d0a7ca9862936f",
+      "fingerprint": "41653670250e178fb2590169d5d64947cebb2d38512f598be174a1ede875b08e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 160,
+          "line": 151,
           "column": 1
         },
         "end": {
-          "line": 168,
+          "line": 159,
           "column": 30
         }
       }
@@ -1518,7 +1485,7 @@
         "Swf.AppExperiments.experimentPlan"
       ],
       "specifications": [],
-      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  e ≠ Swf.AppExperiments.Experiment.focus ∧\n      e ≠ Swf.AppExperiments.Experiment.map ∧ e ≠ Swf.AppExperiments.Experiment.orbit →\n    (Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.panorama ∧\n      (Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.camera",
+      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  e ≠ Swf.AppExperiments.Experiment.focus ∧ e ≠ Swf.AppExperiments.Experiment.orbit →\n    (Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.panorama ∧\n      (Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.camera",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -1528,16 +1495,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "a542d9d119cdba0e47f1d3190826f41e4d6759ffa435cc3346496c38760b2e59",
+      "fingerprint": "da1501fc76a5635e6a307b7c70b6091479f839b2b9398dee9039289610018469",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 226,
+          "line": 215,
           "column": 1
         },
         "end": {
-          "line": 233,
+          "line": 222,
           "column": 40
         }
       }
@@ -1559,16 +1526,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "79c0528d0bd355638344d33a8f16cc474fd21c14613d925c9823fc794b01aa7a",
+      "fingerprint": "dabef07dcf11e1bf967e346e24f5725118459e1aac2f570bf68d4bb4892ba7ec",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 194,
+          "line": 185,
           "column": 1
         },
         "end": {
-          "line": 199,
+          "line": 190,
           "column": 22
         }
       }
@@ -1580,7 +1547,7 @@
         "Swf.AppExperiments.experimentPlan"
       ],
       "specifications": [],
-      "statement": "∀ (c : Swf.AppExperiments.ExperimentContext),\n  (c.target = true →\n      (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.focus c).view =\n        Swf.AppExperiments.ExperimentView.focus) ∧\n    (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.map c).view =\n        Swf.AppExperiments.ExperimentView.map ∧\n      (c.orbitRoot = true →\n          (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.orbit c).navigation =\n            Swf.AppOrbit.OrbitNavigation.orbit) ∧\n        (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.cursor c).wholeCircle = true",
+      "statement": "∀ (c : Swf.AppExperiments.ExperimentContext),\n  (c.target = true →\n      (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.focus c).view =\n        Swf.AppExperiments.ExperimentView.focus) ∧\n    (c.orbitRoot = true →\n        (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.orbit c).navigation =\n          Swf.AppOrbit.OrbitNavigation.orbit) ∧\n      (Swf.AppExperiments.experimentPlan Swf.AppExperiments.Experiment.cursor c).wholeCircle = true",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -1590,17 +1557,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "cf7d0d5099fb510d1989272d3dfb491254b9f2ce91f1d3260c6cb84c7ea4b8c2",
+      "fingerprint": "564d79bc9bc8ef0e4688f4fc7e9e0be4174e0c350b03b9d631a2537cba1eccb0",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 216,
+          "line": 206,
           "column": 1
         },
         "end": {
-          "line": 224,
-          "column": 75
+          "line": 213,
+          "column": 70
         }
       }
     },
@@ -1611,7 +1578,7 @@
         "Swf.AppExperiments.experimentPlan"
       ],
       "specifications": [],
-      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  ((Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.focus →\n      (Swf.AppExperiments.experimentPlan e c).enabled.focus = true ∧ c.target = true) ∧\n    ((Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.map →\n        (Swf.AppExperiments.experimentPlan e c).enabled.map = true) ∧\n      ((Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.orbit →\n          (Swf.AppExperiments.experimentPlan e c).enabled.orbit = true ∧ c.orbitRoot = true) ∧\n        ((Swf.AppExperiments.experimentPlan e c).wholeCircle = true →\n          (Swf.AppExperiments.experimentPlan e c).enabled.cursor = true)",
+      "statement": "∀ (e : Swf.AppExperiments.Experiment) (c : Swf.AppExperiments.ExperimentContext),\n  ((Swf.AppExperiments.experimentPlan e c).view = Swf.AppExperiments.ExperimentView.focus →\n      (Swf.AppExperiments.experimentPlan e c).enabled.focus = true ∧ c.target = true) ∧\n    ((Swf.AppExperiments.experimentPlan e c).navigation = Swf.AppOrbit.OrbitNavigation.orbit →\n        (Swf.AppExperiments.experimentPlan e c).enabled.orbit = true ∧ c.orbitRoot = true) ∧\n      ((Swf.AppExperiments.experimentPlan e c).wholeCircle = true →\n        (Swf.AppExperiments.experimentPlan e c).enabled.cursor = true)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -1621,16 +1588,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "ac7b9871d7971ac7dbb3f3100eff06d7ed74f36d6f7b197793ae7389d9ed594e",
+      "fingerprint": "75f8ab8e8d7e98b640b2f2e44caa9a7bda0c02eb02215e2fe9cb4c40d9d4b708",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 201,
+          "line": 192,
           "column": 1
         },
         "end": {
-          "line": 214,
+          "line": 204,
           "column": 103
         }
       }
@@ -1650,16 +1617,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fa53282fd5bf8ef71eedac0329c8738647c91ec23d314c728ea9ea335046e5b0",
+      "fingerprint": "4d21ed4d174ba491c6723e14ce2c8191ec4e684d5740262dd9131ccc34bcaf63",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 170,
+          "line": 161,
           "column": 1
         },
         "end": {
-          "line": 173,
+          "line": 164,
           "column": 21
         }
       }
@@ -1681,16 +1648,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "88b6466aea185728d7dce5fafaa5d4e3e6913241cf291f5147c56e59f9a1c804",
+      "fingerprint": "1d753078666ba84e64e5300c45633d32667a07476f582b06d0c14fad3df2758e",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 175,
+          "line": 166,
           "column": 1
         },
         "end": {
-          "line": 180,
+          "line": 171,
           "column": 19
         }
       }
@@ -1714,16 +1681,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "787f2148b6d483f992855ec7b9bf8a1d3973695b0e93b0e022684ff7ccae842d",
+      "fingerprint": "28bd2c7c0d2647817a3c7944c775803a67c5d922c124360c416ea18d7edab09d",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 314,
+          "line": 311,
           "column": 1
         },
         "end": {
-          "line": 339,
+          "line": 336,
           "column": 112
         }
       }
@@ -1747,16 +1714,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "fcda9ee56439651d57f09318d493af4482fe628e97825c6d21033573f2dc0960",
+      "fingerprint": "36c763f8ae5fba8226fbfbf46ec322801fc9c82f097c861e39bc0cbaa4a8a569",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 384,
+          "line": 381,
           "column": 1
         },
         "end": {
-          "line": 399,
+          "line": 396,
           "column": 60
         }
       }
@@ -1780,16 +1747,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "2617c2c57654f521c627ad8f098a70dbf300eb2b1ed6eb372665942baa2c6290",
+      "fingerprint": "67f67d03e00d795afde0552643e2172e2ed45b2eb9711743ac45918fd0dc07b5",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 377,
+          "line": 374,
           "column": 1
         },
         "end": {
-          "line": 382,
+          "line": 379,
           "column": 17
         }
       }
@@ -1813,16 +1780,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "a3037cb198013ff5ac7dbb5c99a83bf16a3ee7f96026fc87ca225ee2a7583fd1",
+      "fingerprint": "51476fa3a051d5fd479b1bd21b2611434652e77cd44d4265c620503a5c19cd17",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 341,
+          "line": 338,
           "column": 1
         },
         "end": {
-          "line": 345,
+          "line": 342,
           "column": 86
         }
       }
@@ -1846,16 +1813,16 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "b7dc2dd66be5306dc0927fc1ba12e8f29f15b34d52a942f2160c2fa11e945738",
+      "fingerprint": "3d0fa03f67039d84c6357e3643a039ea60790630c48c9a3af1f8c4dfaaa52f87",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 354,
+          "line": 351,
           "column": 1
         },
         "end": {
-          "line": 375,
+          "line": 372,
           "column": 70
         }
       }
@@ -1879,111 +1846,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "113b160ec1c78d0c626b9f2c9944b09aff77f15b53e473fc53193ef29b34d6ae",
+      "fingerprint": "ba0578cee5403df27f0b2865df89ffce0e7de7411368dffc2bd497c0150b72d0",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 347,
+          "line": 344,
           "column": 1
         },
         "end": {
-          "line": 352,
+          "line": 349,
           "column": 81
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.duration_kept",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (e : Swf.AppFocus.TransitionEvent),\n  (Swf.AppFocus.transitionStep t e).transition.duration = t.duration",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "5dee2a786ea15d385c052fc9ef0333e1fba9a419b34be60e2df962e0693cec46",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 216,
-          "column": 1
-        },
-        "end": {
-          "line": 220,
-          "column": 74
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.finishes_by_duration",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (began time : Nat),\n  t.phase = Swf.AppFocus.Phase.running began →\n    began + t.duration ≤ time →\n      Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.frame time) =\n        { transition := { framing := t.framing, phase := Swf.AppFocus.Phase.idle, duration := t.duration },\n          action := Swf.AppFocus.TransitionAction.finish }",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "7d6af7bb266dd2c12ff0aae4b3801f7fa35070eaf60432494e723d1f993792a6",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 184,
-          "column": 1
-        },
-        "end": {
-          "line": 190,
-          "column": 34
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.fitting_keeps_going",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (m : Bool),\n  t.phase.underWay = true →\n    Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit t.framing true true m) =\n      { transition := t, action := Swf.AppFocus.TransitionAction.none }",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "a8613ca6d214dff2e63a4cea02fb05038a9ee911a44db35dc98786624cb8b622",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 171,
-          "column": 1
-        },
-        "end": {
-          "line": 175,
-          "column": 28
         }
       }
     },
@@ -1994,7 +1867,7 @@
         "Swf.AppFocus.doublePress"
       ],
       "specifications": [],
-      "statement": "∀ (framing : Swf.AppFocus.Framing) (focusMode window other : String),\n  Swf.AppFocus.doublePress framing focusMode window = Swf.AppFocus.DoublePress.focus other → other = window",
+      "statement": "∀ (focused : Option String) (window other : String),\n  Swf.AppFocus.doublePress focused window = Swf.AppFocus.DoublePress.focus other → other = window",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -2004,48 +1877,17 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "e9f93e579b7603e8853adba6f68d73baf83876de918a261101e5a7cc26256092",
+      "fingerprint": "f878ec20e71aa46db20a24ee23a5fd6f18e4947f7a1e9826a8cc5723395019b8",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 246,
+          "line": 147,
           "column": 1
         },
         "end": {
-          "line": 251,
+          "line": 152,
           "column": 21
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.interrupt_ends",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition),\n  (Swf.AppFocus.transitionStep t Swf.AppFocus.TransitionEvent.interrupt).transition.phase = Swf.AppFocus.Phase.idle",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "422708da79e26887a643fd0819c2490448a984341c71c5d24bc28bd1bc427e77",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 206,
-          "column": 1
-        },
-        "end": {
-          "line": 214,
-          "column": 53
         }
       }
     },
@@ -2056,7 +1898,7 @@
         "Swf.AppFocus.doublePress"
       ],
       "specifications": [],
-      "statement": "∀ (framing : Swf.AppFocus.Framing) (focusMode window : String),\n  Swf.AppFocus.doublePress framing focusMode window = Swf.AppFocus.DoublePress.leave ↔\n    framing.mode = focusMode ∧ framing.framed = some window",
+      "statement": "∀ (focused : Option String) (window : String),\n  Swf.AppFocus.doublePress focused window = Swf.AppFocus.DoublePress.leave ↔ focused = some window",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -2066,38 +1908,7 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "64d94576f8540332e4759d350b2c25b3d9935b95cc75de4bf345c790dc4d1aee",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 238,
-          "column": 1
-        },
-        "end": {
-          "line": 244,
-          "column": 21
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.no_motion_no_start",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (framing : Swf.AppFocus.Framing) (v f : Bool),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit framing v f false)).action ≠\n    Swf.AppFocus.TransitionAction.start",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "c08f730bb071c17b891bcb926cab960afddb97b31e88d239de685bb8f378f2d1",
+      "fingerprint": "e4808877f45da4d88849279f80f28b281ea5c0b8ebdd333bfa20ce5653a1048a",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
@@ -2106,53 +1917,23 @@
           "column": 1
         },
         "end": {
-          "line": 151,
-          "column": 19
+          "line": 145,
+          "column": 21
         }
       }
     },
     {
-      "name": "Swf.AppFocus.operator_change_ends",
+      "name": "Swf.AppFocus.next_wraps",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusStep"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (m : Bool),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit t.framing true false m)).transition.phase =\n    Swf.AppFocus.Phase.idle",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window : String),\n  List.findIdx? (fun x => x == window) (Swf.AppFocus.focusRound seats window) =\n      some ((Swf.AppFocus.focusRound seats window).length - 1) →\n    Swf.AppFocus.focusStep seats window Swf.AppFocus.FocusDirection.next = (Swf.AppFocus.focusRound seats window).head?",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "ba63d15e9d186d8851a1d0ac78663990f12c631edad4881d5a9da41f019ec60f",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppFocus.lean",
-        "start": {
-          "line": 164,
-          "column": 1
-        },
-        "end": {
-          "line": 169,
-          "column": 24
-        }
-      }
-    },
-    {
-      "name": "Swf.AppFocus.progress_within",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppFocus.transitionStep"
-      ],
-      "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (time elapsed : Nat),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.frame time)).action =\n      Swf.AppFocus.TransitionAction.progress elapsed →\n    elapsed < t.duration",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
+          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -2160,110 +1941,149 @@
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "b6ce3db6a7658588a3e8a66b8e1643cebf379035f45ad9221fcaa32b6b0bbc9f",
+      "fingerprint": "f1feb9ca42c04f83ca7a2d2256df25de6e6b34d579b71f522db5fce888591787",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 192,
+          "line": 100,
           "column": 1
         },
         "end": {
-          "line": 204,
+          "line": 112,
           "column": 21
         }
       }
     },
     {
-      "name": "Swf.AppFocus.shown_from_first_frame",
+      "name": "Swf.AppFocus.previous_wraps",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusStep"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (time : Nat),\n  t.phase = Swf.AppFocus.Phase.due →\n    0 < t.duration →\n      Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.frame time) =\n        { transition := { framing := t.framing, phase := Swf.AppFocus.Phase.running time, duration := t.duration },\n          action := Swf.AppFocus.TransitionAction.progress 0 }",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window : String),\n  List.findIdx? (fun x => x == window) (Swf.AppFocus.focusRound seats window) = some 0 →\n    Swf.AppFocus.focusStep seats window Swf.AppFocus.FocusDirection.previous =\n      (Swf.AppFocus.focusRound seats window).getLast?",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c1a53179822b12d4f21d06ea534a0b9cb047d0c0b43ecff7397e5966ca1f4038",
+      "fingerprint": "eb5d86ceb6fa97951b82d1c211611af01da03f7a3eefcef185e71bdb3c05404b",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 177,
+          "line": 114,
           "column": 1
         },
         "end": {
-          "line": 182,
-          "column": 32
+          "line": 123,
+          "column": 62
         }
       }
     },
     {
-      "name": "Swf.AppFocus.starts_only_on_reframing",
+      "name": "Swf.AppFocus.round_same_tier",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusRound"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (e : Swf.AppFocus.TransitionEvent),\n  (Swf.AppFocus.transitionStep t e).action = Swf.AppFocus.TransitionAction.start →\n    ∃ framing fitted,\n      e = Swf.AppFocus.TransitionEvent.commit framing true fitted true ∧\n        framing ≠ t.framing ∧ (Swf.AppFocus.transitionStep t e).transition.phase = Swf.AppFocus.Phase.due",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window v : String),\n  v ∈ Swf.AppFocus.focusRound seats window →\n    ∃ w s, List.find? (fun x => x.id == window) seats = some w ∧ s ∈ seats ∧ s.id = v ∧ s.tier = w.tier",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4cb5f6a4ba607d48ad3221cb8b41fe22c20f9d84a598c5ab2bfaabcf09c97375",
+      "fingerprint": "dd484f4eb3e9626eebd6ffca1fcbb48f9d5a9f01bbbca7db9d1f393c921e931f",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 107,
+          "line": 75,
           "column": 1
         },
         "end": {
-          "line": 138,
-          "column": 29
+          "line": 87,
+          "column": 54
         }
       }
     },
     {
-      "name": "Swf.AppFocus.view_change_reframes",
+      "name": "Swf.AppFocus.step_in_round",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.AppFocus.transitionStep"
+        "Swf.AppFocus.focusStep"
       ],
       "specifications": [],
-      "statement": "∀ (t : Swf.AppFocus.Transition) (framing : Swf.AppFocus.Framing) (f m : Bool),\n  (Swf.AppFocus.transitionStep t (Swf.AppFocus.TransitionEvent.commit framing true f m)).transition.framing = framing",
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window v : String) (d : Swf.AppFocus.FocusDirection),\n  Swf.AppFocus.focusStep seats window d = some v → v ∈ Swf.AppFocus.focusRound seats window",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "5cc3afcb0b9b66156a8bca7182cc080825898b2e76d4265c4fa87cc51ff370a1",
+      "fingerprint": "4b5fc836c9134b609084c5dd9efa203fdbb63b807aec0edcf6a905f06177ed20",
       "source": {
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 153,
+          "line": 89,
           "column": 1
         },
         "end": {
-          "line": 162,
-          "column": 10
+          "line": 98,
+          "column": 64
+        }
+      }
+    },
+    {
+      "name": "Swf.AppFocus.unseated_none",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.AppFocus.focusStep"
+      ],
+      "specifications": [],
+      "statement": "∀ (seats : List Swf.AppFocus.Seat) (window : String) (d : Swf.AppFocus.FocusDirection),\n  List.find? (fun x => x.id == window) seats = none → Swf.AppFocus.focusStep seats window d = none",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "e4e3a7db39733df92975c460646e225c665ec96e15e3448161802102b1ffcd7b",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppFocus.lean",
+        "start": {
+          "line": 69,
+          "column": 1
+        },
+        "end": {
+          "line": 73,
+          "column": 34
         }
       }
     },
@@ -2547,264 +2367,6 @@
         "end": {
           "line": 174,
           "column": 19
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.card_at_heading",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∃ s,\n      sizes[k]? = some s ∧\n        ∀ (p : Swf.AppOverview.OverviewCard),\n          p ∈ cards.toList → p.x = Swf.AppOverview.acrossAt board s windows[p.index]!",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "d8a8db8cc05d345cb0f0985ef7a3951d9557205bf2b8cb0e456c1b22fbab9fd1",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 386,
-          "column": 1
-        },
-        "end": {
-          "line": 393,
-          "column": 64
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.cards_never_overlap",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∃ s,\n      sizes[k]? = some s ∧\n        List.Pairwise (fun p q => Swf.AppOverview.crowds s p.x q.x = true → p.y + ↑s.height + ↑s.gap ≤ q.y) cards.toList",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "fc57cf0e03396e96dba7b4955e2cf287c0bb08ffef4280817edb5321dcbbd1ff",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 395,
-          "column": 1
-        },
-        "end": {
-          "line": 404,
-          "column": 54
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.cards_on_board",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∃ s,\n      sizes[k]? = some s ∧\n        ∀ (p : Swf.AppOverview.OverviewCard),\n          p ∈ cards.toList → 0 ≤ p.x ∧ p.x + ↑s.width ≤ ↑board.width ∧ 0 ≤ p.y ∧ p.y + ↑s.height ≤ ↑board.height",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "3ad59bf79ffd4236ce47919fc8e3a8591f9ebf3302917e61a58ff544ce25c8ee",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 433,
-          "column": 1
-        },
-        "end": {
-          "line": 453,
-          "column": 44
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.crowded_only_when_none_holds",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.crowded →\n    ∀ (t : Swf.AppOverview.OverviewSize), t ∈ sizes.toList → Swf.AppOverview.laysAt board windows t = false",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "f8458d62cdf8f123451247e17e4aa42892fea84a440528c7ecea168b26514696",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 465,
-          "column": 1
-        },
-        "end": {
-          "line": 476,
-          "column": 59
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.every_window_once",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    (List.map (fun x => x.index) cards.toList).Perm (List.range windows.size)",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "ac32da45988bfc7a3613dd47ee776c1e6d175981b9b3d5653b66dbe05e6bab33",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 376,
-          "column": 1
-        },
-        "end": {
-          "line": 384,
-          "column": 32
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.higher_window_above",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    List.Pairwise (fun p q => windows[p.index]!.down ≤ windows[q.index]!.down) cards.toList",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "f18322834b77e51ba13cd76dcad8bcae967a10f48b04fa8057bb0022fd45f0df",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 406,
-          "column": 1
-        },
-        "end": {
-          "line": 419,
-          "column": 56
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.largest_size_that_holds",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (k : Nat) (cards : Array Swf.AppOverview.OverviewCard),\n  Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.laid k cards →\n    ∀ (j : Nat),\n      j < k → ∀ (t : Swf.AppOverview.OverviewSize), sizes[j]? = some t → Swf.AppOverview.laysAt board windows t = false",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "b3074da9a555833166041c41f956805db46d3537727b53dbba73f32bdd7ced0e",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 455,
-          "column": 1
-        },
-        "end": {
-          "line": 463,
-          "column": 15
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.out_of_range_refused",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.AppOverview.overviewLayout"
-      ],
-      "specifications": [],
-      "statement": "∀ (board : Swf.AppOverview.OverviewBoard) (windows : Array Swf.AppOverview.OverviewWindow)\n  (sizes : Array Swf.AppOverview.OverviewSize) (field : String),\n  Swf.AppOverview.overviewInvalid windows sizes = some field →\n    Swf.AppOverview.overviewLayout board windows sizes = Swf.AppOverview.OverviewAnswer.invalid field",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "01be758cf4e1f244b571fa151db01ef555cbde9db28a84201af2f8d3b89e5332",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 478,
-          "column": 1
-        },
-        "end": {
-          "line": 483,
-          "column": 27
         }
       }
     },
@@ -10205,225 +9767,6 @@
       }
     },
     {
-      "name": "Swf.ViewMode.back_restores_entry_view",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (v current : Swf.ViewMode.ViewSettings) (r : Bool),\n  current.mode = m.mode →\n    m.origin = some v →\n      Swf.ViewMode.transition m Swf.ViewMode.ModeEvent.back current r =\n        Swf.ViewMode.ModeTransition.next (Swf.ViewMode.initial v.mode) v.mode (some v.projection)\n          (if r = true then some v.camera else none)",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "b70520d9a527e916393ec5a011ad0808a310e55c48bdfcd055fb7fa0ef63b855",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 112,
-          "column": 1
-        },
-        "end": {
-          "line": 119,
-          "column": 28
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.back_without_origin_refused",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (current : Swf.ViewMode.ViewSettings) (r : Bool),\n  m.origin = none →\n    ∃ reason,\n      Swf.ViewMode.transition m Swf.ViewMode.ModeEvent.back current r = Swf.ViewMode.ModeTransition.refused reason",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "6c82dccf960e069ef9665ebad6a3c59b89fbe19136947881d16af1511c14e985",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 121,
-          "column": 1
-        },
-        "end": {
-          "line": 125,
-          "column": 68
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.mismatch_refused",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (e : Swf.ViewMode.ModeEvent) (current : Swf.ViewMode.ViewSettings) (r : Bool),\n  current.mode ≠ m.mode → ∃ reason, Swf.ViewMode.transition m e current r = Swf.ViewMode.ModeTransition.refused reason",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "f5312e192fed9027d13fd0d5c420e05994f25ac68cba2c891a87e87a0cc65125",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 106,
-          "column": 1
-        },
-        "end": {
-          "line": 110,
-          "column": 23
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.next_mode_consistent",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m m' : Swf.ViewMode.ModeMachine) (e : Swf.ViewMode.ModeEvent) (current : Swf.ViewMode.ViewSettings) (r : Bool)\n  (mode : String) (p : Option Swf.ViewMode.ProjectionSetting) (c : Option Swf.ViewMode.CameraPose),\n  Swf.ViewMode.transition m e current r = Swf.ViewMode.ModeTransition.next m' mode p c → m'.mode = mode",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "8cc27f5ace05d23a4bbc8f300bcd81cef8535e4b46eb773fc798dae93ef150f4",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 145,
-          "column": 1
-        },
-        "end": {
-          "line": 161,
-          "column": 55
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.observed_follows_record",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.observed"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (recorded : String),\n  Swf.ViewMode.observed m m.mode = none ∧\n    (m.mode ≠ recorded → Swf.ViewMode.observed m recorded = some { mode := recorded, origin := none })",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "e4bc5d81bf096d0d607f007535dec6916b7f2080925a04867c573f1800ee669e",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 163,
-          "column": 1
-        },
-        "end": {
-          "line": 169,
-          "column": 71
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.reenter_keeps_origin",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (current : Swf.ViewMode.ViewSettings) (r : Bool),\n  current.mode = m.mode →\n    Swf.ViewMode.transition m (Swf.ViewMode.ModeEvent.switch m.mode) current r =\n      Swf.ViewMode.ModeTransition.next m m.mode none none",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "3412d85cd7c8168458d4a72630844990bfd045e1bb97bd61e391dbec30650061",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 127,
-          "column": 1
-        },
-        "end": {
-          "line": 132,
-          "column": 24
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.switch_remembers_view_left",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.ViewMode.transition"
-      ],
-      "specifications": [],
-      "statement": "∀ (m : Swf.ViewMode.ModeMachine) (current : Swf.ViewMode.ViewSettings) (to : String) (r : Bool),\n  current.mode = m.mode →\n    to ≠ m.mode →\n      Swf.ViewMode.transition m (Swf.ViewMode.ModeEvent.switch to) current r =\n        Swf.ViewMode.ModeTransition.next\n          { mode := to, origin := some ((if r = true then m.origin else none).getD current) } to none\n          (Option.map (fun x => x.camera) (if r = true then m.origin else none))",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "346537e04fc3e225349aa01c78e53578b7cfd581d51b2e85a5270859654b1609",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 134,
-          "column": 1
-        },
-        "end": {
-          "line": 143,
-          "column": 28
-        }
-      }
-    },
-    {
       "name": "Swf.World.least_at_least_the_floor",
       "relation": "lungo.law",
       "subjects": [
@@ -11173,7 +10516,7 @@
         ],
         "depends_on_sorry": false,
         "unsafe_dependencies": [
-          "_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map"
+          "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map"
         ],
         "partial_dependencies": [],
         "extern_dependencies": [
@@ -11221,13 +10564,11 @@
           "lean_uint64_to_float",
           "lean_uint64_to_nat",
           "lean_usize_add",
-          "lean_usize_dec_lt",
-          "lean_usize_to_nat"
+          "lean_usize_dec_lt"
         ]
       },
       "claims": [
         "Swf.AppDepth.band_by_thresholds",
-        "Swf.AppDepth.focused_full",
         "Swf.AppDepth.invalid_bands_refused",
         "Swf.AppDepth.invalid_distance_refused",
         "Swf.AppDepth.monotone",
@@ -11240,12 +10581,12 @@
         "package": "swf_models",
         "file": "Swf/AppDepth.lean",
         "start": {
-          "line": 55,
+          "line": 52,
           "column": 1
         },
         "end": {
-          "line": 62,
-          "column": 100
+          "line": 59,
+          "column": 48
         }
       }
     },
@@ -11274,11 +10615,11 @@
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 105,
+          "line": 99,
           "column": 1
         },
         "end": {
-          "line": 107,
+          "line": 101,
           "column": 62
         }
       }
@@ -11312,11 +10653,11 @@
         "package": "swf_models",
         "file": "Swf/AppExperiments.lean",
         "start": {
-          "line": 138,
+          "line": 130,
           "column": 1
         },
         "end": {
-          "line": 153,
+          "line": 144,
           "column": 42
         }
       }
@@ -11395,11 +10736,11 @@
         "package": "swf_models",
         "file": "Swf/AppFeatures.lean",
         "start": {
-          "line": 214,
+          "line": 211,
           "column": 1
         },
         "end": {
-          "line": 221,
+          "line": 218,
           "column": 45
         }
       }
@@ -11428,44 +10769,41 @@
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 232,
+          "line": 135,
           "column": 1
         },
         "end": {
-          "line": 236,
-          "column": 92
+          "line": 138,
+          "column": 58
         }
       }
     },
     {
-      "name": "Swf.AppFocus.transitionStep",
+      "name": "Swf.AppFocus.focusRound",
       "module": "Swf.AppFocus",
       "async": false,
       "trust": {
         "axioms": [
+          "Classical.choice",
+          "Quot.sound",
           "propext"
         ],
         "depends_on_sorry": false,
         "unsafe_dependencies": [],
         "partial_dependencies": [],
         "extern_dependencies": [
-          "lean_nat_dec_le",
-          "lean_nat_dec_lt",
+          "lean_int_dec_eq",
+          "lean_int_dec_lt",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_shiftr",
           "lean_nat_sub",
-          "lean_string_dec_eq"
+          "lean_string_dec_eq",
+          "lean_string_dec_lt"
         ]
       },
       "claims": [
-        "Swf.AppFocus.duration_kept",
-        "Swf.AppFocus.finishes_by_duration",
-        "Swf.AppFocus.fitting_keeps_going",
-        "Swf.AppFocus.interrupt_ends",
-        "Swf.AppFocus.no_motion_no_start",
-        "Swf.AppFocus.operator_change_ends",
-        "Swf.AppFocus.progress_within",
-        "Swf.AppFocus.shown_from_first_frame",
-        "Swf.AppFocus.starts_only_on_reframing",
-        "Swf.AppFocus.view_change_reframes"
+        "Swf.AppFocus.round_same_tier"
       ],
       "assumptions": [],
       "facilities": [],
@@ -11474,12 +10812,59 @@
         "package": "swf_models",
         "file": "Swf/AppFocus.lean",
         "start": {
-          "line": 77,
+          "line": 48,
           "column": 1
         },
         "end": {
-          "line": 103,
-          "column": 80
+          "line": 53,
+          "column": 78
+        }
+      }
+    },
+    {
+      "name": "Swf.AppFocus.focusStep",
+      "module": "Swf.AppFocus",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_int_dec_eq",
+          "lean_int_dec_lt",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_mod",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_string_dec_eq",
+          "lean_string_dec_lt"
+        ]
+      },
+      "claims": [
+        "Swf.AppFocus.next_wraps",
+        "Swf.AppFocus.previous_wraps",
+        "Swf.AppFocus.step_in_round",
+        "Swf.AppFocus.unseated_none"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/AppFocus.lean",
+        "start": {
+          "line": 55,
+          "column": 1
+        },
+        "end": {
+          "line": 65,
+          "column": 39
         }
       }
     },
@@ -11620,72 +11005,6 @@
         "end": {
           "line": 105,
           "column": 84
-        }
-      }
-    },
-    {
-      "name": "Swf.AppOverview.overviewLayout",
-      "module": "Swf.AppOverview",
-      "async": false,
-      "trust": {
-        "axioms": [
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false,
-        "unsafe_dependencies": [],
-        "partial_dependencies": [],
-        "extern_dependencies": [
-          "lean_array_fget_borrowed",
-          "lean_array_get_borrowed",
-          "lean_array_get_size",
-          "lean_array_mk",
-          "lean_array_to_list",
-          "lean_int_add",
-          "lean_int_dec_le",
-          "lean_int_dec_lt",
-          "lean_int_sub",
-          "lean_nat_add",
-          "lean_nat_dec_eq",
-          "lean_nat_dec_le",
-          "lean_nat_dec_lt",
-          "lean_nat_div",
-          "lean_nat_mod",
-          "lean_nat_mul",
-          "lean_nat_pow",
-          "lean_nat_shiftr",
-          "lean_nat_sub",
-          "lean_nat_to_int",
-          "lean_string_append",
-          "lean_string_mk",
-          "lean_string_of_usize",
-          "lean_system_platform_nbits",
-          "lean_usize_of_nat"
-        ]
-      },
-      "claims": [
-        "Swf.AppOverview.card_at_heading",
-        "Swf.AppOverview.cards_never_overlap",
-        "Swf.AppOverview.cards_on_board",
-        "Swf.AppOverview.crowded_only_when_none_holds",
-        "Swf.AppOverview.every_window_once",
-        "Swf.AppOverview.higher_window_above",
-        "Swf.AppOverview.largest_size_that_holds",
-        "Swf.AppOverview.out_of_range_refused"
-      ],
-      "assumptions": [],
-      "facilities": [],
-      "roles": [],
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/AppOverview.lean",
-        "start": {
-          "line": 150,
-          "column": 1
-        },
-        "end": {
-          "line": 158,
-          "column": 23
         }
       }
     },
@@ -15388,78 +14707,6 @@
         "end": {
           "line": 188,
           "column": 20
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.observed",
-      "module": "Swf.ViewMode",
-      "async": false,
-      "trust": {
-        "axioms": [],
-        "depends_on_sorry": false,
-        "unsafe_dependencies": [],
-        "partial_dependencies": [],
-        "extern_dependencies": [
-          "lean_string_dec_eq"
-        ]
-      },
-      "claims": [
-        "Swf.ViewMode.observed_follows_record"
-      ],
-      "assumptions": [],
-      "facilities": [],
-      "roles": [],
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 74,
-          "column": 1
-        },
-        "end": {
-          "line": 78,
-          "column": 62
-        }
-      }
-    },
-    {
-      "name": "Swf.ViewMode.transition",
-      "module": "Swf.ViewMode",
-      "async": false,
-      "trust": {
-        "axioms": [
-          "propext"
-        ],
-        "depends_on_sorry": false,
-        "unsafe_dependencies": [],
-        "partial_dependencies": [],
-        "extern_dependencies": [
-          "lean_string_append",
-          "lean_string_dec_eq"
-        ]
-      },
-      "claims": [
-        "Swf.ViewMode.back_restores_entry_view",
-        "Swf.ViewMode.back_without_origin_refused",
-        "Swf.ViewMode.mismatch_refused",
-        "Swf.ViewMode.next_mode_consistent",
-        "Swf.ViewMode.reenter_keeps_origin",
-        "Swf.ViewMode.switch_remembers_view_left"
-      ],
-      "assumptions": [],
-      "facilities": [],
-      "roles": [],
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/ViewMode.lean",
-        "start": {
-          "line": 80,
-          "column": 1
-        },
-        "end": {
-          "line": 102,
-          "column": 84
         }
       }
     },

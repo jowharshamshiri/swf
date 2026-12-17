@@ -68,3 +68,7 @@ The scene has a world (`SceneState.world`, a `WorldRecord` of its width and heig
 `world.set` (`SetWorldCommand`, `{ width, height }`) sets it, undoably, and announces
 `world.changed` with the new world and the previous one; a width or height that is not positive and
 finite is refused, naming it.
+
+A viewport holds the window it shows maximized, `maximized` (an active, visible window, or null),
+in place of a view mode: `viewport.create` and `viewport.patch` take it, a viewport's update names
+it, and a window removed, archived or hidden is no longer maximized.

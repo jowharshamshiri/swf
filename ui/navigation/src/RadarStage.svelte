@@ -8,7 +8,7 @@
   import { handleOf } from '@wsb/uikit/handles';
   import { onDestroy } from 'svelte';
   import type { NavigationMessageId } from './messages.js';
-  import { MapDrawer } from './map-drawer.js';
+  import { RadarDrawer } from './radar-drawer.js';
   import type { NavigationModel } from './model.svelte.js';
 
   interface Props {
@@ -22,7 +22,7 @@
   let canvas: HTMLCanvasElement | undefined = $state();
   let layer: HTMLElement | undefined = $state();
   let units = $state<StageUnit[]>([]);
-  let drawer: MapDrawer | null = null;
+  let drawer: RadarDrawer | null = null;
 
   $effect(() => {
     const app = model.navigation;
@@ -35,8 +35,7 @@
     ) {
       return;
     }
-    drawer = new MapDrawer({
-      kind: 'radar',
+    drawer = new RadarDrawer({
       app,
       messages: model.messages,
       viewport,
@@ -45,7 +44,6 @@
       onunits: (next) => {
         units = next;
       },
-      onview: () => undefined,
       onselect: (id) => {
         void model.select(id);
       },

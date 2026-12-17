@@ -2,14 +2,14 @@ import type * as Lean from '@swf/models';
 import { models, toJson } from '@swf/models';
 
 /**
- * Navigation's eight capabilities (DLV-007, AC-015), each turned on or off on
+ * Navigation's seven capabilities (DLV-007, AC-015), each turned on or off on
  * its own, and the parameters of those that have any. Every module reads only these settings and
  * the framework's public contracts; none depends on another, so any one can be off while the rest
  * stay on. Turning a module off removes its hooks and its controls and never changes the scene's
  * data, its layout or what is saved.
- * - `focus`: focus and context, the Focus view mode;
+ * - `focus`: one window maximized over the view, with next and previous among those at its
+ *   distance;
  * - `orbit`: workspace orbit;
- * - `map`: the spatial map, the Map view mode;
  * - `cursor`: the wrapped cursor;
  * - `snap`: magnetic positioning;
  * - `depth`: semantic depth;
@@ -21,7 +21,6 @@ import { models, toJson } from '@swf/models';
 export const FEATURE_IDS = [
   'focus',
   'orbit',
-  'map',
   'cursor',
   'snap',
   'depth',

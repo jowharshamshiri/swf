@@ -5,7 +5,13 @@ import { createProjectionRegistry, torus } from '@swf/projections';
 import { describe, expect, it } from 'vitest';
 import { colourName, planPreset, SEARCHABLE_METADATA, presetCommands } from '../src/presets.js';
 import type { Attachment, Coverage, Timers } from '@swf/navigation';
-import { CAMERA_ID, DEFAULT_QUERY, PAGE_SIZE, PANORAMA, createSearch } from '@swf/navigation';
+import {
+  CAMERA_ID,
+  DEFAULT_QUERY,
+  PAGE_SIZE,
+  createSearch,
+  panoramaProjection,
+} from '@swf/navigation';
 
 /** Timers the test runs by hand. */
 function manualTimers() {
@@ -45,8 +51,7 @@ function scene(preset: 'sparse' | 'dense' | 'seam') {
       viewport: {
         id: 'v',
         cameraId: CAMERA_ID,
-        mode: PANORAMA.id,
-        projection: PANORAMA.projection,
+        projection: panoramaProjection(360),
         size: { width: 800, height: 400, devicePixelRatio: 1 },
       },
     },

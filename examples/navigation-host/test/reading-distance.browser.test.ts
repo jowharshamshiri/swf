@@ -65,12 +65,12 @@ describe("a host's reading distance", () => {
       readingFieldOfView: 85,
     });
     expect(given.reading).toEqual({ distance: 3.8, fieldOfView: 85 });
-    expect(fieldOfViewOf(given.modes.panorama())).toBe(85);
+    expect(fieldOfViewOf(given.view.panorama())).toBe(85);
     await given.dispose();
 
     const none = await createNavigation(hostOptions());
     expect(none.reading).toEqual({ distance: null, fieldOfView: FIELD_OF_VIEW.max });
-    expect(fieldOfViewOf(none.modes.panorama())).toBe(FIELD_OF_VIEW.max);
+    expect(fieldOfViewOf(none.view.panorama())).toBe(FIELD_OF_VIEW.max);
     await none.dispose();
 
     for (const wrong of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {

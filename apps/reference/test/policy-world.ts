@@ -22,20 +22,16 @@ import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import { expect } from 'vitest';
 import type { PlannedWindow, PresetId } from '../src/presets.js';
 import { planPreset, presetCommands } from '../src/presets.js';
-import type { DepthBands, FeatureSettings, Modes, Policies } from '@swf/navigation';
+import type { DepthBands, FeatureSettings, Policies, View } from '@swf/navigation';
 import {
   CAMERA_ID,
-  FOCUS_ID,
-  MAP,
-  PANORAMA,
-  createFocusMode,
-  createModes,
   createPolicies,
+  createView,
+  focusHoldCommand,
+  focusStepCommand,
+  panoramaProjection,
   semanticDepth,
 } from '@swf/navigation';
-
-/** How focus shows its window, as the reference application has it. */
-export const FOCUS = Object.freeze({ fill: 0.75, maxMagnification: 2.5, readingFieldOfView: 360 });
 
 /** The viewport the reference application presents (as `app.ts` names it). */
 export const VIEWPORT = 'main';
@@ -51,8 +47,8 @@ export interface PolicyWorld {
   readonly projections: ProjectionRegistry;
   readonly router: InteractionRouter;
   readonly policies: Policies;
-  /** The view modes; the focus and map features register theirs while they are on. */
-  readonly modes: Modes;
+  /** The view: the panorama's field of view and the window in focus. */
+  readonly view: View;
   /** A pointer device, connected through the policies' wrapped cursor as the page's is. */
   readonly input: SyntheticInput;
   readonly events: InteractionEvent[];
@@ -97,8 +93,7 @@ export function policyWorld(
       viewport: {
         id: VIEWPORT,
         cameraId: CAMERA_ID,
-        mode: PANORAMA.id,
-        projection: PANORAMA.projection,
+        projection: panoramaProjection(360),
         size: { width: W, height: H, devicePixelRatio: 1 },
       },
     },
@@ -115,37 +110,38 @@ export function policyWorld(
     if (depth?.bands !== settings.depth) {
       depth = {
         bands: settings.depth,
-        policy: semanticDepth({
-          bands: settings.depth,
-          focusModeId: FOCUS_ID,
-          focus: FOCUS,
-          reading,
-        }),
+        policy: semanticDepth({ bands: settings.depth, reading }),
       };
     }
     return depth.policy;
   };
   const router = createInteractionRouter({ workspace: ws, projections, representation });
-  const modes = createModes(ws, VIEWPORT);
-  modes.register(PANORAMA);
+  // Focus takes the windows of a round by how far each stands along the floor, as navigation does
+  // for a host that gives no distances.
+  const view = createView(ws, VIEWPORT, (node, state) => {
+    const eye = state.cameras.get(CAMERA_ID)?.position;
+    const world = worldMatrix(state.nodes, node.id);
+    if (eye === undefined || world === undefined) {
+      throw new Error(`window "${node.id}" has no place to measure`);
+    }
+    return Math.hypot(world[12] - eye[0], world[14] - eye[2]);
+  });
+  router.registerCommand(focusStepCommand(view));
+  router.registerCommand(focusHoldCommand);
   const policies = createPolicies({
     workspace: ws,
     router,
     projections,
     viewportId: VIEWPORT,
-    modes,
-    focusMode: createFocusMode(FOCUS),
-    focusOptions: FOCUS,
+    view,
     reading,
-    mapMode: MAP,
-    homeModeId: PANORAMA.id,
     ...(features === undefined ? {} : { features }),
   });
   const input = createSyntheticInput();
   router.registerInputAdapter(policies.input(input, null));
   const events: InteractionEvent[] = [];
   router.subscribe((event) => events.push(event));
-  return { ws, projections, router, policies, modes, input, events, representation };
+  return { ws, projections, router, policies, view, input, events, representation };
 }
 
 /**

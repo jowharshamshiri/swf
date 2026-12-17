@@ -43,7 +43,7 @@ export type CameraField = 'position' | 'rotation' | 'near' | 'far' | 'label' | '
 export type ViewportField =
   | 'cameraId'
   | 'projection'
-  | 'mode'
+  | 'maximized'
   | 'size'
   | 'navigation'
   | 'renderer'
@@ -247,7 +247,7 @@ export interface EventPayloads {
     /** The new viewport. */
     readonly viewportId: Id;
   };
-  /** A viewport's camera, projection, mode, size or preferences changed: view state only. */
+  /** A viewport's camera, projection, maximized window, size or preferences changed: view state only. */
   'viewport.updated': {
     /** The viewport. */
     readonly viewportId: Id;

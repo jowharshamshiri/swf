@@ -1,9 +1,8 @@
 <script lang="ts">
   // WHAT CAN BE DONE WITH A WINDOW FOUND: focus it, centre the view on it, bring it in front of
-  // the camera or send it behind, show it in the map, or inspect it. Only bringing and sending move
-  // it (each one undoable change, at the distance it stands); each acts on the window's own ID,
-  // whichever list or tile it was found in. Focus and the map are features: while one is off its
-  // action says so. Where windows are listed, one can also be added to the selection or taken out,
+  // the camera or send it behind, or inspect it. Only bringing and sending move it (each one
+  // undoable change, at the distance it stands); each acts on the window's own ID, whichever list
+  // or tile it was found in. Focus is a feature: while it is off its action says so. Where windows are listed, one can also be added to the selection or taken out,
   // as Ctrl+click does in the panorama.
   import { IconButton } from '@wsb/uikit/components';
   import { keyed } from '@wsb/uikit/handles';
@@ -26,7 +25,6 @@
   const chosen = $derived(model.selection.includes(id));
   const t = (message: NavigationMessageId) => model.messages.format(message);
   const focusOn = $derived(model.policies?.features.enabled.focus ?? false);
-  const mapOn = $derived(model.policies?.features.enabled.map ?? false);
 </script>
 
 <IconButton
@@ -67,16 +65,6 @@
   {disabled}
   onpress={() => {
     void model.run('swf.window.sendBehind', { id });
-  }}
-/>
-<IconButton
-  handle={keyed(`${handle}.map`, id)}
-  icon="pin"
-  label={mapOn ? t('action.map') : t('action.map.off')}
-  size="small"
-  disabled={disabled || !mapOn}
-  onpress={() => {
-    void model.showInMap(id);
   }}
 />
 {#if toggle}
