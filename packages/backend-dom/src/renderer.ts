@@ -976,14 +976,17 @@ export class DomRendererSession implements RendererSession {
         continue;
       }
       const hovered = hover?.nodeId === nodeId && hover.button === button.id;
+      // A waiting or an alert badge grounds the button in its tone's ink, as the attention mark.
+      const tone = button.badge?.tone ?? 'neutral';
+      const ground = tone === 'neutral' ? 'transparent' : inks[tone];
       this.#write.style(element, {
         display: 'flex',
         width: `${String(spot[2])}px`,
         height: `${String(spot[3])}px`,
         'border-radius': `${String(TITLE_BUTTON_RADIUS * scale)}px`,
         background: hovered
-          ? `color-mix(in srgb, currentColor ${String(TITLE_BUTTON_HOVER * 100)}%, transparent)`
-          : 'transparent',
+          ? `color-mix(in srgb, currentColor ${String(TITLE_BUTTON_HOVER * 100)}%, ${ground})`
+          : ground,
       });
       this.#write.toggle(element, DOM_ATTRIBUTES.hovered, hovered);
       const icon = element.firstElementChild;
@@ -1012,9 +1015,10 @@ export class DomRendererSession implements RendererSession {
   }
 
   /**
-   * A button of a title bar, made once: its icon as SVG, in the ink of the bar's name, or with a
-   * badge in its tone's ink (`inks`), two or more counted in a pill of that ink at its top right
-   * corner, the count in the ground ink. The pill is drawn only: the label says the count.
+   * A button of a title bar, made once: its icon as SVG, in the ink of the bar's name; with a
+   * waiting or an alert badge in the ground ink, on a ground of its tone's (`inks`), as that
+   * attention mark is drawn; two or more counted in a pill of the icon's ink at its top right
+   * corner, the figures in the ink under the icon. The pill is drawn only: the label says the count.
    */
   #titleButton(button: TitleBarButton, inks: ChromeInks): HTMLElement {
     const element = this.#document.createElement('span');
@@ -1027,7 +1031,7 @@ export class DomRendererSession implements RendererSession {
       'align-items': 'center',
       'justify-content': 'center',
       flex: '0 0 auto',
-      color: badge === null || badge.tone === 'neutral' ? 'inherit' : inks[badge.tone],
+      color: badge === null || badge.tone === 'neutral' ? 'inherit' : inks.ground,
     });
     element.append(iconElement(this.#document, button.icon));
     if (badge !== null) {
@@ -1046,10 +1050,10 @@ export class DomRendererSession implements RendererSession {
           'pointer-events': 'none',
           background: 'currentColor',
         });
-        // The figures in the ground ink over the pill of the button's own.
+        // The figures in the ink under the icon, on the pill of the icon's own.
         const figures = this.#document.createElement('span');
         figures.textContent = text;
-        style(figures, { color: inks.ground });
+        style(figures, { color: badge.tone === 'neutral' ? inks.ground : inks[badge.tone] });
         count.replaceChildren(figures);
         element.append(count);
       }

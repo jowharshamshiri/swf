@@ -696,8 +696,9 @@ export class GeometryRendererSession implements RendererSession {
             }
             // The buttons at the bar's right end, each at the bar's scale (`at`), the one hovered
             // grounded in the name's ink at `TITLE_BUTTON_HOVER`'s opacity, which reads on a bar of
-            // any colour; one with a badge drawn in its tone's ink, two or more counted in a pill of
-            // that ink at its top right corner, the count in the ground ink.
+            // any colour; one with a waiting or an alert badge drawn as that attention mark is, on a
+            // ground of its tone's ink with its icon in the ground ink; two or more counted in a
+            // pill of the icon's ink at its top right corner, the figures in the ink under it.
             const places = titleButtonsOf({ card, representation: 'full', scale }, buttons.length);
             places.forEach((place, index) => {
               const button = buttons[index];
@@ -705,6 +706,14 @@ export class GeometryRendererSession implements RendererSession {
                 return;
               }
               const [x, y, w, h] = place;
+              const badge = button.badge ?? null;
+              const toned = badge === null || badge.tone === 'neutral' ? null : inks[badge.tone];
+              if (toned !== null) {
+                ctx.fillStyle = toned;
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, TITLE_BUTTON_RADIUS * at);
+                ctx.fill();
+              }
               if (hovered?.button === button.id) {
                 ctx.save();
                 ctx.globalAlpha = TITLE_BUTTON_HOVER;
@@ -714,8 +723,7 @@ export class GeometryRendererSession implements RendererSession {
                 ctx.fill();
                 ctx.restore();
               }
-              const badge = button.badge ?? null;
-              const ink = badge === null || badge.tone === 'neutral' ? bar.ink : inks[badge.tone];
+              const ink = toned === null ? bar.ink : inks.ground;
               const side = TITLE_BUTTON_ICON * at;
               drawIcon(ctx, button.icon, x + (w - side) / 2, y + (h - side) / 2, side, ink);
               const count = badge === null ? null : titleButtonCountText(badge.count);
@@ -729,7 +737,7 @@ export class GeometryRendererSession implements RendererSession {
                 ctx.font = `600 ${String(TITLE_BUTTON_COUNT.size * at)}px ${family}`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = inks.ground;
+                ctx.fillStyle = toned ?? inks.ground;
                 ctx.fillText(count, px + pw / 2, py + ph / 2);
               }
             });

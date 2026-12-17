@@ -365,7 +365,7 @@ describe('geometry renderer', () => {
     vi.unstubAllGlobals();
   });
 
-  it('draws a button with a badge in its tone’s ink, two or more counted in a pill of that ink at its corner in the ground ink, one by its tone alone', async () => {
+  it('draws a button with a waiting or alert badge as that attention mark, on its tone’s ink in the ground ink, two or more counted in a pill of the icon’s ink at its corner, one by its tone alone', async () => {
     const inks: GeometryInks = {
       frame: 'rgb(1, 1, 1)',
       selected: 'rgb(2, 2, 2)',
@@ -394,22 +394,26 @@ describe('geometry renderer', () => {
       });
       return inked(rendered.layers.find((l) => l.id === 'chrome:a'));
     };
+    // Its ground in the alert ink, its icon and its pill in the ground ink, the figures in the alert ink.
     expect(await drawn(alarm(3, 'alert'))).toEqual([
       'fill rgb(5, 5, 5)',
       'fillText:A rgb(4, 4, 4)',
-      'stroke rgb(7, 7, 7)',
       'fill rgb(7, 7, 7)',
-      'fillText:3 rgb(5, 5, 5)',
+      'stroke rgb(5, 5, 5)',
+      'fill rgb(5, 5, 5)',
+      'fillText:3 rgb(7, 7, 7)',
       'stroke rgb(4, 4, 4)',
       'stroke rgb(1, 1, 1)',
     ]);
     expect(await drawn(alarm(1, 'waiting'))).toEqual([
       'fill rgb(5, 5, 5)',
       'fillText:A rgb(4, 4, 4)',
-      'stroke rgb(6, 6, 6)',
+      'fill rgb(6, 6, 6)',
+      'stroke rgb(5, 5, 5)',
       'stroke rgb(4, 4, 4)',
       'stroke rgb(1, 1, 1)',
     ]);
+    // Neutral: in the name's ink as every button, its pill of that ink and the figures in the ground ink.
     expect(await drawn(alarm(120, 'neutral'))).toEqual([
       'fill rgb(5, 5, 5)',
       'fillText:A rgb(4, 4, 4)',

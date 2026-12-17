@@ -379,9 +379,9 @@ where the host has room for two more sliders, beside the inspector or under the 
       : [],
   ```
 
-  An action that stands for things waiting behind it carries a badge (`badge: { count, tone }`): its
-  icon is drawn in the tone's ink — `neutral`, the bar's name's, or `waiting` or `alert`, the
-  attention marks' — and two or more are counted on the button. Say the count in its label too,
+  An action that stands for things waiting behind it carries a badge (`badge: { count, tone }`): a
+  `neutral` one is drawn as every button, a `waiting` or `alert` one as that attention mark, on a
+  ground of its ink, and two or more are counted on the button. Say the count in its label too,
   which the pill does not ([ADR 0038](../adr/0038-a-title-bars-button-carries-a-count-and-a-tone.md)):
 
   ```ts

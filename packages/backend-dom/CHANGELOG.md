@@ -69,8 +69,8 @@ the bar is too narrow for are left out, the first ones first. The name is writte
 bar. A button with an ID given twice, a blank label or an icon that is not a drawing fails the frame,
 naming the window and the button. The DOM input shows a pointer where a press would press a button.
 
-A title bar's button with a badge (`TitleBarButton.badge`) is drawn in its tone's ink, the name's
-for `neutral` and `ChromeInks.waiting` or `ChromeInks.alert` otherwise, marked
-`data-swf-title-button-tone`, and two or more counted in a pill of that ink at its top right corner,
-the count in the ground ink, marked `data-swf-title-button-count` and hidden from assistive
+A title bar's button with a badge (`TitleBarButton.badge`) is marked `data-swf-title-button-tone`:
+a `neutral` one is drawn in the name's ink, and a `waiting` or `alert` one on a ground of
+`ChromeInks.waiting` or `ChromeInks.alert`, its icon in the ground ink. Two or more are counted in a
+pill of the icon's ink at its top right corner, the figures in the ink under the icon, marked `data-swf-title-button-count` and hidden from assistive
 technology; a badge that is not one fails the frame, naming the window, the button and the field.

@@ -20,9 +20,12 @@ nothing of the action that would answer it.
 A title bar's button may carry a badge (`TitleButtonBadge`): a count, a whole number at least 1,
 and a tone (`TitleButtonTone`): `neutral`, the bar's name's ink as every other button, or an
 attention tone, `waiting` or `alert`, the ink of the attention marks of that tone, so a host needs
-no ink of its own for it. Both backends draw the button's icon in the tone's ink, and two or more
-counted in a pill of that ink at the button's top right corner (`titleButtonCountOf`), the figures in
-the ground ink, `99+` past 99 (`titleButtonCountText`); one is shown by the tone alone. The pill is
+no ink of its own for it. Both backends draw a `neutral` button as every other, its icon in the
+name's ink, and a `waiting` or `alert` one as the attention mark of that tone is drawn: on a ground
+of the tone's ink, its icon in the ground ink, so it reads on a bar of any colour. Two or more are
+counted in a pill of the icon's ink at the button's top right corner (`titleButtonCountOf`), the
+figures in the ink under the icon (the ground ink on a `neutral` button, the tone's on a toned one),
+`99+` past 99 (`titleButtonCountText`); one is shown by the tone alone. The pill is
 drawn only: the label says the count. A badge that is not one (`titleButtonBadgeIssue`) fails the
 frame, naming the window, the button and the field. The DOM backend marks the button
 `data-swf-title-button-tone` and the pill `data-swf-title-button-count`. In `@swf/navigation` a
@@ -36,6 +39,9 @@ host's action carries its badge through `WindowAction`.
   a narrow bar would lose a button to its count.
 - **An ink of the host's for the badge.** Two more inks every host gives, when the attention marks'
   already say waiting and alert.
+- **The icon alone in the tone's ink.** On a bar the host colours, an icon in the alert red over a
+  dark blue bar barely shows: the room's pictures of a swing's alarm showed it. The ground of the
+  tone's ink reads on any bar, as the attention marks do.
 
 ## Consequences
 

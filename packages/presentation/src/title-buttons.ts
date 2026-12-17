@@ -157,8 +157,9 @@ export function iconDrawingIssue(drawing: unknown): string | null {
 }
 
 /**
- * The ink a title bar's button with a badge is drawn in: `neutral` the bar's name's, as every other
- * button; `waiting` and `alert` the inks of the attention marks of those tones.
+ * How a title bar's button with a badge is drawn: `neutral` in the bar's name's ink, as every other
+ * button; `waiting` and `alert` as the attention marks of those tones are, on a ground of the
+ * tone's ink with its icon in the ground ink, so it reads on a bar of any colour.
  */
 export type TitleButtonTone = 'neutral' | AttentionTone;
 
@@ -170,9 +171,10 @@ export const TITLE_BUTTON_TONES: readonly TitleButtonTone[] = Object.freeze([
 
 /**
  * What a title bar's button stands for besides what it does: how many things wait behind it, and
- * the tone it is drawn in. Its icon is drawn in the tone's ink; two or more are counted on the
- * button, in a pill at its top right corner ({@link titleButtonCountOf}), the count written in the
- * ground ink on the tone's. Its label says the count in words: the badge is drawn only.
+ * the tone it is drawn in ({@link TitleButtonTone}). Two or more are counted on the button, in a
+ * pill at its top right corner ({@link titleButtonCountOf}) in its icon's ink, the figures in the
+ * ink under the icon: the ground ink on a `neutral` button's name-inked pill, the tone's on a
+ * toned button's ground-inked one. Its label says the count in words: the badge is drawn only.
  */
 export interface TitleButtonBadge {
   /** How many things wait behind the button: a whole number, at least 1. */

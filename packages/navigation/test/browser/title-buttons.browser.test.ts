@@ -418,7 +418,7 @@ describe('the buttons on a window’s title bar', () => {
 });
 
 describe('a badge on a title bar’s button', () => {
-  it('draws the button in its tone’s ink, counts two or more in a pill of that ink at its top right corner in the ground ink, and one by its tone alone', async () => {
+  it('draws a waiting or alert button as that attention mark, on its tone’s ink in the ground ink, counts two or more in a pill of the icon’s ink at its top right corner, and one by its tone alone', async () => {
     let badge: TitleButtonBadge | null = { count: 3, tone: 'alert' };
     const { navigation } = await start({ badge: () => badge });
     navigation.root.style.setProperty('--alert', 'rgb(185, 28, 28)');
@@ -436,7 +436,8 @@ describe('a badge on a title bar’s button', () => {
       return found;
     };
     expect(button().getAttribute('data-swf-title-button-tone')).toBe('alert');
-    expect(getComputedStyle(button()).color).toBe('rgb(185, 28, 28)');
+    expect(getComputedStyle(button()).backgroundColor).toBe('rgb(185, 28, 28)');
+    expect(getComputedStyle(button()).color).toBe('rgb(250, 250, 250)');
     const pill = button().querySelector<HTMLElement>('[data-swf-title-button-count]');
     const figures = pill?.firstElementChild ?? null;
     if (pill === null || figures === null) {
@@ -445,8 +446,8 @@ describe('a badge on a title bar’s button', () => {
     expect(pill.getAttribute('data-swf-title-button-count')).toBe('3');
     expect(pill.textContent).toBe('3');
     expect(pill.getAttribute('aria-hidden'), 'the label says the count').toBe('true');
-    expect(getComputedStyle(pill).backgroundColor).toBe('rgb(185, 28, 28)');
-    expect(getComputedStyle(figures).color).toBe('rgb(250, 250, 250)');
+    expect(getComputedStyle(pill).backgroundColor).toBe('rgb(250, 250, 250)');
+    expect(getComputedStyle(figures).color).toBe('rgb(185, 28, 28)');
     // At the button's top right corner, inside it.
     const at = button().getBoundingClientRect();
     const corner = pill.getBoundingClientRect();
@@ -465,7 +466,8 @@ describe('a badge on a title bar’s button', () => {
     navigation.viewport.invalidate();
     await navigation.viewport.update();
     expect(button().getAttribute('data-swf-title-button-tone')).toBe('waiting');
-    expect(getComputedStyle(button()).color).toBe('rgb(146, 64, 14)');
+    expect(getComputedStyle(button()).backgroundColor).toBe('rgb(146, 64, 14)');
+    expect(getComputedStyle(button()).color).toBe('rgb(250, 250, 250)');
     expect(button().querySelector('[data-swf-title-button-count]')).toBeNull();
 
     // None: drawn as every other button.
@@ -474,6 +476,7 @@ describe('a badge on a title bar’s button', () => {
     await navigation.viewport.update();
     expect(button().hasAttribute('data-swf-title-button-tone')).toBe(false);
     expect(getComputedStyle(button()).color).toBe('rgb(20, 20, 20)');
+    expect(getComputedStyle(button()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   });
 
   it('refuses a badge it cannot draw, naming the window, the button and the field', async () => {

@@ -47,8 +47,9 @@ the window and the button. A window whose button is hovered is not edged as one 
 The marks at a view's edges for windows out of it point the short way round the world, up and
 down as round.
 
-A title bar's button with a badge (`TitleBarButton.badge`) is drawn in its tone's ink, the name's
-for `neutral` and `GeometryInks.waiting` or `GeometryInks.alert` otherwise, and two or more counted
-in a pill of that ink at its top right corner, the count in the ground ink; a badge that is not one
+A title bar's button with a badge (`TitleBarButton.badge`) is drawn in the name's ink when
+`neutral`, and on a ground of `GeometryInks.waiting` or `GeometryInks.alert` with its icon in the
+ground ink otherwise; two or more are counted in a pill of the icon's ink at its top right corner,
+the figures in the ink under the icon; a badge that is not one
 fails the frame, naming the window, the button and the field. Each button's icon is drawn at the
 bar's scale wherever the button stands, where it was sized by its place on the bar.
