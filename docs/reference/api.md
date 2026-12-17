@@ -103,6 +103,14 @@ stands while the bar holds it whole; each a `TitleBarButton` (an ID,
 a label and an `IconDrawing` on lucide's 24-unit grid, checked by `iconDrawingIssue`), which both
 backends draw from `chrome.buttons` (`TitleBarButtons`) in the name's ink, the one hovered
 (`WindowHover.button`) grounded in that ink at `TITLE_BUTTON_HOVER`'s opacity; the DOM backend marks each `data-swf-title-button` with its ID.
+A button may carry a badge (`TitleButtonBadge`: a whole count, at least 1, and a `TitleButtonTone`,
+`neutral` or an attention tone, checked by `titleButtonBadgeIssue`;
+[ADR 0038](../adr/0038-a-title-bars-button-carries-a-count-and-a-tone.md)): both backends draw its
+icon in the tone's ink (the name's for `neutral`, the attention mark's of that tone otherwise), and
+two or more counted in a pill of that ink at its top right corner (`titleButtonCountOf`,
+`TITLE_BUTTON_COUNT`), the figures in the ground ink and `99+` past `TITLE_BUTTON_COUNT_MOST`
+(`titleButtonCountText`); the DOM backend marks it `data-swf-title-button-tone` and its pill
+`data-swf-title-button-count`, hidden from assistive technology, as the label says the count.
 Picking reports a press on one in the `title-button` region with the button's ID
 (`PickCandidate.button`), ahead of the resize band's corner it lies in, given each window's buttons
 by the router's `titleButtons`; the hover says `press` there, which the DOM input shows as a pointer.

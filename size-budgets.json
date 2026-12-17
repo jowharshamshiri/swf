@@ -9,15 +9,15 @@
   "@swf/models": {
     "budget": 78336,
     "recorded": {
-      "minified": 491019,
-      "gzip": 78307
+      "minified": 461908,
+      "gzip": 73664
     }
   },
   "@swf/core": {
     "budget": 24576,
     "recorded": {
-      "minified": 87082,
-      "gzip": 24413
+      "minified": 87780,
+      "gzip": 24576
     }
   },
   "@swf/surfaces": {
@@ -28,17 +28,17 @@
     }
   },
   "@swf/presentation": {
-    "budget": 17152,
+    "budget": 17408,
     "recorded": {
-      "minified": 52898,
-      "gzip": 16918
+      "minified": 54101,
+      "gzip": 17260
     }
   },
   "@swf/projections": {
     "budget": 5888,
     "recorded": {
-      "minified": 10929,
-      "gzip": 4573
+      "minified": 11979,
+      "gzip": 4909
     }
   },
   "@swf/interaction": {
@@ -49,24 +49,24 @@
     }
   },
   "@swf/backend-dom": {
-    "budget": 9984,
+    "budget": 10496,
     "recorded": {
-      "minified": 28892,
-      "gzip": 9982
+      "minified": 30162,
+      "gzip": 10296
     }
   },
   "@swf/backend-geometry": {
     "budget": 9216,
     "recorded": {
-      "minified": 24516,
-      "gzip": 8904
+      "minified": 25068,
+      "gzip": 9080
     }
   },
   "@swf/conformance": {
     "budget": 10752,
     "recorded": {
-      "minified": 33063,
-      "gzip": 10022
+      "minified": 33078,
+      "gzip": 10031
     }
   },
   "@swf/diagnostics": {
@@ -79,15 +79,15 @@
   "@swf/persistence": {
     "budget": 14336,
     "recorded": {
-      "minified": 47007,
-      "gzip": 14127
+      "minified": 47736,
+      "gzip": 14296
     }
   },
   "@swf/navigation": {
     "budget": 35328,
     "recorded": {
-      "minified": 108646,
-      "gzip": 35111
+      "minified": 96880,
+      "gzip": 30827
     }
   },
   "@swf/benchmark": {
@@ -100,8 +100,8 @@
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 157524,
-      "gzip": 40548
+      "minified": 115612,
+      "gzip": 30923
     }
   }
 }

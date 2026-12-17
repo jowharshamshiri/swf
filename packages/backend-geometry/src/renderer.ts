@@ -40,6 +40,10 @@ import {
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
   TITLE_BUTTON_RADIUS,
+  TITLE_BUTTON_COUNT,
+  titleButtonBadgeIssue,
+  titleButtonCountOf,
+  titleButtonCountText,
   titleButtonsOf,
   titleButtonsWidth,
   viewGeometryIssue,
@@ -690,11 +694,13 @@ export class GeometryRendererSession implements RendererSession {
               ctx.fillStyle = inks.ground;
               ctx.fillText(texts.mark, mx + MARK.margin * at, by + bh / 2);
             }
-            // The buttons at the bar's right end, the one hovered grounded in the name's ink at
-            // `TITLE_BUTTON_HOVER`'s opacity, which reads on a bar of any colour.
+            // The buttons at the bar's right end, each at the bar's scale (`at`), the one hovered
+            // grounded in the name's ink at `TITLE_BUTTON_HOVER`'s opacity, which reads on a bar of
+            // any colour; one with a badge drawn in its tone's ink, two or more counted in a pill of
+            // that ink at its top right corner, the count in the ground ink.
             const places = titleButtonsOf({ card, representation: 'full', scale }, buttons.length);
-            places.forEach((place, at) => {
-              const button = buttons[at];
+            places.forEach((place, index) => {
+              const button = buttons[index];
               if (place === null || button === undefined) {
                 return;
               }
@@ -708,8 +714,24 @@ export class GeometryRendererSession implements RendererSession {
                 ctx.fill();
                 ctx.restore();
               }
+              const badge = button.badge ?? null;
+              const ink = badge === null || badge.tone === 'neutral' ? bar.ink : inks[badge.tone];
               const side = TITLE_BUTTON_ICON * at;
-              drawIcon(ctx, button.icon, x + (w - side) / 2, y + (h - side) / 2, side, bar.ink);
+              drawIcon(ctx, button.icon, x + (w - side) / 2, y + (h - side) / 2, side, ink);
+              const count = badge === null ? null : titleButtonCountText(badge.count);
+              if (count !== null) {
+                const countFont = `600 ${String(TITLE_BUTTON_COUNT.size)}px ${family}`;
+                const [px, py, pw, ph] = titleButtonCountOf(place, at, measure(count, countFont));
+                ctx.fillStyle = ink;
+                ctx.beginPath();
+                ctx.roundRect(px, py, pw, ph, ph / 2);
+                ctx.fill();
+                ctx.font = `600 ${String(TITLE_BUTTON_COUNT.size * at)}px ${family}`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = inks.ground;
+                ctx.fillText(count, px + pw / 2, py + ph / 2);
+              }
             });
           });
           for (const card of cards) {
@@ -1244,7 +1266,8 @@ function shift([x, y, w, h]: ScreenRect, dy: number): ScreenRect {
 
 /**
  * The buttons a host gives a window's title bar, checked: each with an ID no other of the window's
- * has, a label that is not blank and an icon that is a drawing (`iconDrawingIssue`).
+ * has, a label that is not blank, an icon that is a drawing (`iconDrawingIssue`) and, when it has
+ * one, a badge that is one (`titleButtonBadgeIssue`).
  *
  * @throws Error naming the window, the button and what is wrong with it.
  */
@@ -1262,6 +1285,10 @@ function checkedButtons(nodeId: Id, buttons: readonly TitleBarButton[]): readonl
     const issue = iconDrawingIssue(button.icon);
     if (issue !== null) {
       throw new Error(`${which}: its icon: ${issue}`);
+    }
+    const badgeIssue = button.badge === undefined ? null : titleButtonBadgeIssue(button.badge);
+    if (badgeIssue !== null) {
+      throw new Error(`${which}: its ${badgeIssue}`);
     }
   }
   return buttons;

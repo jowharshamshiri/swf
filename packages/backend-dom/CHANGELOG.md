@@ -68,3 +68,9 @@ bar of any colour, and marked `data-swf-hovered`, and those
 the bar is too narrow for are left out, the first ones first. The name is written in the rest of the
 bar. A button with an ID given twice, a blank label or an icon that is not a drawing fails the frame,
 naming the window and the button. The DOM input shows a pointer where a press would press a button.
+
+A title bar's button with a badge (`TitleBarButton.badge`) is drawn in its tone's ink, the name's
+for `neutral` and `ChromeInks.waiting` or `ChromeInks.alert` otherwise, marked
+`data-swf-title-button-tone`, and two or more counted in a pill of that ink at its top right corner,
+the count in the ground ink, marked `data-swf-title-button-count` and hidden from assistive
+technology; a badge that is not one fails the frame, naming the window, the button and the field.

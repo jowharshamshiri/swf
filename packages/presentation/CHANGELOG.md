@@ -92,3 +92,9 @@ gains `button`, the button hovered.
 A view knows the world's width and height (`ViewGeometry.worldWidth`, `worldHeight`, from the
 scene's world), which a projection spans a turn and wraps heights by; a view without a positive,
 finite one is refused, naming it.
+
+A title bar's button may carry a badge (`TitleButtonBadge`: a whole count, at least 1, and a
+`TitleButtonTone`, `neutral` or an attention tone; `TITLE_BUTTON_TONES`, checked by
+`titleButtonBadgeIssue`). `titleButtonCountText` says what its pill writes (none for one, `99+`
+past `TITLE_BUTTON_COUNT_MOST`), and `titleButtonCountOf` where the pill stands, at the button's top
+right corner at the bar's scale (`TITLE_BUTTON_COUNT`).

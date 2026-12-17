@@ -210,3 +210,6 @@ the room as it is. `Navigation.titleButtonsOf` says the buttons a window's bar h
 window it shows maximized (`ViewGeometry.maximized`), so a change of it makes a frame due.
 `swf.focus.step` takes `next` or `previous`; `NavigationStatus.focused` says the
 window in focus. `focusCards` is `readingCards`; semantic depth no longer knows focus.
+
+A host's action (`WindowAction`) may carry a badge, drawn on its button on the window's title bar:
+how many things wait behind it, and the tone it is drawn in.

@@ -157,6 +157,8 @@ export type {
   IconPoint,
   TitleBarButton,
   TitleBarButtons,
+  TitleButtonBadge,
+  TitleButtonTone,
 } from './title-buttons.js';
 export {
   ICON_GRID,
@@ -165,6 +167,12 @@ export {
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
   TITLE_BUTTON_RADIUS,
+  TITLE_BUTTON_COUNT,
+  TITLE_BUTTON_COUNT_MOST,
+  TITLE_BUTTON_TONES,
+  titleButtonBadgeIssue,
+  titleButtonCountOf,
+  titleButtonCountText,
   titleButtonsOf,
   titleButtonsWidth,
 } from './title-buttons.js';

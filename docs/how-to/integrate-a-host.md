@@ -379,6 +379,16 @@ where the host has room for two more sliders, beside the inspector or under the 
       : [],
   ```
 
+  An action that stands for things waiting behind it carries a badge (`badge: { count, tone }`): its
+  icon is drawn in the tone's ink — `neutral`, the bar's name's, or `waiting` or `alert`, the
+  attention marks' — and two or more are counted on the button. Say the count in its label too,
+  which the pill does not ([ADR 0038](../adr/0038-a-title-bars-button-carries-a-count-and-a-tone.md)):
+
+  ```ts
+  { id: 'host.unread', label: `${n} unread from ${name}`, icon: kitIcon('alarm'),
+    badge: { count: n, tone: urgent ? 'alert' : 'waiting' }, run: () => openUnread(node) }
+  ```
+
 - **Mark a window that needs its reader** with `attention.set`, kept outside the reader's history,
   and clear it with `attention: null` once what it said has passed; its title bar and its dot on
   the radar show it, in `ChromeTokens.waiting` or

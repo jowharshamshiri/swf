@@ -5,6 +5,7 @@ import type {
   RenderedFrame,
   RepresentationPolicy,
   TitleBarButton,
+  TitleButtonTone,
   WindowHover,
 } from '@swf/presentation';
 import { TITLE_BUTTON_HOVER } from '@swf/presentation';
@@ -362,6 +363,81 @@ describe('geometry renderer', () => {
       'stroke rgb(1, 1, 1)',
     ]);
     vi.unstubAllGlobals();
+  });
+
+  it('draws a button with a badge in its tone’s ink, two or more counted in a pill of that ink at its corner in the ground ink, one by its tone alone', async () => {
+    const inks: GeometryInks = {
+      frame: 'rgb(1, 1, 1)',
+      selected: 'rgb(2, 2, 2)',
+      focused: 'rgb(3, 3, 3)',
+      text: 'rgb(4, 4, 4)',
+      ground: 'rgb(5, 5, 5)',
+      waiting: 'rgb(6, 6, 6)',
+      alert: 'rgb(7, 7, 7)',
+    };
+    const alarm = (count: number, tone: TitleButtonTone): TitleBarButton => ({
+      id: 'alarm',
+      label: 'Alarm',
+      icon: [{ kind: 'circle', cx: 12, cy: 12, r: 8 }],
+      badge: { count, tone },
+    });
+    const close: TitleBarButton = {
+      id: 'close',
+      label: 'Close',
+      icon: [{ kind: 'line', x1: 6, y1: 6, x2: 18, y2: 18 }],
+    };
+    const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' }] as const;
+    const drawn = async (first: TitleBarButton) => {
+      const { rendered } = await render(placed, {
+        inks: () => inks,
+        buttons: () => [first, close],
+      });
+      return inked(rendered.layers.find((l) => l.id === 'chrome:a'));
+    };
+    expect(await drawn(alarm(3, 'alert'))).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(7, 7, 7)',
+      'fill rgb(7, 7, 7)',
+      'fillText:3 rgb(5, 5, 5)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    expect(await drawn(alarm(1, 'waiting'))).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(6, 6, 6)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    expect(await drawn(alarm(120, 'neutral'))).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'fill rgb(4, 4, 4)',
+      'fillText:99+ rgb(5, 5, 5)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+  });
+
+  it('draws every button’s icon at the bar’s scale, whichever its place on the bar', async () => {
+    const button = (id: string): TitleBarButton => ({
+      id,
+      label: id,
+      icon: [{ kind: 'circle', cx: 12, cy: 12, r: 4 }],
+    });
+    for (const distance of [1.5, 3]) {
+      const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance, label: 'A' }] as const;
+      const { rendered } = await render(placed, {
+        buttons: () => [button('b0'), button('b1'), button('b2')],
+      });
+      const units = iconUnits(rendered.layers.find((l) => l.id === 'chrome:a'));
+      expect(units, `at ${String(distance)}`).toHaveLength(3);
+      // The same size for each, and drawn: a button's place never sizes its icon.
+      expect(units[0], `at ${String(distance)}`).toBeGreaterThan(0);
+      expect(new Set(units).size, `at ${String(distance)}: ${JSON.stringify(units)}`).toBe(1);
+    }
   });
 
   it('writes a window’s name short of the buttons on its bar', async () => {
@@ -727,6 +803,35 @@ function inked(layer: CompositionLayer | undefined): string[] {
   }) as unknown as CanvasRenderingContext2D;
   content.draw(ctx);
   return calls;
+}
+
+/** The unit each icon a layer draws is scaled by (`scale(unit, unit)`), in order. */
+function iconUnits(layer: CompositionLayer | undefined): number[] {
+  const content = layer?.content;
+  if (!isGeometryLayer(content)) {
+    throw new Error('not a drawn layer');
+  }
+  const units: number[] = [];
+  const ctx = new Proxy(
+    {},
+    {
+      get(_target, name) {
+        if (name === 'scale') {
+          return (x: number, y: number) => {
+            expect(x).toBe(y);
+            units.push(x);
+          };
+        }
+        if (name === 'measureText') {
+          return (text: string) => ({ width: measureText(text) });
+        }
+        return () => undefined;
+      },
+      set: () => true,
+    },
+  ) as unknown as CanvasRenderingContext2D;
+  content.draw(ctx);
+  return units;
 }
 
 /** Where a layer draws images: each `drawImage` call's destination rect. */

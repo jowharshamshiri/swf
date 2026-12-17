@@ -11,6 +11,11 @@ import {
   TITLE_NAME_LEAST,
   titleBarLook,
   titleBarOf,
+  TITLE_BUTTON_COUNT,
+  TITLE_BUTTON_TONES,
+  titleButtonBadgeIssue,
+  titleButtonCountOf,
+  titleButtonCountText,
   titleButtonsOf,
   titleButtonsWidth,
 } from '../src/index.js';
@@ -198,5 +203,53 @@ describe("a window's title bar on screen", () => {
     const place = window(0.2, 'label');
     expect(titleBarLook(place)).toEqual({ scale: 0.2, legible: true });
     expect(titleBarOf(place)).toEqual(place.card);
+  });
+});
+
+describe("a title bar's button's badge", () => {
+  it('is a whole count of at least one and a tone of the bar’s name’s ink or an attention mark’s, refused naming the field', () => {
+    expect(TITLE_BUTTON_TONES).toEqual(['neutral', 'waiting', 'alert']);
+    for (const tone of TITLE_BUTTON_TONES) {
+      expect(titleButtonBadgeIssue({ count: 1, tone })).toBeNull();
+    }
+    expect(titleButtonBadgeIssue(null)).toBe('badge: a count and a tone');
+    expect(titleButtonBadgeIssue({ count: 0, tone: 'alert' })).toBe(
+      'badge.count: a whole number, at least 1 (got 0)',
+    );
+    expect(titleButtonBadgeIssue({ count: 1.5, tone: 'alert' })).toBe(
+      'badge.count: a whole number, at least 1 (got 1.5)',
+    );
+    expect(titleButtonBadgeIssue({ count: 2, tone: 'urgent' })).toBe(
+      'badge.tone: one of neutral, waiting, alert (got "urgent")',
+    );
+  });
+
+  it('counts two or more in figures, and past 99 as 99+; one is shown by its tone alone', () => {
+    expect(titleButtonCountText(1)).toBeNull();
+    expect(titleButtonCountText(2)).toBe('2');
+    expect(titleButtonCountText(99)).toBe('99');
+    expect(titleButtonCountText(100)).toBe('99+');
+    expect(() => titleButtonCountText(0)).toThrow(RangeError);
+  });
+
+  it('writes its count in a pill at the button’s top right corner, as wide as its figures and never narrower than high, at the bar’s scale', () => {
+    const [spot] = titleButtonsOf(card(1), 1);
+    if (spot === undefined || spot === null) {
+      throw new Error('a card of 300 pixels stands its one button');
+    }
+    expect(spot).toEqual([376, 176, 24, 24]);
+    // One figure, 5 pixels wide: a round dot as high as the pill, its right edge the button's.
+    expect(titleButtonCountOf(spot, 1, 5)).toEqual([388, 176, 12, 12]);
+    // Three figures, 15 pixels wide, with their margins.
+    expect(titleButtonCountOf(spot, 1, 15)).toEqual([400 - 21, 176, 21, 12]);
+    // At twice the scale, twice as large, still at the corner.
+    expect(titleButtonCountOf([352, 152, 48, 48], 2, 5)).toEqual([
+      400 - 2 * TITLE_BUTTON_COUNT.height,
+      152,
+      24,
+      24,
+    ]);
+    expect(() => titleButtonCountOf(spot, 0, 5)).toThrow(RangeError);
+    expect(() => titleButtonCountOf(spot, 1, -1)).toThrow(RangeError);
   });
 });

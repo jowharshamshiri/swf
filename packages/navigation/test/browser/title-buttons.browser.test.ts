@@ -12,7 +12,7 @@ import {
   VIEWPORT_ID,
   createNavigation,
 } from '@swf/navigation';
-import type { ProjectedFragment } from '@swf/presentation';
+import type { ProjectedFragment, TitleButtonBadge } from '@swf/presentation';
 import { TITLE_BAR_HEIGHT, titleButtonsOf, viewGeometryOf } from '@swf/presentation';
 import { projectorOf, torus } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceCapabilities } from '@swf/surfaces';
@@ -116,6 +116,8 @@ interface Setup {
   readonly features?: FeaturePatch;
   /** The scene's first transaction, in place of the world of 10 by 5 and the two windows. */
   readonly scene?: readonly SceneCommand[];
+  /** The jolt's badge, read at every frame as the host's actions are; none when not given. */
+  readonly badge?: () => TitleButtonBadge | null;
 }
 
 /**
@@ -157,7 +159,13 @@ async function start(setup: Setup = {}): Promise<{ navigation: Navigation; jolts
       titleBar: () => null,
       arrangeKey: (node) => node.id,
       newWindowFor: () => ({ tags: [], metadata: {} }),
-      actions: (node) => (node.id === 'ahead' || node.id === 'far' ? [jolt] : []),
+      actions: (node) => {
+        if (node.id !== 'ahead' && node.id !== 'far') {
+          return [];
+        }
+        const badge = setup.badge?.() ?? null;
+        return [badge === null ? jolt : { ...jolt, badge }];
+      },
     },
     ...(setup.readingDistance === undefined ? {} : { readingDistance: setup.readingDistance }),
     ...(setup.readingFieldOfView === undefined
@@ -406,6 +414,73 @@ describe('the buttons on a window’s title bar', () => {
       createNavigation({ ...options, icons: { ...options.icons, leaveFocus: [] } }),
     ).rejects.toThrow('icons.leaveFocus');
     element.remove();
+  });
+});
+
+describe('a badge on a title bar’s button', () => {
+  it('draws the button in its tone’s ink, counts two or more in a pill of that ink at its top right corner in the ground ink, and one by its tone alone', async () => {
+    let badge: TitleButtonBadge | null = { count: 3, tone: 'alert' };
+    const { navigation } = await start({ badge: () => badge });
+    navigation.root.style.setProperty('--alert', 'rgb(185, 28, 28)');
+    navigation.root.style.setProperty('--waiting', 'rgb(146, 64, 14)');
+    navigation.root.style.setProperty('--ground', 'rgb(250, 250, 250)');
+    navigation.root.style.setProperty('--text', 'rgb(20, 20, 20)');
+    await navigation.viewport.update();
+    const button = () => {
+      const found = navigation.root.querySelector<HTMLElement>(
+        '[data-swf-title-bar="ahead"] [data-swf-title-button="jolt"]',
+      );
+      if (found === null) {
+        throw new Error('ahead shows no jolt');
+      }
+      return found;
+    };
+    expect(button().getAttribute('data-swf-title-button-tone')).toBe('alert');
+    expect(getComputedStyle(button()).color).toBe('rgb(185, 28, 28)');
+    const pill = button().querySelector<HTMLElement>('[data-swf-title-button-count]');
+    const figures = pill?.firstElementChild ?? null;
+    if (pill === null || figures === null) {
+      throw new Error('the jolt counts nothing');
+    }
+    expect(pill.getAttribute('data-swf-title-button-count')).toBe('3');
+    expect(pill.textContent).toBe('3');
+    expect(pill.getAttribute('aria-hidden'), 'the label says the count').toBe('true');
+    expect(getComputedStyle(pill).backgroundColor).toBe('rgb(185, 28, 28)');
+    expect(getComputedStyle(figures).color).toBe('rgb(250, 250, 250)');
+    // At the button's top right corner, inside it.
+    const at = button().getBoundingClientRect();
+    const corner = pill.getBoundingClientRect();
+    expect(corner.right).toBeCloseTo(at.right, 0);
+    expect(corner.top).toBeCloseTo(at.top, 0);
+    expect(corner.width).toBeGreaterThanOrEqual(corner.height);
+    // The button on the bar without a badge is drawn in the bar's name's ink, as before.
+    const close = navigation.root.querySelector<HTMLElement>(
+      `[data-swf-title-bar="ahead"] [data-swf-title-button="${CLOSE_BUTTON_ID}"]`,
+    );
+    expect(close?.hasAttribute('data-swf-title-button-tone')).toBe(false);
+    expect(close?.querySelector('[data-swf-title-button-count]')).toBeNull();
+
+    // One left, waiting: the tone alone, no count.
+    badge = { count: 1, tone: 'waiting' };
+    navigation.viewport.invalidate();
+    await navigation.viewport.update();
+    expect(button().getAttribute('data-swf-title-button-tone')).toBe('waiting');
+    expect(getComputedStyle(button()).color).toBe('rgb(146, 64, 14)');
+    expect(button().querySelector('[data-swf-title-button-count]')).toBeNull();
+
+    // None: drawn as every other button.
+    badge = null;
+    navigation.viewport.invalidate();
+    await navigation.viewport.update();
+    expect(button().hasAttribute('data-swf-title-button-tone')).toBe(false);
+    expect(getComputedStyle(button()).color).toBe('rgb(20, 20, 20)');
+  });
+
+  it('refuses a badge it cannot draw, naming the window, the button and the field', async () => {
+    const { navigation } = await start({ badge: () => ({ count: 0, tone: 'alert' }) });
+    await expect(navigation.viewport.update()).rejects.toThrow(
+      'button 0 ("jolt") on the title bar of window "ahead": its badge.count: a whole number, at least 1 (got 0)',
+    );
   });
 });
 

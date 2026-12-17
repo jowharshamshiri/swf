@@ -1,4 +1,5 @@
-import type { Id } from '@swf/core';
+import type { AttentionTone, Id } from '@swf/core';
+import { ATTENTION_TONES } from '@swf/core';
 import type { CardPlace } from './cards.js';
 import { TITLE_BAR_HEIGHT, TITLE_BAR_MARGIN, TITLE_NAME_LEAST, titleBarLook } from './cards.js';
 import type { ScreenRect } from './fragments.js';
@@ -156,8 +157,34 @@ export function iconDrawingIssue(drawing: unknown): string | null {
 }
 
 /**
+ * The ink a title bar's button with a badge is drawn in: `neutral` the bar's name's, as every other
+ * button; `waiting` and `alert` the inks of the attention marks of those tones.
+ */
+export type TitleButtonTone = 'neutral' | AttentionTone;
+
+/** Every tone a title bar's button may be drawn in, in a fixed order. The array is frozen. */
+export const TITLE_BUTTON_TONES: readonly TitleButtonTone[] = Object.freeze([
+  'neutral',
+  ...ATTENTION_TONES,
+]);
+
+/**
+ * What a title bar's button stands for besides what it does: how many things wait behind it, and
+ * the tone it is drawn in. Its icon is drawn in the tone's ink; two or more are counted on the
+ * button, in a pill at its top right corner ({@link titleButtonCountOf}), the count written in the
+ * ground ink on the tone's. Its label says the count in words: the badge is drawn only.
+ */
+export interface TitleButtonBadge {
+  /** How many things wait behind the button: a whole number, at least 1. */
+  readonly count: number;
+  /** The ink the button is drawn in. */
+  readonly tone: TitleButtonTone;
+}
+
+/**
  * A button on a window's title bar: what a press on it does, by the ID it is told by, its name, said
- * as its tooltip and to assistive technology, and its icon.
+ * as its tooltip and to assistive technology, its icon, and what stands behind it, when anything
+ * does.
  */
 export interface TitleBarButton {
   /** What it is told by when it is pressed or hovered: unique among the window's buttons. */
@@ -166,6 +193,8 @@ export interface TitleBarButton {
   readonly label: string;
   /** Its icon. */
   readonly icon: IconDrawing;
+  /** How many things wait behind it and the tone it is drawn in; none: drawn as every other. */
+  readonly badge?: TitleButtonBadge;
 }
 
 /**
@@ -234,6 +263,70 @@ export function titleButtonsOf(
     }
     return [right - fromRight * side, top, side, side + reach] as const;
   });
+}
+
+/**
+ * Why `badge` is not a {@link TitleButtonBadge}, naming the field at fault (`badge.count`), or null
+ * when it is one: a count that is a whole number, at least 1, and one of {@link TITLE_BUTTON_TONES}.
+ */
+export function titleButtonBadgeIssue(badge: unknown): string | null {
+  if (typeof badge !== 'object' || badge === null) {
+    return 'badge: a count and a tone';
+  }
+  const { count, tone } = badge as Record<string, unknown>;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
+    return `badge.count: a whole number, at least 1 (got ${JSON.stringify(count)})`;
+  }
+  if (typeof tone !== 'string' || !(TITLE_BUTTON_TONES as readonly string[]).includes(tone)) {
+    return `badge.tone: one of ${TITLE_BUTTON_TONES.join(', ')} (got ${JSON.stringify(tone)})`;
+  }
+  return null;
+}
+
+/** The most a title bar's button counts in figures; more is written as this and a plus. */
+export const TITLE_BUTTON_COUNT_MOST = 99;
+
+/**
+ * What a title bar's button's pill says of `count` things behind it: none for one, which the
+ * button's tone alone shows; the figures up to {@link TITLE_BUTTON_COUNT_MOST}, and `99+` past it.
+ */
+export function titleButtonCountText(count: number): string | null {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new RangeError(`count: a whole number, at least 1 (got ${String(count)})`);
+  }
+  if (count === 1) {
+    return null;
+  }
+  return count > TITLE_BUTTON_COUNT_MOST ? `${String(TITLE_BUTTON_COUNT_MOST)}+` : String(count);
+}
+
+/** How a title bar's button's count is written on a bar of scale 1, in CSS pixels. */
+export const TITLE_BUTTON_COUNT = Object.freeze({
+  /** Its figures' size, in the bar's typeface at weight 600. */
+  size: 9,
+  /** The pill's height, and its least width: a round dot for one figure. */
+  height: 12,
+  /** The room on each side of its figures. */
+  margin: 3,
+});
+
+/**
+ * Where a title bar's button standing at `spot` (as {@link titleButtonsOf} places it) writes its
+ * count, `textWidth` pixels wide at a bar of scale 1, on a bar of scale `scale`: a pill
+ * {@link TITLE_BUTTON_COUNT}'s height at that scale and as wide as its figures and their margins,
+ * never narrower than it is high, at the button's top right corner.
+ */
+export function titleButtonCountOf(spot: ScreenRect, scale: number, textWidth: number): ScreenRect {
+  if (!(scale > 0) || !Number.isFinite(scale)) {
+    throw new RangeError(`scale: a finite number above 0 (got ${String(scale)})`);
+  }
+  if (!(textWidth >= 0) || !Number.isFinite(textWidth)) {
+    throw new RangeError(`textWidth: a finite number, not below 0 (got ${String(textWidth)})`);
+  }
+  const [x, y, w] = spot;
+  const height = TITLE_BUTTON_COUNT.height * scale;
+  const width = Math.max(height, (textWidth + 2 * TITLE_BUTTON_COUNT.margin) * scale);
+  return [x + w - width, y, width, height] as const;
 }
 
 /** The width a title bar's buttons take at its right end, as {@link titleButtonsOf} places them. */

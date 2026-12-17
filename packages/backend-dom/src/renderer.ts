@@ -38,8 +38,12 @@ import {
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
   TITLE_BUTTON_RADIUS,
+  TITLE_BUTTON_COUNT,
   titleBarLook,
   titleBarShares,
+  titleButtonBadgeIssue,
+  titleButtonCountOf,
+  titleButtonCountText,
   titleButtonsOf,
   titleButtonsWidth,
   viewGeometryIssue,
@@ -224,6 +228,10 @@ export const DOM_ATTRIBUTES = Object.freeze({
   titleButtons: 'data-swf-title-buttons',
   /** On each button on a title bar, in its row: the button's ID. */
   titleButton: 'data-swf-title-button',
+  /** On a title bar's button with a badge: the badge's tone (`neutral`, `waiting`, `alert`). */
+  titleButtonTone: 'data-swf-title-button-tone',
+  /** On the pill a title bar's button counts in, in the button: the count as written (`3`, `99+`). */
+  titleButtonCount: 'data-swf-title-button-count',
   /** On the button on a title bar the pointer hovers over, present while it does. */
   hovered: 'data-swf-hovered',
   /**
@@ -923,8 +931,11 @@ export class DomRendererSession implements RendererSession {
     buttons: readonly TitleBarButton[],
     place: CardPlace,
     hover: WindowHover | null,
+    inks: ChromeInks,
   ): void {
-    const made = JSON.stringify(buttons.map((button) => [button.id, button.label, button.icon]));
+    const made = JSON.stringify(
+      buttons.map((button) => [button.id, button.label, button.icon, button.badge ?? null]),
+    );
     if (this.#buttonsMade.get(row) !== made) {
       const seen = new Set<string>();
       for (const [at, button] of buttons.entries()) {
@@ -942,8 +953,12 @@ export class DomRendererSession implements RendererSession {
         if (issue !== null) {
           throw new Error(`${which}: its icon: ${issue}`);
         }
+        const badgeIssue = button.badge === undefined ? null : titleButtonBadgeIssue(button.badge);
+        if (badgeIssue !== null) {
+          throw new Error(`${which}: its ${badgeIssue}`);
+        }
       }
-      row.replaceChildren(...buttons.map((button) => this.#titleButton(button)));
+      row.replaceChildren(...buttons.map((button) => this.#titleButton(button, inks)));
       this.#buttonsMade.set(row, made);
       this.#write.structure();
     }
@@ -976,22 +991,69 @@ export class DomRendererSession implements RendererSession {
         this.#write.attribute(icon, 'width', iconSide);
         this.#write.attribute(icon, 'height', iconSide);
       }
+      // Its count, at its top right corner at the bar's scale (`titleButtonCountOf`), measured in
+      // the bar's typeface at weight 600.
+      const count = element.querySelector(`[${DOM_ATTRIBUTES.titleButtonCount}]`);
+      if (count instanceof HTMLElement) {
+        const text = count.getAttribute(DOM_ATTRIBUTES.titleButtonCount) ?? '';
+        const font = `600 ${String(TITLE_BUTTON_COUNT.size)}px ${this.#fontFamily()}`;
+        const [px, py, pw, ph] = titleButtonCountOf(spot, scale, this.#measurer()(text, font));
+        this.#write.style(count, {
+          left: `${String(px - spot[0])}px`,
+          top: `${String(py - spot[1])}px`,
+          width: `${String(pw)}px`,
+          height: `${String(ph)}px`,
+          'border-radius': `${String(ph / 2)}px`,
+          'font-size': `${String(TITLE_BUTTON_COUNT.size * scale)}px`,
+          'line-height': `${String(ph)}px`,
+        });
+      }
     }
   }
 
-  /** A button of a title bar, made once: its icon as SVG, in the ink of the bar's name. */
-  #titleButton(button: TitleBarButton): HTMLElement {
+  /**
+   * A button of a title bar, made once: its icon as SVG, in the ink of the bar's name, or with a
+   * badge in its tone's ink (`inks`), two or more counted in a pill of that ink at its top right
+   * corner, the count in the ground ink. The pill is drawn only: the label says the count.
+   */
+  #titleButton(button: TitleBarButton, inks: ChromeInks): HTMLElement {
     const element = this.#document.createElement('span');
     element.setAttribute(DOM_ATTRIBUTES.titleButton, button.id);
     element.setAttribute('role', 'img');
     element.setAttribute('aria-label', button.label);
+    const badge = button.badge ?? null;
     style(element, {
+      position: 'relative',
       'align-items': 'center',
       'justify-content': 'center',
       flex: '0 0 auto',
-      color: 'inherit',
+      color: badge === null || badge.tone === 'neutral' ? 'inherit' : inks[badge.tone],
     });
     element.append(iconElement(this.#document, button.icon));
+    if (badge !== null) {
+      element.setAttribute(DOM_ATTRIBUTES.titleButtonTone, badge.tone);
+      const text = titleButtonCountText(badge.count);
+      if (text !== null) {
+        const count = this.#document.createElement('span');
+        count.setAttribute(DOM_ATTRIBUTES.titleButtonCount, text);
+        count.setAttribute('aria-hidden', 'true');
+        count.textContent = text;
+        style(count, {
+          position: 'absolute',
+          'box-sizing': 'border-box',
+          'text-align': 'center',
+          'font-weight': '600',
+          'pointer-events': 'none',
+          background: 'currentColor',
+        });
+        // The figures in the ground ink over the pill of the button's own.
+        const figures = this.#document.createElement('span');
+        figures.textContent = text;
+        style(figures, { color: inks.ground });
+        count.replaceChildren(figures);
+        element.append(count);
+      }
+    }
     return element;
   }
 
@@ -1155,7 +1217,7 @@ export class DomRendererSession implements RendererSession {
         ? chrome.inks.selected
         : null;
     const buttons = chrome.buttons(nodeId);
-    this.#titleButtons(row, nodeId, buttons, place, hover);
+    this.#titleButtons(row, nodeId, buttons, place, hover, chrome.inks);
     const buttonsWidth = titleButtonsWidth(place, buttons.length);
     // Names and marks are text, never markup.
     const title = windowTitle(scene, nodeId) ?? '';
