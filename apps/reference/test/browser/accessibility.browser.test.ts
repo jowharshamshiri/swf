@@ -465,7 +465,10 @@ describe('the reference controls (QA-009, UX-013, NFR-024)', () => {
     const refused = root.querySelector('[data-wsb="page.inspector.refusal"]');
     expect(refused?.getAttribute('role')).toBe('alert');
     expect(refused?.textContent).toMatch(/reach must be within the room, 2 to 13.5 world units/);
-    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    // The centre's status line keeps its alert region, empty while it has no problem to say.
+    const alerts = () =>
+      [...root.querySelectorAll('[role="alert"]')].filter((e) => e.textContent.trim() !== '');
+    expect(alerts()).toHaveLength(1);
     // Another refusal takes its place, said once.
     const asked: unknown = 'yes';
     await model.run('swf.window.lock', { id: FIRST.id, locked: asked as boolean });
@@ -473,7 +476,7 @@ describe('the reference controls (QA-009, UX-013, NFR-024)', () => {
     const refusal = root.querySelector('[data-wsb="page.inspector.refusal"]');
     expect(refusal?.getAttribute('role')).toBe('alert');
     expect(refusal?.textContent).toMatch(/locked must be true or false/);
-    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(alerts()).toHaveLength(1);
   });
 });
 
@@ -488,6 +491,7 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     ).toEqual([
       'swf.background-navigation/1',
       'swf.pinch-depth/1',
+      'swf.pinch-zoom/1',
       'swf.tap-select/1',
       'swf.window-move/1',
       'swf.window-resize/1',
@@ -497,6 +501,7 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     expect(app.router.policyIds().filter((id) => id.startsWith('swf.navigation.'))).toEqual([
       'swf.navigation.focus-hold/1',
       'swf.navigation.magnetic-move/1',
+      'swf.navigation.magnetic-resize/1',
       'swf.navigation.select-toggle/1',
       'swf.navigation.title-button/1',
     ]);
@@ -534,7 +539,7 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     driver.act('page.inspector.pose#reach', 'key', 'ArrowLeft');
     await settle();
     expect(pose().reach).toBeLessThan(before.reach + 0.1);
-    // A resize handle: wider, taller, and the exact size.
+    // A resize handle (and its magnetic resize): wider, taller, and the exact size.
     driver.act('page.inspector.pose#width', 'key', 'ArrowRight');
     driver.act('page.inspector.pose#height', 'key', 'ArrowRight');
     await settle();
@@ -554,6 +559,16 @@ describe('a control for every gesture, for touch, pen and keyboard (UX-014, UX-0
     driver.act('page.experiments.orbit.right', 'press');
     await settle();
     expect(app.workspace.history().length).toBe(turned + 1);
+    // Two fingers spread on the background: the field of view's control, narrower a step.
+    const fieldOfView = () =>
+      (
+        app.workspace.getState().viewports.get(app.viewport.viewportId)?.projection.config as
+          { horizontal: number } | undefined
+      )?.horizontal ?? NaN;
+    const wide = fieldOfView();
+    driver.act('page.view.fov', 'key', 'ArrowLeft');
+    await settle();
+    expect(fieldOfView()).toBeLessThan(wide);
     // A title bar's ×: the command list's removal of the window selected.
     driver.act('workshop.view#windows', 'press');
     await settle();

@@ -738,7 +738,9 @@ describe('the wheel and the trackpad', () => {
       (box?.top ?? 0) - root.top + (box?.height ?? 0) * 0.8,
     ];
     const before = m.app.workspace.getState().nodes.get('builds');
-    for (const modifiers of [[], ['Shift'], ['Alt']] as const) {
+    // Ctrl is a pinch, which content is offered first; Alt is the zoom key, the view's over any
+    // window (zoom.browser.test.ts).
+    for (const modifiers of [[], ['Shift'], ['Control']] as const) {
       await wheelAt(m, x, y, 0, 120, modifiers);
     }
     expect(heard).toBe(3);

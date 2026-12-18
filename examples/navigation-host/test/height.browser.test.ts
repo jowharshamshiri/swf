@@ -372,13 +372,16 @@ describe('moving up and down the world (Chromium)', () => {
     await dragRoom(m, world * perUnit(m.host));
     expect(height(m.host)).toBeCloseTo(-world / 2 + 1.5, 4);
     expect(onScreen(m.host, m.view)).toEqual({ bar: true, bottom: true });
-    // And down through the bottom by the keys, a step at a time.
+    // And down through the bottom by the keys, a step at a time: exactly two steps from where the
+    // drags left the camera, which the pointer's motion puts there to four places, as above.
+    const dragged = height(m.host);
     m.view.focus();
     for (let i = 0; i < 2; i += 1) {
       await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
     }
     await m.settle();
-    expect(height(m.host)).toBeCloseTo(world / 2 - 0.5, 6);
+    expect(height(m.host)).toBeCloseTo(dragged - 2 * DEFAULT_KEYBOARD_STEPS.raise + world, 9);
+    expect(height(m.host)).toBeCloseTo(world / 2 - 0.5, 4);
   });
 
   it('covers the world’s height on the slider, its top and bottom the same place, and moving is view state, never undone', async () => {

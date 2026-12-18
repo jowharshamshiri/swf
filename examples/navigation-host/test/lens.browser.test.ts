@@ -1,6 +1,7 @@
 import '@wsb/uikit/styles/uikit.scss';
 import type { NodeRecord } from '@swf/core';
 import { DOM_ATTRIBUTES } from '@swf/backend-dom';
+import { READABLE_SCALE, ROOM_PACE } from '@swf/interaction';
 import type { Navigation } from '@swf/navigation';
 import { CAMERA_ID, FIELD_OF_VIEW, VIEWPORT_ID, createNavigation } from '@swf/navigation';
 import { KIT_CHROME, kitNavigationIcons, navigationWords } from '@swf/navigation-ui';
@@ -221,16 +222,22 @@ describe('the field of view as a lens', () => {
     const id = nodeOf('Notes').id;
     await clear('Notes');
     const element = views.element('notes');
+    const notches = 8;
     for (const degrees of [READING, 150, 50]) {
       await zoom(degrees);
-      await stand('Notes', 0, 3);
+      // 3 out, or nearer where the notches would take it past where it can be read: a window drawn
+      // too small to read takes no wheel, which zooms the view over it instead.
+      const readable =
+        (R * (READING / degrees)) /
+        (READABLE_SCALE.threshold * Math.exp(ROOM_PACE.floorPerWheel * 60 * notches));
+      await stand('Notes', 0, Math.min(3, readable));
       const own = element.offsetWidth;
       expect(own).toBeGreaterThan(0);
       // Down is farther: notch by notch, the window moves out and is drawn smaller, by perspective
       // at this field of view's zoom, with no jump.
       let previous = { r: floorOf(navigation, id), width: element.getBoundingClientRect().width };
       expect(previous.width / own).toBeCloseTo((R / previous.r) * (READING / degrees), 3);
-      for (let notch = 0; notch < 8; notch += 1) {
+      for (let notch = 0; notch < notches; notch += 1) {
         const bar = document.querySelector(`[${DOM_ATTRIBUTES.titleBar}="${id}"]`);
         if (bar === null) {
           throw new Error('the notes window has no title bar');
@@ -243,7 +250,9 @@ describe('the field of view as a lens', () => {
         expect(width).toBeLessThan(previous.width);
         expect(width / own).toBeCloseTo((R / r) * (READING / degrees), 3);
         // A notch moves it by e^(0.0012 × 60) at most: the size follows by as much, no more.
-        expect(previous.width / width).toBeLessThanOrEqual(Math.exp(0.0012 * 60) + 1e-3);
+        expect(previous.width / width).toBeLessThanOrEqual(
+          Math.exp(ROOM_PACE.floorPerWheel * 60) + 1e-3,
+        );
         previous = { r, width };
       }
       // And up brings it back nearer, larger.

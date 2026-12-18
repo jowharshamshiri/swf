@@ -73,7 +73,7 @@ const distance = (s: Stage) => {
 const canTouch = server.browser === 'chromium';
 
 describe('input devices end to end (QA-006, FR-100, FR-101)', () => {
-  it('leaves every wheel over live content to the content, and changes depth with the wheel over a window’s frame', async () => {
+  it('leaves every wheel over live content without the zoom key to the content, and changes depth with the wheel over a window’s frame', async () => {
     current = await stage([framed]);
     const view = viewOf(current);
     const content = current.lives.get('key-a')?.element;
@@ -84,11 +84,11 @@ describe('input devices end to end (QA-006, FR-100, FR-101)', () => {
     });
     const before = current.ws.getState();
     const [cx, cy] = pageOf(view.root, ...onCard(current, 'a', [0, 0]));
-    // Plain, with Shift (a sideways scroll on most platforms) and with Alt: the content's.
+    // Plain and with Shift (a sideways scroll on most platforms): the content's. With Alt, the zoom
+    // key, it is the view's, and the content sees none of it (zoom-key.browser.test.ts).
     await commands.wheel(cx, cy, 0, 120);
     await commands.wheel(cx, cy, 0, 120, ['Shift']);
-    await commands.wheel(cx, cy, 0, 120, ['Alt']);
-    await expect.poll(() => wheels.length).toBe(3);
+    await expect.poll(() => wheels.length).toBe(2);
     expect(wheels.every((w) => w.trusted && !w.prevented)).toBe(true);
     expect(current.ws.getState()).toBe(before);
     // The wheel over the window's frame moves it along the floor: turned down, farther; turned
