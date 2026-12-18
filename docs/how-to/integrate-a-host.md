@@ -389,6 +389,15 @@ where the host has room for two more sliders, beside the inspector or under the 
     badge: { count: n, tone: urgent ? 'alert' : 'waiting' }, run: () => openUnread(node) }
   ```
 
+  An action that switches something on and off is a toggle (`pressed`), drawn pressed while it is
+  on and as every button while it is off. Keep its icon either way, and say the state in its label,
+  which the look does not ([ADR 0039](../adr/0039-a-title-bars-button-may-be-a-toggle.md)):
+
+  ```ts
+  { id: 'host.pause', label: paused ? `${name} is paused: resume it` : `Pause ${name}`,
+    icon: kitIcon('pause'), pressed: paused, run: () => (paused ? resume(node) : pause(node)) }
+  ```
+
 - **Mark a window that needs its reader** with `attention.set`, kept outside the reader's history,
   and clear it with `attention: null` once what it said has passed; its title bar and its dot on
   the radar show it, in `ChromeTokens.waiting` or

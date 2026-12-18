@@ -39,11 +39,14 @@ import {
   titleBarShares,
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_PRESSED,
+  TITLE_BUTTON_PRESSED_STROKE,
   TITLE_BUTTON_RADIUS,
   TITLE_BUTTON_COUNT,
   titleButtonBadgeIssue,
   titleButtonCountOf,
   titleButtonCountText,
+  titleButtonPressedIssue,
   titleButtonsOf,
   titleButtonsWidth,
   viewGeometryIssue,
@@ -698,7 +701,9 @@ export class GeometryRendererSession implements RendererSession {
             // grounded in the name's ink at `TITLE_BUTTON_HOVER`'s opacity, which reads on a bar of
             // any colour; one with a waiting or an alert badge drawn as that attention mark is, on a
             // ground of its tone's ink with its icon in the ground ink; two or more counted in a
-            // pill of the icon's ink at its top right corner, the figures in the ink under it.
+            // pill of the icon's ink at its top right corner, the figures in the ink under it; a
+            // toggle that is on grounded in its icon's ink at `TITLE_BUTTON_PRESSED`'s opacity and
+            // outlined in it inside its square, under the hover's ground.
             const places = titleButtonsOf({ card, representation: 'full', scale }, buttons.length);
             places.forEach((place, index) => {
               const button = buttons[index];
@@ -708,11 +713,33 @@ export class GeometryRendererSession implements RendererSession {
               const [x, y, w, h] = place;
               const badge = button.badge ?? null;
               const toned = badge === null || badge.tone === 'neutral' ? null : inks[badge.tone];
+              const ink = toned === null ? bar.ink : inks.ground;
               if (toned !== null) {
                 ctx.fillStyle = toned;
                 ctx.beginPath();
                 ctx.roundRect(x, y, w, h, TITLE_BUTTON_RADIUS * at);
                 ctx.fill();
+              }
+              if (button.pressed === true) {
+                const stroke = TITLE_BUTTON_PRESSED_STROKE * at;
+                ctx.save();
+                ctx.globalAlpha = TITLE_BUTTON_PRESSED;
+                ctx.fillStyle = ink;
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, TITLE_BUTTON_RADIUS * at);
+                ctx.fill();
+                ctx.restore();
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = stroke;
+                ctx.beginPath();
+                ctx.roundRect(
+                  x + stroke / 2,
+                  y + stroke / 2,
+                  w - stroke,
+                  h - stroke,
+                  Math.max(0, TITLE_BUTTON_RADIUS * at - stroke / 2),
+                );
+                ctx.stroke();
               }
               if (hovered?.button === button.id) {
                 ctx.save();
@@ -723,7 +750,6 @@ export class GeometryRendererSession implements RendererSession {
                 ctx.fill();
                 ctx.restore();
               }
-              const ink = toned === null ? bar.ink : inks.ground;
               const side = TITLE_BUTTON_ICON * at;
               drawIcon(ctx, button.icon, x + (w - side) / 2, y + (h - side) / 2, side, ink);
               const count = badge === null ? null : titleButtonCountText(badge.count);
@@ -1275,7 +1301,8 @@ function shift([x, y, w, h]: ScreenRect, dy: number): ScreenRect {
 /**
  * The buttons a host gives a window's title bar, checked: each with an ID no other of the window's
  * has, a label that is not blank, an icon that is a drawing (`iconDrawingIssue`) and, when it has
- * one, a badge that is one (`titleButtonBadgeIssue`).
+ * them, a badge that is one (`titleButtonBadgeIssue`) and a toggle's state that is one
+ * (`titleButtonPressedIssue`).
  *
  * @throws Error naming the window, the button and what is wrong with it.
  */
@@ -1297,6 +1324,11 @@ function checkedButtons(nodeId: Id, buttons: readonly TitleBarButton[]): readonl
     const badgeIssue = button.badge === undefined ? null : titleButtonBadgeIssue(button.badge);
     if (badgeIssue !== null) {
       throw new Error(`${which}: its ${badgeIssue}`);
+    }
+    const pressedIssue =
+      button.pressed === undefined ? null : titleButtonPressedIssue(button.pressed);
+    if (pressedIssue !== null) {
+      throw new Error(`${which}: its ${pressedIssue}`);
     }
   }
   return buttons;

@@ -30,8 +30,8 @@
   "@swf/presentation": {
     "budget": 17408,
     "recorded": {
-      "minified": 54101,
-      "gzip": 17260
+      "minified": 54309,
+      "gzip": 17324
     }
   },
   "@swf/projections": {
@@ -51,15 +51,15 @@
   "@swf/backend-dom": {
     "budget": 10496,
     "recorded": {
-      "minified": 30162,
-      "gzip": 10296
+      "minified": 30703,
+      "gzip": 10438
     }
   },
   "@swf/backend-geometry": {
     "budget": 9216,
     "recorded": {
-      "minified": 25068,
-      "gzip": 9080
+      "minified": 25586,
+      "gzip": 9209
     }
   },
   "@swf/conformance": {

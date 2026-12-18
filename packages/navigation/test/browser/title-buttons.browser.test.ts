@@ -118,6 +118,8 @@ interface Setup {
   readonly scene?: readonly SceneCommand[];
   /** The jolt's badge, read at every frame as the host's actions are; none when not given. */
   readonly badge?: () => TitleButtonBadge | null;
+  /** The jolt as a toggle, its state read at every frame; no toggle when not given. */
+  readonly pressed?: () => unknown;
 }
 
 /**
@@ -164,7 +166,11 @@ async function start(setup: Setup = {}): Promise<{ navigation: Navigation; jolts
           return [];
         }
         const badge = setup.badge?.() ?? null;
-        return [badge === null ? jolt : { ...jolt, badge }];
+        const toggled =
+          setup.pressed === undefined
+            ? jolt
+            : ({ ...jolt, pressed: setup.pressed() } as unknown as WindowAction);
+        return [badge === null ? toggled : { ...toggled, badge }];
       },
     },
     ...(setup.readingDistance === undefined ? {} : { readingDistance: setup.readingDistance }),
@@ -483,6 +489,53 @@ describe('a badge on a title bar’s button', () => {
     const { navigation } = await start({ badge: () => ({ count: 0, tone: 'alert' }) });
     await expect(navigation.viewport.update()).rejects.toThrow(
       'button 0 ("jolt") on the title bar of window "ahead": its badge.count: a whole number, at least 1 (got 0)',
+    );
+  });
+});
+
+describe('a toggle on a title bar', () => {
+  it('marks its state, and draws it on grounded faintly in its icon’s ink and outlined in it, off as every other button, following each frame’s state', async () => {
+    let pressed = true;
+    const { navigation } = await start({ pressed: () => pressed });
+    navigation.root.style.setProperty('--text', 'rgb(20, 20, 20)');
+    await navigation.viewport.update();
+    const button = () => {
+      const found = navigation.root.querySelector<HTMLElement>(
+        '[data-swf-title-bar="ahead"] [data-swf-title-button="jolt"]',
+      );
+      if (found === null) {
+        throw new Error('ahead shows no jolt');
+      }
+      return found;
+    };
+    expect(button().getAttribute('data-swf-title-button-pressed')).toBe('true');
+    const on = getComputedStyle(button());
+    expect(on.color).toBe('rgb(20, 20, 20)');
+    expect(on.backgroundColor, 'grounded in its icon’s ink, faint').toMatch(
+      /^(color\(srgb 0\.0784\d* 0\.0784\d* 0\.0784\d* \/ 0\.32\)|rgba\(20, 20, 20, 0\.32\))$/,
+    );
+    expect(on.boxShadow, 'outlined in its icon’s ink').toMatch(
+      /^rgb\(20, 20, 20\) 0px 0px 0px [\d.]+px inset$/,
+    );
+
+    // Off: marked so, and drawn as every other button.
+    pressed = false;
+    navigation.viewport.invalidate();
+    await navigation.viewport.update();
+    expect(button().getAttribute('data-swf-title-button-pressed')).toBe('false');
+    expect(getComputedStyle(button()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(button()).boxShadow).toBe('none');
+    // A button that is no toggle carries no state.
+    const close = navigation.root.querySelector<HTMLElement>(
+      `[data-swf-title-bar="ahead"] [data-swf-title-button="${CLOSE_BUTTON_ID}"]`,
+    );
+    expect(close?.hasAttribute('data-swf-title-button-pressed')).toBe(false);
+  });
+
+  it('refuses a toggle whose state is neither on nor off, naming the window, the button and the field', async () => {
+    const { navigation } = await start({ pressed: () => 'yes' });
+    await expect(navigation.viewport.update()).rejects.toThrow(
+      'button 0 ("jolt") on the title bar of window "ahead": its pressed: true or false (got "yes")',
     );
   });
 });

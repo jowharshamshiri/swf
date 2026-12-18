@@ -12,10 +12,14 @@ import {
   titleBarLook,
   titleBarOf,
   TITLE_BUTTON_COUNT,
+  TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_PRESSED,
+  TITLE_BUTTON_PRESSED_STROKE,
   TITLE_BUTTON_TONES,
   titleButtonBadgeIssue,
   titleButtonCountOf,
   titleButtonCountText,
+  titleButtonPressedIssue,
   titleButtonsOf,
   titleButtonsWidth,
 } from '../src/index.js';
@@ -251,5 +255,21 @@ describe("a title bar's button's badge", () => {
     ]);
     expect(() => titleButtonCountOf(spot, 0, 5)).toThrow(RangeError);
     expect(() => titleButtonCountOf(spot, 1, -1)).toThrow(RangeError);
+  });
+});
+
+describe("a title bar's toggle", () => {
+  it('is on or off, and anything else is refused naming the field', () => {
+    expect(titleButtonPressedIssue(true)).toBeNull();
+    expect(titleButtonPressedIssue(false)).toBeNull();
+    expect(titleButtonPressedIssue('yes')).toBe('pressed: true or false (got "yes")');
+    expect(titleButtonPressedIssue(1)).toBe('pressed: true or false (got 1)');
+    expect(titleButtonPressedIssue(null)).toBe('pressed: true or false (got null)');
+  });
+
+  it('is grounded more strongly while on than a hovered button is, so the two never read alike', () => {
+    expect(TITLE_BUTTON_PRESSED).toBeGreaterThan(TITLE_BUTTON_HOVER);
+    expect(TITLE_BUTTON_PRESSED + TITLE_BUTTON_HOVER).toBeLessThan(1);
+    expect(TITLE_BUTTON_PRESSED_STROKE).toBeGreaterThan(0);
   });
 });

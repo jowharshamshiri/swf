@@ -74,3 +74,8 @@ a `neutral` one is drawn in the name's ink, and a `waiting` or `alert` one on a 
 `ChromeInks.waiting` or `ChromeInks.alert`, its icon in the ground ink. Two or more are counted in a
 pill of the icon's ink at its top right corner, the figures in the ink under the icon, marked `data-swf-title-button-count` and hidden from assistive
 technology; a badge that is not one fails the frame, naming the window, the button and the field.
+
+A title bar's button that is a toggle (`TitleBarButton.pressed`) is marked
+`data-swf-title-button-pressed` with its state; one that is on is grounded in its icon's ink, faint,
+and outlined in it, under the hover's ground, and one that is off is drawn as every other button. A
+state that is neither fails the frame, naming the window, the button and the field.

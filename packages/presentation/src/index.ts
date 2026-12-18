@@ -166,6 +166,8 @@ export {
   iconDrawingIssue,
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_PRESSED,
+  TITLE_BUTTON_PRESSED_STROKE,
   TITLE_BUTTON_RADIUS,
   TITLE_BUTTON_COUNT,
   TITLE_BUTTON_COUNT_MOST,
@@ -173,6 +175,7 @@ export {
   titleButtonBadgeIssue,
   titleButtonCountOf,
   titleButtonCountText,
+  titleButtonPressedIssue,
   titleButtonsOf,
   titleButtonsWidth,
 } from './title-buttons.js';

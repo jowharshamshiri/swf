@@ -98,3 +98,8 @@ A title bar's button may carry a badge (`TitleButtonBadge`: a whole count, at le
 `titleButtonBadgeIssue`). `titleButtonCountText` says what its pill writes (none for one, `99+`
 past `TITLE_BUTTON_COUNT_MOST`), and `titleButtonCountOf` where the pill stands, at the button's top
 right corner at the bar's scale (`TITLE_BUTTON_COUNT`).
+
+A title bar's button may be a toggle (`TitleBarButton.pressed`: `true` while what it switches is on,
+`false` while it is off, checked by `titleButtonPressedIssue`). One that is on is drawn grounded in
+its icon's ink at `TITLE_BUTTON_PRESSED`'s opacity and outlined in that ink
+`TITLE_BUTTON_PRESSED_STROKE` wide at the bar's scale; its label says the state.

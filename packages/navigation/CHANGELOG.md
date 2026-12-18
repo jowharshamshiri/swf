@@ -213,3 +213,6 @@ window in focus. `focusCards` is `readingCards`; semantic depth no longer knows 
 
 A host's action (`WindowAction`) may carry a badge, drawn on its button on the window's title bar:
 how many things wait behind it, and the tone it is drawn in.
+
+A host's action (`WindowAction`) may be a toggle (`pressed`), drawn pressed on the window's title bar
+while what it switches is on.

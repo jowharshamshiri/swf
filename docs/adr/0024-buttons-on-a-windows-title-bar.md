@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended by [0030](0030-a-title-bar-keeps-a-least-size.md): a bar's buttons
   are as high as the bar at its least size on a far window, and a narrow bar's name gives way to
   its least before its buttons do; and by [0038](0038-a-title-bars-button-carries-a-count-and-a-tone.md):
-  a button may carry a count and a tone
+  a button may carry a count and a tone; and by [0039](0039-a-title-bars-button-may-be-a-toggle.md):
+  a button may be a toggle, drawn pressed while it is on
 - **Date:** 2026-12-14
 
 ## Context

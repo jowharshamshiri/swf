@@ -37,6 +37,8 @@ import {
   TITLE_BAR_TEXT,
   TITLE_BUTTON_ICON,
   TITLE_BUTTON_HOVER,
+  TITLE_BUTTON_PRESSED,
+  TITLE_BUTTON_PRESSED_STROKE,
   TITLE_BUTTON_RADIUS,
   TITLE_BUTTON_COUNT,
   titleBarLook,
@@ -44,6 +46,7 @@ import {
   titleButtonBadgeIssue,
   titleButtonCountOf,
   titleButtonCountText,
+  titleButtonPressedIssue,
   titleButtonsOf,
   titleButtonsWidth,
   viewGeometryIssue,
@@ -230,6 +233,8 @@ export const DOM_ATTRIBUTES = Object.freeze({
   titleButton: 'data-swf-title-button',
   /** On a title bar's button with a badge: the badge's tone (`neutral`, `waiting`, `alert`). */
   titleButtonTone: 'data-swf-title-button-tone',
+  /** On a title bar's button that is a toggle: its state, `true` while it is on, else `false`. */
+  titleButtonPressed: 'data-swf-title-button-pressed',
   /** On the pill a title bar's button counts in, in the button: the count as written (`3`, `99+`). */
   titleButtonCount: 'data-swf-title-button-count',
   /** On the button on a title bar the pointer hovers over, present while it does. */
@@ -934,7 +939,13 @@ export class DomRendererSession implements RendererSession {
     inks: ChromeInks,
   ): void {
     const made = JSON.stringify(
-      buttons.map((button) => [button.id, button.label, button.icon, button.badge ?? null]),
+      buttons.map((button) => [
+        button.id,
+        button.label,
+        button.icon,
+        button.badge ?? null,
+        button.pressed ?? null,
+      ]),
     );
     if (this.#buttonsMade.get(row) !== made) {
       const seen = new Set<string>();
@@ -957,6 +968,11 @@ export class DomRendererSession implements RendererSession {
         if (badgeIssue !== null) {
           throw new Error(`${which}: its ${badgeIssue}`);
         }
+        const pressedIssue =
+          button.pressed === undefined ? null : titleButtonPressedIssue(button.pressed);
+        if (pressedIssue !== null) {
+          throw new Error(`${which}: its ${pressedIssue}`);
+        }
       }
       row.replaceChildren(...buttons.map((button) => this.#titleButton(button, inks)));
       this.#buttonsMade.set(row, made);
@@ -976,9 +992,15 @@ export class DomRendererSession implements RendererSession {
         continue;
       }
       const hovered = hover?.nodeId === nodeId && hover.button === button.id;
-      // A waiting or an alert badge grounds the button in its tone's ink, as the attention mark.
+      // A waiting or an alert badge grounds the button in its tone's ink, as the attention mark; a
+      // toggle that is on is grounded in its icon's ink, faint, and outlined in it, under the
+      // hover's ground.
       const tone = button.badge?.tone ?? 'neutral';
-      const ground = tone === 'neutral' ? 'transparent' : inks[tone];
+      const toned = tone === 'neutral' ? 'transparent' : inks[tone];
+      const pressed = button.pressed === true;
+      const ground = pressed
+        ? `color-mix(in srgb, currentColor ${String(TITLE_BUTTON_PRESSED * 100)}%, ${toned})`
+        : toned;
       this.#write.style(element, {
         display: 'flex',
         width: `${String(spot[2])}px`,
@@ -987,6 +1009,9 @@ export class DomRendererSession implements RendererSession {
         background: hovered
           ? `color-mix(in srgb, currentColor ${String(TITLE_BUTTON_HOVER * 100)}%, ${ground})`
           : ground,
+        'box-shadow': pressed
+          ? `inset 0 0 0 ${String(TITLE_BUTTON_PRESSED_STROKE * scale)}px currentColor`
+          : 'none',
       });
       this.#write.toggle(element, DOM_ATTRIBUTES.hovered, hovered);
       const icon = element.firstElementChild;
@@ -1018,7 +1043,8 @@ export class DomRendererSession implements RendererSession {
    * A button of a title bar, made once: its icon as SVG, in the ink of the bar's name; with a
    * waiting or an alert badge in the ground ink, on a ground of its tone's (`inks`), as that
    * attention mark is drawn; two or more counted in a pill of the icon's ink at its top right
-   * corner, the figures in the ink under the icon. The pill is drawn only: the label says the count.
+   * corner, the figures in the ink under the icon; a toggle marked with its state. The pill and the
+   * pressed look are drawn only: the label says the count and the state.
    */
   #titleButton(button: TitleBarButton, inks: ChromeInks): HTMLElement {
     const element = this.#document.createElement('span');
@@ -1034,6 +1060,9 @@ export class DomRendererSession implements RendererSession {
       color: badge === null || badge.tone === 'neutral' ? 'inherit' : inks.ground,
     });
     element.append(iconElement(this.#document, button.icon));
+    if (button.pressed !== undefined) {
+      element.setAttribute(DOM_ATTRIBUTES.titleButtonPressed, String(button.pressed));
+    }
     if (badge !== null) {
       element.setAttribute(DOM_ATTRIBUTES.titleButtonTone, badge.tone);
       const text = titleButtonCountText(badge.count);

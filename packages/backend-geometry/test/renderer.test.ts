@@ -8,7 +8,7 @@ import type {
   TitleButtonTone,
   WindowHover,
 } from '@swf/presentation';
-import { TITLE_BUTTON_HOVER } from '@swf/presentation';
+import { TITLE_BUTTON_HOVER, TITLE_BUTTON_PRESSED } from '@swf/presentation';
 import { describe, expect, it, vi } from 'vitest';
 import type { GeometryInks } from '../src/index.js';
 import {
@@ -423,6 +423,79 @@ describe('geometry renderer', () => {
       'stroke rgb(4, 4, 4)',
       'stroke rgb(1, 1, 1)',
     ]);
+  });
+
+  it('draws a toggle that is on grounded in its icon’s ink, faint, and outlined in it, under the hover’s ground, and one that is off as every other button', async () => {
+    const inks: GeometryInks = {
+      frame: 'rgb(1, 1, 1)',
+      selected: 'rgb(2, 2, 2)',
+      focused: 'rgb(3, 3, 3)',
+      text: 'rgb(4, 4, 4)',
+      ground: 'rgb(5, 5, 5)',
+      waiting: 'rgb(6, 6, 6)',
+      alert: 'rgb(7, 7, 7)',
+    };
+    const toggle = (pressed: boolean, tone?: TitleButtonTone): TitleBarButton => ({
+      id: 'pause',
+      label: pressed ? 'Paused: resume' : 'Pause',
+      icon: [{ kind: 'line', x1: 10, y1: 4, x2: 10, y2: 20 }],
+      pressed,
+      ...(tone === undefined ? {} : { badge: { count: 1, tone } }),
+    });
+    const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' }] as const;
+    const drawn = async (button: TitleBarButton, hover: WindowHover | null = null) => {
+      const { rendered } = await render(placed, {
+        inks: () => inks,
+        hover: () => hover,
+        buttons: () => [button],
+      });
+      return inked(rendered.layers.find((l) => l.id === 'chrome:a'));
+    };
+    // Off: its icon in the name's ink, as every other button.
+    expect(await drawn(toggle(false))).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    // On: grounded in the name's ink at the pressed opacity, outlined in it, its icon over both.
+    expect(await drawn(toggle(true))).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      `fill rgb(4, 4, 4) at ${String(TITLE_BUTTON_PRESSED)}`,
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    // On and hovered: the hover's ground over the pressed one.
+    expect(await drawn(toggle(true), { nodeId: 'a', edge: null, button: 'pause' })).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      `fill rgb(4, 4, 4) at ${String(TITLE_BUTTON_PRESSED)}`,
+      'stroke rgb(4, 4, 4)',
+      `fill rgb(4, 4, 4) at ${String(TITLE_BUTTON_HOVER)}`,
+      'stroke rgb(4, 4, 4)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+    // On, with an alert badge: the tone's ground, then the pressed look in the icon's ink, the ground ink.
+    expect(await drawn(toggle(true, 'alert'))).toEqual([
+      'fill rgb(5, 5, 5)',
+      'fillText:A rgb(4, 4, 4)',
+      'fill rgb(7, 7, 7)',
+      `fill rgb(5, 5, 5) at ${String(TITLE_BUTTON_PRESSED)}`,
+      'stroke rgb(5, 5, 5)',
+      'stroke rgb(5, 5, 5)',
+      'stroke rgb(1, 1, 1)',
+    ]);
+  });
+
+  it('refuses a toggle whose state is neither on nor off, naming the window, the button and the field', async () => {
+    const placed = [{ id: 'a', kind: 'drawn', heading: 0, distance: 3, label: 'A' }] as const;
+    const icon = [{ kind: 'circle' as const, cx: 12, cy: 12, r: 4 }];
+    const odd = { id: 'pause', label: 'Pause', icon, pressed: 'yes' } as unknown as TitleBarButton;
+    await expect(render(placed, { buttons: () => [odd] })).rejects.toThrow(
+      'button 0 ("pause") on the title bar of window "a": its pressed: true or false (got "yes")',
+    );
   });
 
   it('draws every button’s icon at the bar’s scale, whichever its place on the bar', async () => {

@@ -112,6 +112,12 @@ top right corner (`titleButtonCountOf`, `TITLE_BUTTON_COUNT`), the figures in th
 and `99+` past `TITLE_BUTTON_COUNT_MOST`
 (`titleButtonCountText`); the DOM backend marks it `data-swf-title-button-tone` and its pill
 `data-swf-title-button-count`, hidden from assistive technology, as the label says the count.
+A button may be a toggle (`TitleBarButton.pressed`, checked by `titleButtonPressedIssue`;
+[ADR 0039](../adr/0039-a-title-bars-button-may-be-a-toggle.md)): both backends draw one that is on
+grounded in its icon's ink at `TITLE_BUTTON_PRESSED`'s opacity and outlined in that ink
+`TITLE_BUTTON_PRESSED_STROKE` wide at the bar's scale, under the hover's ground, and one that is off
+as every button; the DOM backend marks it `data-swf-title-button-pressed` with its state, and its
+label says the state.
 Picking reports a press on one in the `title-button` region with the button's ID
 (`PickCandidate.button`), ahead of the resize band's corner it lies in, given each window's buttons
 by the router's `titleButtons`; the hover says `press` there, which the DOM input shows as a pointer.

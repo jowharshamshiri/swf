@@ -53,3 +53,7 @@ ground ink otherwise; two or more are counted in a pill of the icon's ink at its
 the figures in the ink under the icon; a badge that is not one
 fails the frame, naming the window, the button and the field. Each button's icon is drawn at the
 bar's scale wherever the button stands, where it was sized by its place on the bar.
+
+A title bar's button that is a toggle (`TitleBarButton.pressed`) and is on is grounded in its icon's
+ink, faint, and outlined in it, under the hover's ground; one that is off is drawn as every other
+button. A state that is neither fails the frame, naming the window, the button and the field.

@@ -185,18 +185,35 @@ export interface TitleButtonBadge {
 
 /**
  * A button on a window's title bar: what a press on it does, by the ID it is told by, its name, said
- * as its tooltip and to assistive technology, its icon, and what stands behind it, when anything
- * does.
+ * as its tooltip and to assistive technology, its icon, what stands behind it, when anything
+ * does, and, for a toggle, whether what it switches is on.
  */
 export interface TitleBarButton {
   /** What it is told by when it is pressed or hovered: unique among the window's buttons. */
   readonly id: string;
-  /** What it does, in words: not blank. */
+  /** What it does, in words: not blank. A toggle's says whether what it switches is on. */
   readonly label: string;
   /** Its icon. */
   readonly icon: IconDrawing;
   /** How many things wait behind it and the tone it is drawn in; none: drawn as every other. */
   readonly badge?: TitleButtonBadge;
+  /**
+   * A toggle's state: `true` while what it switches is on, drawn pressed (on a ground of its icon's
+   * ink at {@link TITLE_BUTTON_PRESSED}'s opacity, outlined in that ink
+   * {@link TITLE_BUTTON_PRESSED_STROKE} wide), `false` while it is off, drawn as every other
+   * button; none for a button that is no toggle. The look is drawn only: the label says it.
+   */
+  readonly pressed?: boolean;
+}
+
+/**
+ * Why `pressed` is not a toggle's state ({@link TitleBarButton.pressed}), naming the field, or null
+ * when it is one: `true` or `false`.
+ */
+export function titleButtonPressedIssue(pressed: unknown): string | null {
+  return typeof pressed === 'boolean'
+    ? null
+    : `pressed: true or false (got ${JSON.stringify(pressed)})`;
 }
 
 /**
@@ -223,6 +240,20 @@ export const TITLE_BUTTON_RADIUS = 4;
  * reads on it, light on dark or dark on light.
  */
 export const TITLE_BUTTON_HOVER = 0.18;
+
+/**
+ * How strongly a toggle that is on ({@link TitleBarButton.pressed}) is grounded in its icon's ink:
+ * that ink at this opacity, stronger than a hovered button's ground, so the two never read alike,
+ * and hovering a pressed one grounds it further, at {@link TITLE_BUTTON_HOVER}'s opacity over it.
+ * The checked look of an editor's toolbar toggle.
+ */
+export const TITLE_BUTTON_PRESSED = 0.32;
+
+/**
+ * How wide a toggle that is on is outlined in its icon's ink, inside its square, on a bar of scale
+ * 1, in CSS pixels; a bar draws it at its scale ({@link titleBarLook}).
+ */
+export const TITLE_BUTTON_PRESSED_STROKE = 1;
 
 /**
  * Where each of `count` buttons stands on a window's title bar, for its card drawn at `place`, in
