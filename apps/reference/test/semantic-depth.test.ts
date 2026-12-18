@@ -198,6 +198,9 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
       // A 1-unit note's card across, over the 80 pixels it is at its own size.
       return card[2] / 80;
     };
+    const readings = policies.map(
+      ([name, policy]) => [name, policy({ distance: R, fieldOfView: READING })] as const,
+    );
     for (const horizontal of [24, 85, 150, 360]) {
       const zoom = READING / horizontal;
       const fov = w.ws.dispatch({
@@ -206,27 +209,30 @@ describe('semantic depth (FR-122, ARCH-025)', () => {
         projection: panoramaProjection(horizontal),
       });
       expect(fov.status).toBe('committed');
-      for (const [name, policy] of policies) {
-        const reading = policy({ distance: R, fieldOfView: READING });
-        moveTo(R);
+      moveTo(R);
+      for (const [name, reading] of readings) {
         expect(drawnScale(reading, 'moving'), `${name} at ${horizontal}°`).toBeCloseTo(zoom, 9);
-        // From the room's nearest place to its farthest, in steps of a hundredth of a unit: each
-        // farther place draws the window smaller, never by more than the slope allows.
-        let previous = Infinity;
-        for (let i = 0; i <= 1150; i += 1) {
-          const r = 2 + i / 100;
-          moveTo(r);
+      }
+      // From the room's nearest place to its farthest, in steps of a hundredth of a unit, each
+      // place drawn by every policy: each farther place draws the window smaller, never by more
+      // than the slope allows.
+      const previous = readings.map(() => Infinity);
+      for (let i = 0; i <= 1150; i += 1) {
+        const r = 2 + i / 100;
+        moveTo(r);
+        readings.forEach(([name, reading], k) => {
           const scale = drawnScale(reading, 'moving');
           expect(scale, `${name} at ${horizontal}°, ${r.toFixed(2)} out`).toBeCloseTo(
             (R / r) * zoom,
             9,
           );
-          if (previous !== Infinity) {
-            expect(scale).toBeLessThan(previous);
-            expect(previous - scale).toBeLessThanOrEqual((R / 4) * zoom * 0.01 + 1e-9);
+          const before = previous[k] ?? Infinity;
+          if (before !== Infinity) {
+            expect(scale).toBeLessThan(before);
+            expect(before - scale).toBeLessThanOrEqual((R / 4) * zoom * 0.01 + 1e-9);
           }
-          previous = scale;
-        }
+          previous[k] = scale;
+        });
       }
     }
   });
