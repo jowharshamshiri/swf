@@ -1733,9 +1733,12 @@ npm run api-reference   # the API reference in api-reference/, failing on an und
                         # public declaration
 ```
 
-`npm test` runs the suites in parallel, then the two that hold work to a time (a transaction's p95
-and a hit query's) one file at a time, after the rest, so they measure the work and not the other
-suites' workers (the `timed` project of `vitest.config.mjs`).
+`npm test` runs the suites in parallel; then, alone, the one that draws the room thousands of times
+(semantic depth's sweep across the room), so no other suite's worker holds it past the test timeout
+(the `alone` project of `vitest.config.mjs`); then the two that hold work to a time (a
+transaction's p95 and a hit query's) one file at a time, last, so they measure the work and not the
+other suites' workers (the `timed` project). They still read whatever else the machine runs: a
+failure of theirs alone, on a machine others share, says it was loaded.
 
 `npm run lint` runs ESLint over each workspace in a process of its own, and over the rest of the
 repository in one more, a few at a time (`scripts/lint.mjs`). Type-aware linting builds a

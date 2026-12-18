@@ -18,6 +18,13 @@ const TIMED = [
   'packages/interaction/test/benchmark.test.ts',
 ];
 
+/**
+ * The tests that do so much work (thousands of commits, each drawn) that beside the other files'
+ * workers on a busy machine they can outlast the test timeout, though alone they take well under a
+ * second.
+ */
+const ALONE = withApp ? ['apps/reference/test/semantic-depth.test.ts'] : [];
+
 // Tests run against each package's TypeScript source, so they need no prior build.
 export default defineConfig({
   plugins,
@@ -56,18 +63,36 @@ export default defineConfig({
             'examples/test/**/*.test.ts',
             'scripts/test/**/*.test.mjs',
           ],
-          exclude: ['**/*.browser.test.ts', '**/*.build.test.ts', ...TIMED],
+          exclude: ['**/*.browser.test.ts', '**/*.build.test.ts', ...TIMED, ...ALONE],
         },
       },
+      ...(ALONE.length === 0
+        ? []
+        : [
+            {
+              // The heavy tests run after the rest, one file at a time, so no other file's worker
+              // shares the machine with them.
+              extends: true,
+              test: {
+                name: 'alone',
+                include: ALONE,
+                fileParallelism: false,
+                sequence: { groupOrder: 1 },
+              },
+            },
+          ]),
       {
-        // The tests that hold work to a time run after the rest, one file at a time: beside the
-        // other files' workers they measure the machine's contention, not the work.
+        // The tests that hold work to a time run last, one file at a time: beside the other
+        // files' workers they measure the machine's contention, not the work. They still read
+        // whatever else the machine runs: a hit query's p95 read 0.5 ms on a quiet machine, and
+        // 3.8 ms by the clock (1.5 ms of the thread's own CPU time) with twelve busy processes on
+        // its eight cores, so a failure here alone says the machine was loaded.
         extends: true,
         test: {
           name: 'timed',
           include: TIMED,
           fileParallelism: false,
-          sequence: { groupOrder: 1 },
+          sequence: { groupOrder: 2 },
         },
       },
     ],
