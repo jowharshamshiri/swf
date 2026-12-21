@@ -7,7 +7,7 @@ import { CAMERA_ID, FIELD_OF_VIEW, VIEWPORT_ID, createNavigation } from '@swf/na
 import { KIT_CHROME, kitNavigationIcons, navigationWords } from '@swf/navigation-ui';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
-import { createHostViews, openingCommands } from '../src/content.js';
+import { createHostViews, DESK_GROUP_ID, openingCommands } from '../src/content.js';
 import { hostMessages } from '../src/messages.js';
 
 /**
@@ -61,6 +61,7 @@ async function host(depth: boolean) {
     chrome: KIT_CHROME,
     words: navigationWords(hostMessages()),
     icons: kitNavigationIcons(document),
+    groupRoot: DESK_GROUP_ID,
     readingDistance: R,
     readingFieldOfView: READING,
     features: { enabled: { depth, snap: false } },

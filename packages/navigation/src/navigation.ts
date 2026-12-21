@@ -68,7 +68,6 @@ import type { CompositionPlan, GroupTarget } from './composition.js';
 import {
   CompositionRefusal,
   detachSurface,
-  groupWindows,
   mergeWindow,
   moveSurface,
   partOf,
@@ -76,6 +75,16 @@ import {
   regroupWindow,
   splitWindow,
 } from './composition.js';
+import {
+  arrangeLeadsOf,
+  groupCommands,
+  movesWith,
+  selectedGroupsOf,
+  selectionOnTap,
+  tidyCommands,
+  ungroupCommands,
+  windowsIn,
+} from './grouping.js';
 import type { ExperimentId } from './experiments.js';
 import { experimentPlan } from './experiments.js';
 import type { FeaturePatch, FeatureSettings } from './features.js';
@@ -448,19 +457,6 @@ export type CompositionStep =
       readonly windowId: Id;
       /** The group it goes into: one that exists, or a new one. */
       readonly target: GroupTarget;
-    }
-  | {
-      /** Windows gathered into a new group, each keeping its place. */
-      readonly kind: 'group';
-      /** The windows' IDs. */
-      readonly windowIds: readonly Id[];
-      /** The new group. */
-      readonly group: {
-        /** Its ID, one no node or surface holds. */
-        readonly id: Id;
-        /** Its name. */
-        readonly label: string;
-      };
     };
 
 /** An input intent dispatched, with what the framework did with it, for the host to measure. */
@@ -528,6 +524,13 @@ export interface NavigationOptions {
    * one cannot be used. Default: the defaults, every capability on.
    */
   readonly features?: FeaturePatch;
+  /**
+   * The group the host's windows stand in, which grouping makes its groups in and never dissolves
+   * ({@link Navigation.group}): its windows, and the groups in it, are what a press selects and
+   * grouping gathers; null for windows standing at the scene's root. A host whose windows stand in
+   * a group of its own names it here, or a press on any of them would take that whole group.
+   */
+  readonly groupRoot: Id | null;
 }
 
 /**
@@ -542,6 +545,8 @@ export interface NavigationOptions {
 export interface Navigation {
   /** The element the viewport fills. */
   readonly root: HTMLElement;
+  /** The group the windows stand in and are grouped in (`NavigationOptions.groupRoot`); null: the scene's root. */
+  readonly groupRoot: Id | null;
   /** The workspace: the scene, its history and its transactions. */
   readonly workspace: Workspace;
   /** The surfaces' runtime, with the host's adapters registered. */
@@ -689,6 +694,22 @@ export interface Navigation {
    */
   compose(step: CompositionStep): TxResult;
   /**
+   * Groups windows, as a vector editor groups shapes, as one undoable change: what `windowIds` (the
+   * selection, when left out) make up, each wholly selected group as one member, goes into a new
+   * group named `label`, made in the innermost group holding them all, and a group they leave with
+   * one member is dissolved (`Swf.Grouping`). Throws {@link GroupingRefusal} naming the field at
+   * fault: fewer than two members, or an ID that is no window of the group root.
+   */
+  group(windowIds?: readonly Id[], label?: string): TxResult;
+  /**
+   * Ungroups, as one undoable change: each group `windowIds` (the selection, when left out) hold
+   * wholly, the outermost, is dissolved, its members going to its parent. Throws
+   * {@link GroupingRefusal} when they hold no group wholly.
+   */
+  ungroup(windowIds?: readonly Id[]): TxResult;
+  /** The groups the selection holds wholly, the outermost: those whose bounds show. */
+  selectedGroups(): readonly Id[];
+  /**
    * Applies an experiment ({@link experimentPlan}): turns the capabilities on and off through
    * {@link Policies.configure}, then sets the view up to show the capability it isolates through
    * the view and the orbit policy, as their own controls do: the window selected in focus or the
@@ -732,6 +753,7 @@ interface Mount {
  */
 export async function createNavigation(options: NavigationOptions): Promise<Navigation> {
   const { root, windows } = options;
+  const groupRoot = options.groupRoot;
   const document = root.ownerDocument;
   const view = options.window ?? document.defaultView;
   if (view === null) {
@@ -943,6 +965,10 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return presented.capabilities === null || presented.capabilities.takeover;
     },
     titleButtons: (nodeId) => buttonsOf(nodeId).map((button) => button.id),
+    // A window moves with its group, or with the selection it is in; a tap selects its group, or
+    // enters the group that is the selection (`Swf.Grouping`).
+    movesWith: (scene, nodeId) => movesWith(scene, groupRoot, nodeId),
+    selectionOnTap: (scene, nodeId) => selectionOnTap(scene, groupRoot, nodeId),
     timer,
   });
   /**
@@ -1105,6 +1131,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     view: roomView,
     reading,
     features,
+    groupRoot,
   });
   const inputs = new Set<(input: ObservedInput) => void>();
   /** The device's adapter, with every dispatch it makes told to those observing input. */
@@ -1419,6 +1446,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
 
   const navigation: Navigation = {
     root,
+    groupRoot,
     workspace,
     runtime,
     projections,
@@ -1567,6 +1595,13 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
               style: (base) => styleOf(base, state),
               measure,
             },
+        // Each group is arranged as one, by its lead.
+        new Map(
+          arrangeLeadsOf(state, groupRoot).map(([group, lead]) => [
+            lead,
+            windowsIn(state, group).filter((id) => id !== lead),
+          ]),
+        ),
       );
       return commands.length === 0 ? null : workspace.transaction(commands, { source: 'user' });
     },
@@ -1681,10 +1716,15 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           }
         }
       };
+      // The groups they leave are tidied in the same change: one left with no window goes, one
+      // left with one member is dissolved.
       const result = workspace.transaction(
-        [...named]
-          .filter((id) => !within(id))
-          .map((id): SceneCommand => ({ type: 'node.delete', id, mode: 'subtree' })),
+        [
+          ...[...named]
+            .filter((id) => !within(id))
+            .map((id): SceneCommand => ({ type: 'node.delete', id, mode: 'subtree' })),
+          ...tidyCommands(state, groupRoot, named),
+        ],
         { source: 'user' },
       );
       if (result.status === 'queued') {
@@ -1727,9 +1767,29 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           return commitPlan(mergeWindow(state, step.windowId, step.targetId));
         case 'regroup':
           return commitPlan(regroupWindow(state, step.windowId, step.target, camera().position));
-        case 'group':
-          return commitPlan(groupWindows(state, step.windowIds, step.group, camera().position));
       }
+    },
+    group(windowIds, label) {
+      const state = workspace.getState();
+      const { commands } = groupCommands(
+        state,
+        groupRoot,
+        windowIds ?? state.selection,
+        camera().position,
+        label,
+      );
+      return workspace.transaction(commands, { source: 'user' });
+    },
+    ungroup(windowIds) {
+      const state = workspace.getState();
+      return workspace.transaction(
+        ungroupCommands(state, groupRoot, windowIds ?? state.selection),
+        { source: 'user' },
+      );
+    },
+    selectedGroups() {
+      const state = workspace.getState();
+      return selectedGroupsOf(state, groupRoot, state.selection);
     },
     applyExperiment(id) {
       const state = workspace.getState();

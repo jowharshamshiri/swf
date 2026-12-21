@@ -19,7 +19,7 @@ import { placementOf, turnedAbout } from './placement.js';
 import type { PointerIntent, WheelIntent } from './intents.js';
 import { wheelTurn } from './intents.js';
 import type { RoomPlace } from './room.js';
-import { cameraHeightOf, RoomMotion, roomLimitsOf, roomPlaceOf, standingInRoom } from './room.js';
+import { cameraHeightOf, RoomMotion, roomLimitsOf, roomPlaceOf, standTogether } from './room.js';
 import type { InputRegion, PickCandidate, PickResult, ResizeEdge } from './pick.js';
 import type { InteractionSettings } from './settings.js';
 
@@ -111,6 +111,17 @@ export interface GestureSession {
   readonly settings: InteractionSettings;
   /** The committed scene now. */
   scene(): SceneState;
+  /**
+   * The windows that move as one with window `nodeId`, besides it, in the committed scene now
+   * (the router's `movesWith`): a gesture moving `nodeId` moves them with it
+   * ({@link standTogether}).
+   */
+  movesWith(nodeId: Id): readonly Id[];
+  /**
+   * What a tap on window `nodeId` selects in the committed scene now (the router's
+   * `selectionOnTap`), `nodeId` first.
+   */
+  selectionOnTap(nodeId: Id): readonly Id[];
   /** The viewport's view now: it follows resizes and camera changes during the gesture. */
   view(): ViewGeometry;
   /**
@@ -261,6 +272,8 @@ function grabsWindow(context: ClaimContext): boolean {
 class MoveGesture implements GestureHandler {
   readonly #session: GestureSession;
   readonly #nodeId: Id;
+  /** The windows moving as one with it, as they were when it was taken. */
+  readonly #with: readonly Id[];
   readonly #eye: Vec3;
   readonly #motion: RoomMotion;
   #last: SceneCommand[] | null = null;
@@ -268,6 +281,7 @@ class MoveGesture implements GestureHandler {
   constructor(session: GestureSession, target: PickCandidate, down: PointerIntent) {
     this.#session = session;
     this.#nodeId = target.nodeId;
+    this.#with = session.movesWith(target.nodeId);
     this.#eye = eyeOf(session.view());
     const scene = session.scene();
     this.#motion = new RoomMotion(
@@ -308,11 +322,16 @@ class MoveGesture implements GestureHandler {
   }
 
   #propose(place: RoomPlace): void {
-    const transform = standingInRoom(this.#session.scene(), this.#nodeId, this.#eye, place);
-    if (transform === null) {
+    const commands = standTogether(
+      this.#session.scene(),
+      this.#nodeId,
+      this.#with,
+      this.#eye,
+      place,
+    );
+    if (commands === null) {
       return;
     }
-    const commands: SceneCommand[] = [{ type: 'node.patch', id: this.#nodeId, transform }];
     // A rejected proposal (a constraint said no) leaves the last valid one in place.
     if (this.#session.preview(commands).status === 'previewed') {
       this.#last = commands;
@@ -606,9 +625,10 @@ export const backgroundNavigationPolicy: InteractionPolicy = Object.freeze({
 });
 
 /**
- * A tap selects the window it lands on (and focuses it when its surface is only a proxy here, as
- * the eligible activation); a tap on the background clears the selection. A tap on live content
- * stays native and is not claimed. One pointer; commits at once on release.
+ * A tap selects what a tap on the window it lands on selects (the router's `selectionOnTap`: the
+ * window alone, or what it stands in with it), and focuses the window when its surface is only a
+ * proxy here, as the eligible activation; a tap on the background clears the selection. A tap on
+ * live content stays native and is not claimed. One pointer; commits at once on release.
  * `swf.tap-select/1`, priority 0.
  */
 export const tapSelectPolicy: InteractionPolicy = Object.freeze({
@@ -621,7 +641,7 @@ export const tapSelectPolicy: InteractionPolicy = Object.freeze({
       return null;
     }
     if (context.region === 'background') {
-      return tap(null, [{ type: 'selection.set', ids: [] }]);
+      return tap(null, () => [{ type: 'selection.set', ids: [] }]);
     }
     if (
       context.pick.kind !== 'hit' ||
@@ -630,15 +650,23 @@ export const tapSelectPolicy: InteractionPolicy = Object.freeze({
       return null;
     }
     const target = context.pick.target;
-    const commands: SceneCommand[] = [{ type: 'selection.set', ids: [target.nodeId] }];
-    if (target.proxy) {
-      commands.push({ type: 'focus.set', id: target.nodeId });
-    }
-    return tap(target.nodeId, commands);
+    return tap(target.nodeId, (session) => {
+      const commands: SceneCommand[] = [
+        { type: 'selection.set', ids: [...session.selectionOnTap(target.nodeId)] },
+      ];
+      if (target.proxy) {
+        commands.push({ type: 'focus.set', id: target.nodeId });
+      }
+      return commands;
+    });
   },
 });
 
-function tap(nodeId: Id | null, commands: readonly SceneCommand[]): GestureClaim {
+/** A tap on `nodeId` (null: the background), committing on release what `commands` makes then. */
+function tap(
+  nodeId: Id | null,
+  commands: (session: GestureSession) => readonly SceneCommand[],
+): GestureClaim {
   return {
     kind: 'tap',
     pointers: 1,
@@ -647,7 +675,7 @@ function tap(nodeId: Id | null, commands: readonly SceneCommand[]): GestureClaim
     begin: (session) => ({
       update: () => undefined,
       finish(): GestureFinish {
-        const result = session.transact(commands);
+        const result = session.transact(commands(session));
         return result.status === 'committed'
           ? { outcome: 'committed', transactionId: result.transactionId }
           : { outcome: 'cancelled', reason: reasonOf(result.error), error: result.error };
@@ -661,6 +689,8 @@ function tap(nodeId: Id | null, commands: readonly SceneCommand[]): GestureClaim
 class PinchDepthGesture implements GestureHandler {
   readonly #session: GestureSession;
   readonly #nodeId: Id;
+  /** The windows moving as one with it, as they were when it was taken. */
+  readonly #with: readonly Id[];
   readonly #eye: Vec3;
   readonly #start: RoomPlace;
   readonly #spread: number;
@@ -669,6 +699,7 @@ class PinchDepthGesture implements GestureHandler {
   constructor(session: GestureSession, target: PickCandidate, pointers: readonly PointerIntent[]) {
     this.#session = session;
     this.#nodeId = target.nodeId;
+    this.#with = session.movesWith(target.nodeId);
     this.#eye = eyeOf(session.view());
     this.#start = roomPlaceOf(session.scene(), target.nodeId, this.#eye);
     this.#spread = spreadOf(pointers);
@@ -684,11 +715,16 @@ class PinchDepthGesture implements GestureHandler {
       ...this.#start,
       floor: this.#start.floor * (this.#spread / spread),
     });
-    const transform = standingInRoom(this.#session.scene(), this.#nodeId, this.#eye, place);
-    if (transform === null) {
+    const commands = standTogether(
+      this.#session.scene(),
+      this.#nodeId,
+      this.#with,
+      this.#eye,
+      place,
+    );
+    if (commands === null) {
       return;
     }
-    const commands: SceneCommand[] = [{ type: 'node.patch', id: this.#nodeId, transform }];
     if (this.#session.preview(commands).status === 'previewed') {
       this.#last = commands;
     }

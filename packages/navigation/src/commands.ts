@@ -2,6 +2,7 @@ import type { JsonValue, PreviewResult, SceneState, TxResult } from '@swf/core';
 import { ROOM_FLOOR } from '@swf/interaction';
 import { models } from '@swf/models';
 import { CompositionRefusal } from './composition.js';
+import { GroupingRefusal, selectionOnPress, selectionToggled } from './grouping.js';
 import type { ExperimentId } from './experiments.js';
 import { EXPERIMENT_IDS } from './experiments.js';
 import type { FeatureId } from './features.js';
@@ -273,12 +274,23 @@ export interface NavigationCommandSpecs {
     /** A new group's name. */
     readonly label?: string;
   };
-  /** Gathers windows into a new group named `label`, each keeping its place: one change. */
+  /**
+   * Groups windows, as a vector editor groups shapes: what they make up, each wholly selected group
+   * as one member, goes into a new group, each keeping its place; one change (`Navigation.group`).
+   */
   'swf.window.group': {
-    /** The windows' IDs. */
-    readonly windowIds: readonly string[];
-    /** The new group's name. */
-    readonly label: string;
+    /** The windows' IDs; left out, the selection. */
+    readonly windowIds?: readonly string[];
+    /** The new group's name; left out, none. */
+    readonly label?: string;
+  };
+  /**
+   * Ungroups: each group the windows hold wholly, the outermost, is dissolved by one level; one
+   * change (`Navigation.ungroup`).
+   */
+  'swf.window.ungroup': {
+    /** The windows' IDs; left out, the selection. */
+    readonly windowIds?: readonly string[];
   };
 }
 
@@ -333,7 +345,8 @@ export async function committed(result: TxResult | PreviewResult): Promise<Comma
 
 /**
  * The field and reason of one of navigation's refusals (a mode's, a policy's, the capabilities'
- * validation or composition), or null for any other error, which is no refusal but a fault.
+ * validation, composition or grouping), or null for any other error, which is no refusal but a
+ * fault.
  */
 export function refusalOf(error: unknown): {
   /** The field at fault. */
@@ -344,7 +357,8 @@ export function refusalOf(error: unknown): {
   return error instanceof ViewRefusal ||
     error instanceof PolicyRefusal ||
     error instanceof FeatureError ||
-    error instanceof CompositionRefusal
+    error instanceof CompositionRefusal ||
+    error instanceof GroupingRefusal
     ? { field: error.field, message: error.message }
     : null;
 }
@@ -453,6 +467,7 @@ export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.fre
   'swf.window.recombine',
   'swf.window.regroup',
   'swf.window.group',
+  'swf.window.ungroup',
 ]);
 
 /**
@@ -462,6 +477,9 @@ export const NAVIGATION_COMMAND_IDS: readonly NavigationCommandId[] = Object.fre
 export function createNavigationCommands(navigation: () => Navigation): NavigationCommands {
   const isWindow = (id: unknown): boolean =>
     typeof id === 'string' && navigation().workspace.getState().nodes.get(id)?.kind === 'window';
+  /** Whether a value is a list of IDs, as a command's list of windows is given. */
+  const isIdList = (value: unknown): value is readonly string[] =>
+    Array.isArray(value) && value.every((id) => typeof id === 'string');
   /** Turns the workspace by degrees to the right, as the named command does. */
   const turnWorkspace = (degrees: number): CommandResult => {
     const bad = finite(degrees, 'degrees', 'degrees');
@@ -590,7 +608,7 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       if (windowId === null) {
         return rejected('keyboard', 'the keyboard is not in a window’s content');
       }
-      const next = models.selectionOnPress([...state.selection], windowId);
+      const next = selectionOnPress(state, app.groupRoot, windowId);
       if (next !== null) {
         const selected = await committed(
           app.workspace.transaction([{ type: 'selection.set', ids: next }], { source: 'user' }),
@@ -637,10 +655,9 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
       if (!isWindow(id)) {
         return rejected('id', `no window "${id}"`);
       }
-      const selection = navigation().workspace.getState().selection;
-      const ids = selection.includes(id)
-        ? selection.filter((other) => other !== id)
-        : [id, ...selection];
+      const app = navigation();
+      // A window goes in with what it stands in, and out with the group of it wholly selected.
+      const ids = selectionToggled(app.workspace.getState(), app.groupRoot, id);
       return committed(
         navigation().workspace.dispatch({ type: 'selection.set', ids }, { source: 'user' }),
       );
@@ -909,22 +926,24 @@ export function createNavigationCommands(navigation: () => Navigation): Navigati
     },
     'swf.window.group': async ({ windowIds, label }) => {
       const asked: unknown = windowIds;
-      if (!Array.isArray(asked)) {
+      if (asked !== undefined && !isIdList(asked)) {
         return rejected('windowIds', 'the windows to group are a list of their IDs');
       }
       const named: unknown = label;
-      const name = typeof named === 'string' ? named.trim() : '';
-      if (name === '') {
-        return rejected('label', 'a new group needs a name');
+      if (named !== undefined && typeof named !== 'string') {
+        return rejected('label', 'a group is named by a string');
       }
-      const state = navigation().workspace.getState();
+      const name = named?.trim();
       return viewChange(() =>
-        navigation().compose({
-          kind: 'group',
-          windowIds: asked as readonly string[],
-          group: { id: newGroupId(state), label: name },
-        }),
+        navigation().group(asked, name === undefined || name === '' ? undefined : name),
       );
+    },
+    'swf.window.ungroup': async ({ windowIds }) => {
+      const asked: unknown = windowIds;
+      if (asked !== undefined && !isIdList(asked)) {
+        return rejected('windowIds', 'the windows to ungroup are a list of their IDs');
+      }
+      return viewChange(() => navigation().ungroup(asked));
     },
   };
   return Object.freeze({

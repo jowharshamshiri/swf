@@ -11,6 +11,7 @@
   import type { NavigationMessageId } from './messages.js';
   import type { NavigationModel } from './model.svelte.js';
   import { PanoramaGuides } from './panorama-guides.js';
+  import { GroupBounds } from './group-bounds.js';
   import { SnapGuides } from './snap-guides.js';
   import ViewControls from './ViewControls.svelte';
 
@@ -42,6 +43,8 @@
     let guides: PanoramaGuides | null = null;
     // The lines over the windows while a snap holds.
     let snapGuides: SnapGuides | null = null;
+    // The bounds of each group the selection holds, over the windows.
+    let groupBounds: GroupBounds | null = null;
     let stopDoublePress: (() => void) | null = null;
     let gone = false;
     void onsurface(element).then(() => {
@@ -51,6 +54,7 @@
       }
       guides = new PanoramaGuides({ app, messages: model.messages, container: element });
       snapGuides = new SnapGuides({ app, container: element });
+      groupBounds = new GroupBounds({ app, container: element });
       // A window pressed twice (`pointer.doublePressed`: on its title bar, frame or stand-in, near
       // in time and place) is shown in focus, and the window in focus pressed twice closes the
       // focus. Its live content keeps its own presses: a double press there selects a word, as
@@ -114,6 +118,8 @@
       guides = null;
       snapGuides?.dispose();
       snapGuides = null;
+      groupBounds?.dispose();
+      groupBounds = null;
       element.removeEventListener('focusin', follow);
       element.removeEventListener('focusout', follow);
       removals.disconnect();

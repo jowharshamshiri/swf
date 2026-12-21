@@ -117,3 +117,8 @@ moves it up the world by world units, `camera.pitch` is gone, Alt with Up and Do
 `camera.raise` by the new `raise` step (`KeyboardSteps.raise`, a world unit), and a background drag
 up or down moves the camera, a drag down moving it up; `cameraHeightOf` reads its height, wrapped.
 `swf.background-navigation/1`'s operations include `camera.raise`.
+
+A router asks its host which windows move with a window (`movesWith`) and what a tap on one selects
+(`selectionOnTap`); a drag, the wheel, a pinch over a window, `node.move` and a keyboard hold move
+the window and those with it as one shape (`standTogether`, `NodeChange.together`), and the tap
+policy selects what the host says. Both default to the window alone.

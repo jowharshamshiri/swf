@@ -173,6 +173,9 @@ const VIEWS: readonly View[] = Object.freeze([
 /** The world the host opens with, in world units: 20 round and 10 high. */
 export const OPENING_WORLD = Object.freeze({ width: 20, height: 10 });
 
+/** The group the host's views stand in, which orbit turns and grouping groups them in. */
+export const DESK_GROUP_ID = 'desk';
+
 /** The commands that open the host's views round the camera, in a group orbit turns: one transaction. */
 export function openingCommands(): SceneCommand[] {
   // The group's box holds every window wherever it is turned: a cube round the camera.
@@ -184,7 +187,12 @@ export function openingCommands(): SceneCommand[] {
     { type: 'camera.patch', id: CAMERA_ID, position: [0, 0, 0], rotation: [0, 0, 0, 1] },
     {
       type: 'node.create',
-      node: { id: 'desk', kind: 'group', label: 'Desk', bounds: [2 * reach, 2 * reach, 2 * reach] },
+      node: {
+        id: DESK_GROUP_ID,
+        kind: 'group',
+        label: 'Desk',
+        bounds: [2 * reach, 2 * reach, 2 * reach],
+      },
     },
   ];
   for (const view of VIEWS) {
@@ -195,7 +203,7 @@ export function openingCommands(): SceneCommand[] {
       node: {
         id: view.id,
         kind: 'window',
-        parentId: 'desk',
+        parentId: DESK_GROUP_ID,
         label: view.label,
         tags: [view.kind],
         metadata: { [KIND_KEY]: view.kind },
@@ -230,7 +238,7 @@ export function openingCommands(): SceneCommand[] {
       });
     });
   }
-  commands.push({ type: 'orbitRoot.set', nodeId: 'desk' });
+  commands.push({ type: 'orbitRoot.set', nodeId: DESK_GROUP_ID });
   return commands;
 }
 

@@ -18,6 +18,7 @@ import Swf.AppDepth
 import Swf.AppSnap
 import Swf.AppSpacing
 import Swf.AppComposition
+import Swf.Grouping
 import Swf.AppWorkspaces
 import Swf.AppScenarios
 import Swf.AppChallenge

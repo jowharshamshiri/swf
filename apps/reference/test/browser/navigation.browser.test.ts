@@ -5,7 +5,7 @@ import { headingOf as headingOfRotation, projectionFor, torus } from '@swf/proje
 import type { Vec3 } from '@swf/math';
 import { resolvePalette } from '@wsb/uikit/primitives';
 import { describe, expect, it } from 'vitest';
-import { commands } from 'vitest/browser';
+import { commands, userEvent } from 'vitest/browser';
 import { ENGLISH } from '../../src/messages.js';
 import {
   CAMERA_ID,
@@ -415,6 +415,73 @@ describe('the snap’s guide line', () => {
     await nextFrame();
     await nextFrame();
     expect(pixel(layer(), first.right, middle)[3]).toBe(0);
+  });
+});
+
+describe('a group of windows', () => {
+  it('is made by Ctrl+G from the selection and broken apart by Ctrl+Shift+G, no key alone doing either, and shows its bounds in the kit’s focus colour while selected', async () => {
+    const { model, root, settle } = await visit();
+    const a = app(model);
+    const layer = () =>
+      there(
+        root.querySelector<HTMLCanvasElement>('[data-swf-layer="swf-group-bounds"] canvas'),
+        'the group bounds’ canvas',
+      );
+    /** A window's card on the page: its left, top and bottom. */
+    const card = (id: string) => {
+      const node = there(a.workspace.getState().nodes.get(id), id);
+      const [w, h] = node.bounds;
+      const tl = there(cardPoint(a, id, [-w / 2, h / 2]), `${id}'s card`);
+      const bl = there(cardPoint(a, id, [-w / 2, -h / 2]), `${id}'s card`);
+      const box = a.root.getBoundingClientRect();
+      return { left: box.left + tl[0], top: box.top + tl[1], bottom: box.top + bl[1] };
+    };
+    /** The most opaque pixel of the bounds' canvas a few pixels either side of `x`, on row `y`. */
+    const edgeNear = (x: number, y: number) =>
+      [-2, -1, 0, 1, 2].map((d) => pixel(layer(), x + d, y)).sort((p, q) => q[3] - p[3])[0] ?? [
+        0, 0, 0, 0,
+      ];
+    const groups = () =>
+      [...a.workspace.getState().nodes.values()].filter(
+        (n) => n.kind === 'group' && n.parentId === 'workspace',
+      );
+    const keys = async (text: string) => {
+      a.root.focus();
+      await userEvent.keyboard(text);
+      await settle();
+      await nextFrame();
+      await nextFrame();
+    };
+    expect(
+      a.workspace.transaction([{ type: 'selection.set', ids: ['window-01', 'window-02'] }]).status,
+    ).toBe('committed');
+    await settle();
+    const before = groups().length;
+    // G alone groups nothing.
+    await keys('g');
+    expect(groups()).toHaveLength(before);
+    const history = a.workspace.history().length;
+    await keys('{Control>}g{/Control}');
+    expect(a.workspace.history()).toHaveLength(history + 1);
+    const made = groups().filter((g) => g.childIds.includes('window-01'));
+    expect(made).toHaveLength(1);
+    expect(made[0]?.childIds).toEqual(['window-01', 'window-02']);
+    // Its bounds run 4 pixels outside its windows' outline, in the focus colour.
+    const one = card('window-01');
+    const two = card('window-02');
+    const leftmost = one.left < two.left ? one : two;
+    const row = (leftmost.top + leftmost.bottom) / 2;
+    const edge = edgeNear(Math.min(one.left, two.left) - 4, row);
+    expect(edge[3]).toBeGreaterThan(200);
+    const focus = rgbOf('focusBorder');
+    for (const [i, channel] of edge.slice(0, 3).entries()) {
+      expect(Math.abs(channel - (focus[i] ?? NaN))).toBeLessThanOrEqual(3);
+    }
+    // Ungrouped, the group is gone and no bounds are drawn.
+    await keys('{Control>}{Shift>}g{/Shift}{/Control}');
+    expect(groups().filter((g) => g.childIds.includes('window-01'))).toHaveLength(0);
+    expect(a.workspace.getState().nodes.get('window-01')?.parentId).toBe('workspace');
+    expect(edgeNear(Math.min(one.left, two.left) - 4, row)[3]).toBe(0);
   });
 });
 

@@ -25,7 +25,6 @@ export {
   WINDOW_FRAME,
   detachSurface,
   freeId,
-  groupWindows,
   layoutSurfaces,
   mergeWindow,
   moveSurface,
@@ -34,6 +33,20 @@ export {
   regroupWindow,
   splitWindow,
 } from './composition.js';
+export {
+  GroupingRefusal,
+  arrangeLeadsOf,
+  groupCommands,
+  groupTreeOf,
+  movesWith,
+  selectedGroupsOf,
+  selectionOnPress,
+  selectionOnTap,
+  selectionToggled,
+  tidyCommands,
+  ungroupCommands,
+  windowsIn,
+} from './grouping.js';
 export type { Experiment, ExperimentContext, ExperimentId, ExperimentPlan } from './experiments.js';
 export {
   CAPABILITY_ORDER,
@@ -92,10 +105,12 @@ export {
   cardMeasureOf,
   MOVE_GRIP,
   NO_SNAP,
+  outlineOf,
   resolveSnap,
   snappedPlace,
   SNAPPING_MOVE,
   spacedPlace,
+  unionBox,
 } from './magnetic.js';
 export type {
   ArrangeDistances,

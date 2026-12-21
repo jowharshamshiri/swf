@@ -21,7 +21,7 @@ import type { ProjectionRegistry } from '@swf/projections';
 import { createProjectionRegistry, projectorOf, torus } from '@swf/projections';
 import { expect } from 'vitest';
 import type { PlannedWindow, PresetId } from '../src/presets.js';
-import { planPreset, presetCommands } from '../src/presets.js';
+import { planPreset, presetCommands, WORKSPACE_GROUP_ID } from '../src/presets.js';
 import type { DepthBands, FeatureSettings, Policies, View } from '@swf/navigation';
 import {
   CAMERA_ID,
@@ -29,7 +29,9 @@ import {
   createView,
   focusHoldCommand,
   focusStepCommand,
+  movesWith,
   panoramaProjection,
+  selectionOnTap,
   semanticDepth,
 } from '@swf/navigation';
 
@@ -68,8 +70,14 @@ export interface PolicyWorld {
 export function policyWorld(
   scene: PresetId | readonly PlannedWindow[] = 'sparse',
   features?: FeatureSettings,
-  options: { readonly now?: () => number; readonly reading?: CardReading } = {},
+  options: {
+    readonly now?: () => number;
+    readonly reading?: CardReading;
+    /** The group the windows are grouped in, as `NavigationOptions.groupRoot`; default the presets' workspace group. */
+    readonly groupRoot?: string;
+  } = {},
 ): PolicyWorld {
+  const groupRoot = options.groupRoot ?? WORKSPACE_GROUP_ID;
   const reading = options.reading ?? DEFAULT_READING;
   const ws = createWorkspace({
     id: 'test',
@@ -115,7 +123,14 @@ export function policyWorld(
     }
     return depth.policy;
   };
-  const router = createInteractionRouter({ workspace: ws, projections, representation });
+  // A window moves with its group, and a tap selects its group, as navigation's router has it.
+  const router = createInteractionRouter({
+    workspace: ws,
+    projections,
+    representation,
+    movesWith: (scene, nodeId) => movesWith(scene, groupRoot, nodeId),
+    selectionOnTap: (scene, nodeId) => selectionOnTap(scene, groupRoot, nodeId),
+  });
   // Focus takes the windows of a round by how far each stands along the floor, as navigation does
   // for a host that gives no distances.
   const view = createView(ws, VIEWPORT, (node, state) => {
@@ -136,6 +151,7 @@ export function policyWorld(
     view,
     reading,
     ...(features === undefined ? {} : { features }),
+    groupRoot,
   });
   const input = createSyntheticInput();
   router.registerInputAdapter(policies.input(input, null));

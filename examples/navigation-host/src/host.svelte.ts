@@ -8,7 +8,7 @@ import {
   navigationWords,
 } from '@swf/navigation-ui';
 import type { HostViews } from './content.js';
-import { createHostViews, openingCommands } from './content.js';
+import { createHostViews, DESK_GROUP_ID, openingCommands } from './content.js';
 import type { HostMessageId } from './messages.js';
 import { hostMessages } from './messages.js';
 
@@ -87,6 +87,7 @@ export class Host {
         chrome: KIT_CHROME,
         words: navigationWords(this.messages),
         icons: kitNavigationIcons(surface.ownerDocument),
+        groupRoot: DESK_GROUP_ID,
         // The host opens on the views round the reader, wide enough to read, where its cards take
         // their own sizes: the whole circle is a turn of the view's width away.
         readingFieldOfView: OPENING_FIELD_OF_VIEW,

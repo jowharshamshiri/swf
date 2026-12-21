@@ -34,7 +34,7 @@ import type {
 } from '@swf/models';
 import { models } from '@swf/models';
 import type { CommandContext, CommandOutcome, InteractionCommand, NodeChange } from './commands.js';
-import { BUILT_IN_COMMANDS, commandIssue, eyeOf, heldChange } from './commands.js';
+import { BUILT_IN_COMMANDS, changeCommands, commandIssue, eyeOf, heldChange } from './commands.js';
 import { ROOM_PACE, roomLimitsOf, roomPlaceOf } from './room.js';
 import type {
   CommandIntent,
@@ -322,6 +322,17 @@ export interface InteractionRouterOptions {
    */
   readonly titleButtons?: (nodeId: Id) => readonly string[];
   /**
+   * The windows that move as one with window `nodeId` when a gesture, the wheel or a command moves
+   * it, besides it: the rest of its group, or of the selection it is in. They move together
+   * ({@link standTogether}). Default: none, every window moves alone.
+   */
+  readonly movesWith?: (scene: SceneState, nodeId: Id) => readonly Id[];
+  /**
+   * What a tap on window `nodeId` selects, `nodeId` first: the window alone, or what it stands in
+   * with it. Default: the window alone.
+   */
+  readonly selectionOnTap?: (scene: SceneState, nodeId: Id) => readonly Id[];
+  /**
    * Whether the takeover modifier takes a press on a surface's content over: false for content
    * that keeps Alt and a press as its own (a terminal, an editor), as its handle's `takeover`
    * capability says. Default: on for every surface.
@@ -513,6 +524,8 @@ export class InteractionRouter {
   readonly #presentation: PresentationLookup;
   readonly #occlusion: OcclusionLookup;
   readonly #titleButtons: (nodeId: Id) => readonly string[];
+  readonly #movesWith: (scene: SceneState, nodeId: Id) => readonly Id[];
+  readonly #selectionOnTap: (scene: SceneState, nodeId: Id) => readonly Id[];
   readonly #takeoverOn: TakeoverLookup;
   readonly #timer: () => number;
   /** The hit query of the dispatch under way, once it has made one. */
@@ -551,6 +564,8 @@ export class InteractionRouter {
     this.#presentation = options.presentation ?? (() => 'live');
     this.#occlusion = options.occlusion ?? (() => 'occluding');
     this.#titleButtons = options.titleButtons ?? (() => []);
+    this.#movesWith = options.movesWith ?? (() => []);
+    this.#selectionOnTap = options.selectionOnTap ?? ((_scene, nodeId) => [nodeId]);
     this.#takeoverOn = options.takeover ?? (() => true);
     if (options.timer !== undefined && typeof options.timer !== 'function') {
       throw failure('INVALID_INPUT', 'timer must be a function');
@@ -1288,6 +1303,8 @@ export class InteractionRouter {
       viewportId,
       settings: this.#settings,
       scene: () => workspace.getState(),
+      movesWith: (nodeId: Id) => this.#movesWith(workspace.getState(), nodeId),
+      selectionOnTap: (nodeId: Id) => this.#selectionOnTap(workspace.getState(), nodeId),
       view,
       projection: () => projection(view()),
       place: (pointer: PointerIntent): PlaceResult => {
@@ -1841,6 +1858,7 @@ export class InteractionRouter {
       workspace: this.#workspace,
       settings: this.#settings,
       view: (viewportId: Id) => viewGeometryOf(this.#workspace.getState(), viewportId),
+      movesWith: (nodeId: Id) => this.#movesWith(this.#workspace.getState(), nodeId),
       cancelGestures: (reason: CancelReason) => this.#cancelWhere(() => true, reason),
       hold: (viewportId: Id, nodeId: Id) => this.#holdNode(viewportId, nodeId),
       putDown: () => this.#putDown(),
@@ -1919,7 +1937,7 @@ export class InteractionRouter {
         if (hold.change === null) {
           return { outcome: 'unchanged' };
         }
-        const outcome = session.commit([{ type: 'node.patch', id: nodeId, ...hold.change }]);
+        const outcome = session.commit(changeCommands(nodeId, hold.change));
         hold.outcome = outcome;
         return outcome.status === 'committed'
           ? { outcome: 'committed', transactionId: outcome.transactionId }
@@ -1962,7 +1980,7 @@ export class InteractionRouter {
   /** Shows a held node changed; a change the scene refuses leaves it as it was shown. */
   #moveHeld(hold: Hold, change: NodeChange): CommandOutcome {
     const next = { ...hold.change, ...change };
-    const outcome = hold.session.preview([{ type: 'node.patch', id: hold.nodeId, ...next }]);
+    const outcome = hold.session.preview(changeCommands(hold.nodeId, next));
     if (outcome.status === 'previewed') {
       hold.change = next;
     }

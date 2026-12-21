@@ -46,6 +46,13 @@ export type { GuideLayout, GuideWord, PanoramaGuidesOptions } from './panorama-g
 export { PanoramaGuides } from './panorama-guides.js';
 export type { SnapGuideLine, SnapGuidesOptions } from './snap-guides.js';
 export { SNAP_GUIDE_WIDTH, SNAP_GUIDES_LAYER, SnapGuides } from './snap-guides.js';
+export type { GroupBoundsOptions, GroupBoundsRect } from './group-bounds.js';
+export {
+  GROUP_BOUNDS_LAYER,
+  GROUP_BOUNDS_MARGIN,
+  GROUP_BOUNDS_WIDTH,
+  GroupBounds,
+} from './group-bounds.js';
 export { RADAR_GAUGE, RADAR_MARGIN } from './radar-drawer.js';
 export type { HostStatus } from './status.js';
 export { NavigationStatus } from './status.js';

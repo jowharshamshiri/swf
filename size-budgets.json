@@ -9,8 +9,8 @@
   "@swf/models": {
     "budget": 78336,
     "recorded": {
-      "minified": 461908,
-      "gzip": 73664
+      "minified": 476207,
+      "gzip": 75615
     }
   },
   "@swf/core": {
@@ -44,8 +44,8 @@
   "@swf/interaction": {
     "budget": 17408,
     "recorded": {
-      "minified": 53188,
-      "gzip": 16878
+      "minified": 53860,
+      "gzip": 17129
     }
   },
   "@swf/backend-dom": {
@@ -86,8 +86,8 @@
   "@swf/navigation": {
     "budget": 35328,
     "recorded": {
-      "minified": 96880,
-      "gzip": 30827
+      "minified": 100838,
+      "gzip": 32011
     }
   },
   "@swf/benchmark": {
@@ -100,8 +100,8 @@
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 115612,
-      "gzip": 30923
+      "minified": 120400,
+      "gzip": 31642
     }
   }
 }

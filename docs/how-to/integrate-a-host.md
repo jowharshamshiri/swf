@@ -276,10 +276,21 @@ const navigation = await createNavigation({
   chrome: KIT_CHROME, // the custom properties window chrome is drawn in
   words: navigationWords(messages), // what the viewport says, in the host's language
   icons: kitNavigationIcons(document), // the kit's icons for navigation's own controls
+  groupRoot: 'desk', // the group the host's windows stand in, which grouping groups them in; null: the root
 });
 navigation.workspace.transaction(myOpeningCommands);
 const commands = createNavigationCommands(() => navigation); // every swf.* command
 ```
+
+A host names the group its windows stand in (`groupRoot`), or null when they stand at the scene's
+root. Windows in it are grouped as a vector editor groups shapes
+([ADR 0040](../adr/0040-windows-group-as-shapes-do-in-a-vector-editor.md)): `navigation.group()`
+and `swf.window.group` (Ctrl+G, ⌘G on a Mac) gather what is selected into one group, which a press
+then selects whole and a drag, the keys, the wheel, snapping and arranging move as one shape;
+`navigation.ungroup()` and `swf.window.ungroup` (Ctrl+Shift+G) break it apart a level. A host that
+removes windows outside navigation's own commands tidies the groups they leave in the same change,
+with `tidyCommands`. A host whose windows stand in a group of its own and names none would have a
+press take that whole group.
 
 A host gives the field of view it reads at (`readingFieldOfView`, in degrees within
 `FIELD_OF_VIEW`): the panorama opens there, and there every card takes its own size. The field of

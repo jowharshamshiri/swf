@@ -215,6 +215,7 @@ export async function createReferenceApp(options: ReferenceAppOptions): Promise<
     chrome: KIT_CHROME,
     words: navigationWords(messages),
     icons: kitNavigationIcons(root.ownerDocument),
+    groupRoot: WORKSPACE_GROUP_ID,
   });
   const { workspace, policies } = navigation;
   const room = navigation.view;

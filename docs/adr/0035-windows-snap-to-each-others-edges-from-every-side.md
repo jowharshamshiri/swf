@@ -1,7 +1,8 @@
 # 0035. Windows snap to each other's edges from every side, within ten pixels on the screen
 
 - **Status:** Accepted; amends [0027](0027-windows-stack-on-a-base.md): the magnetic snap stands
-  stacked windows edge to edge, as the stack's rule measures them
+  stacked windows edge to edge, as the stack's rule measures them; amended by
+  [0040](0040-windows-group-as-shapes-do-in-a-vector-editor.md): what moves together snaps as one
 - **Date:** 2026-12-16
 - **Requirements:** FR-125, UX-007
 

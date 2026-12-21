@@ -144,6 +144,12 @@
     });
   });
   let togetherLabel = $state('');
+  // The groups the selection holds wholly, which ungrouping would dissolve.
+  const groupsSelected = $derived.by(() => {
+    void model.revision;
+    void model.selection;
+    return model.navigation?.selectedGroups() ?? [];
+  });
 
   // What each composition control has chosen, until it acts.
   let moving = $state('');
@@ -526,7 +532,7 @@
           </Stack>
         </Section>
       {/if}
-      {#if together.length > 1}
+      {#if together.length > 1 || groupsSelected.length > 0}
         {#snippet togetherName()}
           <Input
             handle={handleOf`page.inspector.together.name`}
@@ -548,13 +554,14 @@
               <Button
                 handle={handleOf`page.inspector.together.group`}
                 label={t('inspector.together.group')}
+                title={t('inspector.together.group.keys')}
                 size="small"
-                disabled={togetherLabel.trim() === ''}
                 onpress={() => {
+                  const name = togetherLabel.trim();
                   void model
                     .run('swf.window.group', {
                       windowIds: together.map((w) => w.id),
-                      label: togetherLabel,
+                      ...(name === '' ? {} : { label: name }),
                     })
                     .then((done) => {
                       if (done) {
@@ -563,6 +570,17 @@
                     });
                 }}
               />
+              {#if groupsSelected.length > 0}
+                <Button
+                  handle={handleOf`page.inspector.together.ungroup`}
+                  label={t('inspector.together.ungroup')}
+                  title={t('inspector.together.ungroup.keys')}
+                  size="small"
+                  onpress={() => {
+                    void model.run('swf.window.ungroup', { windowIds: together.map((w) => w.id) });
+                  }}
+                />
+              {/if}
             </Stack>
           </Stack>
         </Section>

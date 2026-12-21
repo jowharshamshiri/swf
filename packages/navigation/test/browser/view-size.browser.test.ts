@@ -85,6 +85,7 @@ async function startIn(
     root: element,
     id: 'view-size',
     adapters: [NOTHING],
+    groupRoot: null,
     windows: {
       partOfKey: 'host.partOf',
       searchKeys: [],

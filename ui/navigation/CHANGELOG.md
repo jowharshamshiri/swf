@@ -106,3 +106,10 @@ in focus the status line says it and its place among the windows at its distance
 Next and Back to the room (`page.focus.previous`, `page.focus.next`, `page.focus.leave`); F gives the
 selected window the whole view and Escape gives the room back. `kitNavigationIcons` draws focus,
 back to the room, next and previous with the kit's pane zoom, pane unzoom, chevron and back.
+
+Ctrl+G (⌘G on a Mac) groups what is selected and Ctrl+Shift+G ungroups it, wherever the keyboard is
+but in a field or a window's content (`navigationKey`); no key alone does either. A selected group
+shows its bounds over the panorama, a one-pixel rectangle in the kit's focus-border colour 4 pixels
+outside its windows (`GroupBounds`, layer `swf-group-bounds`). The inspector's Selected together
+groups with an optional name (`page.inspector.together.group`) and ungroups a selected group
+(`page.inspector.together.ungroup`), each naming its keys.

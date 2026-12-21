@@ -22,6 +22,7 @@ import type { ProjectionRegistry } from '@swf/projections';
 import { projectionFor } from '@swf/projections';
 import type { FeaturePatch, FeatureSettings } from './features.js';
 import { DEFAULT_FEATURES, SNAP_RINGS, updateFeatures } from './features.js';
+import { selectionOnPress } from './grouping.js';
 import type { Snap } from './magnetic.js';
 import type { CardMeasure } from './magnetic.js';
 import { cardMeasureAt, cardMeasureOf } from './magnetic.js';
@@ -227,6 +228,8 @@ export interface PolicyOptions {
    * Default: {@link DEFAULT_FEATURES}.
    */
   readonly features?: FeatureSettings;
+  /** The group the windows stand in, which grouping groups them in; null for the scene's root. */
+  readonly groupRoot: Id | null;
 }
 
 /**
@@ -460,11 +463,12 @@ export function createPolicies(options: PolicyOptions): Policies {
   });
 
   /**
-   * A press on a window makes it the window worked on (`selectionOnPress`): it becomes the
-   * selection unless it is already among the selected. Not an undo step.
+   * A press on a window makes it the window worked on (`pressSelect` of `Swf.Grouping`): it
+   * becomes the selection, first, with the group it stands in, unless it is already among the
+   * selected. Not an undo step.
    */
   const pressed = (nodeId: Id) => {
-    const next = models.selectionOnPress([...workspace.getState().selection], nodeId);
+    const next = selectionOnPress(workspace.getState(), options.groupRoot, nodeId);
     if (next !== null) {
       workspace.transaction([{ type: 'selection.set', ids: next }], { source: 'user' });
     }

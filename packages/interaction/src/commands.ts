@@ -5,6 +5,7 @@ import type {
   JsonValue,
   NodeRecord,
   PreviewApplied,
+  SceneCommand,
   SceneState,
   TxOutcome,
   TxResult,
@@ -17,7 +18,7 @@ import type { ViewGeometry } from '@swf/presentation';
 import { cameraRotation, headingOf } from '@swf/projections';
 import { placementOf, turnedAbout } from './placement.js';
 import { models } from '@swf/models';
-import { cameraHeightOf, roomLimitsOf, roomPlaceOf, standingInRoom } from './room.js';
+import { cameraHeightOf, roomLimitsOf, roomPlaceOf, standTogether } from './room.js';
 import type { InteractionSettings } from './settings.js';
 
 /**
@@ -34,6 +35,11 @@ export interface CommandContext {
   readonly settings: InteractionSettings;
   /** The view of a viewport in the current scene; throws `UNKNOWN_ENTITY` for an unknown one. */
   view(viewportId: Id): ViewGeometry;
+  /**
+   * The windows that move as one with window `nodeId`, besides it, in the current scene (the
+   * router's `movesWith`).
+   */
+  movesWith(nodeId: Id): readonly Id[];
   /** Cancels every gesture in progress; returns how many there were. */
   cancelGestures(reason: CancelReason): number;
   /**
@@ -282,6 +288,11 @@ export interface NodeChange {
   readonly transform?: Transform3D;
   /** The node's new extent, width, height and depth in world units; absent when it stays. */
   readonly bounds?: Vec3;
+  /**
+   * The patches of the windows moving as one with it ({@link CommandContext.movesWith}), each
+   * standing where the move puts it; absent when it moves alone.
+   */
+  readonly together?: readonly SceneCommand[];
 }
 
 type Unchanged = Extract<CommandOutcome, { status: 'unchanged' }>;
@@ -333,8 +344,18 @@ const NODE_OPERATIONS = {
         height: at.height + p.height,
         floor: at.floor + p.floor,
       });
-      const transform = standingInRoom(scene, node.id, eye, place);
-      return transform === null ? PARENT_SINGULAR : { transform };
+      // It moves with the windows that move as one with it: the lead's patch first.
+      const patches = standTogether(scene, node.id, ctx.movesWith(node.id), eye, place);
+      if (patches === null) {
+        return PARENT_SINGULAR;
+      }
+      const [lead, ...together] = patches;
+      if (lead?.type !== 'node.patch' || lead.transform === undefined) {
+        throw new Error(`moving node "${node.id}" made no patch of its own`);
+      }
+      return together.length === 0
+        ? { transform: lead.transform }
+        : { transform: lead.transform, together };
     },
   } satisfies NodeOperation<{ viewportId: Id; heading: number; height: number; floor: number }>,
   // Changes a node's width and height, keeping its centre.
@@ -374,9 +395,15 @@ function nodeCommand(id: NodeOperationId): InteractionCommand {
       const change = operation.propose(params, scene, requireNode(scene, nodeId), ctx);
       return 'status' in change
         ? change
-        : settle(ctx.workspace.transaction([{ type: 'node.patch', id: nodeId, ...change }], user));
+        : settle(ctx.workspace.transaction(changeCommands(nodeId, change), user));
     },
   };
+}
+
+/** The commands that make a change to a node: its own patch, then those of what moves with it. */
+export function changeCommands(nodeId: Id, change: NodeChange): SceneCommand[] {
+  const { together, ...own } = change;
+  return [{ type: 'node.patch', id: nodeId, ...own }, ...(together ?? [])];
 }
 
 /**

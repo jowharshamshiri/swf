@@ -16,7 +16,7 @@ import { models } from '@swf/models';
  * Multi-surface composition (FR-126, WF-06, AC-016): the surfaces a host supplied, rearranged
  * among windows. A surface can be detached into a window of its own, moved into another window,
  * or a window's surfaces merged into another's; a window can be moved into another group, or a
- * new one, and several windows gathered into a new group together. A window can be broken into
+ * new one (gathering several windows into a group is grouping's, `grouping.ts`). A window can be broken into
  * parts, each of its surfaces but the first in a window of its own, and parts put back together.
  * A window made from another's surface keeps a link to the window it came from
  * ({@link partOf}), so its parts can be shown linked and recombined. Each step is decided from the committed scene alone by the Lean model
@@ -204,12 +204,12 @@ const refOf = (id: unknown): Lean.CompRef => ({
 });
 
 /**
- * Where a group composition makes stands, under `parentId`: at the camera (`eye`), as the
+ * Where a group made by composition or grouping stands, under `parentId`: at the camera (`eye`), as the
  * workspace's own group does, its box a cube round the camera holding every member wherever it is
  * turned. A group frames no window of its own, so its rectangle lies in a plane through the eye and
  * takes no press meant for the windows in it.
  */
-function groupAtEye(
+export function groupAtEye(
   state: SceneState,
   parentId: Id | null,
   memberIds: readonly Id[],
@@ -412,24 +412,6 @@ function commandsOf(
           mode: 'rejectIfChildren',
         })),
       ]);
-    case 'group':
-      return planned([
-        {
-          type: 'node.group',
-          nodeIds: [...plan.windows],
-          group: {
-            id: plan.id,
-            label: plan.label,
-            parentId: plan.parentId,
-            ...atEye(plan.parentId, plan.windows),
-          },
-        },
-        ...plan.removed.map((id): SceneCommand => ({
-          type: 'node.delete',
-          id,
-          mode: 'rejectIfChildren',
-        })),
-      ]);
   }
 }
 
@@ -544,28 +526,6 @@ export function regroupWindow(
       target.kind === 'group'
         ? { kind: 'group', id: target.id }
         : { kind: 'fresh', id: target.id, label: target.label },
-  });
-  return commandsOf(state, plan, undefined, eye);
-}
-
-/**
- * Gathers windows into a new group together, each keeping its place in the world: the group is made
- * in the group they all share, or at the root when they share none, and a group they leave empty is
- * removed with them, unless it is the group workspace orbit turns. The group stands at the camera
- * (`eye`), so it takes no press meant for its windows. At least two windows are named,
- * each once; a window inside another window moves with it and is not grouped on its own.
- */
-export function groupWindows(
-  state: SceneState,
-  windowIds: readonly unknown[],
-  group: { readonly id: Id; readonly label: string },
-  eye: Vec3,
-): CompositionPlan {
-  const plan = models.compositionPlan(sceneOf(state), {
-    kind: 'group',
-    windows: windowIds.map(refOf),
-    id: group.id,
-    label: group.label,
   });
   return commandsOf(state, plan, undefined, eye);
 }

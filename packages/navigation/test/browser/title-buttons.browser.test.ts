@@ -154,6 +154,7 @@ async function start(setup: Setup = {}): Promise<{ navigation: Navigation; jolts
     root: element,
     id: 'title-buttons',
     adapters: [NOTHING],
+    groupRoot: null,
     windows: {
       partOfKey: 'host.partOf',
       searchKeys: [],
@@ -370,6 +371,7 @@ describe('the buttons on a window’s title bar', () => {
       root: element,
       id: 'refused',
       adapters: [NOTHING],
+      groupRoot: null,
       windows: {
         partOfKey: 'host.partOf',
         searchKeys: [],

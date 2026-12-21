@@ -11,7 +11,7 @@ import {
 } from '@swf/navigation';
 import { KIT_CHROME, kitNavigationIcons, navigationWords } from '@swf/navigation-ui';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createHostViews, openingCommands } from '../src/content.js';
+import { createHostViews, DESK_GROUP_ID, openingCommands } from '../src/content.js';
 import { hostMessages } from '../src/messages.js';
 
 /**
@@ -53,6 +53,7 @@ function hostPage() {
       chrome: KIT_CHROME,
       words: navigationWords(hostMessages()),
       icons: kitNavigationIcons(document),
+      groupRoot: DESK_GROUP_ID,
     },
   };
 }

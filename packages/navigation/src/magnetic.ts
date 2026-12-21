@@ -508,24 +508,27 @@ export function cardMeasureAt(
 
 /**
  * The windows a moving one may snap to, in ID order: every other window shown in the scene, not
- * the moving window's own descendants, each measured as `measure` draws it round `eye`.
+ * one moving with it (`movingWith`, its group's or its selection's) nor a descendant of one that
+ * moves, each measured as `measure` draws it round `eye`.
  */
 export function snapNeighbours(
   scene: SceneState,
   movingId: Id,
   eye: Vec3,
   measure: CardMeasure,
+  movingWith: readonly Id[] = [],
 ): SnapBox[] {
   const boxes: SnapBox[] = [];
+  const moving = [movingId, ...movingWith];
   const nodes = [...scene.nodes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const node of nodes) {
     const id = node.id;
     if (
-      id === movingId ||
+      moving.includes(id) ||
       node.kind !== 'window' ||
       node.status !== 'active' ||
       effectiveState(scene.nodes, id)?.visible !== true ||
-      descends(scene, id, movingId)
+      moving.some((each) => descends(scene, id, each))
     ) {
       continue;
     }
@@ -618,6 +621,60 @@ export function boxOf(
     halfWidth: ((drawn.card.width / 2) * 2 * Math.PI) / measure.across,
     halfHeight: (drawn.card.height + bar) / 2 / measure.heightScale,
   });
+}
+
+/**
+ * Windows moving as one, as snapping sees them: the one outline round all of theirs (`boxes`, the
+ * lead's first), standing where the lead does along the floor, named as the lead is. Each is
+ * measured from the lead the short way round, across and down, so a group across a seam is one
+ * outline. A single window is its own outline.
+ */
+export function unionBox(boxes: readonly SnapBox[], worldHeight: number): SnapBox {
+  const [lead, ...others] = boxes;
+  if (lead === undefined) {
+    throw new RangeError('an outline is drawn round at least one window');
+  }
+  if (others.length === 0) {
+    return lead;
+  }
+  let left = Infinity;
+  let right = -Infinity;
+  let bottom = Infinity;
+  let top = -Infinity;
+  for (const box of boxes) {
+    const across = models.wrap(box.place.heading - lead.place.heading, 2 * Math.PI);
+    const down = models.wrap(box.place.height + box.rise - lead.place.height, worldHeight);
+    left = Math.min(left, across - box.halfWidth);
+    right = Math.max(right, across + box.halfWidth);
+    bottom = Math.min(bottom, down - box.halfHeight);
+    top = Math.max(top, down + box.halfHeight);
+  }
+  return Object.freeze({
+    id: lead.id,
+    label: lead.label,
+    place: Object.freeze({
+      heading: lead.place.heading + (left + right) / 2,
+      floor: lead.place.floor,
+      height: lead.place.height + (bottom + top) / 2,
+    }),
+    rise: 0,
+    halfWidth: (right - left) / 2,
+    halfHeight: (top - bottom) / 2,
+  });
+}
+
+/**
+ * The one outline round windows `ids` where they stand, as `measure` draws them round `eye`: a
+ * group's bounds. Null when none of them is drawn.
+ */
+export function outlineOf(
+  scene: SceneState,
+  ids: readonly Id[],
+  eye: Vec3,
+  measure: CardMeasure,
+): SnapBox | null {
+  const boxes = ids.flatMap((id) => boxOf(scene, id, eye, measure) ?? []);
+  return boxes.length === 0 ? null : unionBox(boxes, scene.world.height);
 }
 
 function descends(scene: SceneState, id: Id, ancestorId: Id): boolean {

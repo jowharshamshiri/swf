@@ -5,7 +5,8 @@
   reached over nearer cards and drawn 24 pixels high whatever the card's scale superseded by
   [0019](0019-every-part-of-a-window-at-its-depth-and-scale.md); a pinch over a window, and over
   live content that declines it, made the view's by
-  [0028](0028-zooming-goes-toward-the-pointer.md)
+  [0028](0028-zooming-goes-toward-the-pointer.md); what a press selects amended by
+  [0040](0040-windows-group-as-shapes-do-in-a-vector-editor.md)
 - **Date:** 2026-11-28
 - **Requirements:** FR-103, FR-104, FR-105, FR-106, FR-108, FR-110, FR-113, NFR-003
 
@@ -26,7 +27,7 @@ an editor's second caret) lost them to the takeover.
 - **Live content keeps its input.** A press, a drag, a double press, the wheel (whatever modifier
   is held) and keys over a window's live content are the content's. The framework only observes a
   press there (`content.pressed`) and makes that window the selection unless it is already among
-  the selected (`Swf.Gesture.selectionOnPress`), as an operating system activates the window
+  the selected (`Swf.Grouping.pressSelect`, with the group it stands in, ADR 0040), as an operating system activates the window
   pressed.
 - **A title bar on every window.** Every window drawn with a card has a bar across the top of the
   card, 24 CSS pixels high whatever the card's scale, in the window's colour and named for it,

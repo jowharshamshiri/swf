@@ -1,4 +1,4 @@
-import type { Id, SceneState } from '@swf/core';
+import type { Id, SceneCommand, SceneState } from '@swf/core';
 import type { Transform3D, Vec3 } from '@swf/math';
 import { mat4InvertAffine, mat4TransformPoint } from '@swf/math';
 import type * as Lean from '@swf/models';
@@ -79,6 +79,43 @@ export function standingInRoom(
   const { x, y, z } = models.pointOf(place);
   const position = mat4TransformPoint(toParent, [eye[0] + x, y, eye[2] + z]);
   return { ...placement.local, position };
+}
+
+/**
+ * The patches that stand window `nodeId` at `place` in the room round the centre line through
+ * `eye`, and move every window of `others` as one shape with it (`moveTogether`): each turned round
+ * the camera and raised as it is, and moved along the floor by the same distance, which stops where
+ * the first of them reaches a wall. With no others it stands at `place` itself. Null when a
+ * window's parent's placement cannot be inverted. Throws {@link @swf/core!SwfFailure}
+ * (`UNKNOWN_ENTITY`) when a window named is not in the scene.
+ */
+export function standTogether(
+  scene: SceneState,
+  nodeId: Id,
+  others: readonly Id[],
+  eye: Vec3,
+  place: RoomPlace,
+): SceneCommand[] | null {
+  const ids = [nodeId, ...others.filter((id) => id !== nodeId)];
+  const places =
+    ids.length === 1
+      ? [place]
+      : models.moveTogether(
+          roomLimitsOf(scene),
+          ids.map((id) => roomPlaceOf(scene, id, eye)),
+          roomPlaceOf(scene, nodeId, eye),
+          place,
+        );
+  const commands: SceneCommand[] = [];
+  for (const [i, id] of ids.entries()) {
+    const at = places[i];
+    const transform = at === undefined ? null : standingInRoom(scene, id, eye, at);
+    if (transform === null) {
+      return null;
+    }
+    commands.push({ type: 'node.patch', id, transform });
+  }
+  return commands;
 }
 
 /** What {@link RoomMotion} reads of a pointer: where it is and whether Shift is held. */

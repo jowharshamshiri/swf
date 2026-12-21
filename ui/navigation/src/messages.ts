@@ -115,7 +115,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'panorama.role': 'spatial workspace',
   'panorama.label': 'Panorama',
   'panorama.keys':
-    'Drag a window by its title bar to move it round you, its edges to resize it; its title bar’s focus button, or a double click on the bar, gives it the whole view and pressed again shows the room as it was; Shift and drag, or the wheel over its title bar, bring it nearer or farther; Ctrl (⌘) and click add it to the selection. Drag the background to look round and up or down; scroll sideways over it to turn the view; turn the wheel over it, or pinch, to zoom in or out toward the pointer; pinch with two fingers on a touchscreen to zoom toward them. Arrows move the selected window, Page Up and Page Down bring it nearer or farther, + and − resize it; N and P select the next and previous window, Enter focuses it, Space picks it up, Delete removes it; Alt with the left and right arrows, or A and D, turn the camera, and Alt with the up and down arrows look up or down; F gives the selected window the whole view. With a window in focus, the left and right arrows go to the previous and next window at its distance, and Escape goes back to the room; Tab leaves the view. The Windows view lists every window.',
+    'Drag a window by its title bar to move it round you, its edges to resize it; its title bar’s focus button, or a double click on the bar, gives it the whole view and pressed again shows the room as it was; Shift and drag, or the wheel over its title bar, bring it nearer or farther; Ctrl (⌘) and click add it to the selection; Ctrl+G (⌘G) groups what is selected, which then moves and snaps as one, and Ctrl+Shift+G ungroups it; a click on a window of the selected group selects that window alone. Drag the background to look round and up or down; scroll sideways over it to turn the view; turn the wheel over it, or pinch, to zoom in or out toward the pointer; pinch with two fingers on a touchscreen to zoom toward them. Arrows move the selected window, Page Up and Page Down bring it nearer or farther, + and − resize it; N and P select the next and previous window, Enter focuses it, Space picks it up, Delete removes it; Alt with the left and right arrows, or A and D, turn the camera, and Alt with the up and down arrows look up or down; F gives the selected window the whole view. With a window in focus, the left and right arrows go to the previous and next window at its distance, and Escape goes back to the room; Tab leaves the view. The Windows view lists every window.',
   'panorama.held.keys':
     'Arrows, Page Up/Down and + − change it · Enter or Space puts it down · Escape cancels',
   'where.text': '{heading}° {side}, {distance} units away, {height} units {updown}',
@@ -370,7 +370,8 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'command.window.split': 'Break a window into parts',
   'command.window.recombine': 'Recombine a window’s parts',
   'command.window.regroup': 'Move a window into a group',
-  'command.window.group': 'Group the selected windows',
+  'command.window.group': 'Group the selected windows and groups into one',
+  'command.window.ungroup': 'Ungroup the selected groups',
   'action.focus.off': 'Focus and context is turned off in Experiments',
   'inspector.surfaces': 'Contents',
   'inspector.surfaces.detail':
@@ -397,8 +398,11 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'inspector.together': 'Selected together',
   'inspector.together.detail':
     '{count} windows are selected: {names}. Ctrl+click a window in the panorama, or press Selected along with the others on its row in the Windows view, to add or take one out.',
-  'inspector.together.name': 'Name of the new group',
-  'inspector.together.group': 'Group them',
+  'inspector.together.name': 'Name of the new group (optional)',
+  'inspector.together.group': 'Group',
+  'inspector.together.group.keys': 'Group the selection into one (Ctrl+G, ⌘G on a Mac)',
+  'inspector.together.ungroup': 'Ungroup',
+  'inspector.together.ungroup.keys': 'Break the selected groups apart (Ctrl+Shift+G, ⇧⌘G on a Mac)',
   'window.close': 'Remove from workspace',
   'removed.text': 'Removed {label} from the workspace. Its content is not deleted or stopped.',
   'removed.windows': '{count} windows',
@@ -522,6 +526,7 @@ export const NAVIGATION_COMMAND_NAMES: Readonly<Record<NavigationCommandId, Navi
     'swf.window.recombine': 'command.window.recombine',
     'swf.window.regroup': 'command.window.regroup',
     'swf.window.group': 'command.window.group',
+    'swf.window.ungroup': 'command.window.ungroup',
   });
 
 /** What the viewport's element and its stand-ins say, in the navigation controls' words. */

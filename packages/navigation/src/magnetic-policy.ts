@@ -1,4 +1,4 @@
-import type { CancelReason, Id, SceneCommand, SwfError } from '@swf/core';
+import type { CancelReason, Id, SceneCommand, SceneState, SwfError } from '@swf/core';
 import type {
   ClaimContext,
   GestureClaim,
@@ -20,6 +20,7 @@ import {
   roomLimitsOf,
   roomPlaceOf,
   standingInRoom,
+  standTogether,
   wheelTurn,
   windowMovePolicy,
   windowResizePolicy,
@@ -36,6 +37,7 @@ import {
   snapNeighbours,
   snappedPlace,
   spacedPlace,
+  unionBox,
 } from './magnetic.js';
 
 /**
@@ -103,6 +105,8 @@ class MagneticMove implements GestureHandler {
   readonly #session: GestureSession;
   readonly #options: MagneticOptions;
   readonly #nodeId: Id;
+  /** The windows moving as one with it, its group's or its selection's, as they were when taken. */
+  readonly #with: readonly Id[];
   readonly #eye: Vec3;
   readonly #down: PointerIntent;
   readonly #neighbours: readonly SnapBox[];
@@ -127,6 +131,7 @@ class MagneticMove implements GestureHandler {
     this.#session = session;
     this.#options = options;
     this.#nodeId = target.nodeId;
+    this.#with = session.movesWith(target.nodeId);
     this.#down = down;
     this.#free = isFreeKey(down.modifiers);
     const scene = session.scene();
@@ -134,7 +139,13 @@ class MagneticMove implements GestureHandler {
     const from = roomPlaceOf(scene, target.nodeId, this.#eye);
     this.#floor = from.floor;
     this.#motion = new RoomMotion(from, down, roomLimitsOf(scene));
-    this.#neighbours = snapNeighbours(scene, target.nodeId, this.#eye, options.measure());
+    this.#neighbours = snapNeighbours(
+      scene,
+      target.nodeId,
+      this.#eye,
+      options.measure(),
+      this.#with,
+    );
   }
 
   update(pointers: readonly PointerIntent[]): void {
@@ -179,14 +190,15 @@ class MagneticMove implements GestureHandler {
       roomLimitsOf(this.#session.scene()),
     );
     if (spaced.place !== this.#shown.place) {
-      const transform = standingInRoom(
+      const spacedCommands = standTogether(
         this.#session.scene(),
         this.#nodeId,
+        this.#with,
         this.#eye,
         spaced.place,
       );
-      if (transform !== null) {
-        commands = [{ type: 'node.patch', id: this.#nodeId, transform }];
+      if (spacedCommands !== null) {
+        commands = spacedCommands;
         this.#options.report({
           gestureId: this.#session.gestureId,
           nodeId: this.#nodeId,
@@ -204,10 +216,35 @@ class MagneticMove implements GestureHandler {
     // Everything this gesture changed is in its preview.
   }
 
+  /**
+   * The outline that snaps with the window at `place`: its own, or, with windows moving as one with
+   * it, the one round all of theirs where moving together puts them.
+   */
+  #outline(scene: SceneState, place: RoomPlace, measure: CardMeasure): SnapBox | null {
+    const own = boxOf(scene, this.#nodeId, this.#eye, measure, place);
+    if (own === null || this.#with.length === 0) {
+      return own;
+    }
+    const places = models.moveTogether(
+      roomLimitsOf(scene),
+      this.#with.map((id) => roomPlaceOf(scene, id, this.#eye)),
+      roomPlaceOf(scene, this.#nodeId, this.#eye),
+      place,
+    );
+    const boxes = [own];
+    for (const [i, id] of this.#with.entries()) {
+      const box = boxOf(scene, id, this.#eye, measure, places[i]);
+      if (box !== null) {
+        boxes.push(box);
+      }
+    }
+    return unionBox(boxes, scene.world.height);
+  }
+
   #propose(place: RoomPlace): void {
     const scene = this.#session.scene();
     const measure = this.#options.measure();
-    const box = boxOf(scene, this.#nodeId, this.#eye, measure, place);
+    const box = this.#outline(scene, place, measure);
     const settings = this.#options.settings();
     const limits = roomLimitsOf(scene);
     const snap =
@@ -227,11 +264,10 @@ class MagneticMove implements GestureHandler {
             },
           );
     const shown = snap.constraints.length === 0 ? place : snappedPlace(place, snap, limits);
-    const transform = standingInRoom(scene, this.#nodeId, this.#eye, shown);
-    if (transform === null) {
+    const commands = standTogether(scene, this.#nodeId, this.#with, this.#eye, shown);
+    if (commands === null) {
       return;
     }
-    const commands: SceneCommand[] = [{ type: 'node.patch', id: this.#nodeId, transform }];
     // A rejected proposal (a constraint said no) leaves the last valid one in place.
     if (this.#session.preview(commands).status === 'previewed') {
       this.#last = commands;

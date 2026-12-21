@@ -127,19 +127,6 @@ export type CompStep =
       readonly target: CompTarget;
     }
   | {
-      /**
-       * Gathers several windows into a new group with ID `id`, labelled `label`, each keeping its
-       * place in the world.
-       */
-      readonly kind: "group";
-      /** The field `windows` of Lean's Swf.AppComposition.CompStep.group. */
-      readonly windows: Array<CompRef>;
-      /** The field `id` of Lean's Swf.AppComposition.CompStep.group. */
-      readonly id: string;
-      /** The field `label` of Lean's Swf.AppComposition.CompStep.group. */
-      readonly label: string;
-    }
-  | {
       /** Breaks a window into parts: each surface but its first goes into a new window of its own. */
       readonly kind: "split";
       /** The field `window` of Lean's Swf.AppComposition.CompStep.split. */
@@ -165,7 +152,7 @@ export type CompPlan =
   | {
       /**
        * The step cannot be done and nothing changes: `field` names the argument at fault
-       * (`surfaceId`, `windowId`, `targetId`, `groupId`, `windowIds` or `partIds`), `reason` says why,
+       * (`surfaceId`, `windowId`, `targetId`, `groupId` or `partIds`), `reason` says why,
        * in English.
        */
       readonly kind: "refused";
@@ -235,24 +222,6 @@ export type CompPlan =
       readonly into: CompInto;
       /** The field `removed` of Lean's Swf.AppComposition.CompPlan.regroup. */
       readonly removed: L.Option<string>;
-    }
-  | {
-      /**
-       * `windows` go together into a new group `id`, named `label`, made under `parentId` (the
-       * parent they all share, or the root when they share none); `removed` are the groups they leave
-       * empty, which go with them.
-       */
-      readonly kind: "group";
-      /** The field `windows` of Lean's Swf.AppComposition.CompPlan.group. */
-      readonly windows: Array<string>;
-      /** The field `id` of Lean's Swf.AppComposition.CompPlan.group. */
-      readonly id: string;
-      /** The field `label` of Lean's Swf.AppComposition.CompPlan.group. */
-      readonly label: string;
-      /** The field `parentId` of Lean's Swf.AppComposition.CompPlan.group. */
-      readonly parentId: L.Option<string>;
-      /** The field `removed` of Lean's Swf.AppComposition.CompPlan.group. */
-      readonly removed: Array<string>;
     }
   | {
       /**
@@ -1779,6 +1748,98 @@ export type WheelRoute =
 /** The descriptor of Swf.Gesture.WheelRoute: how its values cross the boundary. */
 export function wheelRouteType(): L.Type<WheelRoute>;
 
+/** The windows and groups standing in one root group, every one below it, in the scene's order. */
+export interface GroupTree {
+  /** The group every other stands in, which is never dissolved: the room's own group. */
+  readonly root: string;
+  /** Every window and group below the root; the root itself is not among them. */
+  readonly nodes: Array<GroupNode>;
+}
+/** The descriptor of Swf.Grouping.GroupTree: how its values cross the boundary. */
+export function groupTreeType(): L.Type<GroupTree>;
+
+/** What grouping or ungrouping the selection does, or why it cannot be done. */
+export type GroupingPlan =
+  | {
+      /**
+       * Nothing changes: `field` names the argument at fault (`selection` or `windowIds`), `reason`
+       * says why, in English.
+       */
+      readonly kind: "refused";
+      /** The field `field` of Lean's Swf.Grouping.GroupingPlan.refused. */
+      readonly field: string;
+      /** The field `reason` of Lean's Swf.Grouping.GroupingPlan.refused. */
+      readonly reason: string;
+    }
+  | {
+      /**
+       * `members` (windows and groups, in the selection's order) go into a new group `id`, made in
+       * `parentId` (the root or a group); then the groups `dissolved` are dissolved, each member going to
+       * its parent, and the groups `removed` (with no window left) removed.
+       */
+      readonly kind: "group";
+      /** The field `members` of Lean's Swf.Grouping.GroupingPlan.group. */
+      readonly members: Array<string>;
+      /** The field `id` of Lean's Swf.Grouping.GroupingPlan.group. */
+      readonly id: string;
+      /** The field `parentId` of Lean's Swf.Grouping.GroupingPlan.group. */
+      readonly parentId: string;
+      /** The field `dissolved` of Lean's Swf.Grouping.GroupingPlan.group. */
+      readonly dissolved: Array<string>;
+      /** The field `removed` of Lean's Swf.Grouping.GroupingPlan.group. */
+      readonly removed: Array<string>;
+    }
+  | {
+      /** Each group of `groups` is dissolved: its members go to its parent, at its place. */
+      readonly kind: "ungroup";
+      /** The field `groups` of Lean's Swf.Grouping.GroupingPlan.ungroup. */
+      readonly groups: Array<string>;
+    }
+;
+/** The descriptor of Swf.Grouping.GroupingPlan: how its values cross the boundary. */
+export function groupingPlanType(): L.Type<GroupingPlan>;
+
+/**
+ * What the room keeps a window within: how far from the centre line it may stand along the floor,
+ * and the world's height, which heights wrap by.
+ */
+export interface RoomLimits {
+  /** The nearest distance along the floor. */
+  readonly nearest: number;
+  /** The farthest distance along the floor. */
+  readonly farthest: number;
+  /** The world's height, in world units: heights wrap by it, as headings wrap by a turn. */
+  readonly height: number;
+}
+/** The descriptor of Swf.Room.RoomLimits: how its values cross the boundary. */
+export function roomLimitsType(): L.Type<RoomLimits>;
+
+/** A window's place in the room. */
+export interface RoomPlace {
+  /** Its heading round the room's centre line, in radians, increasing to the right. */
+  readonly heading: number;
+  /** Its distance from the centre line along the floor, in world units. */
+  readonly floor: number;
+  /** Its height in the world, in world units. */
+  readonly height: number;
+}
+/** The descriptor of Swf.Room.RoomPlace: how its values cross the boundary. */
+export function roomPlaceType(): L.Type<RoomPlace>;
+
+/**
+ * What tidying a tree does: the groups `dissolved` (one member left, which takes the group's
+ * place) and the groups `removed` (no window left; only the outermost of such groups, each removed
+ * with every empty group in it).
+ */
+export interface Tidy {
+  /** Groups left with exactly one member. */
+  readonly dissolved: Array<string>;
+  /** Groups left with no window, outermost first: each goes with every group in it. */
+  readonly removed: Array<string>;
+}
+/** The descriptor of Swf.Grouping.Tidy: how its values cross the boundary. */
+export function tidyType(): L.Type<Tidy>;
+
 /** Where a presented viewport is in its backend handoff. */
 export type ViewportState =
   | {
@@ -2246,21 +2307,6 @@ export type SlotEvent =
 /** The descriptor of Swf.Presenter.SlotEvent: how its values cross the boundary. */
 export function slotEventType(): L.Type<SlotEvent>;
 
-/**
- * What the room keeps a window within: how far from the centre line it may stand along the floor,
- * and the world's height, which heights wrap by.
- */
-export interface RoomLimits {
-  /** The nearest distance along the floor. */
-  readonly nearest: number;
-  /** The farthest distance along the floor. */
-  readonly farthest: number;
-  /** The world's height, in world units: heights wrap by it, as headings wrap by a turn. */
-  readonly height: number;
-}
-/** The descriptor of Swf.Room.RoomLimits: how its values cross the boundary. */
-export function roomLimitsType(): L.Type<RoomLimits>;
-
 /** How a pointer's motion moves a window along the floor: per pixel, and per wheel notch. */
 export interface RoomPace {
   /** World units along the floor for each pixel up or down, Shift held. */
@@ -2292,18 +2338,6 @@ export interface RoomDrag {
 }
 /** The descriptor of Swf.Room.RoomDrag: how its values cross the boundary. */
 export function roomDragType(): L.Type<RoomDrag>;
-
-/** A window's place in the room. */
-export interface RoomPlace {
-  /** Its heading round the room's centre line, in radians, increasing to the right. */
-  readonly heading: number;
-  /** Its distance from the centre line along the floor, in world units. */
-  readonly floor: number;
-  /** Its height in the world, in world units. */
-  readonly height: number;
-}
-/** The descriptor of Swf.Room.RoomPlace: how its values cross the boundary. */
-export function roomPlaceType(): L.Type<RoomPlace>;
 
 /**
  * A point of the room relative to its centre line, in world units: `x` to the right, `y` up,
@@ -3606,6 +3640,18 @@ export type KeyPhase =
 /** The descriptor of Swf.Gesture.KeyPhase: how its values cross the boundary. */
 export function keyPhaseType(): L.Type<KeyPhase>;
 
+/** A node of the tree grouping weighs: a window, or a group. */
+export interface GroupNode {
+  /** The node's ID. */
+  readonly id: string;
+  /** A group (true), or a window (false). */
+  readonly group: boolean;
+  /** Its parent's ID: the root, or a group; `none` for a node standing nowhere. */
+  readonly parentId: L.Option<string>;
+}
+/** The descriptor of Swf.Grouping.GroupNode: how its values cross the boundary. */
+export function groupNodeType(): L.Type<GroupNode>;
+
 /** What a failed handoff's rollback does for a surface whose swap step was carried out. */
 export type SwapUndo =
   | {
@@ -4385,16 +4431,6 @@ export class SwfModels {
    */
   scrollGoesOn(last: L.Option<WheelTick>, now: WheelTick, slop: number, rest: number): boolean;
   /**
-   * What a press on a window does to the selection, whether a gesture takes the window or its live
-   * content keeps the press: the window becomes the selection, unless it is already among the selected,
-   * which then stay as they are (`none`: nothing to change). So working in a window's content makes it
-   * the window the keys, the inspector and the map act on, as an operating system activates the window
-   * pressed, and a press on one of several selected windows does not undo the selection.
-   *
-   * Lean's Swf.Gesture.selectionOnPress : List String → String → Option (List String)
-   */
-  selectionOnPress(selection: Array<string>, window: string): L.Option<Array<string>>;
-  /**
    * Whether a takeover takes a press on content: the host's takeover is on, or the takeover
    * modifier is held over content that does not keep it.
    *
@@ -4451,6 +4487,79 @@ export class SwfModels {
    * Lean's Swf.Gesture.wheelTurn : Float → Float → Float
    */
   wheelTurn(deltaX: number, deltaY: number): number;
+  /**
+   * How arranging the room places each group standing in the root, as one: by its lead, its first
+   * window in the scene's order, which arranging places as it places any window, every other window of
+   * the group keeping its place relative to the lead. Each pair is (group, lead); a group with no window
+   * has none.
+   *
+   * Lean's Swf.Grouping.arrangeLeads : Swf.Grouping.GroupTree → Array (String × String)
+   */
+  arrangeLeads(t: GroupTree): Array<[string, string]>;
+  /**
+   * What grouping the selection `sel` does, in a scene whose nodes and surfaces hold the IDs
+   * `taken`: refused when the selection names a node that is no window of the tree, or holds fewer than
+   * two members (`unitsOf`); otherwise its members go into a new group under a free ID made from
+   * `group`, in the innermost group holding them all, and the groups that leaves behind are tidied.
+   *
+   * Lean's Swf.Grouping.groupPlan : Swf.Grouping.GroupTree → Array String → Array String → Swf.Grouping.GroupingPlan
+   */
+  groupPlan(t: GroupTree, sel: Array<string>, taken: Array<string>): GroupingPlan;
+  /**
+   * Where each of the places `starts` goes when the selection they stand for moves as one shape,
+   * the move being the one that takes `from` to `to` (the shape's reference place, before and after):
+   * each turned round the camera by the same angle and raised by the same height, and nearer or
+   * farther by the same distance, which stops where the first member reaches a wall; each kept inside
+   * the room.
+   *
+   * Lean's Swf.Grouping.moveTogether : Swf.Room.RoomLimits → Array Swf.Room.RoomPlace → Swf.Room.RoomPlace → Swf.Room.RoomPlace → Array Swf.Room.RoomPlace
+   */
+  moveTogether(l: RoomLimits, starts: Array<RoomPlace>, fro: RoomPlace, to: RoomPlace): Array<RoomPlace>;
+  /**
+   * What a press on window `w` does to the selection `sel`: nothing (`none`) when `w` is already
+   * selected, so a drag moves everything selected; otherwise the windows of what the press takes
+   * (`unitWindows`), `w` first, seen from the innermost group holding the selection.
+   *
+   * Lean's Swf.Grouping.pressSelect : Swf.Grouping.GroupTree → List String → String → Option (List String)
+   */
+  pressSelect(t: GroupTree, sel: Array<string>, w_: string): L.Option<Array<string>>;
+  /**
+   * The groups the selection holds wholly, each the outermost: what a selection shows the bounds
+   * of, and what ungrouping dissolves.
+   *
+   * Lean's Swf.Grouping.selectedGroups : Swf.Grouping.GroupTree → List String → Array String
+   */
+  selectedGroups(t: GroupTree, sel: Array<string>): Array<string>;
+  /**
+   * What a press and release on window `w`, with no drag, selects: when the selection is exactly
+   * the windows of a group `w` stands in, the member of that group holding `w` (entering the group, one
+   * level in); otherwise what a press there selects (`unitWindows`). `w` comes first.
+   *
+   * Lean's Swf.Grouping.tapSelect : Swf.Grouping.GroupTree → List String → String → List String
+   */
+  tapSelect(t: GroupTree, sel: Array<string>, w_: string): Array<string>;
+  /**
+   * What tidying the tree does: each group with no window, the outermost of them, is removed, and
+   * each group with exactly one member that holds a window is dissolved.
+   *
+   * Lean's Swf.Grouping.tidy : Swf.Grouping.GroupTree → Swf.Grouping.Tidy
+   */
+  tidy(t: GroupTree): Tidy;
+  /**
+   * What adding window `w` to the selection, or taking it out, does (Ctrl+click): a selected `w`
+   * goes out with the outermost wholly selected group it stands in; another goes in first, with the
+   * windows a press on it would select.
+   *
+   * Lean's Swf.Grouping.toggleSelect : Swf.Grouping.GroupTree → List String → String → List String
+   */
+  toggleSelect(t: GroupTree, sel: Array<string>, w_: string): Array<string>;
+  /**
+   * What ungrouping the selection `sel` does: refused when it names a node that is no window of the
+   * tree, or holds no group wholly; otherwise each group it holds wholly, the outermost, is dissolved.
+   *
+   * Lean's Swf.Grouping.ungroupPlan : Swf.Grouping.GroupTree → Array String → Swf.Grouping.GroupingPlan
+   */
+  ungroupPlan(t: GroupTree, sel: Array<string>): GroupingPlan;
   /**
    * The state after an event, or none when the event does not follow from the state (spec §13.5).
    * A handoff begins only from a settled viewport, active or degraded: one under way is never begun

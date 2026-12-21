@@ -71,6 +71,7 @@ export {
   roomLimitsOf,
   roomPlaceOf,
   standingInRoom,
+  standTogether,
 } from './room.js';
 export type {
   InteractionSettings,

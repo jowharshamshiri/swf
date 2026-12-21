@@ -216,3 +216,15 @@ how many things wait behind it, and the tone it is drawn in.
 
 A host's action (`WindowAction`) may be a toggle (`pressed`), drawn pressed on the window's title bar
 while what it switches is on.
+
+Windows group as shapes in a vector editor (ADR 0040). A host names the group its windows stand in
+(`groupRoot`, required; null for the scene's root). `Navigation.group` and `Navigation.ungroup`
+(`swf.window.group`, which takes the selection when given no windows and needs no name, and
+`swf.window.ungroup`) group what is selected and break it apart a level, each one change; a press
+selects a window's group whole and a press and release on a window of the selected group enters
+it; a drag, the keys, the wheel, magnetic snapping (the group's one outline, `unionBox`,
+`outlineOf`) and arranging (by each group's lead) move a group as one; removing windows tidies the
+groups they leave in the same change (`tidyCommands`). `groupCommands`, `ungroupCommands`,
+`groupTreeOf`, `selectionOnPress`, `selectionOnTap`, `selectionToggled`, `selectedGroupsOf`,
+`movesWith`, `arrangeLeadsOf`, `windowsIn` and `GroupingRefusal` are exported. `CompositionStep`
+has no `group` kind and `groupWindows` is gone.

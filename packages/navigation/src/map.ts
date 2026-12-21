@@ -472,7 +472,10 @@ export interface ArrangeStacks {
  * end, edge to edge as the view draws them (`stackedPlace`, the Lean model `Swf.Stack`), so a
  * base's windows alternate above and below it; on a spiral, on the first place round the base
  * that no window covers, layer by layer and counter-clockwise from north, drawn its cell's size
- * (`spiralPlace`, the Lean model `Swf.Spiral`). Locked windows keep their places. Throws a
+ * (`spiralPlace`, the Lean model `Swf.Spiral`). A group is arranged as one (`groups`, each lead
+ * with the windows that follow it, `arrangeLeads` of the Lean model `Swf.Grouping`): its lead is
+ * placed as any window is, and the windows following it take no place of their own, each keeping
+ * its place relative to the lead (`moveTogether`). Locked windows keep their places. Throws a
  * RangeError for a distance outside the room's floor, naming the window; an Error for a window
  * whose group's placement cannot be inverted, or one with no free place round its base.
  */
@@ -482,7 +485,9 @@ export function arrangedAround(
   distances: ArrangeDistances,
   keyOf: (node: NodeRecord) => string,
   stacks?: ArrangeStacks,
+  groups: ReadonlyMap<Id, readonly Id[]> = new Map(),
 ): SceneCommand[] {
+  const following = new Set([...groups.values()].flat());
   const viewport = state.viewports.get(viewportId);
   const camera = viewport === undefined ? undefined : state.cameras.get(viewport.cameraId);
   if (camera === undefined) {
@@ -491,7 +496,7 @@ export function arrangedAround(
   const eye = camera.position;
   const start = headingOf(camera.rotation);
   const windows = [...state.nodes.values()].filter((node) => {
-    if (node.kind !== 'window' || node.flags.locked) {
+    if (node.kind !== 'window' || node.flags.locked || following.has(node.id)) {
       return false;
     }
     if (effectiveState(state.nodes, node.id)?.active !== true) {
@@ -561,8 +566,36 @@ export function arrangedAround(
     placed.set(node.id, place);
     commands.push({ type: 'node.patch', id: node.id, transform: stand(node.id, place) });
   });
+  /** Each group's other windows, following its lead to where the lead was placed. */
+  const followLeads = (): SceneCommand[] => {
+    const follow: SceneCommand[] = [];
+    for (const [lead, followers] of groups) {
+      const to = placed.get(lead);
+      const moving = followers.filter((id) => {
+        const node = state.nodes.get(id);
+        return node !== undefined && !node.flags.locked;
+      });
+      if (to === undefined || moving.length === 0) {
+        continue;
+      }
+      const places = models.moveTogether(
+        limits,
+        moving.map((id) => roomPlaceOf(state, id, eye)),
+        roomPlaceOf(state, lead, eye),
+        to,
+      );
+      moving.forEach((id, i) => {
+        const at = places[i];
+        if (at === undefined) {
+          throw new Error(`window "${id}" was not placed with its group`);
+        }
+        follow.push({ type: 'node.patch', id, transform: stand(id, at) });
+      });
+    }
+    return follow;
+  };
   if (stacks === undefined || baseOf.size === 0) {
-    return commands;
+    return [...commands, ...followLeads()];
   }
   // Each stacked window is measured among the circle and the windows stacked before it, where
   // each now stands.
@@ -598,7 +631,7 @@ export function arrangedAround(
       bounds: [put.bounds[0], put.bounds[1], node.bounds[2]],
     });
   }
-  return commands;
+  return [...commands, ...followLeads()];
 }
 
 /** What a marker's drag snaps with, while magnetic positioning is on. */

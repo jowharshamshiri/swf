@@ -36,7 +36,8 @@ export const DEFAULT_NAVIGATION_KEYS: NavigationKeys = Object.freeze({ leaveCont
  * first, those typed in a field or a window's content included. In a window's live content, only
  * the key that leaves it (`keys.leaveContent`, F6 by default) is navigation's: it takes the
  * keyboard out to the view, so Escape and the view's keys reach it again. Wherever the keyboard is but in a field or a window's own content (UX-012), as VS Code:
- * Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes (Cmd on a Mac); Escape cancels a gesture running, or
+ * Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+G groups the selection and Ctrl+Shift+G
+ * ungroups it, as vector editors do (Cmd on a Mac; no key alone groups or ungroups); Escape cancels a gesture running, or
  * else goes back from the window in focus to the room, as it leaves VS Code's zen mode. While the
  * panorama itself has the keyboard, and only then (so a single key never acts from anywhere else,
  * WCAG 2.1.4): F gives the selected window the whole view, and Delete or Backspace removes the
@@ -78,6 +79,12 @@ export function navigationKey(
     const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
     if (undo || redo) {
       return take(() => model.runNavigation(undo ? 'swf.history.undo' : 'swf.history.redo', {}));
+    }
+    if (key === 'g') {
+      // As vector editors group and ungroup what is selected.
+      return take(() =>
+        model.runNavigation(event.shiftKey ? 'swf.window.ungroup' : 'swf.window.group', {}),
+      );
     }
     return false;
   }
