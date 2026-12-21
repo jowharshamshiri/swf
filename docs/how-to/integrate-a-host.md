@@ -267,7 +267,8 @@ const navigation = await createNavigation({
     category: (node) => kindOf(node), // the category a window is listed in
     arrangeKey: (node) => kindOf(node) ?? '', // what arranging round the camera orders by
     stackOn: (node) => baseOf(node), // the window it stands on when arranged, or null
-    arrangeStyle: (base) => 'spiral', // the windows on a base: on a 'stack' or round it on a 'spiral'
+    arrangeStyle: (base) => 'spiral', // the windows on a base: on a 'stack', round it on a 'spiral', or in columns above ('stack-top') or below it ('stack-bottom')
+    columnSize: (base) => [8, 5.5], // the size of every window in a base's columns, in world units
     arrangeDistance: (node) => distanceOf(node), // how far out arranging stands it, and the windows focus steps through
     newWindowFor: (surface) => ({ tags: [], metadata: {} }), // a composed window's own
     actions: (node) => actionsOf(node), // buttons on a window's title bar, before focus and close
@@ -352,7 +353,8 @@ where the host has room for two more sliders, beside the inspector or under the 
 - **Give them the host's words** for its content in `HostContent` (what a surface and a window
   show), its empty state through `Panorama`'s `empty`, its problems and
   messages through `NavigationStatus` (below), and navigation's keys through
-  `navigationKey(model, event)` in its page's key handler.
+  `navigationKey(model, event)` in its page's key handler. No key removes a window: its close
+  control does, or a control or menu item of the host's that names it and runs `swf.window.remove`.
 - **Say what navigation says in the head**: navigation's status line goes at the start of the
   centre's head, as the kit's `CentreState.status`. Make one
   `NavigationStatus` for the model and read it in a `$derived`, with the host's own problem and

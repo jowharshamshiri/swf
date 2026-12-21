@@ -458,7 +458,7 @@ describe('a window handled directly in the panorama', () => {
     expect(app.workspace.getState().nodes.has(groupId)).toBe(false);
   });
 
-  it('focuses the selected window from its actions, and removes the selected with Delete, offering undo', async () => {
+  it('focuses the selected window from its actions, and removes no window by a key: the selected leave by a command, offering undo', async () => {
     const m = await visit();
     const { app, driver, settle } = m;
     await m.model.select('window-01');
@@ -470,7 +470,7 @@ describe('a window handled directly in the panorama', () => {
     expect(await m.model.run('swf.selection.toggle', { id: 'window-02' })).toBe(true);
     await settle();
     // Ctrl and click on one of them in the panorama gives the panorama the keyboard, as a click in
-    // a list does: Delete then removes both.
+    // a list does: the keys pressed then are the panorama's.
     expect(await m.model.run('swf.view.heading', { degrees: 25 })).toBe(true);
     await settle();
     const [x, y] = onFrame(app, 'window-01');
@@ -486,7 +486,29 @@ describe('a window handled directly in the panorama', () => {
     expect(app.workspace.getState().selection).toEqual(['window-01', 'window-02']);
     expect(document.activeElement).toBe(app.root);
     const history = app.workspace.history().length;
-    await userEvent.keyboard('{Delete}');
+    const windows = () =>
+      [...app.workspace.getState().nodes.values()]
+        .filter((node) => node.kind === 'window')
+        .map((node) => node.id);
+    const before = windows();
+    for (const key of ['Backspace', 'Delete', 'Enter']) {
+      for (const pressed of [
+        `{${key}}`,
+        `{Shift>}{${key}}{/Shift}`,
+        `{Control>}{${key}}{/Control}`,
+        `{Meta>}{${key}}{/Meta}`,
+        `{Alt>}{${key}}{/Alt}`,
+      ]) {
+        expect(document.activeElement).toBe(app.root);
+        await userEvent.keyboard(pressed);
+        await settle();
+        expect(windows(), pressed).toEqual(before);
+        expect(app.status().focused, `${pressed} leaves every window in sight`).toBeNull();
+      }
+    }
+    expect(app.workspace.getState().selection).toEqual(['window-01', 'window-02']);
+    expect(app.workspace.history()).toHaveLength(history);
+    expect(await m.model.removeWindows(app.workspace.getState().selection)).toBe(true);
     await settle();
     expect(app.workspace.getState().nodes.has('window-01')).toBe(false);
     expect(app.workspace.getState().nodes.has('window-02')).toBe(false);

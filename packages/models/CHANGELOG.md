@@ -172,3 +172,8 @@ removed, one left with one member dissolved), `moveTogether` (a group moved as o
 floor stopping where its first window meets a wall) and `arrangeLeads`, each with its claims
 proved. `Swf.Gesture.selectionOnPress` is gone for `pressSelect`, and `Swf.AppComposition` has no
 `group` step: gathering windows into a group is grouping's.
+
+`Swf.Columns` decides a block of columns of windows above or below a base (ADR 0041): `columnCount`
+the most columns that fit within the base's width as drawn and a leeway, one at least, and
+`columnPlace` where a window put in the block goes, the place nearest the base, edge to edge in one
+of its columns, that no window covers, the westmost on a tie, each with its claims proved.

@@ -4450,6 +4450,270 @@
       }
     },
     {
+      "name": "Swf.Columns.at_least_one_column",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnCount"
+      ],
+      "specifications": [],
+      "statement": "∀ (leeway width across : Float), 1 ≤ Swf.Columns.columnCount leeway width across",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "c2c7236003a7f135f96378c44ce9cadb6aec3f16d5a64eb7189f074b2629e228",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 181,
+          "column": 1
+        },
+        "end": {
+          "line": 185,
+          "column": 42
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.block_within_the_leeway",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnCount"
+      ],
+      "specifications": [],
+      "statement": "∀ (leeway width across : Float),\n  1 < Swf.Columns.columnCount leeway width across →\n    Swf.Order.floatKey (Float.ofNat (Swf.Columns.columnCount leeway width across) * across) ≤\n      Swf.Order.floatKey (width * (1 + leeway))",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "f9e44ae2577920bc93c83c152fa89e57f9755840968cdec531bcedebb721b097",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 187,
+          "column": 1
+        },
+        "end": {
+          "line": 197,
+          "column": 43
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.no_more_columns_fit",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnCount"
+      ],
+      "specifications": [],
+      "statement": "∀ (leeway width across : Float),\n  Swf.Columns.columnCount leeway width across = Swf.Columns.mostColumns ∨\n    Swf.Columns.fits leeway width across (Swf.Columns.columnCount leeway width across + 1) = false",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "4be93fe28f85d4dcb47dc5b8d8159c944890697795f065e266610709476f0acf",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 199,
+          "column": 1
+        },
+        "end": {
+          "line": 205,
+          "column": 57
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.placed_clear",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace w slack leeway side base others across down = some p →\n    ∀ (o : Swf.World.Footprint), o ∈ base :: others → Swf.Spiral.clearBy w slack p.outline o = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "2102748519680524d7ef2bc5b6e08b4251e9ac7291209865911ccb1f2f22ee8f",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 241,
+          "column": 1
+        },
+        "end": {
+          "line": 249,
+          "column": 48
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.placed_edge_to_edge",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace w slack leeway side base others across down = some p →\n    p.distance = base.down / 2 + down / 2 ∨\n      ∃ o, o ∈ others ∧ p.distance = Swf.Columns.outward w side base o.height + o.down / 2 + down / 2",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "194221f0e4fa32dee6d5c9ab6548a7e7ea85764da23ab174c36a67bcc5475240",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 270,
+          "column": 1
+        },
+        "end": {
+          "line": 285,
+          "column": 51
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.placed_in_a_column",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace w slack leeway side base others across down = some p →\n    p.column < Swf.Columns.columnCount leeway base.across across ∧\n      p =\n        Swf.Columns.placeAt w side base across down (Swf.Columns.columnCount leeway base.across across) p.column\n          p.distance",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "8589fee99ce7b0ec45cb9641a96b04182256bce424fe546c0b657ffa77d1546e",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 251,
+          "column": 1
+        },
+        "end": {
+          "line": 268,
+          "column": 20
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.placed_when_a_column_is_free_at_the_base",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (column : Nat),\n  column < Swf.Columns.columnCount leeway base.across across →\n    Swf.Spiral.free w slack (base :: others)\n          (Swf.Columns.placeAt w side base across down (Swf.Columns.columnCount leeway base.across across) column\n              (base.down / 2 + down / 2)).outline =\n        true →\n      (Swf.Columns.columnPlace w slack leeway side base others across down).isSome = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "9a232670ee171c4311219a2d86dbce0f61c66ac702564c8a0d57b11a125a5488",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 300,
+          "column": 1
+        },
+        "end": {
+          "line": 315,
+          "column": 13
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.placed_while_a_place_is_free",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float),\n  Swf.Columns.columnPlace w slack leeway side base others across down = none →\n    ∀ (p : Swf.Columns.ColumnPlace),\n      p ∈ Swf.Columns.blockOffers w leeway side base others across down →\n        Swf.Spiral.free w slack (base :: others) p.outline = false",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "e28a50c7d119e3c9b224b5cc0732e07bf29005c56fa4edb6f2268c3b4d4faa5a",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 287,
+          "column": 1
+        },
+        "end": {
+          "line": 298,
+          "column": 19
+        }
+      }
+    },
+    {
       "name": "Swf.Fallback.cards_need_scaling",
       "relation": "lungo.law",
       "subjects": [
@@ -11843,6 +12107,159 @@
         "end": {
           "line": 118,
           "column": 61
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.columnCount",
+      "module": "Swf.Columns",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_array_fget_borrowed",
+          "lean_array_push",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_of_bits",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat"
+        ]
+      },
+      "claims": [
+        "Swf.Columns.at_least_one_column",
+        "Swf.Columns.block_within_the_leeway",
+        "Swf.Columns.no_more_columns_fit"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 73,
+          "column": 1
+        },
+        "end": {
+          "line": 76,
+          "column": 52
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.columnPlace",
+      "module": "Swf.Columns",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "fabs",
+          "floor",
+          "lean_array_fget_borrowed",
+          "lean_array_push",
+          "lean_array_to_list",
+          "lean_float_add",
+          "lean_float_div",
+          "lean_float_mul",
+          "lean_float_negate",
+          "lean_float_of_bits",
+          "lean_float_sub",
+          "lean_float_to_bits",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_dec_lt",
+          "lean_int_neg",
+          "lean_int_neg_succ_of_nat",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_add",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_le",
+          "lean_nat_dec_lt",
+          "lean_nat_div",
+          "lean_nat_log2",
+          "lean_nat_lor",
+          "lean_nat_mod",
+          "lean_nat_mul",
+          "lean_nat_pow",
+          "lean_nat_shiftl",
+          "lean_nat_shiftr",
+          "lean_nat_sub",
+          "lean_nat_to_int",
+          "lean_uint64_complement",
+          "lean_uint64_dec_eq",
+          "lean_uint64_land",
+          "lean_uint64_of_nat",
+          "lean_uint64_of_nat_mk",
+          "lean_uint64_to_float",
+          "lean_uint64_to_nat"
+        ]
+      },
+      "claims": [
+        "Swf.Columns.placed_clear",
+        "Swf.Columns.placed_edge_to_edge",
+        "Swf.Columns.placed_in_a_column",
+        "Swf.Columns.placed_when_a_column_is_free_at_the_base",
+        "Swf.Columns.placed_while_a_place_is_free"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 135,
+          "column": 1
+        },
+        "end": {
+          "line": 142,
+          "column": 45
         }
       }
     },

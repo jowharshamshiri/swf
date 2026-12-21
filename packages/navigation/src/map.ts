@@ -22,9 +22,8 @@ import type { Transform3D, Vec3 } from '@swf/math';
 import { partOf } from './composition.js';
 import type { SnapSettings } from './features.js';
 import type { CardMeasure, Snap, SnapBox } from './magnetic.js';
-import { stackedPlace } from './stack.js';
+import { placeInStyle } from './base-place.js';
 import type { ArrangeStyle } from './spiral.js';
-import { spiralPlace } from './spiral.js';
 import { outlineOf, outlinesOf } from './world-size.js';
 import {
   boxOf,
@@ -454,8 +453,13 @@ export function hostDistances(distanceOf: (node: NodeRecord) => number): Arrange
 export interface ArrangeStacks {
   /** The window `node` stands on by default, its base; null for a window standing on its own. */
   readonly stackOn: (node: NodeRecord) => Id | null;
-  /** How the windows standing on window `base` are arranged round it: a stack or a spiral. */
+  /** How the windows standing on window `base` are arranged round it. */
   readonly style: (base: NodeRecord) => ArrangeStyle;
+  /**
+   * The width and height, in world units, every window in a block of columns on window `base` is
+   * given; the base's own when left out.
+   */
+  readonly columnSize?: (base: NodeRecord) => readonly [number, number];
   /** How the view draws the cards, which the windows' outlines are measured by. */
   readonly measure: CardMeasure;
 }
@@ -472,7 +476,8 @@ export interface ArrangeStacks {
  * end, edge to edge as the view draws them (`stackedPlace`, the Lean model `Swf.Stack`), so a
  * base's windows alternate above and below it; on a spiral, on the first place round the base
  * that no window covers, layer by layer and counter-clockwise from north, drawn its cell's size
- * (`spiralPlace`, the Lean model `Swf.Spiral`). A group is arranged as one (`groups`, each lead
+ * (`spiralPlace`, the Lean model `Swf.Spiral`); in a block of columns above or below it, row by row
+ * away from it, each the block's one size (`columnPlace`, the Lean model `Swf.Columns`). A group is arranged as one (`groups`, each lead
  * with the windows that follow it, `arrangeLeads` of the Lean model `Swf.Grouping`): its lead is
  * placed as any window is, and the windows following it take no place of their own, each keeping
  * its place relative to the lead (`moveTogether`). Locked windows keep their places. Throws a
@@ -613,9 +618,17 @@ export function arrangedAround(
     const put =
       baseNode === undefined
         ? null
-        : stacks.style(baseNode) === 'spiral'
-          ? spiralPlace(state, base, eye, stacks.measure, outlines, placed, floor)
-          : stackedPlace(state, base, node.bounds[1], eye, stacks.measure, outlines, placed, floor);
+        : placeInStyle(
+            state,
+            stacks.style(baseNode),
+            base,
+            {
+              height: node.bounds[1],
+              column: stacks.columnSize?.(baseNode) ?? [baseNode.bounds[0], baseNode.bounds[1]],
+            },
+            { eye, measure: stacks.measure, outlines, placed },
+            floor,
+          );
     if (put === null) {
       throw new Error(`window "${node.id}" cannot be put on "${base}": it has no placement`);
     }

@@ -1,14 +1,14 @@
 {
-  "build_key": "1f299d0bc207daa830877d20a134a478c8b592fbb55e23dfed86d1b5c4975f9d",
+  "build_key": "beffac795e497415dc99f0d9506fdaf880ce5fcd9df4254c035af03162062570",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
   "adapter_version": 4,
   "lungo_version": "1.131.83",
   "runtime_abi": 3,
-  "worker_identity": "a47a3a05f92ec5f1244461f9a1cf928f63060df70036bb753d91148589c39e14",
+  "worker_identity": "9bb859e93c50e571f85885822987af4b6f1a80f6058d5ff854d2190c7dd14356",
   "input_digests": {
-    "Swf.lean": "aa00a90f532b86c7b9a6c34f87fcabec3bfab261c82eba0f45e6c0aa2885b87d",
+    "Swf.lean": "1f95e37b7a67fb7c523d86c47c70045976afabb452e8bbb9101749382ebdfad7",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
     "Swf/AppComposition.lean": "06fb0633a3428e1b5621e7f43c7001286b05e30c4c51e3243f232b6170782ad9",
     "Swf/AppCursor.lean": "6f33def074f4dd22d0d8e7ac121a1d1ba16dfea79a67a4433854e8f2a522884a",
@@ -24,6 +24,7 @@
     "Swf/AppWorkspaces.lean": "f5a80d6775fd91b054a3856aaae2c3538ae2f6ca90156fffe66791d74bbb69d5",
     "Swf/Arbitration.lean": "feee65a10692785152696e1594c1175f9cdf235a9b30ef123fe3ce3ee6a84148",
     "Swf/Attention.lean": "aa37747bbb5c7b603f01777754eca49f63e0f70de992cb9a80ad78c134158fe2",
+    "Swf/Columns.lean": "3c8a3f026a2f50ea9029511239e01d400d5745990550f2cb75d85b17fac05967",
     "Swf/Fallback.lean": "db0262b4bb6c56d827cab0345e38de7324f7124b0403286d1468a84e43129f7c",
     "Swf/Gesture.lean": "967e99d51e04506189a530620051d624f2fe9b67e5be093b0316223a07811a7f",
     "Swf/Grouping.lean": "2a3b3d4bd6cfb6dab80fc963e5372647be18094a711707954832e7627eb2db9e",
@@ -49,9 +50,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "7c81285620b2b2d2a4e79567e733919a62fe18069107229fd60206be4af34ab7",
-    "index.d.ts": "2befe06b1e2b41957bd27a545d926c616db5edc8ae38d628fc25a8b66bb9a4a0",
-    "index.js": "7833b8b755d716d671fef9f663ae744c1f9a836c1fc2ae08416d9cd2f44b23b1"
+    "assurance.json": "426e6343978d40bba3e9b58f3d5b335001bae3305a27d732cd520f73eb78ae72",
+    "index.d.ts": "ba2ba7b041d857b0cc07375d89d819b410f418d296ca92a8e164fc6487fcac3d",
+    "index.js": "e528ce930b8d73848996665a21520e653347e5d1c951597be63d6a1d4981903e"
   },
   "platform_products": [
     "program.wasm"

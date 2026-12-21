@@ -229,3 +229,11 @@ groups they leave in the same change (`tidyCommands`). `groupCommands`, `ungroup
 `movesWith`, `arrangeLeadsOf`, `windowsIn`, `selectionOnTurn` and `GroupingRefusal` are exported;
 `revealWindow` selects a window as a press does (`selectionOnTurn`), its group with it. `CompositionStep`
 has no `group` kind and `groupWindows` is gone.
+
+The windows on a base may stand in a block of columns above it or below it
+([ADR 0041](../../docs/adr/0041-windows-on-a-base-may-stand-in-a-block-of-columns.md)):
+`ArrangeStyle` has `stack-top` and `stack-bottom`. The block has as many columns as fit within the
+base's width as drawn and 15% more (`BLOCK_LEEWAY`), one at least, centred on the base and filled row
+by row away from it, each window the size the host gives (`WindowTraits.columnSize`,
+`ArrangeStacks.columnSize`; the base's own when it gives none; one that is no size is refused, field
+`columnSize`). `columnPlace` puts a window on the nearest place no window covers (`ColumnPlaced`).

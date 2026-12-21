@@ -55,7 +55,7 @@ in the command list (Ctrl+Shift+P or F1).
    Turn the wheel over a note's text, with or without Shift: the note scrolls, and nothing moves.
 3. Drag a window's edge: it resizes, keeping its centre.
 4. Ctrl-click (⌘-click) a second window: both are selected, and the inspector offers to group
-   them under a name, as one change. Delete removes what is selected, with an undo offered.
+   them under a name, as one change. The × on a title bar removes a window, with an undo offered; no key does.
 5. In the inspector, drag the Angle, Distance, Height and frame size sliders: the window
    moves in the panorama as the thumb moves, and letting go is one change. Arrow keys step them;
    a typed number places it exactly.

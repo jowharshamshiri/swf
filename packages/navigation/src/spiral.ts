@@ -26,11 +26,20 @@ import { outlineOf } from './world-size.js';
  */
 export const SPIRAL_SLACK = 0.01;
 
-/** How the windows standing on a base are arranged round it. */
-export type ArrangeStyle = 'stack' | 'spiral';
+/**
+ * How the windows standing on a base are arranged round it: on its stack, above and below it
+ * (`Swf.Stack`); on its spiral, round it (`Swf.Spiral`); or in a block of columns above it or below
+ * it (`Swf.Columns`).
+ */
+export type ArrangeStyle = 'stack' | 'spiral' | 'stack-top' | 'stack-bottom';
 
 /** The styles a host chooses among, in the order a chooser offers them. */
-export const ARRANGE_STYLES: readonly ArrangeStyle[] = Object.freeze(['stack', 'spiral']);
+export const ARRANGE_STYLES: readonly ArrangeStyle[] = Object.freeze([
+  'stack',
+  'spiral',
+  'stack-top',
+  'stack-bottom',
+]);
 
 /** Where a window put on a base stands, and at what size. */
 export interface BasePlace {

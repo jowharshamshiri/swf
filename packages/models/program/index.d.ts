@@ -1222,6 +1222,62 @@ export type AttentionStep =
 /** The descriptor of Swf.Attention.AttentionStep: how its values cross the boundary. */
 export function attentionStepType(): L.Type<AttentionStep>;
 
+/** The world's size, in world units. */
+export interface WorldSize {
+  /** How far a whole turn spans across, in world units. */
+  readonly width: number;
+  /** The world's height, in world units: heights wrap by it. */
+  readonly height: number;
+}
+/** The descriptor of Swf.World.WorldSize: how its values cross the boundary. */
+export function worldSizeType(): L.Type<WorldSize>;
+
+/** The side of its base a block of columns stands on. */
+export type BlockSide =
+  | {
+      /** Above the base. */
+      readonly kind: "above";
+    }
+  | {
+      /** Below the base. */
+      readonly kind: "below";
+    }
+;
+/** The descriptor of Swf.Columns.BlockSide: how its values cross the boundary. */
+export function blockSideType(): L.Type<BlockSide>;
+
+/**
+ * A window as the world's size sees it: where it stands, and the room its outline (its card with
+ * its title bar) takes along each axis, as the view draws it, in world units.
+ */
+export interface Footprint {
+  /** Its heading round the camera, in radians. */
+  readonly heading: number;
+  /** Its height in the world, in world units. */
+  readonly height: number;
+  /** Its outline's width, in world units. */
+  readonly across: number;
+  /** Its outline's height, in world units. */
+  readonly down: number;
+}
+/** The descriptor of Swf.World.Footprint: how its values cross the boundary. */
+export function footprintType(): L.Type<Footprint>;
+
+/**
+ * Where a window put in a block stands: its column, how far its middle lies from the base's, and
+ * its outline there.
+ */
+export interface ColumnPlace {
+  /** Its column, 0 the westmost. */
+  readonly column: bigint;
+  /** How far its middle lies from the base's middle, away from the base, in world units. */
+  readonly distance: number;
+  /** Its outline there. */
+  readonly outline: Footprint;
+}
+/** The descriptor of Swf.Columns.ColumnPlace: how its values cross the boundary. */
+export function columnPlaceType(): L.Type<ColumnPlace>;
+
 /**
  * What every fragment of a frame shares: the backends. Whatever the projection, it only places
  * each window's card, a flat, upright rectangle it never bends, so the projection's own shape rules
@@ -2593,33 +2649,6 @@ export interface Place {
 }
 /** The descriptor of Swf.Spiral.Place: how its values cross the boundary. */
 export function placeType(): L.Type<Place>;
-
-/** The world's size, in world units. */
-export interface WorldSize {
-  /** How far a whole turn spans across, in world units. */
-  readonly width: number;
-  /** The world's height, in world units: heights wrap by it. */
-  readonly height: number;
-}
-/** The descriptor of Swf.World.WorldSize: how its values cross the boundary. */
-export function worldSizeType(): L.Type<WorldSize>;
-
-/**
- * A window as the world's size sees it: where it stands, and the room its outline (its card with
- * its title bar) takes along each axis, as the view draws it, in world units.
- */
-export interface Footprint {
-  /** Its heading round the camera, in radians. */
-  readonly heading: number;
-  /** Its height in the world, in world units. */
-  readonly height: number;
-  /** Its outline's width, in world units. */
-  readonly across: number;
-  /** Its outline's height, in world units. */
-  readonly down: number;
-}
-/** The descriptor of Swf.World.Footprint: how its values cross the boundary. */
-export function footprintType(): L.Type<Footprint>;
 
 /**
  * Where a window put on a spiral stands: its layer and its place in the layer's order, its place
@@ -4323,6 +4352,22 @@ export class SwfModels {
    * Lean's Swf.Attention.attentionStep : Array Swf.Attention.Mark → Swf.Attention.AttentionRequest → Swf.Attention.NodeState → Swf.Attention.AttentionStep
    */
   attentionStep(marks: Array<Mark>, r_: AttentionRequest, node: NodeState): AttentionStep;
+  /**
+   * How many columns `across` wide the block on a base `width` wide as drawn has: as many as fit
+   * within the base's width and `leeway` of it more, one at least, `mostColumns` at most.
+   *
+   * Lean's Swf.Columns.columnCount : Float → Float → Float → Nat
+   */
+  columnCount(leeway: number, width: number, across: number): bigint;
+  /**
+   * Where a window drawn `across` wide and `down` high goes in the block on side `side` of `base`
+   * among `others` (the windows besides the base) in a world `w`: the nearest to the base of the places
+   * its columns offer that stand clear of the base and of every other window but for `slack`, the
+   * westmost on a tie; none when every one of them is covered.
+   *
+   * Lean's Swf.Columns.columnPlace : Swf.World.WorldSize →   Float →     Float →       Swf.Columns.BlockSide →         Swf.World.Footprint → List Swf.World.Footprint → Float → Float → Option Swf.Columns.ColumnPlace
+   */
+  columnPlace(w_: WorldSize, slack: number, leeway: number, side: BlockSide, base: Footprint, others: Array<Footprint>, across: number, down: number): L.Option<ColumnPlace>;
   /**
    * Every fragment of a frame, negotiated at once.
    *

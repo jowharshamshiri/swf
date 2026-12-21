@@ -40,10 +40,12 @@ export const DEFAULT_NAVIGATION_KEYS: NavigationKeys = Object.freeze({ leaveCont
  * ungroups it, as vector editors do (Cmd on a Mac; no key alone groups or ungroups); Escape cancels a gesture running, or
  * else goes back from the window in focus to the room, as it leaves VS Code's zen mode. While the
  * panorama itself has the keyboard, and only then (so a single key never acts from anywhere else,
- * WCAG 2.1.4): F gives the selected window the whole view, and Delete or Backspace removes the
- * selected windows (one change, with an undo offered). In the panorama the framework's own keys act
- * first: with a window in focus, the left and right arrows go to the previous and next window at
- * its distance. True when it took the key, which it then keeps from the page.
+ * WCAG 2.1.4): F gives the selected window the whole view. In the panorama the framework's own keys
+ * act first: with a window in focus, the left and right arrows go to the previous and next window at
+ * its distance. No key, alone or with modifiers, removes, closes or hides a window: a press on a
+ * window's title bar gives the panorama the keyboard, so a reader typing in the window would lose it
+ * to the next Backspace. Removing one is its close control's or a command's that names it
+ * (`swf.window.remove`). True when it took the key, which it then keeps from the page.
  */
 export function navigationKey(
   model: NavigationModel,
@@ -99,11 +101,6 @@ export function navigationKey(
   }
   if (key === 'f' && model.policies?.features.enabled.focus === true) {
     return take(() => model.runNavigation('swf.focus.enter', {}));
-  }
-  if (event.key === 'Delete' || event.key === 'Backspace') {
-    // As a file explorer: Delete (or Backspace) removes what is selected, with an undo offered.
-    const selection = model.selection;
-    return selection.length === 0 ? false : take(() => model.removeWindows(selection));
   }
   return false;
 }

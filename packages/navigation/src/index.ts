@@ -91,6 +91,8 @@ export type { Stack, StackedPlace } from './stack.js';
 export { STACK_REACH, stackOf, stackedPlace } from './stack.js';
 export type { ArrangeStyle, BasePlace, SpiralPlaced } from './spiral.js';
 export { ARRANGE_STYLES, SPIRAL_SLACK, spiralPlace } from './spiral.js';
+export type { ColumnPlaced } from './columns.js';
+export { BLOCK_LEEWAY, columnPlace } from './columns.js';
 export type {
   CardMeasure,
   Snap,

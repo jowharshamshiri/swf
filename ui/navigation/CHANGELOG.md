@@ -49,7 +49,7 @@ while workspace orbit is on, what a background drag turns, each a choice; `choos
 runs what is chosen there as the switcher does.
 
 The inspector no longer removes a window: the close on the window's title bar does, and the removal
-notice with its undo says every removal, by the close, by Delete or by a control.
+notice with its undo says every removal, by the close or by a control.
 `navigationWords` gives the close's words (`window.close`; `inspector.remove` and
 `inspector.remove.detail` are gone), and
 `kitIcon` and `kitNavigationIcons` read the kit's icons as drawings for a title bar's buttons.
@@ -113,3 +113,8 @@ shows its bounds over the panorama, a one-pixel rectangle in the kit's focus-bor
 outside its windows (`GroupBounds`, layer `swf-group-bounds`). The inspector's Selected together
 groups with an optional name (`page.inspector.together.group`) and ungroups a selected group
 (`page.inspector.together.ungroup`), each naming its keys.
+
+No key removes, closes or hides a window: Delete and Backspace no longer remove what is selected
+while the panorama has the keyboard (`navigationKey`), which a press on a window's title bar gives it
+while its reader is typing in the window. Its close control or a command that names it
+(`swf.window.remove`) removes one.

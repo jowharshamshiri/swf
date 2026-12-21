@@ -76,8 +76,10 @@ holds small hosts, each run by the tests.
   `swf.*` command (`createNavigationCommands`). It also exports the geometry a host's own controls
   draw from: the room from above, as the radar draws it. A host says which window a window stands on by default (`stackOn`) and how the
   windows on a base are arranged round it (`arrangeStyle`): on its stack, edge to edge at the
-  stack's nearer end, as wide as the base (`Swf.Stack`), or on its spiral, round it layer by layer
-  from north, counter-clockwise, each drawn its cell's size (`Swf.Spiral`); arranging follows it,
+  stack's nearer end, as wide as the base (`Swf.Stack`), on its spiral, round it layer by layer
+  from north, counter-clockwise, each drawn its cell's size (`Swf.Spiral`), or in a block above it
+  or below it, in as many columns as fit within its width as drawn and 15% more (`BLOCK_LEEWAY`),
+  each the size the host gives (`columnSize`, `Swf.Columns`); arranging follows it,
   and `placeOnBase` says where a new window goes on a base. A host says how far out arranging
   stands each window (`arrangeDistance`), stacked ones included, from what the window is. Windows
   are grouped as shapes in a vector editor (`Navigation.group`, `Navigation.ungroup`, Ctrl+G and
@@ -1304,7 +1306,8 @@ gesture, saving and restoring.
   Up and Down looks up and down, and F gives the selected window the whole view; with a window in
   focus Left and Right go to the previous and next window at its distance and every key that would
   move the room behind it does nothing, and Escape gives the room back; the panel's hint lists the
-  keys. These single keys act only while the panorama has the keyboard. While it has the keyboard
+  keys. These single keys act only while the panorama has the keyboard. No key, alone or with
+  modifiers, removes, closes or hides a window ([Removing a window](#removing-a-window)). While it has the keyboard
   the kit's view draws its focus ring inside its own edge. Tab leaves it, through the windows' own
   content, which keeps its own keys. The selected window is outlined in the kit's focus colour and
   the focused one in its warning colour, in both backends and appearances.
@@ -1518,8 +1521,9 @@ alone (`added/note/<number>`), so a saved layout holding it binds it again in an
 ### Removing a window
 
 The **×** at the right end of a window's title bar (**Remove from workspace**, its tooltip says)
-takes the window out of the workspace as one undoable step; Delete does it to the windows
-selected. A line above the panorama says it was removed and that its content is not deleted or
+takes the window out of the workspace as one undoable step; the command that names it
+(`swf.window.remove`) does it to the windows selected. No key does: pressing a window's title bar
+gives the panorama the keyboard, and a reader typing on would lose the window to a Backspace. A line above the panorama says it was removed and that its content is not deleted or
 stopped, and offers Undo while the removal is still the last change; undo brings the window back
 with the very same content.
 
@@ -1686,6 +1690,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.AppChallenge`   | The timed window-finding task: which window a run names (never the selected one, behind the camera when any is), what it counts, when it ends and the records it keeps                                                                                                                                                                    |
 | `Swf.Stack`          | Which windows stand stacked on a base, edge to edge above and below it (heights compared the short way round the world), and where a window put on the stack goes: in the base's column, as wide, at the nearer end, above on a tie, ends a rounding apart a tie                                                                          |
 | `Swf.Spiral`         | Where a window put on a spiral round a base goes: the first place no window covers, layer by layer, each layer from north counter-clockwise round the base, corners included, its windows drawn their cells' sizes, edge to edge                                                                                                          |
+| `Swf.Columns`        | How many columns the block of windows above or below a base has, as many as fit within the base's width as drawn and a leeway, one at least; and where a window put in it goes: the place nearest the base no window covers, the westmost on a tie, edge to edge in its column                                                            |
 | `Swf.AppSpacing`     | Where a window a snap put on a spoke round the camera goes when another stands too near it: the first clear spoke either side, its distance and height kept                                                                                                                                                                               |
 | `Swf.AppFocus`       | A window in focus: the round of the windows at its distance in the panorama's order round the camera, next and previous wrapping at either end, and a double press focusing a window or giving the room back                                                                                                                              |
 

@@ -5,7 +5,7 @@
   // as it is dragged and one undoable change when let go; the surfaces
   // the host supplied for it, each detached into a window of its own or moved into another window
   // whole, never split (FR-126, AC-016); and merging it into another window and moving it into a
-  // group. A window leaves the workspace by the close on its title bar, or the Delete key.
+  // group. A window leaves the workspace by the close on its title bar or a command, never by a key.
   import {
     Button,
     ButtonGroup,
