@@ -1,5 +1,5 @@
 {
-  "build_key": "8479ea0f3a5fd24eb3ed8cb798e543cc3f00fdd01f2c87f64fc642a25b2f3fda",
+  "build_key": "1f299d0bc207daa830877d20a134a478c8b592fbb55e23dfed86d1b5c4975f9d",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
@@ -26,7 +26,7 @@
     "Swf/Attention.lean": "aa37747bbb5c7b603f01777754eca49f63e0f70de992cb9a80ad78c134158fe2",
     "Swf/Fallback.lean": "db0262b4bb6c56d827cab0345e38de7324f7124b0403286d1468a84e43129f7c",
     "Swf/Gesture.lean": "967e99d51e04506189a530620051d624f2fe9b67e5be093b0316223a07811a7f",
-    "Swf/Grouping.lean": "790bb9c82a0560f07d859b8de686a0cd5dcba96f76daedf066dfa2bf63e3223c",
+    "Swf/Grouping.lean": "2a3b3d4bd6cfb6dab80fc963e5372647be18094a711707954832e7627eb2db9e",
     "Swf/Handoff.lean": "36619e1132d6c8a9966e96c19b2850897a347505e70c955336d62e38031c34d1",
     "Swf/Hierarchy.lean": "7f30f759bfb333e8ed5fae95c977f7afbe907b1f054e782f5c9572ba6efc94ec",
     "Swf/Json.lean": "efdc7f4f6f6e1c84ebac2b3fc39f887f8c3634cb87b10d5fe298635fa5a26631",
@@ -49,9 +49,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "f15781c1452f3a981230735e537301c35525557814a1ecd93b7913311486e44f",
-    "index.d.ts": "39d81de1def5634957ea2be0fcdd8d7774af992d8f33cdb37bf14e6250dff72c",
-    "index.js": "4093e05b240726338138d903c689938bbb61b52a7563235a9d666cb85a9e6bc1"
+    "assurance.json": "7c81285620b2b2d2a4e79567e733919a62fe18069107229fd60206be4af34ab7",
+    "index.d.ts": "2befe06b1e2b41957bd27a545d926c616db5edc8ae38d628fc25a8b66bb9a4a0",
+    "index.js": "7833b8b755d716d671fef9f663ae744c1f9a836c1fc2ae08416d9cd2f44b23b1"
   },
   "platform_products": [
     "program.wasm"

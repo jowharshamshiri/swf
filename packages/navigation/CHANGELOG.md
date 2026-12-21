@@ -226,5 +226,6 @@ it; a drag, the keys, the wheel, magnetic snapping (the group's one outline, `un
 `outlineOf`) and arranging (by each group's lead) move a group as one; removing windows tidies the
 groups they leave in the same change (`tidyCommands`). `groupCommands`, `ungroupCommands`,
 `groupTreeOf`, `selectionOnPress`, `selectionOnTap`, `selectionToggled`, `selectedGroupsOf`,
-`movesWith`, `arrangeLeadsOf`, `windowsIn` and `GroupingRefusal` are exported. `CompositionStep`
+`movesWith`, `arrangeLeadsOf`, `windowsIn`, `selectionOnTurn` and `GroupingRefusal` are exported;
+`revealWindow` selects a window as a press does (`selectionOnTurn`), its group with it. `CompositionStep`
 has no `group` kind and `groupWindows` is gone.

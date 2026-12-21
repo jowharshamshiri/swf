@@ -188,6 +188,16 @@ export function selectionOnPress(state: SceneState, root: Id | null, id: Id): re
   return models.pressSelect(groupTreeOf(state, root), [...state.selection], id);
 }
 
+/**
+ * What turning to window `id` (revealing it, or a host working on it) makes the selection in
+ * `state`, as a press on it does: the window, first, with the group it stands in; or, when the
+ * selection holds it already, so a group selected whole stays so, the same windows with it first,
+ * the window worked on being the selection's first. Null when it is first already.
+ */
+export function selectionOnTurn(state: SceneState, root: Id | null, id: Id): readonly Id[] | null {
+  return models.turnSelect(groupTreeOf(state, root), [...state.selection], id);
+}
+
 /** What a press and release on window `id`, with no drag, selects in `state`, `id` first. */
 export function selectionOnTap(state: SceneState, root: Id | null, id: Id): readonly Id[] {
   return models.tapSelect(groupTreeOf(state, root), [...state.selection], id);

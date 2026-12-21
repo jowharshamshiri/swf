@@ -42,6 +42,7 @@ export {
   selectedGroupsOf,
   selectionOnPress,
   selectionOnTap,
+  selectionOnTurn,
   selectionToggled,
   tidyCommands,
   ungroupCommands,

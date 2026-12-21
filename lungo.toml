@@ -101,6 +101,7 @@ exports = [
   "Swf.AppComposition.compositionPlan",
   "Swf.Grouping.pressSelect",
   "Swf.Grouping.tapSelect",
+  "Swf.Grouping.turnSelect",
   "Swf.Grouping.toggleSelect",
   "Swf.Grouping.selectedGroups",
   "Swf.Grouping.groupPlan",

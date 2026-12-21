@@ -127,6 +127,15 @@ selected, so a drag moves everything selected; otherwise the windows of what the
 def pressSelect (t : GroupTree) (sel : List String) (w : String) : Option (List String) :=
   if sel.contains w then none else some (unitWindows t (commonGroup t sel) w)
 
+/-- What turning to window `w` (revealing it, or a host working on it) does to the selection: as a
+press does, the windows of what it takes, `w` first; or, when `w` is selected already, so a group
+selected whole stays so, the same windows with `w` first, the window worked on being the
+selection's first; nothing (`none`) when it is first already. -/
+def turnSelect (t : GroupTree) (sel : List String) (w : String) : Option (List String) :=
+  match pressSelect t sel w with
+  | some next => some next
+  | none => if sel.head? = some w then none else some (w :: sel.filter (· != w))
+
 /-- Whether two lists hold the same IDs. -/
 def sameSet (a b : List String) : Bool := a.all (b.contains ·) && b.all (a.contains ·)
 
@@ -276,6 +285,44 @@ theorem press_keeps_or_leads (t : GroupTree) (sel : List String) (w : String) :
     · simp only [List.contains_iff_mem, hc, ↓reduceIte, Option.some.injEq] at h
       rw [← h]
       simp [unitWindows]
+
+/-- Turning to a window leaves it the selection's first, the window worked on: the selection is
+changed only when it is not first already, and a selection holding it keeps every window it held. -/
+@[lungo_claim "lungo.law" subject turnSelect]
+theorem turn_puts_window_first (t : GroupTree) (sel : List String) (w : String) :
+    (turnSelect t sel w = none ↔ sel.head? = some w) ∧
+      (∀ next, turnSelect t sel w = some next → next.head? = some w) ∧
+      (w ∈ sel → ∀ next, turnSelect t sel w = some next → ∀ x ∈ sel, x ∈ next) := by
+  have hpress := press_keeps_or_leads t sel w
+  unfold turnSelect
+  cases hp : pressSelect t sel w with
+  | some next =>
+    have hn : w ∉ sel := fun h => by simp [hpress.1.mpr h] at hp
+    refine ⟨?_, ?_, ?_⟩
+    · constructor
+      · intro h; cases h
+      · intro h
+        cases sel with
+        | nil => simp at h
+        | cons x rest => simp at h; subst h; simp at hn
+    · intro n h; cases h; exact hpress.2 next hp
+    · intro h; exact absurd h hn
+  | none =>
+    have hw : w ∈ sel := hpress.1.mp hp
+    refine ⟨?_, ?_, ?_⟩
+    · by_cases h : sel.head? = some w <;> simp [h]
+    · intro n h
+      by_cases hh : sel.head? = some w
+      · simp [hh] at h
+      · simp [hh] at h; subst h; simp
+    · intro _ n h x hx
+      by_cases hh : sel.head? = some w
+      · simp [hh] at h
+      · simp [hh] at h
+        subst h
+        by_cases hxw : x = w
+        · simp [hxw]
+        · simp [hxw, hx]
 
 /-- A press and release on a window always leaves it selected, first: the window worked on. -/
 @[lungo_claim "lungo.law" subject tapSelect]

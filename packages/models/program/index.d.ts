@@ -4554,6 +4554,15 @@ export class SwfModels {
    */
   toggleSelect(t: GroupTree, sel: Array<string>, w_: string): Array<string>;
   /**
+   * What turning to window `w` (revealing it, or a host working on it) does to the selection: as a
+   * press does, the windows of what it takes, `w` first; or, when `w` is selected already, so a group
+   * selected whole stays so, the same windows with `w` first, the window worked on being the
+   * selection's first; nothing (`none`) when it is first already.
+   *
+   * Lean's Swf.Grouping.turnSelect : Swf.Grouping.GroupTree → List String → String → Option (List String)
+   */
+  turnSelect(t: GroupTree, sel: Array<string>, w_: string): L.Option<Array<string>>;
+  /**
    * What ungrouping the selection `sel` does: refused when it names a node that is no window of the
    * tree, or holds no group wholly; otherwise each group it holds wholly, the outermost, is dissolved.
    *

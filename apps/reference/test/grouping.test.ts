@@ -18,6 +18,7 @@ import {
   selectedGroupsOf,
   selectionOnPress,
   selectionOnTap,
+  selectionOnTurn,
   selectionToggled,
   tidyCommands,
   ungroupCommands,
@@ -234,6 +235,22 @@ describe('grouping windows, as a vector editor groups shapes (Swf.Grouping)', ()
     // With nothing grouped, a press takes the window alone, as it always did.
     const plain = scene();
     expect(selectionOnPress(plain.ws.getState(), ROOT, 'b')).toEqual(['b']);
+  });
+
+  it('selects a window turned to as a press does: with its group, or keeping a selection that holds it, the window first', () => {
+    const { ws } = scene();
+    group(ws, ['a', 'b']);
+    const select = (ids: readonly Id[]) => {
+      expect(ws.transaction([{ type: 'selection.set', ids: [...ids] }]).status).toBe('committed');
+    };
+    select(['d']);
+    expect(selectionOnTurn(ws.getState(), ROOT, 'b')).toEqual(['b', 'a']);
+    select(['a', 'b']);
+    // The group stays selected whole, the window turned to first.
+    expect(selectionOnTurn(ws.getState(), ROOT, 'b')).toEqual(['b', 'a']);
+    select(['b', 'a']);
+    expect(selectionOnTurn(ws.getState(), ROOT, 'b')).toBeNull();
+    expect(selectionOnTurn(ws.getState(), ROOT, 'c')).toEqual(['c']);
   });
 
   it('makes groups that take no press meant for their windows: their frame lies in a plane through the camera', () => {

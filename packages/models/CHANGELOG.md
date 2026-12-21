@@ -166,7 +166,8 @@ focused window.
 `Swf.Grouping` decides grouping windows as shapes in a vector editor (ADR 0040): `pressSelect`
 (what a press selects: a group whole, the window pressed first; nothing changed for a window
 already selected), `tapSelect` (a press and release entering the selected group a level),
-`toggleSelect`, `selectedGroups`, `groupPlan`, `ungroupPlan`, `tidy` (a group left with no window
+`turnSelect` (a window turned to selected as a press selects it), `toggleSelect`, `selectedGroups`,
+`groupPlan`, `ungroupPlan`, `tidy` (a group left with no window
 removed, one left with one member dissolved), `moveTogether` (a group moved as one shape, along the
 floor stopping where its first window meets a wall) and `arrangeLeads`, each with its claims
 proved. `Swf.Gesture.selectionOnPress` is gone for `pressSelect`, and `Swf.AppComposition` has no

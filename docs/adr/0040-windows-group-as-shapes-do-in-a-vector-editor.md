@@ -43,6 +43,9 @@ place in the world, and composition gathered windows into a group of its own
   group it stands in, seen from the group the selection stands in: inside a group, a press on
   another member of it selects that member, and outside it the outermost group there. Live content
   pressed selects as a press on its title bar does, its content keeping the press.
+- **Turning to a window** (`turnSelect`): revealing it (`revealWindow`, search) or a host working on
+  it selects it as a press does, and keeps a selection that holds it, the window first, so a
+  group selected whole stays so.
 - **Entering a group** (`tapSelect`): a press and release, with no drag, on a window of the group
   that is the whole selection selects the member of that group the window stands in, one level in
   at each press, as Keynote does. Ctrl or ⌘ with a click (`toggleSelect`) puts a window in with

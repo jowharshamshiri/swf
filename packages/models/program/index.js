@@ -11404,11 +11404,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 462,
+          "line": 509,
           "column": 1
         },
         "end": {
-          "line": 472,
+          "line": 519,
           "column": 25
         }
       }
@@ -11437,11 +11437,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 360,
+          "line": 407,
           "column": 1
         },
         "end": {
-          "line": 395,
+          "line": 442,
           "column": 76
         }
       }
@@ -11470,11 +11470,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 438,
+          "line": 485,
           "column": 1
         },
         "end": {
-          "line": 449,
+          "line": 496,
           "column": 40
         }
       }
@@ -11503,11 +11503,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 451,
+          "line": 498,
           "column": 1
         },
         "end": {
-          "line": 460,
+          "line": 507,
           "column": 56
         }
       }
@@ -11534,11 +11534,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 264,
+          "line": 273,
           "column": 1
         },
         "end": {
-          "line": 278,
+          "line": 287,
           "column": 25
         }
       }
@@ -11566,11 +11566,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 335,
+          "line": 382,
           "column": 1
         },
         "end": {
-          "line": 345,
+          "line": 392,
           "column": 19
         }
       }
@@ -11597,11 +11597,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 280,
+          "line": 327,
           "column": 1
         },
         "end": {
-          "line": 287,
+          "line": 334,
           "column": 23
         }
       }
@@ -11629,11 +11629,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 417,
+          "line": 464,
           "column": 1
         },
         "end": {
-          "line": 436,
+          "line": 483,
           "column": 41
         }
       }
@@ -11661,12 +11661,43 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
+          "line": 336,
+          "column": 1
+        },
+        "end": {
+          "line": 346,
+          "column": 26
+        }
+      }
+    },
+    {
+      "name": "Swf.Grouping.turn_puts_window_first",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Grouping.turnSelect"
+      ],
+      "specifications": [],
+      "statement": "∀ (t : Swf.Grouping.GroupTree) (sel : List String) (w : String),\n  (Swf.Grouping.turnSelect t sel w = none ↔ sel.head? = some w) ∧\n    (∀ (next : List String), Swf.Grouping.turnSelect t sel w = some next → next.head? = some w) ∧\n      (w ∈ sel →\n        ∀ (next : List String), Swf.Grouping.turnSelect t sel w = some next → ∀ (x : String), x ∈ sel → x ∈ next)",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "6357c9b3bde772568b5c8035b56fd805757507b0ad88f6aa9a0363ae09383274",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Grouping.lean",
+        "start": {
           "line": 289,
           "column": 1
         },
         "end": {
-          "line": 299,
-          "column": 26
+          "line": 325,
+          "column": 25
         }
       }
     },
@@ -11693,11 +11724,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 397,
+          "line": 444,
           "column": 1
         },
         "end": {
-          "line": 415,
+          "line": 462,
           "column": 57
         }
       }
@@ -17954,11 +17985,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 234,
+          "line": 243,
           "column": 1
         },
         "end": {
-          "line": 240,
+          "line": 249,
           "column": 64
         }
       }
@@ -18016,11 +18047,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 207,
+          "line": 216,
           "column": 1
         },
         "end": {
-          "line": 222,
+          "line": 231,
           "column": 71
         }
       }
@@ -18103,11 +18134,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 248,
+          "line": 257,
           "column": 1
         },
         "end": {
-          "line": 260,
+          "line": 269,
           "column": 105
         }
       }
@@ -18199,11 +18230,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 172,
+          "line": 181,
           "column": 1
         },
         "end": {
-          "line": 175,
+          "line": 184,
           "column": 77
         }
       }
@@ -18250,11 +18281,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 133,
+          "line": 142,
           "column": 1
         },
         "end": {
-          "line": 141,
+          "line": 150,
           "column": 43
         }
       }
@@ -18296,11 +18327,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 193,
+          "line": 202,
           "column": 1
         },
         "end": {
-          "line": 199,
+          "line": 208,
           "column": 96
         }
       }
@@ -18347,12 +18378,63 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 151,
+          "line": 160,
           "column": 1
         },
         "end": {
-          "line": 160,
+          "line": 169,
           "column": 49
+        }
+      }
+    },
+    {
+      "name": "Swf.Grouping.turnSelect",
+      "module": "Swf.Grouping",
+      "async": false,
+      "trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [
+          "_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold",
+          "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop"
+        ],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_array_get_size",
+          "lean_array_push",
+          "lean_array_size",
+          "lean_array_to_list",
+          "lean_array_uget_borrowed",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_dec_eq",
+          "lean_nat_dec_lt",
+          "lean_nat_sub",
+          "lean_string_dec_eq",
+          "lean_usize_add",
+          "lean_usize_dec_eq",
+          "lean_usize_dec_lt",
+          "lean_usize_of_nat",
+          "lean_usize_sub"
+        ]
+      },
+      "claims": [
+        "Swf.Grouping.turn_puts_window_first"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Grouping.lean",
+        "start": {
+          "line": 130,
+          "column": 1
+        },
+        "end": {
+          "line": 137,
+          "column": 81
         }
       }
     },
@@ -18393,11 +18475,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Grouping.lean",
         "start": {
-          "line": 224,
+          "line": 233,
           "column": 1
         },
         "end": {
-          "line": 232,
+          "line": 241,
           "column": 25
         }
       }
@@ -21420,6 +21502,9 @@ export class SwfModels {
   }
   toggleSelect(t, sel, w_) {
     return this.#program.invoke("swf_models__call_l_Swf_dGrouping_dtoggleSelect", [], [[groupTreeType(), t], [L.list(L.STRING), sel], [L.STRING, w_]], L.value(L.list(L.STRING)));
+  }
+  turnSelect(t, sel, w_) {
+    return this.#program.invoke("swf_models__call_l_Swf_dGrouping_dturnSelect", [], [[groupTreeType(), t], [L.list(L.STRING), sel], [L.STRING, w_]], L.value(L.option(L.list(L.STRING))));
   }
   ungroupPlan(t, sel) {
     return this.#program.invoke("swf_models__call_l_Swf_dGrouping_dungroupPlan", [], [[groupTreeType(), t], [L.array(L.STRING), sel]], L.value(groupingPlanType()));

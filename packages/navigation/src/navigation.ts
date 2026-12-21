@@ -81,6 +81,7 @@ import {
   movesWith,
   selectedGroupsOf,
   selectionOnTap,
+  selectionOnTurn,
   tidyCommands,
   ungroupCommands,
   windowsIn,
@@ -589,7 +590,8 @@ export interface Navigation {
   /** Presents the viewport with another backend, handing its live content over. */
   switchBackend(backend: BackendId): Promise<SwitchOutcome>;
   /**
-   * Selects and focuses a window and turns the camera to face it, showing the panorama, moving the
+   * Selects a window, as a press does (with the group it stands in, `selectionOnTurn`), focuses it
+   * and turns the camera to face it, showing the panorama, moving the
    * camera up or down the world as far as the window's outline, title bar included, needs to be in
    * sight: kept when it is wholly in view already, else centred down the view, or, taller than the
    * view, its title bar at the top (`revealLook`). While the camera stays where this leaves it, the
@@ -1488,9 +1490,11 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       }
       const look = lookAt(id);
       const [x, , z] = camera().position;
+      // Selected as a press selects it: with the group it stands in, or the selection kept.
+      const selection = selectionOnTurn(workspace.getState(), groupRoot, id);
       const result = workspace.transaction(
         [
-          { type: 'selection.set', ids: [id] },
+          ...(selection === null ? [] : [{ type: 'selection.set', ids: [...selection] } as const]),
           { type: 'focus.set', id },
           {
             type: 'camera.patch',
