@@ -11,7 +11,8 @@ The first release. A browser-native presentation backend. Live DOM content stays
 `createDomInput` returns a `DomInput`, whose `pointerLock` locks the pointer to the view's root
 for a drag that must go on past the screen's edge: `available` says whether the platform offers it,
 `request` asks for it and `exit` lets it go, and `subscribe` hears each answer and change
-(`locked`, `refused`, `unlocked`), a request's answer never arriving during the request. While the lock holds, each
+(its `kind` is `locked`, `refused` or `unlocked`, and a refusal carries the browser's `reason`, null
+where it gives none), a request's answer never arriving during the request. While the lock holds, each
 pointer intent carries the platform's `movement`; disconnecting the input lets a held lock go.
 
 A live element is laid out at its size on its window's card before the card's scale and placed by

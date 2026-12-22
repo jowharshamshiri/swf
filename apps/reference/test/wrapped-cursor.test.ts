@@ -215,7 +215,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     expect(r.platform).toEqual([]);
     r.send(sample('move', 400, { y: 398.5 }));
     expect(r.platform).toEqual(['request']);
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     // Frozen at (400, 100) as the lock takes hold; the motion carries the drag on, past the
     // bottom and in at the top.
     r.send(locked('move', 400, -400, -100));
@@ -251,7 +251,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     expect(r.platform).toEqual(['request']);
     r.send(sample('move', 798));
     expect(r.platform).toEqual(['request']);
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     // The platform's pointer is hidden: the virtual cursor shows where it was last passed on.
     expect(r.drawn.at(-1)).toEqual({ x: 798, y: 100 });
     // The platform's own motion as the lock takes hold moves nothing.
@@ -274,7 +274,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     expect(r.lastPlace()).toEqual(['up', 788, 10]);
     expect(r.platform).toEqual(['request', 'exit']);
     expect(r.drawn.at(-1)).toBeNull();
-    r.platformSays('unlocked');
+    r.platformSays({ kind: 'unlocked' });
     expect(r.seen.filter((i) => i.kind === 'pointer' && i.phase === 'cancel')).toEqual([]);
   });
 
@@ -296,7 +296,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     const r = rig();
     r.send(sample('down', 700));
     r.send(sample('move', 799));
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     r.send(warp(799));
     r.send(locked('move', 799, 51));
     r.send(escape);
@@ -309,7 +309,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     const r = rig();
     r.send(sample('down', 700));
     r.send(sample('move', 799));
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     r.routerReleases();
     expect(r.platform).toEqual(['request', 'exit']);
     expect(r.drawn.at(-1)).toBeNull();
@@ -317,7 +317,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     // Escape after the gesture ended cancels nothing more.
     expect(r.seen.at(-1)).toBe(escape);
     // The pointer is let go: past the edge it is no longer wrapped.
-    r.platformSays('unlocked');
+    r.platformSays({ kind: 'unlocked' });
     r.send(sample('move', 830));
     expect(r.lastPlace()).toEqual(['move', 830, 100]);
   });
@@ -326,10 +326,10 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     const r = rig();
     r.send(sample('down', 700));
     r.send(sample('move', 799));
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     r.send(warp(799));
     r.send(locked('move', 799, 11, 5));
-    r.platformSays('unlocked');
+    r.platformSays({ kind: 'unlocked' });
     expect(r.lastPlace()).toEqual(['cancel', 10, 105]);
     expect(r.drawn.at(-1)).toBeNull();
     expect(r.platform).toEqual(['request']);
@@ -339,7 +339,7 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     const r = rig();
     r.send(sample('down', 700));
     r.send(sample('move', 799));
-    r.platformSays('refused');
+    r.platformSays({ kind: 'refused', reason: 'NotAllowedError: no' });
     r.send(sample('move', 830));
     expect(r.lastPlace()).toEqual(['move', 30, 100]);
     expect(r.platform).toEqual(['request']);
@@ -355,13 +355,13 @@ describe('the wrapped cursor (FR-107, FR-123)', () => {
     r.send(sample('move', 799));
     r.send(sample('up', 799));
     expect(r.platform).toEqual(['request', 'exit']);
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     expect(r.platform).toEqual(['request', 'exit', 'exit']);
     expect(r.drawn).toEqual([]);
-    r.platformSays('unlocked');
+    r.platformSays({ kind: 'unlocked' });
     r.send(sample('down', 700));
     r.send(sample('move', 799));
-    r.platformSays('locked');
+    r.platformSays({ kind: 'locked' });
     r.disconnect();
     expect(r.platform).toEqual(['request', 'exit', 'exit', 'request', 'exit']);
     expect(r.drawn.at(-1)).toBeNull();

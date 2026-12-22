@@ -37,11 +37,14 @@ export interface DomInputOptions {
 /** What the platform says of its pointer lock on a view's root. */
 export type PointerLockChange =
   /** It locked the pointer to the root. */
-  | 'locked'
-  /** It refused to lock the pointer, or failed to. */
-  | 'refused'
+  | { readonly kind: 'locked' }
+  /**
+   * It refused to lock the pointer, or failed to: `reason` is the error the browser gave, its name
+   * and message, or null where the browser says only that it refused.
+   */
+  | { readonly kind: 'refused'; readonly reason: string | null }
   /** Its lock on the root ended: let go, or taken away (Escape, the page losing focus). */
-  | 'unlocked';
+  | { readonly kind: 'unlocked' };
 
 /**
  * The platform's pointer lock on a view's root. While the pointer is locked, the platform hides
@@ -178,6 +181,8 @@ export function createDomInput(options: DomInputOptions): DomInput {
   let connected = false;
   /** Where the lock stands: none, asked for and unanswered, or held by the root. */
   let lock: 'none' | 'asking' | 'held' = 'none';
+  /** Whether the browser answers the request asked for with a promise, whose rejection says why. */
+  let promised = false;
   const lockListeners = new Set<(change: PointerLockChange) => void>();
   const tell = (change: PointerLockChange) => {
     for (const listener of [...lockListeners]) {
@@ -186,15 +191,15 @@ export function createDomInput(options: DomInputOptions): DomInput {
   };
   /** A capture lost while a request was unanswered: lost if the platform refuses the lock. */
   let lostWhileAsking: (() => void) | null = null;
-  const answer = (change: 'locked' | 'refused') => {
+  const answer = (change: Exclude<PointerLockChange, { kind: 'unlocked' }>) => {
     if (lock !== 'asking') {
       return;
     }
     const lost = lostWhileAsking;
     lostWhileAsking = null;
-    lock = change === 'locked' ? 'held' : 'none';
+    lock = change.kind === 'locked' ? 'held' : 'none';
     tell(change);
-    if (change === 'refused') {
+    if (change.kind === 'refused') {
       lost?.();
     }
   };
@@ -220,20 +225,23 @@ export function createDomInput(options: DomInputOptions): DomInput {
         );
       }
       lock = 'asking';
+      promised = false;
       let asked: unknown;
       try {
         asked = root.requestPointerLock();
-      } catch {
+      } catch (error) {
         // Refused at once (some platforms throw): answered after this call, as every answer is.
         queueMicrotask(() => {
-          answer('refused');
+          answer({ kind: 'refused', reason: String(error) });
         });
         return;
       }
-      // Some platforms answer with a promise as well as with the document's events.
+      // Some platforms answer with a promise as well as with the document's events: a refusal is
+      // then the promise's to tell, since the event carries no reason.
       if (asked instanceof Promise) {
-        asked.catch(() => {
-          answer('refused');
+        promised = true;
+        asked.catch((error: unknown) => {
+          answer({ kind: 'refused', reason: String(error) });
         });
       }
     },
@@ -296,7 +304,7 @@ export function createDomInput(options: DomInputOptions): DomInput {
         // the pointer) before it says the lock took hold: the lock is told first, so that sample
         // is the first under it.
         if (lock === 'asking' && locked()) {
-          answer('locked');
+          answer({ kind: 'locked' });
         }
         const { x, y } = position(e);
         const intent: PointerIntent = {
@@ -364,14 +372,16 @@ export function createDomInput(options: DomInputOptions): DomInput {
       };
       const lockChanged = () => {
         if (locked()) {
-          answer('locked');
+          answer({ kind: 'locked' });
         } else if (lock === 'held') {
           lock = 'none';
-          tell('unlocked');
+          tell({ kind: 'unlocked' });
         }
       };
       const lockFailed = () => {
-        answer('refused');
+        if (!promised) {
+          answer({ kind: 'refused', reason: null });
+        }
       };
       /**
        * The pinches offered to live content first, each with its intent: the content keeps one it
@@ -600,7 +610,7 @@ export function createDomInput(options: DomInputOptions): DomInput {
           document.exitPointerLock();
         }
         if (held) {
-          tell('unlocked');
+          tell({ kind: 'unlocked' });
         }
       };
     },

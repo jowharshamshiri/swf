@@ -4,7 +4,7 @@ import { viewGeometryOf } from '@swf/presentation';
 import { headingOf as headingOfRotation, projectionFor, torus } from '@swf/projections';
 import type { Vec3 } from '@swf/math';
 import { resolvePalette } from '@wsb/uikit/primitives';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import { ENGLISH } from '../../src/messages.js';
 import {
@@ -907,12 +907,34 @@ describe('the seam', () => {
       },
       { capture: true, once: true },
     );
-    // The platform's own first sample under the lock: its motion is the platform's warp.
-    let warped = false;
-    const warp = (e: PointerEvent) => {
-      warped ||= e.isTrusted && document.pointerLockElement === a.root;
+    // Motion of the locked pointer, all of it made here: automation cannot move a locked pointer,
+    // and whether the platform reports motion of its own as the lock takes hold is the browser's
+    // affair, so what it reports is kept from the page.
+    const platformMotion = (e: PointerEvent) => {
+      if (e.isTrusted && document.pointerLockElement !== null) {
+        e.stopImmediatePropagation();
+      }
     };
-    a.root.addEventListener('pointermove', warp, { capture: true });
+    window.addEventListener('pointermove', platformMotion, { capture: true });
+    onTestFinished(() => {
+      window.removeEventListener('pointermove', platformMotion, { capture: true });
+    });
+    const lockedMotion = (movementX: number, movementY: number) =>
+      a.root.dispatchEvent(
+        new PointerEvent('pointermove', {
+          pointerId,
+          pointerType: 'mouse',
+          isPrimary: true,
+          buttons: 1,
+          clientX: box.left + box.width - 2,
+          clientY: y,
+          movementX,
+          movementY,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
     await commands.mouse('move', x, y);
     await commands.mouse('down', x, y, ['Alt']);
     // To the view's last two pixels, where the drag locks the pointer to the view.
@@ -923,26 +945,15 @@ describe('the seam', () => {
     }
     await commands.mouse('move', box.left + box.width - 2, y);
     await expect.poll(() => document.pointerLockElement === a.root, { timeout: 3000 }).toBe(true);
-    await expect.poll(() => warped, { timeout: 3000 }).toBe(true);
-    a.root.removeEventListener('pointermove', warp, { capture: true });
-    // On past the seam by the locked mouse's motion, which is all a locked pointer reports
-    // (automation cannot move it, so the motion is made here).
+    // The platform's own motion as the lock takes hold, to where a browser holds its pointer: it
+    // moves nothing, so the heading recorded after it is the one before it.
+    lockedMotion(-box.width / 2, -box.height / 2);
+    await nextFrame();
+    await nextFrame();
+    headings.push(headingOf(centreOf(model, 'window-01', true)));
+    // On past the seam by the locked mouse's motion, which is all a locked pointer reports.
     for (let step = 0; step < 16; step += 1) {
-      a.root.dispatchEvent(
-        new PointerEvent('pointermove', {
-          pointerId,
-          pointerType: 'mouse',
-          isPrimary: true,
-          buttons: 1,
-          clientX: box.left + box.width - 2,
-          clientY: y,
-          movementX: 4,
-          movementY: 0,
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }),
-      );
+      lockedMotion(4, 0);
       await nextFrame();
       await nextFrame();
       headings.push(headingOf(centreOf(model, 'window-01', true)));

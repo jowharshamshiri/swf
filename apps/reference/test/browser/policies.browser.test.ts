@@ -154,29 +154,30 @@ function refusingLocks(element: HTMLElement): () => void {
   };
 }
 
-/** How many samples the platform has sent of a locked pointer since the test began. */
-let platformLockedMoves = 0;
-document.addEventListener(
+/**
+ * Keeps from the page the motion the platform itself reports of a locked pointer. Whether and when
+ * it reports any with no mouse moved is the browser's own affair: one that moves its pointer to
+ * where it holds it reports that motion, and one that holds it where it is reports none. The tests
+ * make all of a locked pointer's motion, the platform's own among it (`lockedAndWarped`).
+ */
+window.addEventListener(
   'pointermove',
   (e) => {
     if (e.isTrusted && document.pointerLockElement !== null) {
-      platformLockedMoves += 1;
+      e.stopImmediatePropagation();
     }
   },
   { capture: true },
 );
-afterEach(() => {
-  platformLockedMoves = 0;
-});
 
 /**
- * Waits until the view holds the pointer lock and the platform has sent its first sample under
- * it, whose motion is the platform's own (Chromium's to the page's corner), so that motion made
- * after it is the mouse's; then lets the frames it moves be shown.
+ * Waits until the view holds the pointer lock, then reports the platform's own motion as a browser
+ * does that moves its pointer to where it holds it: half the view back and up. Motion made after it
+ * is the mouse's. Lets the frames it would move be shown.
  */
-async function lockedAndWarped(element: HTMLElement | null): Promise<void> {
-  await lockedTo(element, true);
-  await expect.poll(() => platformLockedMoves, { timeout: 3000 }).toBeGreaterThan(0);
+async function lockedAndWarped(pointerId: number): Promise<void> {
+  await lockedTo(root, true);
+  lockedMotion(viewRoot(), pointerId, -W / 2, -H / 2);
   await nextFrame();
   await nextFrame();
 }
@@ -265,7 +266,7 @@ describe('the wrapped cursor across the seam (§33.2 scenario 2, FR-107, FR-123)
       const gestures = gesturesOf(a);
       const before = a.workspace.getState();
       const { grabbed, pointerId } = await toTheEdge(a);
-      await lockedAndWarped(root);
+      await lockedAndWarped(pointerId);
       // The platform's pointer is hidden: the virtual cursor shows where the drag acts.
       const locked = virtualCursor();
       expect(locked).not.toBeNull();
@@ -347,7 +348,7 @@ describe('the wrapped cursor across the seam (§33.2 scenario 2, FR-107, FR-123)
     const before = a.workspace.getState().nodes.get('window-01')?.transform;
     const { pointerId } = await toTheEdge(a);
     if (LOCKS) {
-      await lockedAndWarped(root);
+      await lockedAndWarped(pointerId);
       lockedMotion(viewRoot(), pointerId, 120, 0);
       await nextFrame();
     }
@@ -374,7 +375,7 @@ describe('the wrapped cursor across the seam (§33.2 scenario 2, FR-107, FR-123)
     await commands.mouse('move', W - 2, 20);
     await nextFrame();
     if (LOCKS) {
-      await lockedAndWarped(root);
+      await lockedAndWarped(pointerId());
       const camera = a.workspace.getState().cameras.get('camera')?.rotation;
       // 560 px of 800: most of the way round, not the whole of it, which would turn it back.
       for (let i = 0; i < 7; i++) {
@@ -457,7 +458,7 @@ describe('the wrapped cursor across the world’s top and bottom', () => {
       const gestures = gesturesOf(a);
       const before = a.workspace.getState();
       const { x, pointerId } = await toTheBottom(a);
-      await lockedAndWarped(root);
+      await lockedAndWarped(pointerId);
       const locked = virtualCursor();
       expect(locked?.y).toBeCloseTo(H - 2, 0);
       // Past the bottom and on, in steps: the window goes down the world by the pointer's motion,
@@ -551,7 +552,7 @@ describe('the wrapped cursor across the world’s top and bottom', () => {
       }
       await commands.mouse('move', 400, H - 2);
       await nextFrame();
-      await lockedAndWarped(root);
+      await lockedAndWarped(pointerId());
       // 560 px more down the view: past the world's top, on into its bottom and up again.
       for (let i = 0; i < 7; i++) {
         lockedMotion(viewRoot(), pointerId(), 0, 80);

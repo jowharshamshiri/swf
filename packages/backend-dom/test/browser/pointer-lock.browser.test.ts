@@ -12,21 +12,29 @@ import { pageOf } from './fixture.js';
  */
 const LOCKS = server.browser !== 'webkit';
 
-/**
- * Makes the platform refuse to lock the pointer to `element`, as a browser does that will not take
- * it (its promise rejected with `NotAllowedError`, and `pointerlockerror` on the document), where
- * this browser would otherwise grant it. Returns what puts the platform's own lock back.
- */
-function refusingLocks(element: HTMLElement): () => void {
-  if (!LOCKS) {
-    return () => undefined;
-  }
+/** How a browser says it refuses a pointer lock. */
+const REFUSALS = {
+  /** `pointerlockerror` on the document, and its promise rejected after it with the reason. */
+  promise: () => {
+    queueMicrotask(() => document.dispatchEvent(new Event('pointerlockerror')));
+    return Promise.reject(new DOMException('The pointer lock was refused', 'NotAllowedError'));
+  },
+  /** `pointerlockerror` on the document alone, which carries no reason. */
+  event: () => {
+    queueMicrotask(() => document.dispatchEvent(new Event('pointerlockerror')));
+    return undefined;
+  },
+  /** An error thrown by the request itself. */
+  throw: () => {
+    throw new DOMException('The pointer lock was refused', 'NotAllowedError');
+  },
+};
+
+/** Makes the platform refuse to lock the pointer to `element`, as `how` says a browser does. */
+function refusingLocks(element: HTMLElement, how: keyof typeof REFUSALS): () => void {
   Object.defineProperty(element, 'requestPointerLock', {
     configurable: true,
-    value: () => {
-      queueMicrotask(() => document.dispatchEvent(new Event('pointerlockerror')));
-      return Promise.reject(new DOMException('The pointer lock was refused', 'NotAllowedError'));
-    },
+    value: REFUSALS[how],
   });
   return () => {
     delete (element as { requestPointerLock?: unknown }).requestPointerLock;
@@ -129,7 +137,7 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
       input.pointerLock.request();
       // Answered after the call, never during it.
       expect(changes).toEqual([]);
-      await expect.poll(() => changes).toEqual(['locked']);
+      await expect.poll(() => changes).toEqual([{ kind: 'locked' }]);
       expect(document.pointerLockElement).toBe(root);
       // Asking again while it is held is refused.
       expect(() => {
@@ -146,7 +154,7 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
       const up = seen.findIndex((i) => i.phase === 'up');
       expect(seen.slice(0, up).filter((i) => i.phase === 'cancel')).toEqual([]);
       input.pointerLock.exit();
-      await expect.poll(() => changes).toEqual(['locked', 'unlocked']);
+      await expect.poll(() => changes).toEqual([{ kind: 'locked' }, { kind: 'unlocked' }]);
       expect(document.pointerLockElement).toBeNull();
     },
   );
@@ -166,7 +174,7 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
       try {
         let samplesWhenLocked = -1;
         input.pointerLock.subscribe((change) => {
-          if (change === 'locked') samplesWhenLocked = seen.length;
+          if (change.kind === 'locked') samplesWhenLocked = seen.length;
         });
         const [x, y] = pageOf(root, 100, 100);
         await commands.mouse('move', x, y);
@@ -177,14 +185,14 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
         lockedMotion(root, pointerId, 140, 0);
         // Its word held back, the lock is told by the first sample under it, before that sample.
         expect(held.length).toBeGreaterThan(0);
-        expect(changes).toEqual(['locked']);
+        expect(changes).toEqual([{ kind: 'locked' }]);
         expect(seen.slice(0, samplesWhenLocked).every((i) => i.movement === undefined)).toBe(true);
         expect(seen.slice(samplesWhenLocked).every((i) => i.movement !== undefined)).toBe(true);
         expect(seen.at(-1)).toMatchObject({ phase: 'move', movement: { x: 140, y: 0 } });
         // The browser's word, when it comes, changes nothing more.
         window.removeEventListener('pointerlockchange', holdBack, { capture: true });
         document.dispatchEvent(new Event('pointerlockchange'));
-        expect(changes).toEqual(['locked']);
+        expect(changes).toEqual([{ kind: 'locked' }]);
       } finally {
         window.removeEventListener('pointerlockchange', holdBack, { capture: true });
         await commands.mouse('release', 0, 0);
@@ -198,9 +206,9 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
     await commands.mouse('move', x, y);
     await commands.mouse('down', x, y);
     input.pointerLock.request();
-    await expect.poll(() => changes).toEqual(['locked']);
+    await expect.poll(() => changes).toEqual([{ kind: 'locked' }]);
     disconnect();
-    expect(changes).toEqual(['locked', 'unlocked']);
+    expect(changes).toEqual([{ kind: 'locked' }, { kind: 'unlocked' }]);
     await expect.poll(() => document.pointerLockElement).toBeNull();
     await commands.mouse('release', 0, 0);
     // Not connected, it asks for nothing.
@@ -215,36 +223,43 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
     await commands.mouse('move', x, y);
     await commands.mouse('down', x, y);
     input.pointerLock.request();
-    await expect.poll(() => changes).toEqual(['locked']);
+    await expect.poll(() => changes).toEqual([{ kind: 'locked' }]);
     await userEvent.keyboard('{Escape}');
     await commands.mouse('release', 0, 0);
     // The browser lets the lock go itself, or the page's Escape does: either way it ends.
     if (document.pointerLockElement !== null) {
       input.pointerLock.exit();
     }
-    await expect.poll(() => changes).toEqual(['locked', 'unlocked']);
+    await expect.poll(() => changes).toEqual([{ kind: 'locked' }, { kind: 'unlocked' }]);
   });
 
-  it('says the browser refused a lock it would not take, after asking, once', async () => {
-    const { root, input, seen, changes } = view();
-    const restore = refusingLocks(root);
-    expect(input.pointerLock.available).toBe(true);
-    const [x, y] = pageOf(root, 100, 100);
-    await commands.mouse('move', x, y);
-    await commands.mouse('down', x, y);
-    await commands.mouse('move', x + 20, y);
-    input.pointerLock.request();
-    expect(changes).toEqual([]);
-    await expect.poll(() => changes).toEqual(['refused']);
-    expect(document.pointerLockElement).toBeNull();
-    // Refused, it may be asked again; the pointer stays captured, its drag going on.
-    expect(root.hasPointerCapture(seen[0]?.pointerId ?? -1)).toBe(true);
-    await commands.mouse('up', x + 20, y);
-    // Nothing cancelled the drag before its release.
-    const up = seen.findIndex((i) => i.phase === 'up');
-    expect(up).toBeGreaterThan(0);
-    expect(seen.slice(0, up).filter((i) => i.phase === 'cancel')).toEqual([]);
-    expect(changes).toEqual(['refused']);
-    restore();
-  });
+  it.each([
+    ['the reason its promise gives', 'promise', 'NotAllowedError: The pointer lock was refused'],
+    ['the error it throws', 'throw', 'NotAllowedError: The pointer lock was refused'],
+    ['that it gave no reason', 'event', null],
+  ] as const)(
+    'says the browser refused a lock, with %s, after asking, once',
+    async (_, how, reason) => {
+      const { root, input, seen, changes } = view();
+      const restore = refusingLocks(root, how);
+      expect(input.pointerLock.available).toBe(true);
+      const [x, y] = pageOf(root, 100, 100);
+      await commands.mouse('move', x, y);
+      await commands.mouse('down', x, y);
+      await commands.mouse('move', x + 20, y);
+      input.pointerLock.request();
+      expect(changes).toEqual([]);
+      await expect.poll(() => changes).toEqual([{ kind: 'refused', reason }]);
+      expect(document.pointerLockElement).toBeNull();
+      // Refused, it may be asked again; the pointer stays captured, its drag going on.
+      expect(root.hasPointerCapture(seen[0]?.pointerId ?? -1)).toBe(true);
+      await commands.mouse('up', x + 20, y);
+      // Nothing cancelled the drag before its release.
+      const up = seen.findIndex((i) => i.phase === 'up');
+      expect(up).toBeGreaterThan(0);
+      expect(seen.slice(0, up).filter((i) => i.phase === 'cancel')).toEqual([]);
+      expect(changes).toEqual([{ kind: 'refused', reason }]);
+      restore();
+    },
+  );
 });

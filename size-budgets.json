@@ -51,8 +51,8 @@
   "@swf/backend-dom": {
     "budget": 10496,
     "recorded": {
-      "minified": 30703,
-      "gzip": 10438
+      "minified": 30830,
+      "gzip": 10469
     }
   },
   "@swf/backend-geometry": {
@@ -86,8 +86,8 @@
   "@swf/navigation": {
     "budget": 35328,
     "recorded": {
-      "minified": 102588,
-      "gzip": 32442
+      "minified": 102593,
+      "gzip": 32444
     }
   },
   "@swf/benchmark": {

@@ -77,7 +77,7 @@ export interface WrappedInputOptions {
 const keyOf = (p: { readonly deviceId: string; readonly pointerId: number }) =>
   `${p.deviceId}\u0000${String(p.pointerId)}`;
 
-const LOCK_EVENTS: Readonly<Record<PointerLockChange, CursorEvent>> = Object.freeze({
+const LOCK_EVENTS: Readonly<Record<PointerLockChange['kind'], CursorEvent>> = Object.freeze({
   locked: { kind: 'locked' },
   refused: { kind: 'refusedLock' },
   unlocked: { kind: 'unlocked' },
@@ -219,7 +219,7 @@ export function wrappedInput(options: WrappedInputOptions): InputAdapter {
       };
 
       const stopLock = lock?.subscribe((change) => {
-        happen(LOCK_EVENTS[change]);
+        happen(LOCK_EVENTS[change.kind]);
       });
       const stopEvents = options.events((event) => {
         if (event.type === 'capture.released' && event.viewportId === options.viewportId) {
