@@ -41,8 +41,7 @@ npm run bench -- --out /path/to/records/bench
 
 Conformance runs every browser suite in Chromium, Firefox and WebKit and must pass every
 acceptance scenario. The benchmark's verdicts count only from the verdict machines: Chrome on the
-reference machine (the `windows-gpu` mg-test plan: `mg-test run mg-test.yaml --plan windows-gpu`)
-and Firefox and WebKit on a Linux desktop
+reference machine (Windows with an NVIDIA card) and Firefox and WebKit on a Linux desktop
 ([Measuring performance](../../README.md#measuring-performance)). Records made with shortened
 trials (`SWF_BENCH_TRIALS` and the others) say so in their method and are not release evidence.
 

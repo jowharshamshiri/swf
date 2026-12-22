@@ -21,7 +21,7 @@ the evidence the release was made on.
   automation cannot drive (touch and pen outside Chromium, media emulation in Firefox over BiDi)
   is counted as skipped, never as passed ([Browser support](../reference/browser-support.md)).
 - **The benchmark's verdicts** count only from the verdict machines: Chrome on the reference
-  machine (the `windows-gpu` mg-test plan) and Firefox and WebKit on a Linux desktop. Each run
+  machine (Windows with an NVIDIA card) and Firefox and WebKit on a Linux desktop. Each run
   first records a control (the page moving one element with no framework); read the framework's
   frame rates against it. A shortened run says so in its method and is not a verdict.
 - **Bundle sizes** report a change against the sizes recorded in `size-budgets.json`; a release

@@ -1702,8 +1702,8 @@ claims resting on nothing but Lean's standard axioms.
 
 ### Building and changing the models
 
-The models need the `lungo` command at version 1.131.83 (machinefabric's apt package; without
-installing anything on the machine, `apt-get download lungo=1.131.83` and `dpkg -x` it into a
+The models need the `lungo` command at version 1.131.83 (lungo's apt package; without installing
+anything on the machine, `apt-get download lungo=1.131.83` and `dpkg -x` it into a
 folder of your own, then put its `opt/lungo` on `PATH`) and Lean 4.35.0, which
 `lungo setup`, run at the repository root, installs through elan in the per-user elan home. The Lake project
 requires lungo's Lean library at the same version (`models/lakefile.toml`, locked by
@@ -1835,12 +1835,7 @@ does (over the DevTools protocol, after forced collections): in Firefox and Safa
 recorded as not measurable. `SWF_BENCH_TRIALS`, `SWF_BENCH_WARMUP_MS` and `SWF_BENCH_TRIAL_MS`
 shorten a run for trying it out, and the report says what they were.
 
-On Windows both run on an mg-test guest, in Google Chrome and Mozilla Firefox as their publishers
-ship them (each installer's signature checked, Node.js checked against its release's checksums):
-`mg-test run mg-test.yaml --plan windows` brings back `out/conformance` and `out/bench`
-(`mg-test/windows.ps1` says what it does). The benchmark's reference machine (§26.1) is the
-`windows-gpu` plan's guest, which has an NVIDIA card: its `probe` task runs one short trial in each
-browser and says what each renders with, and its `browsers` task makes the record. A guest with
+The benchmark's reference machine (§26.1) is a Windows machine with an NVIDIA card. A machine with
 no GPU renders in software, where a browser may not reach 60 Hz even for the control; its numbers
 are an observation of that machine, not a verdict.
 
@@ -1848,8 +1843,7 @@ What each browser's automation can and cannot do shapes what runs where (NFR-022
 pen input reach a page only in Chromium (over its DevTools protocol), so those cases are skipped
 elsewhere. Firefox driven over WebDriver BiDi (`moz-firefox`) cannot emulate an appearance or
 reduced motion through Playwright, so the accessibility cases that need them are skipped there. On
-a Windows guest, tasks run without a desktop session: a browser's window never has the system
-focus, so stable Firefox may fire no focus event for a `focus()` (scenario 10's keys panel then
+Windows without a desktop session a browser's window never has the system focus, so stable Firefox may fire no focus event for a `focus()` (scenario 10's keys panel then
 never shows), and headless Firefox composites in software. The heap is measured only in Chromium.
 Firefox's results that count are therefore from a Linux desktop, where it has the focus and
 composites at 60 Hz.

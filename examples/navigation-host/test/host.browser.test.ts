@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import Host from '../src/Host.svelte';
 import Swapped from './support/Swapped.svelte';
+import { DESK_GROUP_ID } from '../src/content.js';
 import { Host as HostState, OPENING_FIELD_OF_VIEW } from '../src/host.svelte.js';
 
 /**
@@ -110,6 +111,22 @@ describe('the host page', () => {
       'page.inspector',
     ]) {
       expect(handle(name), name).not.toBeNull();
+    }
+  });
+
+  it('says in the status line which group background drags turn by the name its host gave it, whatever the name', async () => {
+    const { host, settle } = await visit();
+    await run(host, 'swf.navigation.set', { target: 'orbit' });
+    const app = need(host.navigation, 'navigation');
+    // A plain name, and one that carries its own article and noun.
+    for (const label of ['Desk', 'The room']) {
+      expect(app.workspace.dispatch({ type: 'node.patch', id: DESK_GROUP_ID, label }).status).toBe(
+        'committed',
+      );
+      await settle();
+      expect(handle('page.panorama.navigation')?.textContent, label).toContain(
+        `Background drags turn ${label} round the camera; the camera stays still.`,
+      );
     }
   });
 

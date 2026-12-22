@@ -408,7 +408,7 @@ describe('the optional policies (FR-130, UX-006, UX-007, UX-010, §33.2 scenario
     await settle();
     expect(model.policies?.orbit.navigation).toBe('orbit');
     expect(said('application.panel.navigation')).toContain(ENGLISH['navigation.status.orbit']);
-    expect(said('page.panorama.navigation')).toContain('Workspace group');
+    expect(said('page.panorama.navigation')).toContain('turn Workspace round the camera');
     const undo = () => root.querySelector<HTMLButtonElement>('[data-wsb="editor.actions.undo"]');
     const turned = () => model.app?.workspace.getState().nodes.get(WORKSPACE_GROUP_ID)?.transform;
     const before = turned();

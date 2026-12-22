@@ -62,8 +62,8 @@ record counts them as skipped.
   suites run on macOS. Its trackpad pinch comes as gesture events, which WebKit on Linux does not
   send: the DOM input's handling of them is checked with gesture events the test makes.
 - **Firefox on Windows** composites in software when driven headless, and a windowed Firefox
-  cannot start its GPU process in the Windows test guests' service sessions; its performance
+  cannot start its GPU process in a service session, which has no desktop; its performance
   verdict comes from a Linux desktop.
-- **Firefox on a Windows guest without a desktop session** never has the system focus, so a
+- **Firefox on Windows without a desktop session** never has the system focus, so a
   `focus()` there may fire no focus event; the keyboard-only scenario's verdict for Firefox comes
   from a Linux desktop.

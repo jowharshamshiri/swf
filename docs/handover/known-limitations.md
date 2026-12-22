@@ -30,9 +30,8 @@ What SWF does not do, or does not do yet. Each item says why and what a host can
   needs the kit and where it is taken from.
 - **Safari.** The suites run in Playwright's WebKit on Linux, which is not Safari; Safari itself
   is checked once the suites run on macOS.
-- **Firefox's performance on Windows.** The Windows test guests run Firefox without a desktop
-  session, so it composites in software and has no system focus there; its verdicts come from a
-  Linux desktop.
+- **Firefox's performance on Windows.** Without a desktop session on Windows, Firefox
+  composites in software and has no system focus; its verdicts come from a Linux desktop.
 - **Development tools with moderate advisories.** `npm audit` reports moderate advisories in the
   linting tools (minimatch through `eslint` 10.14.0 and `typescript-eslint` 8.72.1, fixed by
   `eslint` 10.15.0 and `typescript-eslint` 8.73.0; the documentation generator `typedoc` 0.28.20

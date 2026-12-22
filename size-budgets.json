@@ -100,8 +100,8 @@
   "@swf/navigation-ui": {
     "budget": 40704,
     "recorded": {
-      "minified": 120292,
-      "gzip": 31616
+      "minified": 120282,
+      "gzip": 31614
     }
   }
 }

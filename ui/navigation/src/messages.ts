@@ -262,7 +262,7 @@ export const NAVIGATION_ENGLISH = Object.freeze({
   'orbit.camera': 'Camera heading',
   'orbit.turned': 'Workspace turned',
   'orbit.announce.orbit':
-    'Background drags turn the {group} group round the camera; the camera stays still. Undo puts a turn back.',
+    'Background drags turn {group} round the camera; the camera stays still. Undo puts a turn back.',
   'orbit.announce.camera': 'Background drags turn the camera.',
   'depth.detail':
     'Windows farther away show a compact preview, and the farthest only their label. Their content stays attached and keeps running.',

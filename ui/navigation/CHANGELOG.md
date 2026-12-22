@@ -118,3 +118,6 @@ No key removes, closes or hides a window: Delete and Backspace no longer remove 
 while the panorama has the keyboard (`navigationKey`), which a press on a window's title bar gives it
 while its reader is typing in the window. Its close control or a command that names it
 (`swf.window.remove`) removes one.
+
+The status line names the group background drags turn as its host labels it, with no words round the
+label: "Background drags turn The room round the camera".

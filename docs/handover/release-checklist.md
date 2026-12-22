@@ -16,9 +16,8 @@ Tick each step for every release. [Release the packages](../how-to/release.md) e
 
 - [ ] `npm run conformance -- --out <folder>` passed every scenario in Chromium, Firefox and
       WebKit.
-- [ ] `npm run bench -- --out <folder>` on the verdict machines (Chrome on the `windows-gpu`
-      mg-test plan's guest; Firefox and WebKit on a Linux desktop) missed no budget, with full
-      trials.
+- [ ] `npm run bench -- --out <folder>` on the verdict machines (Chrome on Windows with an
+      NVIDIA card; Firefox and WebKit on a Linux desktop) missed no budget, with full trials.
 
 ## Build
 

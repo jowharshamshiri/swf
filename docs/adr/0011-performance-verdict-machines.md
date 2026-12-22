@@ -14,7 +14,7 @@ that moves one element, which says nothing about the framework.
 
 The benchmark measures seeded fixtures over five trials per browser, each read against a control
 run of the page moving one plain element with no framework. Verdicts count only from the verdict
-machines: Chrome on the reference machine (a Windows guest with an NVIDIA GPU), Firefox and
+machines: Chrome on the reference machine (Windows with an NVIDIA GPU), Firefox and
 WebKit on a Linux desktop where they composite at 60 Hz. Other machines' records are observations.
 Where a browser's automation cannot measure something (the heap outside Chromium), the record
 says "not measurable" rather than passing it.
