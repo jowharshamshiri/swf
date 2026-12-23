@@ -217,6 +217,23 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
     }).toThrow(/not connected/);
   });
 
+  it.runIf(LOCKS)(
+    'locks a pointer pressed on the page after Tab took the keyboard past its last control',
+    async () => {
+      const { root, input, changes } = view();
+      // Nothing on the page takes the keyboard: Tab leaves it for the browser's own controls.
+      for (let stop = 0; stop < 10; stop += 1) {
+        await userEvent.tab();
+      }
+      const [x, y] = pageOf(root, 100, 100);
+      await commands.mouse('move', x, y);
+      await commands.mouse('down', x, y);
+      input.pointerLock.request();
+      await expect.poll(() => changes).toEqual([{ kind: 'locked' }]);
+      await commands.mouse('release', 0, 0);
+    },
+  );
+
   it.runIf(LOCKS)('reports a lock the browser ends on Escape as ended', async () => {
     const { root, input, changes } = view();
     const [x, y] = pageOf(root, 100, 100);

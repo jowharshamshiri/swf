@@ -122,11 +122,19 @@ async function frameBox(ctx) {
  * produces genuine (trusted) pointer events; `double` presses and releases twice, as one double
  * press (the browser counts the clicks, and fires `dblclick`). `release` lets the button go where
  * the mouse is, without moving it: a pointer locked to an element has no place to move to.
+ *
+ * A person's press on a page gives the page its browser window's focus; one made by automation does
+ * not, and a page that lost it (Tab past its last control goes to the browser's own toolbar) is
+ * refused what the browser grants only a page in focus, a pointer lock among it. So the page is
+ * brought to the front before each press.
  */
 export async function mouse(ctx, action, x, y, modifiers = []) {
   if (action === 'release') {
     await ctx.page.mouse.up();
     return;
+  }
+  if (action === 'down' || action === 'double') {
+    await ctx.page.bringToFront();
   }
   const box = await frameBox(ctx);
   for (const key of modifiers) {
