@@ -36,15 +36,23 @@ export interface DomInputOptions {
 
 /** What the platform says of its pointer lock on a view's root. */
 export type PointerLockChange =
-  /** It locked the pointer to the root. */
-  | { readonly kind: 'locked' }
-  /**
-   * It refused to lock the pointer, or failed to: `reason` is the error the browser gave, its name
-   * and message, or null where the browser says only that it refused.
-   */
-  | { readonly kind: 'refused'; readonly reason: string | null }
-  /** Its lock on the root ended: let go, or taken away (Escape, the page losing focus). */
-  | { readonly kind: 'unlocked' };
+  | {
+      /** It locked the pointer to the root. */
+      readonly kind: 'locked';
+    }
+  | {
+      /** It refused to lock the pointer, or failed to. */
+      readonly kind: 'refused';
+      /**
+       * The error the browser gave, its name and message, or null where the browser says only that
+       * it refused.
+       */
+      readonly reason: string | null;
+    }
+  | {
+      /** Its lock on the root ended: let go, or taken away (Escape, the page losing focus). */
+      readonly kind: 'unlocked';
+    };
 
 /**
  * The platform's pointer lock on a view's root. While the pointer is locked, the platform hides
@@ -170,8 +178,8 @@ const TOP_LAYER = ':popover-open, :modal, :fullscreen';
  *
  * The adapter connects to one router at a time: `connect` adds its listeners to the root and
  * subscribes to `events`, and the function it returns removes and unsubscribes them again and
- * lets any lock on the root go. A second `connect` before that throws {@link SwfFailure}
- * (`INVALID_TRANSITION`).
+ * lets any lock on the root go, one the platform grants only afterwards included. A second
+ * `connect` before that throws {@link SwfFailure} (`INVALID_TRANSITION`).
  */
 export function createDomInput(options: DomInputOptions): DomInput {
   const { root, viewportId } = options;
@@ -604,12 +612,20 @@ export function createDomInput(options: DomInputOptions): DomInput {
         unsubscribe();
         connected = false;
         lostWhileAsking = null;
-        const held = lock === 'held';
+        const was = lock;
         lock = 'none';
-        if (locked()) {
-          document.exitPointerLock();
+        // Nobody waits any more for a lock asked for and unanswered: granted, it is let go too,
+        // unless the input is connected again by then and has asked for one itself.
+        const letGo = () => {
+          if (lock === 'none' && locked()) {
+            document.exitPointerLock();
+          }
+        };
+        letGo();
+        if (was === 'asking') {
+          document.addEventListener('pointerlockchange', letGo, { once: true });
         }
-        if (held) {
+        if (was === 'held') {
           tell({ kind: 'unlocked' });
         }
       };

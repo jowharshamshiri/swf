@@ -218,6 +218,31 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
   });
 
   it.runIf(LOCKS)(
+    'lets go a lock the browser grants after it is taken off the device',
+    async () => {
+      const { root, input, changes, disconnect } = view();
+      // Whether the view held the pointer at each change of the lock, seen before the input is told.
+      const held: boolean[] = [];
+      const note = () => held.push(document.pointerLockElement === root);
+      window.addEventListener('pointerlockchange', note, { capture: true });
+      try {
+        const [x, y] = pageOf(root, 100, 100);
+        await commands.mouse('move', x, y);
+        await commands.mouse('down', x, y);
+        input.pointerLock.request();
+        disconnect();
+        await expect.poll(() => held).toEqual([true, false]);
+        expect(document.pointerLockElement).toBeNull();
+        // Taken off before the answer, its listeners are told of no lock.
+        expect(changes).toEqual([]);
+      } finally {
+        window.removeEventListener('pointerlockchange', note, { capture: true });
+        await commands.mouse('release', 0, 0);
+      }
+    },
+  );
+
+  it.runIf(LOCKS)(
     'locks a pointer pressed on the page after Tab took the keyboard past its last control',
     async () => {
       const { root, input, changes } = view();

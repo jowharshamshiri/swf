@@ -51,8 +51,8 @@
   "@swf/backend-dom": {
     "budget": 10496,
     "recorded": {
-      "minified": 30830,
-      "gzip": 10469
+      "minified": 30924,
+      "gzip": 10490
     }
   },
   "@swf/backend-geometry": {
