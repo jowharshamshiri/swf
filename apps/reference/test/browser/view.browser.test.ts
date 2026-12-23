@@ -149,6 +149,75 @@ describe('focus in the shell (FR-120, UX-003)', () => {
   });
 });
 
+describe('going between every view of one scene (FR-129, AC-007, §33.2 scenario 3)', () => {
+  it('a window in focus, another window in focus, the room: IDs, attachments, content and transforms unchanged', async () => {
+    // It reads the DOM backend's own elements: the DOM backend, by name.
+    const { app, driver, root, settle } = await start('?preset=seam&backend=dom');
+    // Settled as the reader first sees it: every window in view presented.
+    await frame(app);
+    await settle();
+    await frame(app);
+    // What a reader writes in a note is the note's own, kept nowhere in the scene.
+    const text = root.querySelector('[data-reference-content] [contenteditable]');
+    if (text === null) throw new Error('no note on the page');
+    text.textContent = 'written before the first focus';
+
+    const camera = () => {
+      const state = app.workspace.getState();
+      const viewport = state.viewports.get(VIEWPORT_ID);
+      return JSON.stringify([
+        state.cameras.get(viewport?.cameraId ?? ''),
+        viewport?.projection,
+        viewport?.maximized,
+      ]);
+    };
+    const attachments = () =>
+      JSON.stringify(app.runtime.list().map((s) => [s.surfaceId, s.state, s.generation]));
+    const scene = layout(app);
+    const seenFrom = camera();
+    const attached = attachments();
+    const handles = new Map(
+      app.runtime.list().map((s) => [s.surfaceId, app.runtime.handleOf(s.surfaceId)]),
+    );
+    expect(handles.size).toBeGreaterThan(1);
+    // The view's own element: in the page all the way through.
+    const viewport = root.querySelector('[data-swf-viewport]');
+    expect(viewport).not.toBeNull();
+
+    // Focus the window straight ahead, then go to one behind the camera: the focus moves to it.
+    expect(await app.commands.run('swf.focus.enter', { id: 'window-07' })).toMatchObject({
+      status: 'done',
+    });
+    await settle();
+    await frame(app);
+    expect(app.status().focused).toBe('window-07');
+    expect(layout(app)).toBe(scene);
+    expect(await app.commands.run('swf.window.reveal', { id: 'window-04' })).toMatchObject({
+      status: 'done',
+    });
+    await settle();
+    await frame(app);
+    expect(app.status().focused).toBe('window-04');
+    expect(layout(app)).toBe(scene);
+
+    // Back to the room, the window chosen last still selected.
+    driver.act('page.focus.leave', 'press');
+    await settle();
+    await frame(app);
+    expect(app.status().focused).toBeNull();
+    expect(app.workspace.getState().selection).toEqual(['window-04']);
+    expect(layout(app)).toBe(scene);
+    expect(camera()).toBe(seenFrom);
+    expect(root.querySelector('[data-swf-viewport]')).toBe(viewport);
+    for (const [id, handle] of handles) {
+      expect(app.runtime.handleOf(id), id).toBe(handle);
+    }
+    expect(attachments()).toBe(attached);
+    expect(text.isConnected).toBe(true);
+    expect(text.textContent).toBe('written before the first focus');
+  });
+});
+
 describe('search (§19, FR-190–FR-193)', () => {
   it('finds windows by metadata after typing pauses, lists hundreds without drawing them all, and acts on one', async () => {
     const { app, driver, root, settle } = await start('?preset=dense');
