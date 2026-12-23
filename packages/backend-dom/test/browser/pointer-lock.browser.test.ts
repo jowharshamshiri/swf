@@ -246,10 +246,14 @@ describe('the pointer lock on a view (FR-107, FR-123)', () => {
     'locks a pointer pressed on the page after Tab took the keyboard past its last control',
     async () => {
       const { root, input, changes } = view();
-      // Nothing on the page takes the keyboard: Tab leaves it for the browser's own controls.
-      for (let stop = 0; stop < 10; stop += 1) {
-        await userEvent.tab();
-      }
+      const last = document.createElement('button');
+      document.body.append(last);
+      last.focus();
+      expect(document.activeElement).toBe(last);
+      // One Tab past the page's last control: the browser's own controls have the keyboard.
+      await userEvent.tab();
+      expect(document.activeElement).not.toBe(last);
+      last.remove();
       const [x, y] = pageOf(root, 100, 100);
       await commands.mouse('move', x, y);
       await commands.mouse('down', x, y);
