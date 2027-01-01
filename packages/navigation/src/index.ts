@@ -85,11 +85,14 @@ export {
 export type { FocusDirection } from './focus.js';
 export { FOCUS_DIRECTIONS, focusRound, focusSeats, focusTarget } from './focus.js';
 export { isFreeKey, MAGNETIC_POLICY_ID, MAGNETIC_RESIZE_POLICY_ID } from './magnetic-policy.js';
-export type { Outline, WorldSizeRange } from './world-size.js';
-export { WORLD_SIZE, outlinesOf } from './world-size.js';
+export type { WorldSizeRange } from './world-size.js';
+export { WORLD_SIZE } from './world-size.js';
+export type { Standing, Wall, WallOutline, WallPlace, WallWindow } from './wall.js';
+export { inRoom, standing, wallOf, wallWith } from './wall.js';
+export type { OnBase } from './base-place.js';
 export type { Stack, StackedPlace } from './stack.js';
 export { STACK_REACH, stackOf, stackedPlace } from './stack.js';
-export type { ArrangeStyle, BasePlace, SpiralPlaced } from './spiral.js';
+export type { ArrangeStyle, SpiralPlaced } from './spiral.js';
 export { ARRANGE_STYLES, SPIRAL_SLACK, spiralPlace } from './spiral.js';
 export type { ColumnPlaced } from './columns.js';
 export { BLOCK_LEEWAY, columnPlace } from './columns.js';

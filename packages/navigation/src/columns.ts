@@ -1,23 +1,15 @@
-import type { Id, SceneState } from '@swf/core';
-import type { RoomPlace } from '@swf/interaction';
-import { roomPlaceOf } from '@swf/interaction';
+import type { Id } from '@swf/core';
 import { models } from '@swf/models';
-import { TITLE_BAR_HEIGHT } from '@swf/presentation';
-import type { Vec3 } from '@swf/math';
-import type { CardMeasure } from './magnetic.js';
-import { drawnCard } from './magnetic.js';
-import type { BasePlace } from './spiral.js';
 import { SPIRAL_SLACK } from './spiral.js';
-import type { Outline } from './world-size.js';
-import { outlineOf } from './world-size.js';
+import type { Wall, WallPlace } from './wall.js';
+import { cardOn, fromTicks, inTicks, placedBy, ticksOf, windowOn } from './wall.js';
 
 /**
- * Blocks of columns, worked out round the camera. A block is the windows standing on one side of a
- * window, its base, above it or below it, side by side in as many columns as fit within the base's
- * width as the view draws it and a leeway of it more, filled row by row away from the base. The
- * rule is the Lean model `Swf.Columns` (models/Swf/Columns.lean), where it is proved; this module
- * measures the windows' outlines (each card with its title bar, as the view draws it) and turns the
- * model's answer into a place in the room. Nothing here touches a scene.
+ * Blocks of columns, worked out on the wall ({@link Wall}). A block is the windows standing on one
+ * side of a window, its base, above it or below it, side by side in as many columns as fit within
+ * the base's width as the view draws it and a leeway of it more, filled row by row away from the
+ * base. The rule is the Lean model `Swf.Columns` (models/Swf/Columns.lean), where it is proved: there
+ * is always a place, and it is always on the side asked. Nothing here touches a scene.
  */
 
 /**
@@ -26,8 +18,14 @@ import { outlineOf } from './world-size.js';
  */
 export const BLOCK_LEEWAY = 0.15;
 
-/** Where a window put in a block of columns stands, and at what size. */
-export interface ColumnPlaced extends BasePlace {
+/**
+ * How much farther from its base a place may lie and be as near, in world units: what the rounding
+ * of a window's place in the room comes to, far under a pixel.
+ */
+const AS_NEAR = 1e-6;
+
+/** Where a window put in a block of columns stands. */
+export interface ColumnPlaced extends WallPlace {
   /** Its column, 0 the westmost. */
   readonly column: number;
   /** How many columns the block has. */
@@ -36,63 +34,45 @@ export interface ColumnPlaced extends BasePlace {
 
 /**
  * Where a window `size` (width and height, in world units) goes in the block of columns on the side
- * `side` of window `baseId` among `outlines` (from `outlinesOf`, the window itself left out), round
- * `eye` as `measure` draws it, the base at the place `placed` gives it (where it stands, when left
- * out), `floor` units out along the floor (the base's distance, when left out): the nearest place
- * to the base, edge to edge in one of the block's columns, that no window covers, the westmost on a
- * tie (`Swf.Columns.columnPlace`). The block, as many columns as fit (`Swf.Columns.columnCount`,
- * {@link BLOCK_LEEWAY}), is centred on the base. Null when the base is not among the outlines or has
- * no placement; throws an Error when every place in the block is covered, all round the world.
+ * `side` of window `baseId` of `wall`, the window itself not on it, `floor` units out along the
+ * floor (the base's distance, when left out): the nearest place to the base, edge to edge in one of
+ * the block's columns, that no window covers, the westmost on a tie (`Swf.Columns.columnPlace`). The
+ * block, as many columns as fit (`Swf.Columns.columnCount`, {@link BLOCK_LEEWAY}), is centred on the
+ * base. Null when the base does not stand on the wall.
  */
 export function columnPlace(
-  scene: SceneState,
+  wall: Wall,
   baseId: Id,
   side: 'above' | 'below',
   size: readonly [number, number],
-  eye: Vec3,
-  measure: CardMeasure,
-  outlines: readonly Outline[],
-  placed: ReadonlyMap<Id, RoomPlace> = new Map(),
   floor?: number,
 ): ColumnPlaced | null {
-  const base = outlines.find((each) => each.id === baseId);
-  if (!scene.nodes.has(baseId) || base === undefined) {
+  const base = windowOn(wall, baseId);
+  if (base === undefined) {
     return null;
   }
-  const basePlace = placed.get(baseId) ?? roomPlaceOf(scene, baseId, eye);
-  const at = floor === undefined ? basePlace : { ...basePlace, floor };
-  // A window of the block as the view draws it at the distance asked.
-  const drawn = drawnCard(scene, baseId, eye, measure, at, size);
-  if (drawn === null) {
+  const out = floor ?? base.floor;
+  const card = cardOn(wall, baseId, size, out);
+  if (card === null) {
     return null;
   }
-  const cell = outlineOf(drawn, measure, scene.world.width);
-  const others = outlines.filter((each) => each.id !== baseId).map((each) => each.outline);
+  const leeway = BigInt(Math.round(BLOCK_LEEWAY * 1000));
+  const rect = ticksOf(base.outline);
+  const across = inTicks(card.size[0]);
   const put = models.columnPlace(
-    scene.world,
-    SPIRAL_SLACK,
-    BLOCK_LEEWAY,
+    { leeway, slack: inTicks(SPIRAL_SLACK), near: inTicks(AS_NEAR) },
     { kind: side },
-    base.outline,
-    others,
-    cell.across,
-    cell.down,
+    rect,
+    wall.windows.filter((each) => each.id !== baseId).map((each) => ticksOf(each.outline)),
+    across,
+    inTicks(card.size[1]),
   );
   if (put === null) {
-    throw new Error(
-      `no place ${side} window "${baseId}" is free: its columns are covered all round the world`,
-    );
+    throw new Error(`the columns ${side} window "${baseId}" have no place, which they always have`);
   }
-  const bar = drawn.representation === 'label' ? 0 : TITLE_BAR_HEIGHT * drawn.card.scale;
   return Object.freeze({
-    place: Object.freeze({
-      heading: put.outline.heading,
-      floor: at.floor,
-      // The card's middle: half a bar below the outline's.
-      height: models.wrap(put.outline.height - bar / 2 / measure.heightScale, scene.world.height),
-    }),
-    bounds: Object.freeze([size[0], size[1]] as const),
+    ...placedBy(fromTicks(put.outline, card.size), card.bar, out, size),
     column: Number(put.column),
-    columns: Number(models.columnCount(BLOCK_LEEWAY, base.outline.across, cell.across)),
+    columns: Number(models.columnCount(leeway, rect.right - rect.left, across)),
   });
 }

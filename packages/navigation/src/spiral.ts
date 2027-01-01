@@ -1,22 +1,15 @@
-import type { Id, SceneState } from '@swf/core';
-import type { RoomPlace } from '@swf/interaction';
-import { roomPlaceOf } from '@swf/interaction';
+import type { Id } from '@swf/core';
 import { models } from '@swf/models';
-import { TITLE_BAR_HEIGHT } from '@swf/presentation';
-import type { Vec3 } from '@swf/math';
-import type { CardMeasure } from './magnetic.js';
-import { drawnCard } from './magnetic.js';
-import type { Outline } from './world-size.js';
-import { outlineOf } from './world-size.js';
+import type { Wall, WallPlace } from './wall.js';
+import { acrossOf, cardOn, endlessWorld, footprintOf, placedBy, windowOn } from './wall.js';
 
 /**
- * Spirals of windows, worked out round the camera. A spiral is a window, its base, and the windows
+ * Spirals of windows, worked out on the wall ({@link Wall}). A spiral is a window, its base, and the windows
  * standing round it edge to edge, layer after layer: the first directly north of the base, then
  * counter-clockwise round it, corners included, each layer closing round the one inside it. The
  * rule is the Lean model `Swf.Spiral` (models/Swf/Spiral.lean), where it is proved; this module
- * measures the windows' outlines (each card with its title bar, as the view draws it), gives the
- * model the size a window of the spiral is drawn at, and turns its answer into a place in the room
- * and the bounds that draw the window its cell's size. Nothing here touches a scene.
+ * gives it the size a window of the spiral is drawn at, and turns its answer into the bounds that
+ * draw the window its cell's size. Nothing here touches a scene.
  */
 
 /**
@@ -41,16 +34,8 @@ export const ARRANGE_STYLES: readonly ArrangeStyle[] = Object.freeze([
   'stack-bottom',
 ]);
 
-/** Where a window put on a base stands, and at what size. */
-export interface BasePlace {
-  /** Its place in the room. */
-  readonly place: RoomPlace;
-  /** Its bounds' width and height, in world units. */
-  readonly bounds: readonly [number, number];
-}
-
 /** Where a window put on a spiral stands, and at what size. */
-export interface SpiralPlaced extends BasePlace {
+export interface SpiralPlaced extends WallPlace {
   /** Its layer round the base, 1 next to it. */
   readonly layer: number;
   /** Its place in its layer's order, 0 directly north of the base. */
@@ -62,76 +47,59 @@ export interface SpiralPlaced extends BasePlace {
 }
 
 /**
- * Where a window goes on the spiral round window `baseId` among `outlines` (from `outlinesOf`, the
- * window itself left out), round `eye` as `measure` draws it, the base at the place `placed` gives
- * it (where it stands, when left out), `floor` units out along the floor (the base's distance, when
- * left out): on the first place round the base, layer by layer and counter-clockwise from north,
- * whose cell no window covers (`Swf.Spiral.spiralPlace`), drawn the size of its cell. The base's
- * column is as wide as the base is drawn and its row as high; every other column and row is the
- * size the base's bounds are drawn at `floor`. A window drawn by its label alone keeps the base's
- * bounds, its label in the cell's middle. Null when the base is not among the outlines or has no
- * placement; throws an Error when every place among as many layers as there are windows, and one
- * more, is covered.
+ * Where a window goes on the spiral round window `baseId` of `wall`, the window itself not on it,
+ * `floor` units out along the floor (the base's distance, when left out): on the first place round
+ * the base, layer by layer and counter-clockwise from north, whose cell no window covers
+ * (`Swf.Spiral.spiralPlace`), drawn the size of its cell. The base's column is as wide as the base is
+ * drawn and its row as high; every other column and row is the size the base's bounds are drawn at
+ * `floor`. A window drawn by its label alone keeps the base's bounds, its label in the cell's middle.
+ * Null when the base does not stand on the wall; throws an Error when every place among as many
+ * layers as there are windows, and one more, is covered.
  */
-export function spiralPlace(
-  scene: SceneState,
-  baseId: Id,
-  eye: Vec3,
-  measure: CardMeasure,
-  outlines: readonly Outline[],
-  placed: ReadonlyMap<Id, RoomPlace> = new Map(),
-  floor?: number,
-): SpiralPlaced | null {
-  const node = scene.nodes.get(baseId);
-  const base = outlines.find((each) => each.id === baseId);
+export function spiralPlace(wall: Wall, baseId: Id, floor?: number): SpiralPlaced | null {
+  const node = wall.scene.nodes.get(baseId);
+  const base = windowOn(wall, baseId);
   if (node === undefined || base === undefined) {
     return null;
   }
-  const basePlace = placed.get(baseId) ?? roomPlaceOf(scene, baseId, eye);
-  const at = floor === undefined ? basePlace : { ...basePlace, floor };
+  const out = floor ?? base.floor;
   // The size a window of the spiral is drawn at off the base's column and row: the base's bounds,
   // drawn at the distance asked.
   const own = [node.bounds[0], node.bounds[1]] as const;
-  const drawn = drawnCard(scene, baseId, eye, measure, at, own);
-  if (drawn === null) {
+  const card = cardOn(wall, baseId, own, out);
+  if (card === null) {
     return null;
   }
-  const cell = outlineOf(drawn, measure, scene.world.width);
-  const others = outlines.filter((each) => each.id !== baseId).map((each) => each.outline);
+  const others = wall.windows.filter((each) => each.id !== baseId);
   const put = models.spiralPlace(
-    scene.world,
+    endlessWorld(),
     SPIRAL_SLACK,
-    base.outline,
-    others,
-    cell.across,
-    cell.down,
+    footprintOf(base.outline),
+    others.map((each) => footprintOf(each.outline)),
+    card.size[0],
+    card.size[1],
   );
   if (put === null) {
     throw new Error(
       `no place round window "${baseId}" is free: every place of its spiral's ${String(others.length + 1)} layers is covered`,
     );
   }
-  const label = drawn.representation === 'label';
-  const bar = label ? 0 : TITLE_BAR_HEIGHT * drawn.card.scale;
-  const bounds: readonly [number, number] = label
+  const { across: width, down } = put.outline;
+  const bounds: readonly [number, number] = card.label
     ? own
-    : [
-        ((put.outline.across / scene.world.width) * measure.across) / drawn.card.perUnit[0],
-        (put.outline.down * measure.heightScale - bar) / drawn.card.perUnit[1],
-      ];
+    : [width / card.scale[0], (down - card.bar) / card.scale[1]];
   if (!(bounds[0] > 0 && bounds[1] > 0)) {
     throw new Error(
-      `window "${baseId}"'s spiral has a cell too small to draw a window in: ${String(put.outline.across)} by ${String(put.outline.down)} world units`,
+      `window "${baseId}"'s spiral has a cell too small to draw a window in: ${String(width)} by ${String(down)} world units`,
     );
   }
   return Object.freeze({
-    place: Object.freeze({
-      heading: put.outline.heading,
-      floor: at.floor,
-      // The card's middle: half a bar below the outline's.
-      height: models.wrap(put.outline.height - bar / 2 / measure.heightScale, scene.world.height),
-    }),
-    bounds: Object.freeze(bounds),
+    ...placedBy(
+      { across: acrossOf(put.outline.heading), height: put.outline.height, width, down },
+      card.bar,
+      out,
+      bounds,
+    ),
     layer: Number(put.layer),
     index: Number(put.index),
     col: Number(put.place.col),

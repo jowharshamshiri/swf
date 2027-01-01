@@ -1,74 +1,36 @@
-import type { Id, SceneState } from '@swf/core';
-import type { RoomPlace } from '@swf/interaction';
-import type { Vec3 } from '@swf/math';
+import type { Id } from '@swf/core';
 import { columnPlace } from './columns.js';
-import type { CardMeasure } from './magnetic.js';
-import type { ArrangeStyle, BasePlace } from './spiral.js';
+import type { ArrangeStyle } from './spiral.js';
 import { spiralPlace } from './spiral.js';
 import { stackedPlace } from './stack.js';
-import type { Outline } from './world-size.js';
+import type { Wall, WallPlace } from './wall.js';
 
-/** What a window put on a base is placed among, and how it is measured. */
-export interface BaseSetting {
-  /** Where the camera stands. */
-  readonly eye: Vec3;
-  /** How the view draws the cards. */
-  readonly measure: CardMeasure;
-  /** The windows' outlines, the window placed left out. */
-  readonly outlines: readonly Outline[];
-  /** The places windows are given in the change under way, in place of where they stand. */
-  readonly placed: ReadonlyMap<Id, RoomPlace>;
-}
-
-/** The window put on a base: its own height, and its size in a block of columns, in world units. */
-export interface BaseSize {
-  /** Its height on a stack, which gives it the base's width. */
+/** How a window is put on a base. */
+export interface OnBase {
+  /** How the windows like it are arranged on the base. */
+  readonly style: ArrangeStyle;
+  /** Its height on a stack, in world units: a stack gives it the base's width. */
   readonly height: number;
-  /** Its width and height in a block of columns. */
-  readonly column: readonly [number, number];
+  /** Its width and height in a block of columns, in world units. */
+  readonly size: readonly [number, number];
+  /** How far out along the floor it stands, in world units; the base's distance, when left out. */
+  readonly floor?: number | undefined;
 }
 
 /**
- * Where a window goes on window `baseId`, `floor` units out along the floor (the base's distance,
- * when left out), as `style` arranges the windows on it: on its stack (`stackedPlace`), on its
- * spiral (`spiralPlace`), or in the block of columns above or below it (`columnPlace`).
+ * Where a window goes on window `baseId` of `wall`, as `how` arranges it there: on its stack
+ * (`stackedPlace`), on its spiral (`spiralPlace`), or in the block of columns above or below it
+ * (`columnPlace`). Null when the base does not stand on the wall.
  */
-export function placeInStyle(
-  scene: SceneState,
-  style: ArrangeStyle,
-  baseId: Id,
-  size: BaseSize,
-  { eye, measure, outlines, placed }: BaseSetting,
-  floor: number | undefined,
-): BasePlace | null {
-  switch (style) {
+export function placeInStyle(wall: Wall, baseId: Id, how: OnBase): WallPlace | null {
+  switch (how.style) {
     case 'stack':
-      return stackedPlace(scene, baseId, size.height, eye, measure, outlines, placed, floor);
+      return stackedPlace(wall, baseId, how.height, how.floor);
     case 'spiral':
-      return spiralPlace(scene, baseId, eye, measure, outlines, placed, floor);
+      return spiralPlace(wall, baseId, how.floor);
     case 'stack-top':
-      return columnPlace(
-        scene,
-        baseId,
-        'above',
-        size.column,
-        eye,
-        measure,
-        outlines,
-        placed,
-        floor,
-      );
+      return columnPlace(wall, baseId, 'above', how.size, how.floor);
     case 'stack-bottom':
-      return columnPlace(
-        scene,
-        baseId,
-        'below',
-        size.column,
-        eye,
-        measure,
-        outlines,
-        placed,
-        floor,
-      );
+      return columnPlace(wall, baseId, 'below', how.size, how.floor);
   }
 }

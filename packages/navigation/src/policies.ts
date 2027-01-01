@@ -37,7 +37,8 @@ import type { OrbitEvent, OrbitState } from './orbit.js';
 import { orbitHeading, orbitKeymap, orbitRepair, orbitStateOf, orbitTransition } from './orbit.js';
 import { readingCards, semanticDepth } from './semantic-depth.js';
 import type { WorldSizeRange } from './world-size.js';
-import { fittedWorld, footprintsOf, worldCommand, worldSizeRange } from './world-size.js';
+import { fittedWorld, worldCommand, worldSizeRange } from './world-size.js';
+import { wallOf } from './wall.js';
 import type { WrapFrame } from './wrapped-cursor.js';
 import { createWheelBursts } from './wheel-burst.js';
 import { createViewZoom } from './zoom.js';
@@ -320,7 +321,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   const fitted = (scene: SceneState, least: WorldSize = scene.world.least): WorldRecord =>
     fittedWorld(
       scene.world,
-      footprintsOf(scene, cameraIn(scene).position, measureIn(scene)),
+      wallOf(scene, cameraIn(scene).position, measureIn(scene)).windows.map((each) => each.outline),
       worldGap,
       least,
     );

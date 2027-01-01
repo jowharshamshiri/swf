@@ -1,12 +1,6 @@
-import type { Id, SceneCommand, SceneState, WorldRecord, WorldSize } from '@swf/core';
-import { effectiveState } from '@swf/core';
-import type { RoomPlace } from '@swf/interaction';
-import type { Vec3 } from '@swf/math';
-import type * as Lean from '@swf/models';
+import type { SceneCommand, SceneState, WorldRecord, WorldSize } from '@swf/core';
 import { models } from '@swf/models';
-import { TITLE_BAR_HEIGHT } from '@swf/presentation';
-import type { CardMeasure, DrawnCard } from './magnetic.js';
-import { drawnCard } from './magnetic.js';
+import type { WallOutline } from './wall.js';
 
 /**
  * The sizes the world's controls offer as its least, in world units: from a world unit each way to
@@ -41,93 +35,6 @@ export interface WorldSizeRange {
 /** How many ticks a world unit has where the world is fitted (`Swf.World.fitAxis`). */
 const TICKS = 1e6;
 
-/**
- * The windows that stand in the room by themselves: every active window with no window above it in
- * the hierarchy, in ID order. A window inside another goes with it.
- */
-function standingWindows(scene: SceneState): Id[] {
-  const ids: Id[] = [];
-  for (const node of scene.nodes.values()) {
-    if (node.kind !== 'window' || node.status !== 'active') {
-      continue;
-    }
-    let parent = node.parentId;
-    let inWindow = false;
-    while (parent !== null) {
-      const above = scene.nodes.get(parent);
-      if (above?.kind === 'window') {
-        inWindow = true;
-        break;
-      }
-      parent = above?.parentId ?? null;
-    }
-    if (!inWindow) {
-      ids.push(node.id);
-    }
-  }
-  return ids.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-}
-
-/** A window's outline as the models see it, from its card as a view draws it. */
-export function outlineOf(
-  drawn: Pick<DrawnCard, 'card' | 'representation' | 'place'>,
-  measure: CardMeasure,
-  worldWidth: number,
-): Lean.Footprint {
-  const { card, representation, place } = drawn;
-  // A window shown by its label alone has no title bar over its card: the label is its bar.
-  const bar = representation === 'label' ? 0 : TITLE_BAR_HEIGHT * card.scale;
-  return {
-    heading: place.heading,
-    // The outline's middle: half a bar above the card's.
-    height: place.height + bar / 2 / measure.heightScale,
-    across: (card.width / measure.across) * worldWidth,
-    down: (card.height + bar) / measure.heightScale,
-  };
-}
-
-/** A window's outline, by its ID. */
-export interface Outline {
-  /** The window's ID. */
-  readonly id: Id;
-  /** Its outline: its heading, the height of its middle, and its extent across and down. */
-  readonly outline: Lean.Footprint;
-}
-
-/**
- * Every window shown in `scene`, by its ID in ID order, with its outline round `eye` as `measure`
- * draws it: its heading, the height of its outline's middle, and the world units its outline (its
- * card with its title bar) takes across and down, at the place `placed` gives it (where it stands,
- * for one it leaves out). Windows hidden, nested in another window or with no placement are left
- * out.
- */
-export function outlinesOf(
-  scene: SceneState,
-  eye: Vec3,
-  measure: CardMeasure,
-  placed: ReadonlyMap<Id, RoomPlace> = new Map(),
-): Outline[] {
-  const outlines: Outline[] = [];
-  for (const id of standingWindows(scene)) {
-    if (effectiveState(scene.nodes, id)?.visible !== true) {
-      continue;
-    }
-    const drawn = drawnCard(scene, id, eye, measure, placed.get(id));
-    if (drawn !== null) {
-      outlines.push({ id, outline: outlineOf(drawn, measure, scene.world.width) });
-    }
-  }
-  return outlines;
-}
-
-/**
- * Every window shown in the scene as the world's size sees it round `eye`: its outline
- * ({@link outlinesOf}).
- */
-export function footprintsOf(scene: SceneState, eye: Vec3, measure: CardMeasure): Lean.Footprint[] {
-  return outlinesOf(scene, eye, measure).map((each) => each.outline);
-}
-
 /** The world of `scene`, and the least sizes its controls offer. */
 export function worldSizeRange(scene: SceneState): WorldSizeRange {
   const { world } = scene;
@@ -141,44 +48,19 @@ export function worldSizeRange(scene: SceneState): WorldSizeRange {
   });
 }
 
-/** A window on the wall the world makes, cut open at its seam, in world units. */
-export interface WallOutline {
-  /** How far across its middle lies. */
-  readonly across: number;
-  /** How high its middle lies. */
-  readonly height: number;
-  /** Its outline's width. */
-  readonly width: number;
-  /** Its outline's height. */
-  readonly down: number;
-}
-
-/** Where `outline` lies on the wall of `world`. */
-export function onWall(world: WorldRecord, outline: Lean.Footprint): WallOutline {
-  const near = (value: number, middle: number, period: number) =>
-    middle + models.wrap(value - middle, period);
-  return {
-    across: near((outline.heading / (2 * Math.PI)) * world.width, world.middle.across, world.width),
-    height: near(outline.height, world.middle.height, world.height),
-    width: outline.across,
-    down: outline.down,
-  };
-}
-
 /**
- * `world` as large as the windows `outlines` need where they stand on its wall, by the Lean model
+ * `world` as large as the windows `standing` on its wall need, by the Lean model
  * `Swf.World.fitAxis`: along each axis what they span and `gap` more, in whole units, or `least`
  * when that holds them. `more` are windows to be stood on the wall, past its ends if need be. The
  * very `world` given when it fits already.
  */
 export function fittedWorld(
   world: WorldRecord,
-  outlines: readonly Lean.Footprint[],
+  standing: readonly WallOutline[],
   gap: number,
   least: WorldSize = world.least,
   more: readonly WallOutline[] = [],
 ): WorldRecord {
-  const standing = outlines.map((each) => onWall(world, each));
   const axis = (
     size: number,
     atLeast: number,
@@ -203,7 +85,9 @@ export function fittedWorld(
       })),
     );
     const fitted = Number(fit.size) / TICKS;
-    if (fitted === size && fit.kept) {
+    // Nothing to do, unless what is to stand lies past the seam: the seam then moves out of its way,
+    // so it stays on the side of the wall it was put on.
+    if (fitted === size && fit.kept && !past) {
       return { size, middle };
     }
     const moved = middle + Number(fit.middle) / TICKS;

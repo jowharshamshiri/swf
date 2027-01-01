@@ -97,6 +97,8 @@ exports = [
   "Swf.Spiral.spiralPlace",
   "Swf.Columns.columnCount",
   "Swf.Columns.columnPlace",
+  "Swf.Beside.besidePlace",
+  "Swf.Row.rowPlace",
   "Swf.AppComposition.compositionFreeId",
   "Swf.AppComposition.compositionPlan",
   "Swf.Grouping.pressSelect",

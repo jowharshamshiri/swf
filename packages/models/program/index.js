@@ -1592,20 +1592,60 @@ export function attentionStepType() {
   );
 }
 
-/** Describes Swf.World.WorldSize for polymorphic functions. */
-export function worldSizeType() {
+/** Describes Swf.Wall.WallRect for polymorphic functions. */
+export function wallRectType() {
   return new L.Type(
     L.inductiveExpr(55),
     (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.WorldSize");
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Wall.WallRect");
       w.u32(0);
-      L.FLOAT.encode(w, v.width);
-      L.FLOAT.encode(w, v.height);
+      L.INT.encode(w, v.left);
+      L.INT.encode(w, v.right);
+      L.INT.encode(w, v.bottom);
+      L.INT.encode(w, v.top);
     },
     (r) => {
       const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.World.WorldSize`);
-      return ({ width: L.FLOAT.decode(r), height: L.FLOAT.decode(r) });
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Wall.WallRect`);
+      return ({ left: L.INT.decode(r), right: L.INT.decode(r), bottom: L.INT.decode(r), top: L.INT.decode(r) });
+    },
+  );
+}
+
+/** Describes Swf.Beside.BesidePlace for polymorphic functions. */
+export function besidePlaceType() {
+  return new L.Type(
+    L.inductiveExpr(56),
+    (w, v) => {
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Beside.BesidePlace");
+      w.u32(0);
+      towardType().encode(w, v.toward);
+      L.NAT.encode(w, v.out);
+      wallRectType().encode(w, v.outline);
+    },
+    (r) => {
+      const c = r.u32();
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Beside.BesidePlace`);
+      return ({ toward: towardType().decode(r), out: L.NAT.decode(r), outline: wallRectType().decode(r) });
+    },
+  );
+}
+
+/** Describes Swf.Columns.BlockRule for polymorphic functions. */
+export function blockRuleType() {
+  return new L.Type(
+    L.inductiveExpr(57),
+    (w, v) => {
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Columns.BlockRule");
+      w.u32(0);
+      L.NAT.encode(w, v.leeway);
+      L.INT.encode(w, v.slack);
+      L.INT.encode(w, v.near);
+    },
+    (r) => {
+      const c = r.u32();
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Columns.BlockRule`);
+      return ({ leeway: L.NAT.decode(r), slack: L.INT.decode(r), near: L.INT.decode(r) });
     },
   );
 }
@@ -1613,7 +1653,7 @@ export function worldSizeType() {
 /** Describes Swf.Columns.BlockSide for polymorphic functions. */
 export function blockSideType() {
   return new L.Type(
-    L.inductiveExpr(56),
+    L.inductiveExpr(58),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Columns.BlockSide");
       switch (v.kind) {
@@ -1638,41 +1678,20 @@ export function blockSideType() {
   );
 }
 
-/** Describes Swf.World.Footprint for polymorphic functions. */
-export function footprintType() {
-  return new L.Type(
-    L.inductiveExpr(57),
-    (w, v) => {
-      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.Footprint");
-      w.u32(0);
-      L.FLOAT.encode(w, v.heading);
-      L.FLOAT.encode(w, v.height);
-      L.FLOAT.encode(w, v.across);
-      L.FLOAT.encode(w, v.down);
-    },
-    (r) => {
-      const c = r.u32();
-      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.World.Footprint`);
-      return ({ heading: L.FLOAT.decode(r), height: L.FLOAT.decode(r), across: L.FLOAT.decode(r), down: L.FLOAT.decode(r) });
-    },
-  );
-}
-
 /** Describes Swf.Columns.ColumnPlace for polymorphic functions. */
 export function columnPlaceType() {
   return new L.Type(
-    L.inductiveExpr(58),
+    L.inductiveExpr(59),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Columns.ColumnPlace");
       w.u32(0);
       L.NAT.encode(w, v.column);
-      L.FLOAT.encode(w, v.distance);
-      footprintType().encode(w, v.outline);
+      wallRectType().encode(w, v.outline);
     },
     (r) => {
       const c = r.u32();
       if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Columns.ColumnPlace`);
-      return ({ column: L.NAT.decode(r), distance: L.FLOAT.decode(r), outline: footprintType().decode(r) });
+      return ({ column: L.NAT.decode(r), outline: wallRectType().decode(r) });
     },
   );
 }
@@ -1680,7 +1699,7 @@ export function columnPlaceType() {
 /** Describes Swf.Fallback.NegotiationContext for polymorphic functions. */
 export function negotiationContextType() {
   return new L.Type(
-    L.inductiveExpr(59),
+    L.inductiveExpr(60),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.NegotiationContext");
       w.u32(0);
@@ -1698,7 +1717,7 @@ export function negotiationContextType() {
 /** Describes Swf.Fallback.FragmentFacts for polymorphic functions. */
 export function fragmentFactsType() {
   return new L.Type(
-    L.inductiveExpr(60),
+    L.inductiveExpr(61),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.FragmentFacts");
       w.u32(0);
@@ -1723,7 +1742,7 @@ export function fragmentFactsType() {
 /** Describes Swf.Fallback.Negotiated for polymorphic functions. */
 export function negotiatedType() {
   return new L.Type(
-    L.inductiveExpr(61),
+    L.inductiveExpr(62),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Negotiated");
       w.u32(0);
@@ -1745,7 +1764,7 @@ export function negotiatedType() {
 /** Describes Swf.Fallback.PolicyIssue for polymorphic functions. */
 export function policyIssueType() {
   return new L.Type(
-    L.inductiveExpr(62),
+    L.inductiveExpr(63),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.PolicyIssue");
       switch (v.kind) {
@@ -1783,7 +1802,7 @@ export function policyIssueType() {
 /** Describes Swf.Fallback.Mode for polymorphic functions. */
 export function modeType() {
   return new L.Type(
-    L.inductiveExpr(63),
+    L.inductiveExpr(64),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Mode");
       switch (v.kind) {
@@ -1823,7 +1842,7 @@ export function modeType() {
 /** Describes Swf.Gesture.GesturePhase for polymorphic functions. */
 export function gesturePhaseType() {
   return new L.Type(
-    L.inductiveExpr(64),
+    L.inductiveExpr(65),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.GesturePhase");
       switch (v.kind) {
@@ -1863,7 +1882,7 @@ export function gesturePhaseType() {
 /** Describes Swf.Gesture.GestureEvent for polymorphic functions. */
 export function gestureEventType() {
   return new L.Type(
-    L.inductiveExpr(65),
+    L.inductiveExpr(66),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.GestureEvent");
       switch (v.kind) {
@@ -1914,7 +1933,7 @@ export function gestureEventType() {
 /** Describes Swf.Gesture.HoldGate for polymorphic functions. */
 export function holdGateType() {
   return new L.Type(
-    L.inductiveExpr(66),
+    L.inductiveExpr(67),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.HoldGate");
       switch (v.kind) {
@@ -1954,7 +1973,7 @@ export function holdGateType() {
 /** Describes Swf.Gesture.PressFacts for polymorphic functions. */
 export function pressFactsType() {
   return new L.Type(
-    L.inductiveExpr(67),
+    L.inductiveExpr(68),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PressFacts");
       w.u32(0);
@@ -1977,7 +1996,7 @@ export function pressFactsType() {
 /** Describes Swf.Gesture.HoverShows for polymorphic functions. */
 export function hoverShowsType() {
   return new L.Type(
-    L.inductiveExpr(68),
+    L.inductiveExpr(69),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.HoverShows");
       switch (v.kind) {
@@ -2029,7 +2048,7 @@ export function hoverShowsType() {
 /** Describes Swf.Gesture.KeyFacts for polymorphic functions. */
 export function keyFactsType() {
   return new L.Type(
-    L.inductiveExpr(69),
+    L.inductiveExpr(70),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.KeyFacts");
       w.u32(0);
@@ -2051,7 +2070,7 @@ export function keyFactsType() {
 /** Describes Swf.Gesture.KeyRoute for polymorphic functions. */
 export function keyRouteType() {
   return new L.Type(
-    L.inductiveExpr(70),
+    L.inductiveExpr(71),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.KeyRoute");
       switch (v.kind) {
@@ -2091,7 +2110,7 @@ export function keyRouteType() {
 /** Describes Swf.Gesture.PointerPhase for polymorphic functions. */
 export function pointerPhaseType() {
   return new L.Type(
-    L.inductiveExpr(71),
+    L.inductiveExpr(72),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PointerPhase");
       switch (v.kind) {
@@ -2131,7 +2150,7 @@ export function pointerPhaseType() {
 /** Describes Swf.Gesture.PointerRoute for polymorphic functions. */
 export function pointerRouteType() {
   return new L.Type(
-    L.inductiveExpr(72),
+    L.inductiveExpr(73),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PointerRoute");
       switch (v.kind) {
@@ -2183,7 +2202,7 @@ export function pointerRouteType() {
 /** Describes Swf.Gesture.PressRoute for polymorphic functions. */
 export function pressRouteType() {
   return new L.Type(
-    L.inductiveExpr(73),
+    L.inductiveExpr(74),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PressRoute");
       switch (v.kind) {
@@ -2223,7 +2242,7 @@ export function pressRouteType() {
 /** Describes Swf.Gesture.Tap for polymorphic functions. */
 export function tapType() {
   return new L.Type(
-    L.inductiveExpr(74),
+    L.inductiveExpr(75),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.Tap");
       w.u32(0);
@@ -2243,7 +2262,7 @@ export function tapType() {
 /** Describes Swf.Gesture.WheelTick for polymorphic functions. */
 export function wheelTickType() {
   return new L.Type(
-    L.inductiveExpr(75),
+    L.inductiveExpr(76),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.WheelTick");
       w.u32(0);
@@ -2262,7 +2281,7 @@ export function wheelTickType() {
 /** Describes Swf.Gesture.WheelFacts for polymorphic functions. */
 export function wheelFactsType() {
   return new L.Type(
-    L.inductiveExpr(76),
+    L.inductiveExpr(77),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.WheelFacts");
       w.u32(0);
@@ -2287,7 +2306,7 @@ export function wheelFactsType() {
 /** Describes Swf.Gesture.WheelRoute for polymorphic functions. */
 export function wheelRouteType() {
   return new L.Type(
-    L.inductiveExpr(77),
+    L.inductiveExpr(78),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.WheelRoute");
       switch (v.kind) {
@@ -2339,7 +2358,7 @@ export function wheelRouteType() {
 /** Describes Swf.Grouping.GroupTree for polymorphic functions. */
 export function groupTreeType() {
   return new L.Type(
-    L.inductiveExpr(78),
+    L.inductiveExpr(79),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Grouping.GroupTree");
       w.u32(0);
@@ -2357,7 +2376,7 @@ export function groupTreeType() {
 /** Describes Swf.Grouping.GroupingPlan for polymorphic functions. */
 export function groupingPlanType() {
   return new L.Type(
-    L.inductiveExpr(79),
+    L.inductiveExpr(80),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Grouping.GroupingPlan");
       switch (v.kind) {
@@ -2397,7 +2416,7 @@ export function groupingPlanType() {
 /** Describes Swf.Room.RoomLimits for polymorphic functions. */
 export function roomLimitsType() {
   return new L.Type(
-    L.inductiveExpr(80),
+    L.inductiveExpr(81),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomLimits");
       w.u32(0);
@@ -2416,7 +2435,7 @@ export function roomLimitsType() {
 /** Describes Swf.Room.RoomPlace for polymorphic functions. */
 export function roomPlaceType() {
   return new L.Type(
-    L.inductiveExpr(81),
+    L.inductiveExpr(82),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomPlace");
       w.u32(0);
@@ -2435,7 +2454,7 @@ export function roomPlaceType() {
 /** Describes Swf.Grouping.Tidy for polymorphic functions. */
 export function tidyType() {
   return new L.Type(
-    L.inductiveExpr(82),
+    L.inductiveExpr(83),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Grouping.Tidy");
       w.u32(0);
@@ -2453,7 +2472,7 @@ export function tidyType() {
 /** Describes Swf.Handoff.ViewportState for polymorphic functions. */
 export function viewportStateType() {
   return new L.Type(
-    L.inductiveExpr(83),
+    L.inductiveExpr(84),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.ViewportState");
       switch (v.kind) {
@@ -2497,7 +2516,7 @@ export function viewportStateType() {
 /** Describes Swf.Handoff.HandoffEvent for polymorphic functions. */
 export function handoffEventType() {
   return new L.Type(
-    L.inductiveExpr(84),
+    L.inductiveExpr(85),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.HandoffEvent");
       switch (v.kind) {
@@ -2542,7 +2561,7 @@ export function handoffEventType() {
 /** Describes Swf.Handoff.Attempt for polymorphic functions. */
 export function attemptType() {
   return new L.Type(
-    L.inductiveExpr(85),
+    L.inductiveExpr(86),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.Attempt");
       switch (v.kind) {
@@ -2575,7 +2594,7 @@ export function attemptType() {
 /** Describes Swf.Handoff.Settlement for polymorphic functions. */
 export function settlementType() {
   return new L.Type(
-    L.inductiveExpr(86),
+    L.inductiveExpr(87),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.Settlement");
       switch (v.kind) {
@@ -2608,7 +2627,7 @@ export function settlementType() {
 /** Describes Swf.Handoff.SwapAction for polymorphic functions. */
 export function swapActionType() {
   return new L.Type(
-    L.inductiveExpr(87),
+    L.inductiveExpr(88),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.SwapAction");
       switch (v.kind) {
@@ -2640,7 +2659,7 @@ export function swapActionType() {
 /** Describes Swf.Handoff.SwapStep for polymorphic functions. */
 export function swapStepType() {
   return new L.Type(
-    L.inductiveExpr(88),
+    L.inductiveExpr(89),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.SwapStep");
       switch (v.kind) {
@@ -2669,7 +2688,7 @@ export function swapStepType() {
 /** Describes Swf.Handoff.Validation for polymorphic functions. */
 export function validationType() {
   return new L.Type(
-    L.inductiveExpr(89),
+    L.inductiveExpr(90),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.Validation");
       switch (v.kind) {
@@ -2701,7 +2720,7 @@ export function validationType() {
 /** Describes Swf.Kernel.Lifecycle for polymorphic functions. */
 export function lifecycleType() {
   return new L.Type(
-    L.inductiveExpr(90),
+    L.inductiveExpr(91),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Lifecycle");
       switch (v.kind) {
@@ -2734,7 +2753,7 @@ export function lifecycleType() {
 /** Describes Swf.Kernel.Ledger for polymorphic functions. */
 export function ledgerType() {
   return new L.Type(
-    L.inductiveExpr(91),
+    L.inductiveExpr(92),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Ledger");
       w.u32(0);
@@ -2757,7 +2776,7 @@ export function ledgerType() {
 /** Describes Swf.Kernel.Direction for polymorphic functions. */
 export function directionType() {
   return new L.Type(
-    L.inductiveExpr(92),
+    L.inductiveExpr(93),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Direction");
       switch (v.kind) {
@@ -2785,7 +2804,7 @@ export function directionType() {
 /** Describes Swf.Kernel.Change for polymorphic functions. */
 export function changeType() {
   return new L.Type(
-    L.inductiveExpr(93),
+    L.inductiveExpr(94),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Change");
       switch (v.kind) {
@@ -2819,7 +2838,7 @@ export function changeType() {
 /** Describes Swf.Kernel.Commit for polymorphic functions. */
 export function commitType() {
   return new L.Type(
-    L.inductiveExpr(94),
+    L.inductiveExpr(95),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Commit");
       w.u32(0);
@@ -2841,7 +2860,7 @@ export function commitType() {
 /** Describes Swf.Kernel.TxRequest for polymorphic functions. */
 export function txRequestType() {
   return new L.Type(
-    L.inductiveExpr(95),
+    L.inductiveExpr(96),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.TxRequest");
       w.u32(0);
@@ -2859,7 +2878,7 @@ export function txRequestType() {
 /** Describes Swf.Kernel.TxGate for polymorphic functions. */
 export function txGateType() {
   return new L.Type(
-    L.inductiveExpr(96),
+    L.inductiveExpr(97),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.TxGate");
       switch (v.kind) {
@@ -2899,7 +2918,7 @@ export function txGateType() {
 /** Describes Swf.Kernel.IdleStep for polymorphic functions. */
 export function idleStepType() {
   return new L.Type(
-    L.inductiveExpr(97),
+    L.inductiveExpr(98),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.IdleStep");
       switch (v.kind) {
@@ -2933,7 +2952,7 @@ export function idleStepType() {
 /** Describes Swf.Kernel.Travel for polymorphic functions. */
 export function travelType() {
   return new L.Type(
-    L.inductiveExpr(98),
+    L.inductiveExpr(99),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Kernel.Travel");
       switch (v.kind) {
@@ -2970,7 +2989,7 @@ export function travelType() {
 /** Describes Swf.Migration.MigrationPlan for polymorphic functions. */
 export function migrationPlanType() {
   return new L.Type(
-    L.inductiveExpr(99),
+    L.inductiveExpr(100),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Migration.MigrationPlan");
       w.u32(0);
@@ -2988,7 +3007,7 @@ export function migrationPlanType() {
 /** Describes Swf.Names.LabelBox for polymorphic functions. */
 export function labelBoxType() {
   return new L.Type(
-    L.inductiveExpr(100),
+    L.inductiveExpr(101),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Names.LabelBox");
       w.u32(0);
@@ -3011,7 +3030,7 @@ export function labelBoxType() {
 /** Describes Swf.Presenter.Slot for polymorphic functions. */
 export function slotType() {
   return new L.Type(
-    L.inductiveExpr(101),
+    L.inductiveExpr(102),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Presenter.Slot");
       switch (v.kind) {
@@ -3043,7 +3062,7 @@ export function slotType() {
 /** Describes Swf.Presenter.SlotEvent for polymorphic functions. */
 export function slotEventType() {
   return new L.Type(
-    L.inductiveExpr(102),
+    L.inductiveExpr(103),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Presenter.SlotEvent");
       switch (v.kind) {
@@ -3075,7 +3094,7 @@ export function slotEventType() {
 /** Describes Swf.Room.RoomPace for polymorphic functions. */
 export function roomPaceType() {
   return new L.Type(
-    L.inductiveExpr(103),
+    L.inductiveExpr(104),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomPace");
       w.u32(0);
@@ -3093,7 +3112,7 @@ export function roomPaceType() {
 /** Describes Swf.Room.RoomDrag for polymorphic functions. */
 export function roomDragType() {
   return new L.Type(
-    L.inductiveExpr(104),
+    L.inductiveExpr(105),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomDrag");
       w.u32(0);
@@ -3115,7 +3134,7 @@ export function roomDragType() {
 /** Describes Swf.Room.RoomPoint for polymorphic functions. */
 export function roomPointType() {
   return new L.Type(
-    L.inductiveExpr(105),
+    L.inductiveExpr(106),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RoomPoint");
       w.u32(0);
@@ -3134,7 +3153,7 @@ export function roomPointType() {
 /** Describes Swf.Room.RevealFacts for polymorphic functions. */
 export function revealFactsType() {
   return new L.Type(
-    L.inductiveExpr(106),
+    L.inductiveExpr(107),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Room.RevealFacts");
       w.u32(0);
@@ -3153,10 +3172,28 @@ export function revealFactsType() {
   );
 }
 
+/** Describes Swf.Row.Stretch for polymorphic functions. */
+export function stretchType() {
+  return new L.Type(
+    L.inductiveExpr(108),
+    (w, v) => {
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Row.Stretch");
+      w.u32(0);
+      L.INT.encode(w, v.first);
+      L.INT.encode(w, v.last);
+    },
+    (r) => {
+      const c = r.u32();
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.Row.Stretch`);
+      return ({ first: L.INT.decode(r), last: L.INT.decode(r) });
+    },
+  );
+}
+
 /** Describes Swf.Save.SaveMachine for polymorphic functions. */
 export function saveMachineType() {
   return new L.Type(
-    L.inductiveExpr(107),
+    L.inductiveExpr(109),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveMachine");
       w.u32(0);
@@ -3176,7 +3213,7 @@ export function saveMachineType() {
 /** Describes Swf.Save.SaveAnswer for polymorphic functions. */
 export function saveAnswerType() {
   return new L.Type(
-    L.inductiveExpr(108),
+    L.inductiveExpr(110),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveAnswer");
       switch (v.kind) {
@@ -3206,7 +3243,7 @@ export function saveAnswerType() {
 /** Describes Swf.Save.SaveEnd for polymorphic functions. */
 export function saveEndType() {
   return new L.Type(
-    L.inductiveExpr(109),
+    L.inductiveExpr(111),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveEnd");
       w.u32(0);
@@ -3224,7 +3261,7 @@ export function saveEndType() {
 /** Describes Swf.Spaces.SpacesMachine for polymorphic functions. */
 export function spacesMachineType() {
   return new L.Type(
-    L.inductiveExpr(110),
+    L.inductiveExpr(112),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesMachine");
       w.u32(0);
@@ -3243,7 +3280,7 @@ export function spacesMachineType() {
 /** Describes Swf.Spaces.NameIssue for polymorphic functions. */
 export function nameIssueType() {
   return new L.Type(
-    L.inductiveExpr(111),
+    L.inductiveExpr(113),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.NameIssue");
       switch (v.kind) {
@@ -3276,7 +3313,7 @@ export function nameIssueType() {
 /** Describes Swf.Spaces.SpacesEvent for polymorphic functions. */
 export function spacesEventType() {
   return new L.Type(
-    L.inductiveExpr(112),
+    L.inductiveExpr(114),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesEvent");
       switch (v.kind) {
@@ -3354,7 +3391,7 @@ export function spacesEventType() {
 /** Describes Swf.Spaces.SpacesStep for polymorphic functions. */
 export function spacesStepType() {
   return new L.Type(
-    L.inductiveExpr(113),
+    L.inductiveExpr(115),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesStep");
       w.u32(0);
@@ -3380,7 +3417,7 @@ export function spacesStepType() {
 /** Describes Swf.Spiral.Place for polymorphic functions. */
 export function placeType() {
   return new L.Type(
-    L.inductiveExpr(114),
+    L.inductiveExpr(116),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spiral.Place");
       w.u32(0);
@@ -3395,10 +3432,48 @@ export function placeType() {
   );
 }
 
+/** Describes Swf.World.WorldSize for polymorphic functions. */
+export function worldSizeType() {
+  return new L.Type(
+    L.inductiveExpr(117),
+    (w, v) => {
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.WorldSize");
+      w.u32(0);
+      L.FLOAT.encode(w, v.width);
+      L.FLOAT.encode(w, v.height);
+    },
+    (r) => {
+      const c = r.u32();
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.World.WorldSize`);
+      return ({ width: L.FLOAT.decode(r), height: L.FLOAT.decode(r) });
+    },
+  );
+}
+
+/** Describes Swf.World.Footprint for polymorphic functions. */
+export function footprintType() {
+  return new L.Type(
+    L.inductiveExpr(118),
+    (w, v) => {
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.Footprint");
+      w.u32(0);
+      L.FLOAT.encode(w, v.heading);
+      L.FLOAT.encode(w, v.height);
+      L.FLOAT.encode(w, v.across);
+      L.FLOAT.encode(w, v.down);
+    },
+    (r) => {
+      const c = r.u32();
+      if (c !== 0) throw new L.MalformedError(`constructor index ${c} of Swf.World.Footprint`);
+      return ({ heading: L.FLOAT.decode(r), height: L.FLOAT.decode(r), across: L.FLOAT.decode(r), down: L.FLOAT.decode(r) });
+    },
+  );
+}
+
 /** Describes Swf.Spiral.SpiralPlace for polymorphic functions. */
 export function spiralPlaceType() {
   return new L.Type(
-    L.inductiveExpr(115),
+    L.inductiveExpr(119),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spiral.SpiralPlace");
       w.u32(0);
@@ -3418,7 +3493,7 @@ export function spiralPlaceType() {
 /** Describes Swf.Stack.StackChain for polymorphic functions. */
 export function stackChainType() {
   return new L.Type(
-    L.inductiveExpr(116),
+    L.inductiveExpr(120),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Stack.StackChain");
       w.u32(0);
@@ -3438,7 +3513,7 @@ export function stackChainType() {
 /** Describes Swf.Stack.StackPlace for polymorphic functions. */
 export function stackPlaceType() {
   return new L.Type(
-    L.inductiveExpr(117),
+    L.inductiveExpr(121),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Stack.StackPlace");
       w.u32(0);
@@ -3459,7 +3534,7 @@ export function stackPlaceType() {
 /** Describes Swf.Surface.Presentation for polymorphic functions. */
 export function presentationType() {
   return new L.Type(
-    L.inductiveExpr(118),
+    L.inductiveExpr(122),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.Presentation");
       switch (v.kind) {
@@ -3512,7 +3587,7 @@ export function presentationType() {
 /** Describes Swf.Surface.SurfaceRefusal for polymorphic functions. */
 export function surfaceRefusalType() {
   return new L.Type(
-    L.inductiveExpr(119),
+    L.inductiveExpr(123),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.SurfaceRefusal");
       switch (v.kind) {
@@ -3572,7 +3647,7 @@ export function surfaceRefusalType() {
 /** Describes Swf.Surface.HandoverFacts for polymorphic functions. */
 export function handoverFactsType() {
   return new L.Type(
-    L.inductiveExpr(120),
+    L.inductiveExpr(124),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.HandoverFacts");
       w.u32(0);
@@ -3591,7 +3666,7 @@ export function handoverFactsType() {
 /** Describes Swf.Surface.PresentFacts for polymorphic functions. */
 export function presentFactsType() {
   return new L.Type(
-    L.inductiveExpr(121),
+    L.inductiveExpr(125),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.PresentFacts");
       w.u32(0);
@@ -3616,7 +3691,7 @@ export function presentFactsType() {
 /** Describes Swf.Surface.SurfaceEvent for polymorphic functions. */
 export function surfaceEventType() {
   return new L.Type(
-    L.inductiveExpr(122),
+    L.inductiveExpr(126),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.SurfaceEvent");
       switch (v.kind) {
@@ -3670,7 +3745,7 @@ export function surfaceEventType() {
 /** Describes Swf.Surface.SurfaceStep for polymorphic functions. */
 export function surfaceStepType() {
   return new L.Type(
-    L.inductiveExpr(123),
+    L.inductiveExpr(127),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.SurfaceStep");
       w.u32(0);
@@ -3688,7 +3763,7 @@ export function surfaceStepType() {
 /** Describes Swf.Surface.UnbindGate for polymorphic functions. */
 export function unbindGateType() {
   return new L.Type(
-    L.inductiveExpr(124),
+    L.inductiveExpr(128),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.UnbindGate");
       switch (v.kind) {
@@ -3721,7 +3796,7 @@ export function unbindGateType() {
 /** Describes Swf.World.FitRule for polymorphic functions. */
 export function fitRuleType() {
   return new L.Type(
-    L.inductiveExpr(125),
+    L.inductiveExpr(129),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.FitRule");
       w.u32(0);
@@ -3740,7 +3815,7 @@ export function fitRuleType() {
 /** Describes Swf.World.WallSpan for polymorphic functions. */
 export function wallSpanType() {
   return new L.Type(
-    L.inductiveExpr(126),
+    L.inductiveExpr(130),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.WallSpan");
       w.u32(0);
@@ -3758,7 +3833,7 @@ export function wallSpanType() {
 /** Describes Swf.World.AxisFit for polymorphic functions. */
 export function axisFitType() {
   return new L.Type(
-    L.inductiveExpr(127),
+    L.inductiveExpr(131),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.World.AxisFit");
       w.u32(0);
@@ -3777,7 +3852,7 @@ export function axisFitType() {
 /** Describes Swf.AppChallenge.ChallengeRun for polymorphic functions. */
 export function challengeRunType() {
   return new L.Type(
-    L.inductiveExpr(128),
+    L.inductiveExpr(132),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppChallenge.ChallengeRun");
       w.u32(0);
@@ -3797,7 +3872,7 @@ export function challengeRunType() {
 /** Describes Swf.AppChallenge.ChallengeRecord for polymorphic functions. */
 export function challengeRecordType() {
   return new L.Type(
-    L.inductiveExpr(129),
+    L.inductiveExpr(133),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppChallenge.ChallengeRecord");
       w.u32(0);
@@ -3817,7 +3892,7 @@ export function challengeRecordType() {
 /** Describes Swf.AppComposition.CompNode for polymorphic functions. */
 export function compNodeType() {
   return new L.Type(
-    L.inductiveExpr(130),
+    L.inductiveExpr(134),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompNode");
       w.u32(0);
@@ -3840,7 +3915,7 @@ export function compNodeType() {
 /** Describes Swf.AppComposition.CompSurface for polymorphic functions. */
 export function compSurfaceType() {
   return new L.Type(
-    L.inductiveExpr(131),
+    L.inductiveExpr(135),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompSurface");
       w.u32(0);
@@ -3859,7 +3934,7 @@ export function compSurfaceType() {
 /** Describes Swf.AppComposition.CompRef for polymorphic functions. */
 export function compRefType() {
   return new L.Type(
-    L.inductiveExpr(132),
+    L.inductiveExpr(136),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompRef");
       w.u32(0);
@@ -3877,7 +3952,7 @@ export function compRefType() {
 /** Describes Swf.AppComposition.CompTarget for polymorphic functions. */
 export function compTargetType() {
   return new L.Type(
-    L.inductiveExpr(133),
+    L.inductiveExpr(137),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompTarget");
       switch (v.kind) {
@@ -3908,7 +3983,7 @@ export function compTargetType() {
 /** Describes Swf.AppComposition.CompInto for polymorphic functions. */
 export function compIntoType() {
   return new L.Type(
-    L.inductiveExpr(134),
+    L.inductiveExpr(138),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppComposition.CompInto");
       switch (v.kind) {
@@ -3940,7 +4015,7 @@ export function compIntoType() {
 /** Describes Swf.AppCursor.PointerLock for polymorphic functions. */
 export function pointerLockType() {
   return new L.Type(
-    L.inductiveExpr(135),
+    L.inductiveExpr(139),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppCursor.PointerLock");
       switch (v.kind) {
@@ -3987,7 +4062,7 @@ export function pointerLockType() {
 /** Describes Swf.AppCursor.WrapPhase for polymorphic functions. */
 export function wrapPhaseType() {
   return new L.Type(
-    L.inductiveExpr(136),
+    L.inductiveExpr(140),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppCursor.WrapPhase");
       switch (v.kind) {
@@ -4023,7 +4098,7 @@ export function wrapPhaseType() {
 /** Describes Swf.AppCursor.CursorAction for polymorphic functions. */
 export function cursorActionType() {
   return new L.Type(
-    L.inductiveExpr(137),
+    L.inductiveExpr(141),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppCursor.CursorAction");
       switch (v.kind) {
@@ -4068,7 +4143,7 @@ export function cursorActionType() {
 /** Describes Swf.AppFeatures.DepthBands for polymorphic functions. */
 export function depthBandsType() {
   return new L.Type(
-    L.inductiveExpr(138),
+    L.inductiveExpr(142),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFeatures.DepthBands");
       w.u32(0);
@@ -4086,7 +4161,7 @@ export function depthBandsType() {
 /** Describes Swf.AppDepth.DepthBand for polymorphic functions. */
 export function depthBandType() {
   return new L.Type(
-    L.inductiveExpr(139),
+    L.inductiveExpr(143),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppDepth.DepthBand");
       switch (v.kind) {
@@ -4118,7 +4193,7 @@ export function depthBandType() {
 /** Describes Swf.AppExperiments.ExperimentView for polymorphic functions. */
 export function experimentViewType() {
   return new L.Type(
-    L.inductiveExpr(140),
+    L.inductiveExpr(144),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppExperiments.ExperimentView");
       switch (v.kind) {
@@ -4146,7 +4221,7 @@ export function experimentViewType() {
 /** Describes Swf.AppOrbit.OrbitNavigation for polymorphic functions. */
 export function orbitNavigationType() {
   return new L.Type(
-    L.inductiveExpr(141),
+    L.inductiveExpr(145),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitNavigation");
       switch (v.kind) {
@@ -4174,7 +4249,7 @@ export function orbitNavigationType() {
 /** Describes Swf.AppFeatures.FeatureFault for polymorphic functions. */
 export function featureFaultType() {
   return new L.Type(
-    L.inductiveExpr(142),
+    L.inductiveExpr(146),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppFeatures.FeatureFault");
       switch (v.kind) {
@@ -4226,7 +4301,7 @@ export function featureFaultType() {
 /** Describes Swf.AppOrbit.OrbitNode for polymorphic functions. */
 export function orbitNodeType() {
   return new L.Type(
-    L.inductiveExpr(143),
+    L.inductiveExpr(147),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitNode");
       w.u32(0);
@@ -4245,7 +4320,7 @@ export function orbitNodeType() {
 /** Describes Swf.AppOrbit.OrbitCommand for polymorphic functions. */
 export function orbitCommandType() {
   return new L.Type(
-    L.inductiveExpr(144),
+    L.inductiveExpr(148),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppOrbit.OrbitCommand");
       switch (v.kind) {
@@ -4275,7 +4350,7 @@ export function orbitCommandType() {
 /** Describes Swf.AppSnap.SnapSide for polymorphic functions. */
 export function snapSideType() {
   return new L.Type(
-    L.inductiveExpr(145),
+    L.inductiveExpr(149),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapSide");
       switch (v.kind) {
@@ -4311,7 +4386,7 @@ export function snapSideType() {
 /** Describes Swf.AppSnap.SnapCandidate for polymorphic functions. */
 export function snapCandidateType() {
   return new L.Type(
-    L.inductiveExpr(146),
+    L.inductiveExpr(150),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapCandidate");
       w.u32(0);
@@ -4329,7 +4404,7 @@ export function snapCandidateType() {
 /** Describes Swf.AppWheel.Carries for polymorphic functions. */
 export function carriesType() {
   return new L.Type(
-    L.inductiveExpr(147),
+    L.inductiveExpr(151),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.Carries");
       switch (v.kind) {
@@ -4357,7 +4432,7 @@ export function carriesType() {
 /** Describes Swf.AppWheel.WheelStep for polymorphic functions. */
 export function wheelStepType() {
   return new L.Type(
-    L.inductiveExpr(148),
+    L.inductiveExpr(152),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.WheelStep");
       w.u32(0);
@@ -4375,7 +4450,7 @@ export function wheelStepType() {
 /** Describes Swf.AppWorkspaces.SaverState for polymorphic functions. */
 export function appWorkspacesSaverStateType() {
   return new L.Type(
-    L.inductiveExpr(149),
+    L.inductiveExpr(153),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWorkspaces.SaverState");
       switch (v.kind) {
@@ -4411,7 +4486,7 @@ export function appWorkspacesSaverStateType() {
 /** Describes Swf.Arbitration.HitRegion for polymorphic functions. */
 export function hitRegionType() {
   return new L.Type(
-    L.inductiveExpr(150),
+    L.inductiveExpr(154),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.HitRegion");
       switch (v.kind) {
@@ -4447,7 +4522,7 @@ export function hitRegionType() {
 /** Describes Swf.Arbitration.PickOrder for polymorphic functions. */
 export function pickOrderType() {
   return new L.Type(
-    L.inductiveExpr(151),
+    L.inductiveExpr(155),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Arbitration.PickOrder");
       w.u32(0);
@@ -4466,7 +4541,7 @@ export function pickOrderType() {
 /** Describes Swf.Attention.Tone for polymorphic functions. */
 export function toneType() {
   return new L.Type(
-    L.inductiveExpr(152),
+    L.inductiveExpr(156),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.Tone");
       switch (v.kind) {
@@ -4494,7 +4569,7 @@ export function toneType() {
 /** Describes Swf.Attention.AttentionRefusal for polymorphic functions. */
 export function attentionRefusalType() {
   return new L.Type(
-    L.inductiveExpr(153),
+    L.inductiveExpr(157),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.AttentionRefusal");
       switch (v.kind) {
@@ -4524,10 +4599,46 @@ export function attentionRefusalType() {
   );
 }
 
+/** Describes Swf.Beside.Toward for polymorphic functions. */
+export function towardType() {
+  return new L.Type(
+    L.inductiveExpr(158),
+    (w, v) => {
+      if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Beside.Toward");
+      switch (v.kind) {
+        case "right":
+          w.u32(0);
+          return;
+        case "left":
+          w.u32(1);
+          return;
+        case "below":
+          w.u32(2);
+          return;
+        case "above":
+          w.u32(3);
+          return;
+        default:
+          throw new L.MalformedError(`${String(v.kind)} is not a constructor of Swf.Beside.Toward`);
+      }
+    },
+    (r) => {
+      const c = r.u32();
+      switch (c) {
+        case 0: return ({ kind: "right" });
+        case 1: return ({ kind: "left" });
+        case 2: return ({ kind: "below" });
+        case 3: return ({ kind: "above" });
+        default: throw new L.MalformedError(`constructor index ${c} of Swf.Beside.Toward`);
+      }
+    },
+  );
+}
+
 /** Describes Swf.Fallback.RendererCapabilities for polymorphic functions. */
 export function rendererCapabilitiesType() {
   return new L.Type(
-    L.inductiveExpr(154),
+    L.inductiveExpr(159),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.RendererCapabilities");
       w.u32(0);
@@ -4546,7 +4657,7 @@ export function rendererCapabilitiesType() {
 /** Describes Swf.Fallback.CompositorCapabilities for polymorphic functions. */
 export function compositorCapabilitiesType() {
   return new L.Type(
-    L.inductiveExpr(155),
+    L.inductiveExpr(160),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.CompositorCapabilities");
       w.u32(0);
@@ -4566,7 +4677,7 @@ export function compositorCapabilitiesType() {
 /** Describes Swf.Fallback.HandleCapabilities for polymorphic functions. */
 export function handleCapabilitiesType() {
   return new L.Type(
-    L.inductiveExpr(156),
+    L.inductiveExpr(161),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.HandleCapabilities");
       w.u32(0);
@@ -4587,7 +4698,7 @@ export function handleCapabilitiesType() {
 /** Describes Swf.Fallback.Gap for polymorphic functions. */
 export function gapType() {
   return new L.Type(
-    L.inductiveExpr(157),
+    L.inductiveExpr(162),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Gap");
       w.u32(0);
@@ -4606,7 +4717,7 @@ export function gapType() {
 /** Describes Swf.Fallback.ShapeFidelity for polymorphic functions. */
 export function shapeFidelityType() {
   return new L.Type(
-    L.inductiveExpr(158),
+    L.inductiveExpr(163),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.ShapeFidelity");
       switch (v.kind) {
@@ -4638,7 +4749,7 @@ export function shapeFidelityType() {
 /** Describes Swf.Fallback.Fidelity for polymorphic functions. */
 export function fidelityType() {
   return new L.Type(
-    L.inductiveExpr(159),
+    L.inductiveExpr(164),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Fidelity");
       switch (v.kind) {
@@ -4678,7 +4789,7 @@ export function fidelityType() {
 /** Describes Swf.Fallback.Interaction for polymorphic functions. */
 export function interactionType() {
   return new L.Type(
-    L.inductiveExpr(160),
+    L.inductiveExpr(165),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Interaction");
       switch (v.kind) {
@@ -4710,7 +4821,7 @@ export function interactionType() {
 /** Describes Swf.Fallback.LayerCategory for polymorphic functions. */
 export function layerCategoryType() {
   return new L.Type(
-    L.inductiveExpr(161),
+    L.inductiveExpr(166),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.LayerCategory");
       switch (v.kind) {
@@ -4754,7 +4865,7 @@ export function layerCategoryType() {
 /** Describes Swf.Gesture.Finish for polymorphic functions. */
 export function finishType() {
   return new L.Type(
-    L.inductiveExpr(162),
+    L.inductiveExpr(167),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.Finish");
       switch (v.kind) {
@@ -4786,7 +4897,7 @@ export function finishType() {
 /** Describes Swf.Gesture.PressPick for polymorphic functions. */
 export function pressPickType() {
   return new L.Type(
-    L.inductiveExpr(163),
+    L.inductiveExpr(168),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.PressPick");
       switch (v.kind) {
@@ -4818,7 +4929,7 @@ export function pressPickType() {
 /** Describes Swf.Gesture.Region for polymorphic functions. */
 export function regionType() {
   return new L.Type(
-    L.inductiveExpr(164),
+    L.inductiveExpr(169),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.Region");
       switch (v.kind) {
@@ -4866,7 +4977,7 @@ export function regionType() {
 /** Describes Swf.Gesture.KeyPhase for polymorphic functions. */
 export function keyPhaseType() {
   return new L.Type(
-    L.inductiveExpr(165),
+    L.inductiveExpr(170),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Gesture.KeyPhase");
       switch (v.kind) {
@@ -4894,7 +5005,7 @@ export function keyPhaseType() {
 /** Describes Swf.Grouping.GroupNode for polymorphic functions. */
 export function groupNodeType() {
   return new L.Type(
-    L.inductiveExpr(166),
+    L.inductiveExpr(171),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Grouping.GroupNode");
       w.u32(0);
@@ -4913,7 +5024,7 @@ export function groupNodeType() {
 /** Describes Swf.Handoff.SwapUndo for polymorphic functions. */
 export function swapUndoType() {
   return new L.Type(
-    L.inductiveExpr(167),
+    L.inductiveExpr(172),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Handoff.SwapUndo");
       switch (v.kind) {
@@ -4949,7 +5060,7 @@ export function swapUndoType() {
 /** Describes Swf.Save.SaveState for polymorphic functions. */
 export function saveStateType() {
   return new L.Type(
-    L.inductiveExpr(168),
+    L.inductiveExpr(173),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.SaveState");
       switch (v.kind) {
@@ -4985,7 +5096,7 @@ export function saveStateType() {
 /** Describes Swf.Save.AckRefusal for polymorphic functions. */
 export function ackRefusalType() {
   return new L.Type(
-    L.inductiveExpr(169),
+    L.inductiveExpr(174),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Save.AckRefusal");
       switch (v.kind) {
@@ -5013,7 +5124,7 @@ export function ackRefusalType() {
 /** Describes Swf.Spaces.Phase for polymorphic functions. */
 export function phaseType() {
   return new L.Type(
-    L.inductiveExpr(170),
+    L.inductiveExpr(175),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.Phase");
       switch (v.kind) {
@@ -5062,7 +5173,7 @@ export function phaseType() {
 /** Describes Swf.Spaces.SaverState for polymorphic functions. */
 export function spacesSaverStateType() {
   return new L.Type(
-    L.inductiveExpr(171),
+    L.inductiveExpr(176),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SaverState");
       switch (v.kind) {
@@ -5098,7 +5209,7 @@ export function spacesSaverStateType() {
 /** Describes Swf.Spaces.SpacesRefusal for polymorphic functions. */
 export function spacesRefusalType() {
   return new L.Type(
-    L.inductiveExpr(172),
+    L.inductiveExpr(177),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Spaces.SpacesRefusal");
       switch (v.kind) {
@@ -5150,7 +5261,7 @@ export function spacesRefusalType() {
 /** Describes Swf.Stack.StackSide for polymorphic functions. */
 export function stackSideType() {
   return new L.Type(
-    L.inductiveExpr(173),
+    L.inductiveExpr(178),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Stack.StackSide");
       switch (v.kind) {
@@ -5178,7 +5289,7 @@ export function stackSideType() {
 /** Describes Swf.Surface.UnboundReason for polymorphic functions. */
 export function unboundReasonType() {
   return new L.Type(
-    L.inductiveExpr(174),
+    L.inductiveExpr(179),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.UnboundReason");
       switch (v.kind) {
@@ -5214,7 +5325,7 @@ export function unboundReasonType() {
 /** Describes Swf.Surface.Resolution for polymorphic functions. */
 export function resolutionType() {
   return new L.Type(
-    L.inductiveExpr(175),
+    L.inductiveExpr(180),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.Resolution");
       switch (v.kind) {
@@ -5246,7 +5357,7 @@ export function resolutionType() {
 /** Describes Swf.Surface.Release for polymorphic functions. */
 export function releaseType() {
   return new L.Type(
-    L.inductiveExpr(176),
+    L.inductiveExpr(181),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Surface.Release");
       switch (v.kind) {
@@ -5275,7 +5386,7 @@ export function releaseType() {
 /** Describes Swf.AppSnap.SnapConstraint for polymorphic functions. */
 export function snapConstraintType() {
   return new L.Type(
-    L.inductiveExpr(177),
+    L.inductiveExpr(182),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapConstraint");
       switch (v.kind) {
@@ -5322,7 +5433,7 @@ export function snapConstraintType() {
 /** Describes Swf.AppWheel.WheelAction for polymorphic functions. */
 export function wheelActionType() {
   return new L.Type(
-    L.inductiveExpr(178),
+    L.inductiveExpr(183),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppWheel.WheelAction");
       switch (v.kind) {
@@ -5356,7 +5467,7 @@ export function wheelActionType() {
 /** Describes Swf.Attention.SentenceIssue for polymorphic functions. */
 export function sentenceIssueType() {
   return new L.Type(
-    L.inductiveExpr(179),
+    L.inductiveExpr(184),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Attention.SentenceIssue");
       switch (v.kind) {
@@ -5393,7 +5504,7 @@ export function sentenceIssueType() {
 /** Describes Swf.Fallback.Strategy for polymorphic functions. */
 export function strategyType() {
   return new L.Type(
-    L.inductiveExpr(180),
+    L.inductiveExpr(185),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Strategy");
       switch (v.kind) {
@@ -5425,7 +5536,7 @@ export function strategyType() {
 /** Describes Swf.Fallback.TransformMode for polymorphic functions. */
 export function transformModeType() {
   return new L.Type(
-    L.inductiveExpr(181),
+    L.inductiveExpr(186),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.TransformMode");
       switch (v.kind) {
@@ -5461,7 +5572,7 @@ export function transformModeType() {
 /** Describes Swf.Fallback.Clip for polymorphic functions. */
 export function clipType() {
   return new L.Type(
-    L.inductiveExpr(182),
+    L.inductiveExpr(187),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Clip");
       switch (v.kind) {
@@ -5493,7 +5604,7 @@ export function clipType() {
 /** Describes Swf.Fallback.Requirement for polymorphic functions. */
 export function requirementType() {
   return new L.Type(
-    L.inductiveExpr(183),
+    L.inductiveExpr(188),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.Fallback.Requirement");
       switch (v.kind) {
@@ -5537,7 +5648,7 @@ export function requirementType() {
 /** Describes Swf.AppSnap.SnapLine for polymorphic functions. */
 export function snapLineType() {
   return new L.Type(
-    L.inductiveExpr(184),
+    L.inductiveExpr(189),
     (w, v) => {
       if (typeof v !== "object" || v === null) throw new L.MalformedError("not a Swf.AppSnap.SnapLine");
       switch (v.kind) {
@@ -10016,13 +10127,45 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
-      "name": "Swf.Columns.at_least_one_column",
+      "name": "Swf.Beside.beside_always",
       "relation": "lungo.law",
       "subjects": [
-        "Swf.Columns.columnCount"
+        "Swf.Beside.besidePlace"
       ],
       "specifications": [],
-      "statement": "∀ (leeway width across : Float), 1 ≤ Swf.Columns.columnCount leeway width across",
+      "statement": "∀ (slack : Int),\n  0 ≤ slack →\n    ∀ (base near : Swf.Wall.WallRect) (others : List Swf.Wall.WallRect) (across down : Nat),\n      (Swf.Beside.besidePlace slack base near others across down).isSome = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "40eae1a6f7688e108edcf42e6d1d820a62a88320e8d13c9409b8a4d01f6ad5c6",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Beside.lean",
+        "start": {
+          "line": 193,
+          "column": 1
+        },
+        "end": {
+          "line": 212,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "Swf.Beside.beside_clear",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Beside.besidePlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (slack : Int) (base near : Swf.Wall.WallRect) (others : List Swf.Wall.WallRect) (across down : Nat)\n  (p : Swf.Beside.BesidePlace),\n  Swf.Beside.besidePlace slack base near others across down = some p →\n    Swf.Wall.clearOfAll slack (near :: others) p.outline = true",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -10034,17 +10177,112 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "c2c7236003a7f135f96378c44ce9cadb6aec3f16d5a64eb7189f074b2629e228",
+      "fingerprint": "c44aa7a9928fb3d28ba449ccadf2c80e9f57bd184951900626e7824b5955180d",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Beside.lean",
+        "start": {
+          "line": 168,
+          "column": 1
+        },
+        "end": {
+          "line": 182,
+          "column": 53
+        }
+      }
+    },
+    {
+      "name": "Swf.Beside.beside_nearest",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Beside.besidePlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (slack : Int) (base near : Swf.Wall.WallRect) (others : List Swf.Wall.WallRect) (across down : Nat)\n  (p : Swf.Beside.BesidePlace),\n  Swf.Beside.besidePlace slack base near others across down = some p →\n    ∀ (q : Swf.Beside.BesidePlace), q ∈ Swf.Beside.places slack base near (near :: others) across down → p.out ≤ q.out",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "092f93ffcf839e5a13e528e83083de465e6b4d58e98d76dc69adb2d6ae891bcf",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Beside.lean",
+        "start": {
+          "line": 184,
+          "column": 1
+        },
+        "end": {
+          "line": 191,
+          "column": 58
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.always_placed",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (rule : Swf.Columns.BlockRule),\n  0 ≤ rule.slack →\n    ∀ (side : Swf.Columns.BlockSide) (base : Swf.Wall.WallRect) (others : List Swf.Wall.WallRect) (across down : Nat),\n      (Swf.Columns.columnPlace rule side base others across down).isSome = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "8518f53e1e54cd0ba1f8300e05a0d5c8862e4a3d68e6faa0bdbbd3d5a4aa6d2b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 181,
+          "line": 266,
           "column": 1
         },
         "end": {
-          "line": 185,
-          "column": 42
+          "line": 287,
+          "column": 84
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.at_least_one_column",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Columns.columnCount"
+      ],
+      "specifications": [],
+      "statement": "∀ (leeway width across : Nat), 1 ≤ Swf.Columns.columnCount leeway width across",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "f15514d03a1eeeeccd5ac33bfa094958d40b07be11bece61c69be454ae312a2f",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Columns.lean",
+        "start": {
+          "line": 100,
+          "column": 1
+        },
+        "end": {
+          "line": 103,
+          "column": 22
         }
       }
     },
@@ -10055,11 +10293,10 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Columns.columnCount"
       ],
       "specifications": [],
-      "statement": "∀ (leeway width across : Float),\n  1 < Swf.Columns.columnCount leeway width across →\n    Swf.Order.floatKey (Float.ofNat (Swf.Columns.columnCount leeway width across) * across) ≤\n      Swf.Order.floatKey (width * (1 + leeway))",
+      "statement": "∀ (leeway width across : Nat),\n  1 < Swf.Columns.columnCount leeway width across →\n    Swf.Columns.columnCount leeway width across * (1000 * across) ≤ width * (1000 + leeway)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -10067,17 +10304,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "f9e44ae2577920bc93c83c152fa89e57f9755840968cdec531bcedebb721b097",
+      "fingerprint": "07a8ebea7aca20b797c390116521064e29e5b0ec89b848692e369aed98d6f40c",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 187,
+          "line": 105,
           "column": 1
         },
         "end": {
-          "line": 197,
-          "column": 43
+          "line": 114,
+          "column": 32
         }
       }
     },
@@ -10088,11 +10325,10 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Columns.columnCount"
       ],
       "specifications": [],
-      "statement": "∀ (leeway width across : Float),\n  Swf.Columns.columnCount leeway width across = Swf.Columns.mostColumns ∨\n    Swf.Columns.fits leeway width across (Swf.Columns.columnCount leeway width across + 1) = false",
+      "statement": "∀ (leeway width across : Nat),\n  0 < across → width * (1000 + leeway) < (Swf.Columns.columnCount leeway width across + 1) * (1000 * across)",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -10100,17 +10336,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "4be93fe28f85d4dcb47dc5b8d8159c944890697795f065e266610709476f0acf",
+      "fingerprint": "9e42b51390906d9dbcc7fe5c3adf8143667cd685b77f013e4fae06d04ef7a365",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 199,
+          "line": 116,
           "column": 1
         },
         "end": {
-          "line": 205,
-          "column": 57
+          "line": 125,
+          "column": 33
         }
       }
     },
@@ -10121,7 +10357,7 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Columns.columnPlace"
       ],
       "specifications": [],
-      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace w slack leeway side base others across down = some p →\n    ∀ (o : Swf.World.Footprint), o ∈ base :: others → Swf.Spiral.clearBy w slack p.outline o = true",
+      "statement": "∀ (rule : Swf.Columns.BlockRule) (side : Swf.Columns.BlockSide) (base : Swf.Wall.WallRect)\n  (others : List Swf.Wall.WallRect) (across down : Nat) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace rule side base others across down = some p →\n    Swf.Wall.clearOfAll rule.slack (base :: others) p.outline = true",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
@@ -10133,50 +10369,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "2102748519680524d7ef2bc5b6e08b4251e9ac7291209865911ccb1f2f22ee8f",
+      "fingerprint": "7866aac0e7ddd738c47eacd9e81488d4f4019b9ec9050787772da94e0529147b",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 241,
+          "line": 200,
           "column": 1
         },
         "end": {
-          "line": 249,
-          "column": 48
-        }
-      }
-    },
-    {
-      "name": "Swf.Columns.placed_edge_to_edge",
-      "relation": "lungo.law",
-      "subjects": [
-        "Swf.Columns.columnPlace"
-      ],
-      "specifications": [],
-      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace w slack leeway side base others across down = some p →\n    p.distance = base.down / 2 + down / 2 ∨\n      ∃ o, o ∈ others ∧ p.distance = Swf.Columns.outward w side base o.height + o.down / 2 + down / 2",
-      "status": "proved",
-      "evidence_trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
-        "depends_on_sorry": false
-      },
-      "assumptions": [],
-      "package": "swf_models",
-      "fingerprint": "194221f0e4fa32dee6d5c9ab6548a7e7ea85764da23ab174c36a67bcc5475240",
-      "source": {
-        "package": "swf_models",
-        "file": "Swf/Columns.lean",
-        "start": {
-          "line": 270,
-          "column": 1
-        },
-        "end": {
-          "line": 285,
-          "column": 51
+          "line": 217,
+          "column": 15
         }
       }
     },
@@ -10187,11 +10390,10 @@ export const ASSURANCE = L.parseAssurance({
         "Swf.Columns.columnPlace"
       ],
       "specifications": [],
-      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace w slack leeway side base others across down = some p →\n    p.column < Swf.Columns.columnCount leeway base.across across ∧\n      p =\n        Swf.Columns.placeAt w side base across down (Swf.Columns.columnCount leeway base.across across) p.column\n          p.distance",
+      "statement": "∀ (rule : Swf.Columns.BlockRule) (side : Swf.Columns.BlockSide) (base : Swf.Wall.WallRect)\n  (others : List Swf.Wall.WallRect) (across down : Nat) (p : Swf.Columns.ColumnPlace),\n  Swf.Columns.columnPlace rule side base others across down = some p →\n    p.column < Swf.Columns.columnCount rule.leeway (base.right - base.left).toNat across ∧\n      p.outline.left =\n          Swf.Columns.columnLeft base across (Swf.Columns.columnCount rule.leeway (base.right - base.left).toNat across)\n            p.column ∧\n        p.outline.right = p.outline.left + ↑across ∧ p.outline.top = p.outline.bottom + ↑down",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -10199,32 +10401,31 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "8589fee99ce7b0ec45cb9641a96b04182256bce424fe546c0b657ffa77d1546e",
+      "fingerprint": "3cb56cfac3c91be904c55252189c36c13f33ebfac4080cf5c2fe128e5c30de1f",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 251,
+          "line": 240,
           "column": 1
         },
         "end": {
-          "line": 268,
-          "column": 20
+          "line": 264,
+          "column": 34
         }
       }
     },
     {
-      "name": "Swf.Columns.placed_when_a_column_is_free_at_the_base",
+      "name": "Swf.Columns.placed_nearest",
       "relation": "lungo.law",
       "subjects": [
         "Swf.Columns.columnPlace"
       ],
       "specifications": [],
-      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float) (column : Nat),\n  column < Swf.Columns.columnCount leeway base.across across →\n    Swf.Spiral.free w slack (base :: others)\n          (Swf.Columns.placeAt w side base across down (Swf.Columns.columnCount leeway base.across across) column\n              (base.down / 2 + down / 2)).outline =\n        true →\n      (Swf.Columns.columnPlace w slack leeway side base others across down).isSome = true",
+      "statement": "∀ (rule : Swf.Columns.BlockRule),\n  0 ≤ rule.near →\n    ∀ (base : Swf.Wall.WallRect) (others : List Swf.Wall.WallRect) (across down : Nat) (p : Swf.Columns.ColumnPlace),\n      Swf.Columns.columnPlace rule Swf.Columns.BlockSide.above base others across down = some p →\n        ∀ (column : Nat),\n          column < Swf.Columns.columnCount rule.leeway (base.right - base.left).toNat across →\n            ∀ (q : Swf.Columns.ColumnPlace),\n              Swf.Columns.lowest rule.slack base others across down\n                    (Swf.Columns.columnCount rule.leeway (base.right - base.left).toNat across) column =\n                  some q →\n                p.outline.bottom ≤ q.outline.bottom + rule.near",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -10232,32 +10433,31 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "9a232670ee171c4311219a2d86dbce0f61c66ac702564c8a0d57b11a125a5488",
+      "fingerprint": "6848443599234e6ea72681e801bcb2e2746ca2740e80662ffe0000e992b2f911",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 300,
+          "line": 289,
           "column": 1
         },
         "end": {
-          "line": 315,
-          "column": 13
+          "line": 314,
+          "column": 28
         }
       }
     },
     {
-      "name": "Swf.Columns.placed_while_a_place_is_free",
+      "name": "Swf.Columns.placed_on_its_side",
       "relation": "lungo.law",
       "subjects": [
         "Swf.Columns.columnPlace"
       ],
       "specifications": [],
-      "statement": "∀ (w : Swf.World.WorldSize) (slack leeway : Float) (side : Swf.Columns.BlockSide) (base : Swf.World.Footprint)\n  (others : List Swf.World.Footprint) (across down : Float),\n  Swf.Columns.columnPlace w slack leeway side base others across down = none →\n    ∀ (p : Swf.Columns.ColumnPlace),\n      p ∈ Swf.Columns.blockOffers w leeway side base others across down →\n        Swf.Spiral.free w slack (base :: others) p.outline = false",
+      "statement": "∀ (rule : Swf.Columns.BlockRule) (side : Swf.Columns.BlockSide) (base : Swf.Wall.WallRect)\n  (others : List Swf.Wall.WallRect) (across down : Nat) (p : Swf.Columns.ColumnPlace)\n  (h : Swf.Columns.columnPlace rule side base others across down = some p),\n  match side, h with\n  | Swf.Columns.BlockSide.above, h => base.top ≤ p.outline.bottom\n  | Swf.Columns.BlockSide.below, h => p.outline.top ≤ base.bottom",
       "status": "proved",
       "evidence_trust": {
         "axioms": [
-          "Classical.choice",
           "Quot.sound",
           "propext"
         ],
@@ -10265,17 +10465,17 @@ export const ASSURANCE = L.parseAssurance({
       },
       "assumptions": [],
       "package": "swf_models",
-      "fingerprint": "e28a50c7d119e3c9b224b5cc0732e07bf29005c56fa4edb6f2268c3b4d4faa5a",
+      "fingerprint": "9f705073d6d69efc9d633bc7cad9144b39f042c219b797e21960cff695ed7d63",
       "source": {
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 287,
+          "line": 219,
           "column": 1
         },
         "end": {
-          "line": 298,
-          "column": 19
+          "line": 238,
+          "column": 10
         }
       }
     },
@@ -14483,6 +14683,103 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
+      "name": "Swf.Row.row_place_always",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Row.rowPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (slack : Int),\n  0 ≤ slack →\n    ∀ (taken : List Swf.Row.Stretch) (look : Int) (across : Nat),\n      (Swf.Row.rowPlace slack taken look across).isSome = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "6a15ad0a9de63135bea09d0994b33c831dd3dc9012f0c563bd8bd7b5a37ae185",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Row.lean",
+        "start": {
+          "line": 135,
+          "column": 1
+        },
+        "end": {
+          "line": 162,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "Swf.Row.row_place_is_free",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Row.rowPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (slack : Int) (taken : List Swf.Row.Stretch) (look : Int) (across : Nat) (left : Int),\n  Swf.Row.rowPlace slack taken look across = some left → Swf.Row.freeAt slack taken across left = true",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "43baaa2ca3da3331fe8f26e4955ff1bfc55f692b0a4a67161a5ffa9066af0e3d",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Row.lean",
+        "start": {
+          "line": 105,
+          "column": 1
+        },
+        "end": {
+          "line": 116,
+          "column": 35
+        }
+      }
+    },
+    {
+      "name": "Swf.Row.row_place_is_nearest",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Row.rowPlace"
+      ],
+      "specifications": [],
+      "statement": "∀ (slack : Int) (taken : List Swf.Row.Stretch) (look : Int) (across : Nat) (left : Int),\n  Swf.Row.rowPlace slack taken look across = some left →\n    ∀ (q : Int),\n      q ∈ Swf.Row.offersAcross taken look across →\n        Swf.Row.freeAt slack taken across q = true → Swf.Row.away look across left ≤ Swf.Row.away look across q",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "6528f715199e79ad4640c214cdfd54a9819f7e14bb71b67c22555a142c9fc5e4",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Row.lean",
+        "start": {
+          "line": 118,
+          "column": 1
+        },
+        "end": {
+          "line": 133,
+          "column": 15
+        }
+      }
+    },
+    {
       "name": "Swf.Save.ack_cleans_or_dirties",
       "relation": "lungo.law",
       "subjects": [
@@ -17572,55 +17869,66 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
-      "name": "Swf.Columns.columnCount",
-      "module": "Swf.Columns",
+      "name": "Swf.Beside.besidePlace",
+      "module": "Swf.Beside",
       "async": false,
       "trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
+        "axioms": [],
         "depends_on_sorry": false,
         "unsafe_dependencies": [],
         "partial_dependencies": [],
         "extern_dependencies": [
-          "lean_array_fget_borrowed",
           "lean_array_push",
-          "lean_float_add",
-          "lean_float_div",
-          "lean_float_mul",
-          "lean_float_of_bits",
-          "lean_float_to_bits",
+          "lean_array_to_list",
           "lean_int_add",
           "lean_int_dec_le",
           "lean_int_dec_lt",
           "lean_int_neg",
-          "lean_int_neg_succ_of_nat",
           "lean_int_sub",
           "lean_mk_empty_array_with_capacity",
           "lean_nat_abs",
           "lean_nat_add",
-          "lean_nat_dec_eq",
-          "lean_nat_dec_le",
           "lean_nat_dec_lt",
           "lean_nat_div",
-          "lean_nat_log2",
-          "lean_nat_lor",
-          "lean_nat_mod",
-          "lean_nat_mul",
-          "lean_nat_pow",
-          "lean_nat_shiftl",
-          "lean_nat_shiftr",
           "lean_nat_sub",
-          "lean_nat_to_int",
-          "lean_uint64_complement",
-          "lean_uint64_dec_eq",
-          "lean_uint64_land",
-          "lean_uint64_of_nat",
-          "lean_uint64_of_nat_mk",
-          "lean_uint64_to_float",
-          "lean_uint64_to_nat"
+          "lean_nat_to_int"
+        ]
+      },
+      "claims": [
+        "Swf.Beside.beside_always",
+        "Swf.Beside.beside_clear",
+        "Swf.Beside.beside_nearest"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Beside.lean",
+        "start": {
+          "line": 87,
+          "column": 1
+        },
+        "end": {
+          "line": 93,
+          "column": 39
+        }
+      }
+    },
+    {
+      "name": "Swf.Columns.columnCount",
+      "module": "Swf.Columns",
+      "async": false,
+      "trust": {
+        "axioms": [],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_nat_add",
+          "lean_nat_dec_le",
+          "lean_nat_div",
+          "lean_nat_mul"
         ]
       },
       "claims": [
@@ -17635,11 +17943,11 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 73,
+          "line": 56,
           "column": 1
         },
         "end": {
-          "line": 76,
+          "line": 59,
           "column": 52
         }
       }
@@ -17649,64 +17957,37 @@ export const ASSURANCE = L.parseAssurance({
       "module": "Swf.Columns",
       "async": false,
       "trust": {
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ],
+        "axioms": [],
         "depends_on_sorry": false,
         "unsafe_dependencies": [],
         "partial_dependencies": [],
         "extern_dependencies": [
-          "fabs",
-          "floor",
-          "lean_array_fget_borrowed",
           "lean_array_push",
           "lean_array_to_list",
-          "lean_float_add",
-          "lean_float_div",
-          "lean_float_mul",
-          "lean_float_negate",
-          "lean_float_of_bits",
-          "lean_float_sub",
-          "lean_float_to_bits",
           "lean_int_add",
           "lean_int_dec_le",
           "lean_int_dec_lt",
+          "lean_int_ediv",
+          "lean_int_mul",
           "lean_int_neg",
-          "lean_int_neg_succ_of_nat",
           "lean_int_sub",
           "lean_mk_empty_array_with_capacity",
           "lean_nat_abs",
           "lean_nat_add",
           "lean_nat_dec_eq",
           "lean_nat_dec_le",
-          "lean_nat_dec_lt",
           "lean_nat_div",
-          "lean_nat_log2",
-          "lean_nat_lor",
-          "lean_nat_mod",
           "lean_nat_mul",
-          "lean_nat_pow",
-          "lean_nat_shiftl",
-          "lean_nat_shiftr",
           "lean_nat_sub",
-          "lean_nat_to_int",
-          "lean_uint64_complement",
-          "lean_uint64_dec_eq",
-          "lean_uint64_land",
-          "lean_uint64_of_nat",
-          "lean_uint64_of_nat_mk",
-          "lean_uint64_to_float",
-          "lean_uint64_to_nat"
+          "lean_nat_to_int"
         ]
       },
       "claims": [
+        "Swf.Columns.always_placed",
         "Swf.Columns.placed_clear",
-        "Swf.Columns.placed_edge_to_edge",
         "Swf.Columns.placed_in_a_column",
-        "Swf.Columns.placed_when_a_column_is_free_at_the_base",
-        "Swf.Columns.placed_while_a_place_is_free"
+        "Swf.Columns.placed_nearest",
+        "Swf.Columns.placed_on_its_side"
       ],
       "assumptions": [],
       "facilities": [],
@@ -17715,12 +17996,12 @@ export const ASSURANCE = L.parseAssurance({
         "package": "swf_models",
         "file": "Swf/Columns.lean",
         "start": {
-          "line": 135,
+          "line": 87,
           "column": 1
         },
         "end": {
-          "line": 142,
-          "column": 45
+          "line": 96,
+          "column": 49
         }
       }
     },
@@ -20432,6 +20713,49 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
+      "name": "Swf.Row.rowPlace",
+      "module": "Swf.Row",
+      "async": false,
+      "trust": {
+        "axioms": [],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_array_push",
+          "lean_array_to_list",
+          "lean_int_add",
+          "lean_int_dec_le",
+          "lean_int_ediv",
+          "lean_int_sub",
+          "lean_mk_empty_array_with_capacity",
+          "lean_nat_abs",
+          "lean_nat_dec_lt",
+          "lean_nat_to_int"
+        ]
+      },
+      "claims": [
+        "Swf.Row.row_place_always",
+        "Swf.Row.row_place_is_free",
+        "Swf.Row.row_place_is_nearest"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Row.lean",
+        "start": {
+          "line": 41,
+          "column": 1
+        },
+        "end": {
+          "line": 46,
+          "column": 56
+        }
+      }
+    },
+    {
       "name": "Swf.Save.saveBegin",
       "module": "Swf.Save",
       "async": false,
@@ -21418,10 +21742,11 @@ export const leanTypes = Object.freeze({
   "Swf.Attention.AttentionRequest": Object.freeze({ fingerprint: "c12fb5e88345ed132669b9a8dcf5bbec09d3308fef4ffffb361b93c10191e9b4", type: attentionRequestType }),
   "Swf.Attention.NodeState": Object.freeze({ fingerprint: "cd15ae8e5346d34dc4cc483e496e39674fbddd9294ee1d4e5e8e110267e0da0a", type: nodeStateType }),
   "Swf.Attention.AttentionStep": Object.freeze({ fingerprint: "fcbaf050b47d8185270deb325140785c6267e78ce1b5357bf896a8f4aa845258", type: attentionStepType }),
-  "Swf.World.WorldSize": Object.freeze({ fingerprint: "7e0b2f8bb88634b2fc38484b8e1681ef370ca9eb555c298fc03078a3ea2e53b0", type: worldSizeType }),
+  "Swf.Wall.WallRect": Object.freeze({ fingerprint: "51ebfe852ff91535d61535c59c40a53fbd0c2a29771c8e8f494c4042f38b4ccf", type: wallRectType }),
+  "Swf.Beside.BesidePlace": Object.freeze({ fingerprint: "2daa52c20256a6bbf1699bff18fdb481fffa81bba5077086e64ae5a5bed92a98", type: besidePlaceType }),
+  "Swf.Columns.BlockRule": Object.freeze({ fingerprint: "14cace0c873775a99bbb909d9fdc2608157223262a9de72df205094d092cc005", type: blockRuleType }),
   "Swf.Columns.BlockSide": Object.freeze({ fingerprint: "1ff1ce6e6e96edb255d8a1b63c5201645b2e985d94f6104b36bda44e6f1d4616", type: blockSideType }),
-  "Swf.World.Footprint": Object.freeze({ fingerprint: "e5a611ae830af1eb53a820212bfd54cdf48ad0e3d96b022c4648004b62414078", type: footprintType }),
-  "Swf.Columns.ColumnPlace": Object.freeze({ fingerprint: "dc9fbb22502843d8bced58a1762445b3d363428bbd352377a47c0345371e22d2", type: columnPlaceType }),
+  "Swf.Columns.ColumnPlace": Object.freeze({ fingerprint: "154f87551ede5d0d578fc8bfa28af77a7fcc965201534d93a064a134ac787c3c", type: columnPlaceType }),
   "Swf.Fallback.NegotiationContext": Object.freeze({ fingerprint: "0c0838204cdcf2f6d5d4e42ececc08831c4d82327bf7695a334a28891fee0316", type: negotiationContextType }),
   "Swf.Fallback.FragmentFacts": Object.freeze({ fingerprint: "c24eecba8b238681c16656957f2f215d0f97ca9973d0eae1978ca6bf46af7bf0", type: fragmentFactsType }),
   "Swf.Fallback.Negotiated": Object.freeze({ fingerprint: "d83fa9d7293315e8dda49ffe7c35e6da48716e56ea775fc4d330682179de4536", type: negotiatedType }),
@@ -21470,6 +21795,7 @@ export const leanTypes = Object.freeze({
   "Swf.Room.RoomDrag": Object.freeze({ fingerprint: "0db6c99b37ef498be8ae54f542814990a58b9fe0d26548222583e91c292b4bfc", type: roomDragType }),
   "Swf.Room.RoomPoint": Object.freeze({ fingerprint: "65fe5faf276195527e302160676d37dd58e7e36a7633d85776dece04c32fedfe", type: roomPointType }),
   "Swf.Room.RevealFacts": Object.freeze({ fingerprint: "359ae36894fa48ee3e2e0d14432ce3d042f96cef4add7675d803fccacc8c9829", type: revealFactsType }),
+  "Swf.Row.Stretch": Object.freeze({ fingerprint: "e07f98a4bd6471184654757814141fbc35b8ca82c2aa1e8c0ff7427a7d49d2c9", type: stretchType }),
   "Swf.Save.SaveMachine": Object.freeze({ fingerprint: "fc77323305e420093ba1b11bd4207feb75377b2681b8d8446c857b3928ffde0d", type: saveMachineType }),
   "Swf.Save.SaveAnswer": Object.freeze({ fingerprint: "c969b2e46633b490382458a9908ce2e08ecc71e2453c7fbbde0b6863f2684b02", type: saveAnswerType }),
   "Swf.Save.SaveEnd": Object.freeze({ fingerprint: "b8048df26d3fc9197b45ff837e6eb4f45bebf6864b9508d08515ad7dd20ce0a2", type: saveEndType }),
@@ -21478,6 +21804,8 @@ export const leanTypes = Object.freeze({
   "Swf.Spaces.SpacesEvent": Object.freeze({ fingerprint: "ec4228301b59c34631669bec9abe43a95f01bb6076a9279c7c5d758806c7790f", type: spacesEventType }),
   "Swf.Spaces.SpacesStep": Object.freeze({ fingerprint: "18f02e49652066599362c689e7b520a1905866b5f15964a26deeab221936abf6", type: spacesStepType }),
   "Swf.Spiral.Place": Object.freeze({ fingerprint: "8f9774a8821b02909c62839d271e01ce298deb2f97a897a8c09dbd0711fd3820", type: placeType }),
+  "Swf.World.WorldSize": Object.freeze({ fingerprint: "7e0b2f8bb88634b2fc38484b8e1681ef370ca9eb555c298fc03078a3ea2e53b0", type: worldSizeType }),
+  "Swf.World.Footprint": Object.freeze({ fingerprint: "e5a611ae830af1eb53a820212bfd54cdf48ad0e3d96b022c4648004b62414078", type: footprintType }),
   "Swf.Spiral.SpiralPlace": Object.freeze({ fingerprint: "be5eccf045cc50957b7fa37036543472220f44116b85fe71c182767922834159", type: spiralPlaceType }),
   "Swf.Stack.StackChain": Object.freeze({ fingerprint: "4b922a200ec3cb099dd954562e30d355b2e5e61e380319201a2816526b1f5077", type: stackChainType }),
   "Swf.Stack.StackPlace": Object.freeze({ fingerprint: "4e6b0921ce1c1b7949f770c5e52d30226aab6af8e228d2548ac316437949663a", type: stackPlaceType }),
@@ -21517,6 +21845,7 @@ export const leanTypes = Object.freeze({
   "Swf.Arbitration.PickOrder": Object.freeze({ fingerprint: "8db19d07cf29fa1ba79bd58480805532a5e9f258293c76d26c6e0f61d178b579", type: pickOrderType }),
   "Swf.Attention.Tone": Object.freeze({ fingerprint: "322424fda31be1fa30f32fbe1bbf5026ae2b9efdc298b2c0fe200b5eb3062722", type: toneType }),
   "Swf.Attention.AttentionRefusal": Object.freeze({ fingerprint: "78a59851c7c6057c7b8efc6c04b5ee2bafce2397a10e8cf129c07313968a1db0", type: attentionRefusalType }),
+  "Swf.Beside.Toward": Object.freeze({ fingerprint: "36ed9fab3d959799bdf08e5a0524392bcf947693bd08c7410e2090bec148c6eb", type: towardType }),
   "Swf.Fallback.RendererCapabilities": Object.freeze({ fingerprint: "bbead800f5d4b28c524b28c072460acd75ceed866bfc53ff139ee0928a1d33e0", type: rendererCapabilitiesType }),
   "Swf.Fallback.CompositorCapabilities": Object.freeze({ fingerprint: "cd77db5a55cb60c9dc739837f27d4bc41d09c713f3f612fee95354749407a5e1", type: compositorCapabilitiesType }),
   "Swf.Fallback.HandleCapabilities": Object.freeze({ fingerprint: "75c8c4ab237c2bb359996036eb2a6c826d529d9e46e5be78208f892177a74f66", type: handleCapabilitiesType }),
@@ -21646,11 +21975,14 @@ export class SwfModels {
   attentionStep(marks, r_, node) {
     return this.#program.invoke("swf_models__call_l_Swf_dAttention_dattentionStep", [], [[L.array(markType()), marks], [attentionRequestType(), r_], [nodeStateType(), node]], L.value(attentionStepType()));
   }
-  columnCount(leeway, width, across) {
-    return this.#program.invoke("swf_models__call_l_Swf_dColumns_dcolumnCount", [], [[L.FLOAT, leeway], [L.FLOAT, width], [L.FLOAT, across]], L.value(L.NAT));
+  besidePlace(slack, base, near, others, across, down) {
+    return this.#program.invoke("swf_models__call_l_Swf_dBeside_dbesidePlace", [], [[L.INT, slack], [wallRectType(), base], [wallRectType(), near], [L.list(wallRectType()), others], [L.NAT, across], [L.NAT, down]], L.value(L.option(besidePlaceType())));
   }
-  columnPlace(w_, slack, leeway, side, base, others, across, down) {
-    return this.#program.invoke("swf_models__call_l_Swf_dColumns_dcolumnPlace", [], [[worldSizeType(), w_], [L.FLOAT, slack], [L.FLOAT, leeway], [blockSideType(), side], [footprintType(), base], [L.list(footprintType()), others], [L.FLOAT, across], [L.FLOAT, down]], L.value(L.option(columnPlaceType())));
+  columnCount(leeway, width, across) {
+    return this.#program.invoke("swf_models__call_l_Swf_dColumns_dcolumnCount", [], [[L.NAT, leeway], [L.NAT, width], [L.NAT, across]], L.value(L.NAT));
+  }
+  columnPlace(rule, side, base, others, across, down) {
+    return this.#program.invoke("swf_models__call_l_Swf_dColumns_dcolumnPlace", [], [[blockRuleType(), rule], [blockSideType(), side], [wallRectType(), base], [L.list(wallRectType()), others], [L.NAT, across], [L.NAT, down]], L.value(L.option(columnPlaceType())));
   }
   negotiateFrame(c, fs) {
     return this.#program.invoke("swf_models__call_l_Swf_dFallback_dnegotiateFrame", [], [[negotiationContextType(), c], [L.array(fragmentFactsType()), fs]], L.value(L.array(L.option(negotiatedType()))));
@@ -21840,6 +22172,9 @@ export class SwfModels {
   }
   wrap(v_, period) {
     return this.#program.invoke("swf_models__call_l_Swf_dRoom_dwrap", [], [[L.FLOAT, v_], [L.FLOAT, period]], L.value(L.FLOAT));
+  }
+  rowPlace(slack, taken, look, across) {
+    return this.#program.invoke("swf_models__call_l_Swf_dRow_drowPlace", [], [[L.INT, slack], [L.list(stretchType()), taken], [L.INT, look], [L.NAT, across]], L.value(L.option(L.INT)));
   }
   saveBegin(m, changes) {
     return this.#program.invoke("swf_models__call_l_Swf_dSave_dsaveBegin", [], [[saveMachineType(), m], [L.INT, changes]], L.value(L.option(saveMachineType())));

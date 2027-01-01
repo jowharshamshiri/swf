@@ -80,7 +80,9 @@ holds small hosts, each run by the tests.
   from north, counter-clockwise, each drawn its cell's size (`Swf.Spiral`), or in a block above it
   or below it, in as many columns as fit within its width as drawn and 15% more (`BLOCK_LEEWAY`),
   each the size the host gives (`columnSize`, `Swf.Columns`); arranging follows it,
-  and `placeOnBase` says where a new window goes on a base. A host says how far out arranging
+  and `placeOnBase` says where a new window goes on a base, and what makes the world large enough to
+  hold it there. Each window on a base may be arranged in its own way, some above it and others
+  below. A host says how far out arranging
   stands each window (`arrangeDistance`), stacked ones included, from what the window is. Windows
   are grouped as shapes in a vector editor (`Navigation.group`, `Navigation.ungroup`, Ctrl+G and
   Ctrl+Shift+G, `Swf.Grouping`): in the group the host's windows stand in (`groupRoot`), what is
@@ -1698,7 +1700,8 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.World`          | The world's size: how large it is to hold its windows where they stand and the room free at its seam, along each axis, where its middle goes and when its seam moves (`fitAxis`)                                                                                                                                                          |
 | `Swf.Stack`          | Which windows stand stacked on a base, edge to edge above and below it (heights compared the short way round the world), and where a window put on the stack goes: in the base's column, as wide, at the nearer end, above on a tie, ends a rounding apart a tie                                                                          |
 | `Swf.Spiral`         | Where a window put on a spiral round a base goes: the first place no window covers, layer by layer, each layer from north counter-clockwise round the base, corners included, its windows drawn their cells' sizes, edge to edge                                                                                                          |
-| `Swf.Columns`        | How many columns the block of windows above or below a base has, as many as fit within the base's width as drawn and a leeway, one at least; and where a window put in it goes: the place nearest the base no window covers, the westmost on a tie, edge to edge in its column                                                            |
+| `Swf.Wall`           | The wall the world makes, cut open at its seam, in whole ticks: when two outlines on it are clear, and the first free place along a line, which there always is                                                                                                                                                                           |
+| `Swf.Columns`        | How many columns the block of windows above or below a base has, as many as fit within the base's width as drawn and a leeway, one at least; and where a window put in it goes: the place nearest the base no window covers, the westmost on a tie, edge to edge in its column, always on its own side and never refused                  |
 | `Swf.AppSpacing`     | Where a window a snap put on a spoke round the camera goes when another stands too near it: the first clear spoke either side, its distance and height kept                                                                                                                                                                               |
 | `Swf.AppFocus`       | A window in focus: the round of the windows at its distance in the panorama's order round the camera, next and previous wrapping at either end, and a double press focusing a window or giving the room back                                                                                                                              |
 

@@ -1,6 +1,6 @@
 import { roomPlaceOf, standingInRoom } from '@swf/interaction';
 import { models } from '@swf/models';
-import type { ArrangeStyle, ColumnPlaced } from '@swf/navigation';
+import type { ArrangeStyle, ColumnPlaced, WallOutline } from '@swf/navigation';
 import {
   arrangedAround,
   BLOCK_LEEWAY,
@@ -8,8 +8,10 @@ import {
   columnPlace,
   DEFAULT_FEATURES,
   hostDistances,
-  outlinesOf,
+  standing,
   updateFeatures,
+  wallOf,
+  wallWith,
 } from '@swf/navigation';
 import type { ScreenRect } from '@swf/presentation';
 import { outlineOf, viewGeometryOf } from '@swf/presentation';
@@ -99,34 +101,38 @@ function arranged(
       style: () => style,
       columnSize: () => size,
       measure: w.policies.measure(state),
+      gap: 0,
     },
   );
   expect(w.ws.transaction(commands).status).toBe('committed');
   return { w, ids: plan.map((each) => each.id) };
 }
 
-/** Put window `id` in the block above the base, as a host opening it does. */
-function put(w: PolicyWorld, id: string, size: readonly [number, number]): ColumnPlaced {
+/**
+ * Put window `id` in the block on side `side` of the base, as a host opening it does, in a world
+ * that grows to hold it.
+ */
+function put(
+  w: PolicyWorld,
+  id: string,
+  size: readonly [number, number],
+  side: 'above' | 'below' = 'above',
+): ColumnPlaced {
   const state = w.ws.getState();
   const eye = eyeOf(w);
-  const measure = w.policies.measure(state);
-  const outlines = outlinesOf(state, eye, measure).filter((each) => each.id !== id);
-  const place = columnPlace(
-    state,
-    'base',
-    'above',
-    size,
-    eye,
-    measure,
-    outlines,
-    new Map(),
-    WINDOW_FLOOR,
+  const all = wallOf(state, eye, w.policies.measure(state));
+  const wall = wallWith(
+    all,
+    all.windows.filter((each) => each.id !== id),
   );
-  const transform = place === null ? null : standingInRoom(state, id, eye, place.place);
-  if (place === null || transform === null) {
+  const place = columnPlace(wall, 'base', side, size, WINDOW_FLOOR);
+  const stood = place === null ? null : standing(wall, place, 0);
+  const transform = stood === null ? null : standingInRoom(state, id, eye, stood.place);
+  if (place === null || stood === null || transform === null) {
     throw new Error(`window "${id}" has no place on the base`);
   }
   const done = w.ws.transaction([
+    ...stood.commands,
     {
       type: 'node.patch',
       id,
@@ -138,10 +144,40 @@ function put(w: PolicyWorld, id: string, size: readonly [number, number]): Colum
   return place;
 }
 
+/** Where a window stands on the wall the world makes, as the panorama draws it. */
+function onWall(w: PolicyWorld): (id: string) => WallOutline {
+  const state = w.ws.getState();
+  const { windows } = wallOf(state, eyeOf(w), w.policies.measure(state));
+  return (id) => {
+    const found = windows.find((each) => each.id === id);
+    if (found === undefined) {
+      throw new Error(`window "${id}" does not stand on the wall`);
+    }
+    return found.outline;
+  };
+}
+
+/** The names of `count` windows opened on a base: `prefix` and a number. */
+function opening(prefix: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `${prefix}${String(i + 1).padStart(2, '0')}`);
+}
+
+/** Creates window `id` somewhere, as a host's window before it is put on its base. */
+function create(w: PolicyWorld, id: string): void {
+  const done = w.ws.transaction([{ type: 'node.duplicate', id: 'base', ids: { base: id } }]);
+  expect(done.status).toBe('committed');
+}
+
 describe('a block of columns on a base (Swf.Columns)', () => {
   it('has as many columns as fit within the base’s width and the leeway, one at least', () => {
     const count = (width: number, across: number) =>
-      Number(models.columnCount(BLOCK_LEEWAY, width, across));
+      Number(
+        models.columnCount(
+          BigInt(Math.round(BLOCK_LEEWAY * 1000)),
+          BigInt(Math.round(width * 1e6)),
+          BigInt(Math.round(across * 1e6)),
+        ),
+      );
     // Two windows drawn 52% of the base's width are 104% of it: within the leeway.
     expect(count(8, 8 * 0.52)).toBe(2);
     expect(count(8, 8 * 0.57)).toBe(2);
@@ -203,17 +239,17 @@ describe('a block of columns on a base (Swf.Columns)', () => {
       [1, 2],
       [0, 2],
     ]);
-    expect(b.place.height).toBeCloseTo(a.place.height, 9);
-    expect(c.place.height).toBeGreaterThan(a.place.height);
+    expect(b.outline.height).toBeCloseTo(a.outline.height, 9);
+    expect(c.outline.height).toBeGreaterThan(a.outline.height);
     // The second window closes: the next takes its place, and the one after goes on past the third.
     expect(w.ws.transaction([{ type: 'node.delete', id: 'w02', mode: 'subtree' }]).status).toBe(
       'committed',
     );
     const d = put(w, 'w04', size);
-    expect([d.column, d.place.height]).toEqual([1, b.place.height]);
+    expect([d.column, d.outline.height]).toEqual([1, b.outline.height]);
     const e = put(w, 'w05', size);
     expect(e.column).toBe(1);
-    expect(e.place.height).toBeCloseTo(c.place.height, 9);
+    expect(e.outline.height).toBeCloseTo(c.outline.height, 9);
     expectNoOverlap(drawn(w), ['base', 'w01', 'w03', 'w04', 'w05']);
   });
 
@@ -232,15 +268,79 @@ describe('a block of columns on a base (Swf.Columns)', () => {
     expectNoOverlap(drawn(w), ['base', 'blocker', 'w01', 'w02']);
   });
 
-  it('refuses a window once its columns are full all round the world, naming the base', () => {
+  it('always has a place for one more, on its own side, and the world grows to hold it: none comes round to the other side', () => {
     const w = policyWorld(
-      [note('base', { heading: 0, reach: BASE_FLOOR, y: 0, width: 1, height: 0.8 }), ...workers(6)],
+      [note('base', { heading: 0, reach: BASE_FLOOR, width: 1, height: 0.8 })],
       FULL,
     );
-    const tall = [1, 4] as const;
-    for (const id of ['w01', 'w02', 'w03', 'w04']) {
-      put(w, id, tall);
+    const { height } = w.ws.getState().world;
+    const ids = opening('w', 27);
+    for (const id of ids) {
+      create(w, id);
+      put(w, id, [1, 0.8], 'below');
     }
-    expect(() => put(w, 'w05', tall)).toThrow(/no place above window "base" is free/);
+    const on = onWall(w);
+    const base = on('base');
+    const bottom = base.height - base.down / 2;
+    ids.forEach((id, i) => {
+      const at = on(id);
+      // Two to a row, edge to edge, each row under the last.
+      expect(at.height, id).toBeCloseTo(bottom - (Math.floor(i / 2) + 0.5) * at.down, 6);
+      expect(at.across - base.across, id).toBeCloseTo((i % 2 === 0 ? -0.5 : 0.5) * at.width, 6);
+    });
+    expect(w.ws.getState().world.height).toBeGreaterThan(height);
+    // They close: the world is the size it was.
+    expect(
+      w.ws.transaction(ids.map((id) => ({ type: 'node.delete', id, mode: 'subtree' }))).status,
+    ).toBe('committed');
+    expect(w.ws.getState().world.height).toBe(height);
+  });
+
+  it('stands a block above the base and another below it, each filled by itself, and arranging puts each window on its own side', () => {
+    const w = policyWorld(
+      [note('base', { heading: 0, reach: BASE_FLOOR, width: 1, height: 0.8 })],
+      FULL,
+    );
+    const [high, low] = [opening('a', 5), opening('b', 7)];
+    for (const id of [...high, ...low]) {
+      create(w, id);
+      put(w, id, [1, 0.5], high.includes(id) ? 'above' : 'below');
+    }
+    /** Which row each window is in, from the base: 1 the first above it, -1 the first below. */
+    const sides = () => {
+      const on = onWall(w);
+      const base = on('base');
+      return [high, low].map((ids) =>
+        ids.map((id) => {
+          const at = on(id);
+          const off = at.height - base.height;
+          return (
+            (Math.sign(off) * Math.round(((Math.abs(off) - base.down / 2) / at.down + 0.5) * 1e6)) /
+            1e6
+          );
+        }),
+      );
+    };
+    const filled = [
+      [1, 1, 2, 2, 3],
+      [-1, -1, -2, -2, -3, -3, -4],
+    ];
+    expect(sides()).toEqual(filled);
+    const state = w.ws.getState();
+    const commands = arrangedAround(
+      state,
+      VIEWPORT,
+      hostDistances((node) => (node.id === 'base' ? BASE_FLOOR : WINDOW_FLOOR)),
+      () => '',
+      {
+        stackOn: (node) => (node.id === 'base' ? null : 'base'),
+        style: (node) => (node.id.startsWith('a') ? 'stack-top' : 'stack-bottom'),
+        columnSize: () => [1, 0.5],
+        measure: w.policies.measure(state),
+        gap: 0,
+      },
+    );
+    expect(w.ws.transaction(commands).status).toBe('committed');
+    expect(sides()).toEqual(filled);
   });
 });

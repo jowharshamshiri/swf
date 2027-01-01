@@ -1,6 +1,7 @@
 # 0041. The windows on a base may stand in a block of columns above or below it
 
-- **Status:** Accepted; amends [0032](0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md): two
+- **Status:** Accepted; amended by
+  [0043](0043-places-are-found-on-the-wall-and-one-base-holds-several-blocks.md); amends [0032](0032-windows-on-a-base-stand-on-a-spiral-or-a-stack.md): two
   styles more
 - **Date:** 2026-12-21
 - **Requirements:** FR-125

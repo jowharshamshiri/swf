@@ -1,5 +1,5 @@
 {
-  "build_key": "66bd6fefec1b04534dc2082f110fe50b79f431d896ec95d1bd7cef4478083cdd",
+  "build_key": "c05babcc674511f660b78e20f98ee78afc8e812c4e935399617a3d0db3a64c6e",
   "lean_version": "4.35.0",
   "lean_githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
   "bir_version": 3,
@@ -8,7 +8,7 @@
   "runtime_abi": 3,
   "worker_identity": "72c9b8a91fbad12998aaf7450234ae878b899b71569b19557121bfd28b049463",
   "input_digests": {
-    "Swf.lean": "1f95e37b7a67fb7c523d86c47c70045976afabb452e8bbb9101749382ebdfad7",
+    "Swf.lean": "866a8620a5bf24aa8e27e6b02beeee4ba646aa4464d1b04f1733b4f404c0177a",
     "Swf/AppChallenge.lean": "746c6675931e4af153a180187045200a7dccf311831f61dc0940952dcecf6501",
     "Swf/AppComposition.lean": "06fb0633a3428e1b5621e7f43c7001286b05e30c4c51e3243f232b6170782ad9",
     "Swf/AppCursor.lean": "6f33def074f4dd22d0d8e7ac121a1d1ba16dfea79a67a4433854e8f2a522884a",
@@ -24,7 +24,8 @@
     "Swf/AppWorkspaces.lean": "f5a80d6775fd91b054a3856aaae2c3538ae2f6ca90156fffe66791d74bbb69d5",
     "Swf/Arbitration.lean": "feee65a10692785152696e1594c1175f9cdf235a9b30ef123fe3ce3ee6a84148",
     "Swf/Attention.lean": "aa37747bbb5c7b603f01777754eca49f63e0f70de992cb9a80ad78c134158fe2",
-    "Swf/Columns.lean": "3c8a3f026a2f50ea9029511239e01d400d5745990550f2cb75d85b17fac05967",
+    "Swf/Beside.lean": "3931b35b133f9228823ddd516449ffbc894946843c193ef842871b23bebea378",
+    "Swf/Columns.lean": "1a607372824094a5cc60cecd44ed0629731cf046ce4a32f7744eb1a1ccaa1348",
     "Swf/Fallback.lean": "db0262b4bb6c56d827cab0345e38de7324f7124b0403286d1468a84e43129f7c",
     "Swf/Gesture.lean": "967e99d51e04506189a530620051d624f2fe9b67e5be093b0316223a07811a7f",
     "Swf/Grouping.lean": "2a3b3d4bd6cfb6dab80fc963e5372647be18094a711707954832e7627eb2db9e",
@@ -37,11 +38,13 @@
     "Swf/Order.lean": "d65ee8fdfc534b32123a8c89e1ddf90e2bdc588e7a473762641a11d28c09311b",
     "Swf/Presenter.lean": "2cb636c9d1268450cd84cde787c2f827157dc79eaed929594ef42024cebdf790",
     "Swf/Room.lean": "b6c44fce521d8ca67c5e8a07f5d5a150168a7dc9f5133e429771a27861adb8d3",
+    "Swf/Row.lean": "e0e1771586c41eba68b5b6340f981a18463e4a5197a924e7d8d63b1bdaf2ee69",
     "Swf/Save.lean": "232b29c02db841a7675e740890576313a54c8d4c8e384d7065cd33795fc8af00",
     "Swf/Spaces.lean": "3fe23a7bd2ce9cf8cd3d97c3cb78809063f6a8b11a54e6aadc3f99ac8e4be59e",
     "Swf/Spiral.lean": "19f36d638977c3c8f343487cb88bc56b115b1a942bbafb0804ded28d9a94f8d6",
     "Swf/Stack.lean": "832d36dd3dd7485d3ad489303c6e403d2fc0f5eda4a2a6d9cd2401c76a08bce8",
     "Swf/Surface.lean": "d0989ad8f8807f4c035b196143887112cea53c25c324626e796d8aeb6683dee9",
+    "Swf/Wall.lean": "ce5b5706527d0f4c9103e08205dc9937d7bd64acc8aa0783a814e0918227f0f5",
     "Swf/World.lean": "df3327dc55ededc86aee9d6265c22f9e7800adf339648b7672225457fc07ce42",
     "lake-manifest.json": "e920afea00424d25243505df8ffefab39b5d72556c2e1fe1932fbea1ac1e8d49",
     "lakefile.toml": "631d9fbb111f105e05bf63939971b7c6703efdaff3fdbc38bd8ec75bc6b96edd",
@@ -50,9 +53,9 @@
   "project": ".",
   "link_directives": [],
   "output_digests": {
-    "assurance.json": "994b6a896eea2fbb2748e74e221301f73062330600f6e00085d19b4c07336e56",
-    "index.d.ts": "c00ab1df97a4b451653d5ac97b3f0464c09b5963baf2286cd5b85e2e6845d480",
-    "index.js": "12e6ca15337410acca1f7f216927e4ad993d0ac445931ba0cbbfe41a4ffe8275"
+    "assurance.json": "ab295353656b53d631b72b251053f9371156d0460d03a82afc2e2b5433183f34",
+    "index.d.ts": "fc54518a54b2e66b1ef48b6f854c26309ca812bd2f73994b18836e9c5b5383c6",
+    "index.js": "de23c67f79064e1c0f2db1c3b469ff28664de2acf1e825ac37a9e51ce055be40"
   },
   "platform_products": [
     "program.wasm"

@@ -243,3 +243,12 @@ navigation fits it after every commit that changed them (`Swf.World.fitAxis`), o
 keeping the host's `worldGap` free at its seam (`NavigationOptions.worldGap`, 0 by default).
 `swf.world.size` and `Policies.resizeWorld` set the least, which no window's place restricts, and
 `Policies.worldSize` gives the world with the leasts offered.
+
+Places on a base are found on the wall the world makes, past its ends if need be, and the world grows
+to hold them: a window put in a block of columns always has a place, on the side it is put on, where
+a full block was refused and a long one came round to the other side. `placeOnBase` takes how the
+window stands on its base (`OnBase`: its style, height, size in columns and distance) and answers
+with a `Standing`, whose `commands` make the world large enough and go before the window's own.
+`WindowTraits.arrangeStyle` and `columnSize` take the window, then its base, so one base may hold a
+block above it and another below it. `wallOf`, `wallWith`, `standing` and `inRoom` take the place of
+`outlinesOf`, and `columnPlace`, `spiralPlace` and `stackedPlace` take a `Wall`.

@@ -1,14 +1,16 @@
 import { roomPlaceOf, standingInRoom } from '@swf/interaction';
 import { models } from '@swf/models';
-import type { Outline, SpiralPlaced } from '@swf/navigation';
+import type { Wall, SpiralPlaced } from '@swf/navigation';
 import {
   arrangedAround,
   CAMERA_ID,
   DEFAULT_FEATURES,
   hostDistances,
-  outlinesOf,
+  standing,
   spiralPlace,
   updateFeatures,
+  wallOf,
+  wallWith,
 } from '@swf/navigation';
 import type { ScreenRect } from '@swf/presentation';
 import { outlineOf, viewGeometryOf } from '@swf/presentation';
@@ -49,10 +51,14 @@ function rectOf(rects: ReadonlyMap<string, ScreenRect>, id: string): ScreenRect 
 
 const eyeOf = (w: PolicyWorld) => w.ws.getState().cameras.get(CAMERA_ID)?.position ?? [0, 0, 0];
 
-/** The outlines a window `moving` is put among: every window shown but itself. */
-function outlinesBut(w: PolicyWorld, moving: string): Outline[] {
+/** The wall a window `moving` is put on: every window shown but itself. */
+function wallBut(w: PolicyWorld, moving: string): Wall {
   const state = w.ws.getState();
-  return outlinesOf(state, eyeOf(w), w.policies.measure(state)).filter((o) => o.id !== moving);
+  const wall = wallOf(state, eyeOf(w), w.policies.measure(state));
+  return wallWith(
+    wall,
+    wall.windows.filter((each) => each.id !== moving),
+  );
 }
 
 /**
@@ -66,23 +72,18 @@ function putRound(w: PolicyWorld, base: string, id: string, floor: number): Spir
     throw new Error(`no window "${id}"`);
   }
   const eye = eyeOf(w);
-  const put = spiralPlace(
-    state,
-    base,
-    eye,
-    w.policies.measure(state),
-    outlinesBut(w, id),
-    new Map(),
-    floor,
-  );
+  const wall = wallBut(w, id);
+  const put = spiralPlace(wall, base, floor);
   if (put === null) {
     throw new Error(`no spiral round "${base}"`);
   }
-  const transform = standingInRoom(state, id, eye, put.place);
+  const stood = standing(wall, put, 0);
+  const transform = standingInRoom(state, id, eye, stood.place);
   if (transform === null) {
     throw new Error(`window "${id}" cannot stand there`);
   }
   const done = w.ws.transaction([
+    ...stood.commands,
     { type: 'node.patch', id, transform, bounds: [put.bounds[0], put.bounds[1], node.bounds[2]] },
   ]);
   expect(done.status).toBe('committed');
@@ -293,8 +294,9 @@ describe('a spiral of windows (Swf.Spiral)', () => {
       () => '',
       {
         stackOn: (node) => baseOf(node.id),
-        style: (base) => (base.id === 'swing-1' ? 'spiral' : 'stack'),
+        style: (_node, base) => (base.id === 'swing-1' ? 'spiral' : 'stack'),
         measure: w.policies.measure(state),
+        gap: 0,
       },
     );
     expect(w.ws.transaction(commands).status).toBe('committed');

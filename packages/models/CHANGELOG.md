@@ -181,3 +181,6 @@ of its columns, that no window covers, the westmost on a tie, each with its clai
 `fitAxis` gives a world's size along one axis from the windows on it, in whole ticks: what they span
 and a gap in whole steps, or the least, with where its middle goes and whether its seam stayed.
 `leastSize`, `axisRange` and `resizedHeight` are gone.
+
+`columnCount` and `columnPlace` are decided on outlines in whole ticks on the wall the world makes
+(`WallRect`): a window in a block always has a place, on the side asked.

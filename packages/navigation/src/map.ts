@@ -24,10 +24,11 @@ import type { SnapSettings } from './features.js';
 import type { CardMeasure, Snap, SnapBox } from './magnetic.js';
 import { placeInStyle } from './base-place.js';
 import type { ArrangeStyle } from './spiral.js';
-import { outlineOf, outlinesOf } from './world-size.js';
+import type { WallPlace, WallWindow } from './wall.js';
+import { cardOn, inRoom, onWall, wallOf, wallWith } from './wall.js';
+import { fittedWorld, worldCommand } from './world-size.js';
 import {
   boxOf,
-  drawnCard,
   NO_SNAP,
   resolveSnap,
   snapNeighbours,
@@ -453,13 +454,15 @@ export function hostDistances(distanceOf: (node: NodeRecord) => number): Arrange
 export interface ArrangeStacks {
   /** The window `node` stands on by default, its base; null for a window standing on its own. */
   readonly stackOn: (node: NodeRecord) => Id | null;
-  /** How the windows standing on window `base` are arranged round it. */
-  readonly style: (base: NodeRecord) => ArrangeStyle;
+  /** How window `node` is arranged on window `base`, beside the others arranged as it is. */
+  readonly style: (node: NodeRecord, base: NodeRecord) => ArrangeStyle;
   /**
-   * The width and height, in world units, every window in a block of columns on window `base` is
-   * given; the base's own when left out.
+   * The width and height, in world units, window `node` is given in a block of columns on window
+   * `base`; the base's own when left out.
    */
-  readonly columnSize?: (base: NodeRecord) => readonly [number, number];
+  readonly columnSize?: (node: NodeRecord, base: NodeRecord) => readonly [number, number];
+  /** The room the world keeps free at its seam, in world units (`NavigationOptions.worldGap`). */
+  readonly gap: number;
   /** How the view draws the cards, which the windows' outlines are measured by. */
   readonly measure: CardMeasure;
 }
@@ -541,7 +544,6 @@ export function arrangedAround(
   const circle = windows.filter((node) => !baseOf.has(node.id));
   const limits = roomLimitsOf(state);
   const placed = new Map<Id, RoomPlace>();
-  const commands: SceneCommand[] = [];
   const stand = (id: Id, place: RoomPlace): Transform3D => {
     const transform = standingInRoom(state, id, eye, place);
     if (transform === null) {
@@ -562,89 +564,116 @@ export function arrangedAround(
     const heading = start + (2 * Math.PI * i) / circle.length;
     const { floor, rise } = distances.circle(node, i);
     const distance = onFloor(node.id, floor);
-    const place = models.floorDrop(
-      limits,
-      { ...roomPlaceOf(state, node.id, eye), height: eye[1] + rise },
-      distance * Math.sin(heading),
-      -distance * Math.cos(heading),
-    );
-    placed.set(node.id, place);
-    commands.push({ type: 'node.patch', id: node.id, transform: stand(node.id, place) });
-  });
-  /** Each group's other windows, following its lead to where the lead was placed. */
-  const followLeads = (): SceneCommand[] => {
-    const follow: SceneCommand[] = [];
-    for (const [lead, followers] of groups) {
-      const to = placed.get(lead);
-      const moving = followers.filter((id) => {
-        const node = state.nodes.get(id);
-        return node !== undefined && !node.flags.locked;
-      });
-      if (to === undefined || moving.length === 0) {
-        continue;
-      }
-      const places = models.moveTogether(
+    placed.set(
+      node.id,
+      models.floorDrop(
         limits,
-        moving.map((id) => roomPlaceOf(state, id, eye)),
-        roomPlaceOf(state, lead, eye),
-        to,
-      );
-      moving.forEach((id, i) => {
-        const at = places[i];
-        if (at === undefined) {
-          throw new Error(`window "${id}" was not placed with its group`);
-        }
-        follow.push({ type: 'node.patch', id, transform: stand(id, at) });
-      });
+        { ...roomPlaceOf(state, node.id, eye), height: eye[1] + rise },
+        distance * Math.sin(heading),
+        -distance * Math.cos(heading),
+      ),
+    );
+  });
+  // Each group's other windows, following its lead to where the lead was placed.
+  for (const [lead, followers] of groups) {
+    const to = placed.get(lead);
+    const moving = followers.filter((id) => state.nodes.get(id)?.flags.locked === false);
+    if (to === undefined || moving.length === 0) {
+      continue;
     }
-    return follow;
-  };
-  if (stacks === undefined || baseOf.size === 0) {
-    return [...commands, ...followLeads()];
+    const places = models.moveTogether(
+      limits,
+      moving.map((id) => roomPlaceOf(state, id, eye)),
+      roomPlaceOf(state, lead, eye),
+      to,
+    );
+    moving.forEach((id, i) => {
+      const at = places[i];
+      if (at === undefined) {
+        throw new Error(`window "${id}" was not placed with its group`);
+      }
+      placed.set(id, at);
+    });
   }
-  // Each stacked window is measured among the circle and the windows stacked before it, where
-  // each now stands.
-  const outlines = outlinesOf(state, eye, stacks.measure, placed).filter(
-    (each) => !baseOf.has(each.id),
-  );
+  if (stacks === undefined || baseOf.size === 0) {
+    return [...placed].map(([id, place]) => ({
+      type: 'node.patch' as const,
+      id,
+      transform: stand(id, place),
+    }));
+  }
+  // Each stacked window is measured on the wall among the windows placed and those stacked before
+  // it, where each now stands.
+  const before = wallOf(state, eye, stacks.measure);
+  const standingNow = before.windows
+    .filter((each) => !baseOf.has(each.id))
+    .map((each): WallWindow => {
+      const place = placed.get(each.id);
+      const node = state.nodes.get(each.id);
+      const card =
+        place === undefined || node === undefined
+          ? null
+          : cardOn(before, each.id, [node.bounds[0], node.bounds[1]], place.floor);
+      if (place === undefined || card === null) {
+        return each;
+      }
+      const middle = onWall(state.world, place.heading, place.height + card.bar / 2);
+      return {
+        id: each.id,
+        outline: { ...middle, width: card.size[0], down: card.size[1] },
+        floor: place.floor,
+      };
+    });
+  const stacked = new Map<Id, WallPlace>();
   for (const node of windows) {
     const base = baseOf.get(node.id);
-    if (base === undefined) {
+    const baseNode = base === undefined ? undefined : state.nodes.get(base);
+    if (base === undefined || baseNode === undefined) {
       continue;
     }
     const own = distances.stacked(node);
-    const floor = own === null ? undefined : onFloor(node.id, own);
-    const baseNode = state.nodes.get(base);
-    const put =
-      baseNode === undefined
-        ? null
-        : placeInStyle(
-            state,
-            stacks.style(baseNode),
-            base,
-            {
-              height: node.bounds[1],
-              column: stacks.columnSize?.(baseNode) ?? [baseNode.bounds[0], baseNode.bounds[1]],
-            },
-            { eye, measure: stacks.measure, outlines, placed },
-            floor,
-          );
+    const put = placeInStyle(wallWith(before, standingNow), base, {
+      style: stacks.style(node, baseNode),
+      height: node.bounds[1],
+      size: stacks.columnSize?.(node, baseNode) ?? [baseNode.bounds[0], baseNode.bounds[1]],
+      floor: own === null ? undefined : onFloor(node.id, own),
+    });
     if (put === null) {
       throw new Error(`window "${node.id}" cannot be put on "${base}": it has no placement`);
     }
-    placed.set(node.id, put.place);
-    const drawn = drawnCard(state, node.id, eye, stacks.measure, put.place, put.bounds);
-    if (drawn !== null) {
-      outlines.push({ id: node.id, outline: outlineOf(drawn, stacks.measure, state.world.width) });
+    stacked.set(node.id, put);
+    standingNow.push({ id: node.id, outline: put.outline, floor: put.floor });
+  }
+  // The world, large enough for all of them where they now stand, then each at its place in it.
+  const world = fittedWorld(
+    state.world,
+    [],
+    stacks.gap,
+    state.world.least,
+    standingNow.map((each) => each.outline),
+  );
+  const commands: SceneCommand[] = world === state.world ? [] : [worldCommand(world)];
+  for (const [id, place] of placed) {
+    const at = onWall(state.world, place.heading, place.height);
+    commands.push({
+      type: 'node.patch',
+      id,
+      transform: stand(id, inRoom(world, at, place.floor)),
+    });
+  }
+  for (const [id, put] of stacked) {
+    const node = state.nodes.get(id);
+    if (node === undefined) {
+      throw new Error(`no window "${id}"`);
     }
     commands.push({
       type: 'node.patch',
-      id: node.id,
-      transform: stand(node.id, put.place),
+      id,
+      transform: stand(id, inRoom(world, put.card, put.floor)),
       bounds: [put.bounds[0], put.bounds[1], node.bounds[2]],
     });
   }
-  return [...commands, ...followLeads()];
+  return commands;
 }
 
 /** What a marker's drag snaps with, while magnetic positioning is on. */

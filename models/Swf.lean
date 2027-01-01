@@ -27,8 +27,11 @@ import Swf.Names
 import Swf.AppFocus
 import Swf.AppExperiments
 import Swf.Room
+import Swf.Wall
 import Swf.World
 import Swf.Stack
 import Swf.Spiral
 import Swf.Columns
+import Swf.Beside
+import Swf.Row
 import Swf.Attention

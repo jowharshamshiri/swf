@@ -1,15 +1,17 @@
 import { roomPlaceOf, standingInRoom } from '@swf/interaction';
 import { models } from '@swf/models';
-import type { Outline } from '@swf/navigation';
+import type { Wall } from '@swf/navigation';
 import {
   ARRANGE_RINGS,
   arrangedAround,
   CAMERA_ID,
   hostDistances,
   ringDistances,
-  outlinesOf,
+  standing,
   stackOf,
   stackedPlace,
+  wallOf,
+  wallWith,
 } from '@swf/navigation';
 import type { ScreenRect } from '@swf/presentation';
 import { outlineOf, viewGeometryOf } from '@swf/presentation';
@@ -62,10 +64,14 @@ function gapBelow(w: PolicyWorld, a: ScreenRect, b: ScreenRect): number {
 
 const eyeOf = (w: PolicyWorld) => w.ws.getState().cameras.get(CAMERA_ID)?.position ?? [0, 0, 0];
 
-/** The outlines a window `moving` is put among: every window shown but itself. */
-function outlinesBut(w: PolicyWorld, moving: string): Outline[] {
+/** The wall a window `moving` is put on: every window shown but itself. */
+function wallBut(w: PolicyWorld, moving: string): Wall {
   const state = w.ws.getState();
-  return outlinesOf(state, eyeOf(w), w.policies.measure(state)).filter((o) => o.id !== moving);
+  const wall = wallOf(state, eyeOf(w), w.policies.measure(state));
+  return wallWith(
+    wall,
+    wall.windows.filter((each) => each.id !== moving),
+  );
 }
 
 /**
@@ -79,24 +85,18 @@ function putOn(w: PolicyWorld, base: string, id: string, floor?: number): 'above
     throw new Error(`no window "${id}"`);
   }
   const eye = eyeOf(w);
-  const put = stackedPlace(
-    state,
-    base,
-    node.bounds[1],
-    eye,
-    w.policies.measure(state),
-    outlinesBut(w, id),
-    new Map(),
-    floor,
-  );
+  const wall = wallBut(w, id);
+  const put = stackedPlace(wall, base, node.bounds[1], floor);
   if (put === null) {
     throw new Error(`no stack on "${base}"`);
   }
-  const transform = standingInRoom(state, id, eye, put.place);
+  const stood = standing(wall, put, 0);
+  const transform = standingInRoom(state, id, eye, stood.place);
   if (transform === null) {
     throw new Error(`window "${id}" cannot stand there`);
   }
   const done = w.ws.transaction([
+    ...stood.commands,
     { type: 'node.patch', id, transform, bounds: [put.bounds[0], put.bounds[1], node.bounds[2]] },
   ]);
   expect(done.status).toBe('committed');
@@ -143,7 +143,7 @@ describe('a stack of windows (Swf.Stack)', () => {
     // As wide as the base in the world, so drawn narrower than it farther out, and narrower still farther.
     expect(rectOf(w, 'far')[2]).toBeLessThan(rectOf(w, 'base')[2]);
     expect(rectOf(w, 'farther')[2]).toBeLessThan(rectOf(w, 'far')[2]);
-    expect(stackOf(w.ws.getState(), 'base', outlinesBut(w, ''))).toEqual({
+    expect(stackOf(wallBut(w, ''), 'base')).toEqual({
       above: ['far'],
       below: ['farther'],
     });
@@ -156,7 +156,7 @@ describe('a stack of windows (Swf.Stack)', () => {
     ]);
     expect(putOn(w, 'base', 'new')).toBe('above');
     expectOn(w, 'new', 'base');
-    expect(stackOf(w.ws.getState(), 'base', outlinesBut(w, ''))).toEqual({
+    expect(stackOf(wallBut(w, ''), 'base')).toEqual({
       above: ['new'],
       below: [],
     });
@@ -179,7 +179,7 @@ describe('a stack of windows (Swf.Stack)', () => {
     expectOn(w, 'base', 'b');
     expectOn(w, 'c', 'a');
     expectOn(w, 'b', 'd');
-    expect(stackOf(w.ws.getState(), 'base', outlinesBut(w, ''))).toEqual({
+    expect(stackOf(wallBut(w, ''), 'base')).toEqual({
       above: ['a', 'c'],
       below: ['b', 'd'],
     });
@@ -240,7 +240,7 @@ describe('a stack of windows (Swf.Stack)', () => {
       },
     ]);
     expect(done.status).toBe('committed');
-    expect(stackOf(w.ws.getState(), 'base', outlinesBut(w, 'new'))).toEqual({
+    expect(stackOf(wallBut(w, 'new'), 'base')).toEqual({
       above: [],
       below: [],
     });
@@ -275,7 +275,7 @@ describe('a stack of windows (Swf.Stack)', () => {
     expect(putOn(w, 'base', 'b')).toBe('below');
     expectOn(w, 'a', 'base');
     expectOn(w, 'base', 'b');
-    expect(stackOf(w.ws.getState(), 'base', outlinesBut(w, ''))).toEqual({
+    expect(stackOf(wallBut(w, ''), 'base')).toEqual({
       above: ['a'],
       below: ['b'],
     });
@@ -306,6 +306,7 @@ describe('arranging round the camera with stacks', () => {
       stackOn: (node) => baseOf[node.id] ?? null,
       style: () => 'stack',
       measure: w.policies.measure(state),
+      gap: 0,
     });
     expect(w.ws.transaction(commands).status).toBe('committed');
     // The bases and the lone window stand where arranging puts them with no stacked window at all.
@@ -329,9 +330,7 @@ describe('arranging round the camera with stacks', () => {
     expectOn(w, 'worker-1c', 'worker-1a');
     expectOn(w, 'worker-2a', 'swing-2');
     const after = w.ws.getState();
-    expect(
-      stackOf(after, 'swing-1', outlinesOf(after, eyeOf(w), w.policies.measure(after))),
-    ).toEqual({
+    expect(stackOf(wallOf(after, eyeOf(w), w.policies.measure(after)), 'swing-1')).toEqual({
       above: ['worker-1a', 'worker-1c'],
       below: ['worker-1b'],
     });
@@ -370,6 +369,7 @@ describe('arranging round the camera with stacks', () => {
         stackOn: (node) => baseOf[node.id] ?? null,
         style: () => 'stack',
         measure: w.policies.measure(state),
+        gap: 0,
       },
     );
     expect(w.ws.transaction(commands).status).toBe('committed');
@@ -389,9 +389,7 @@ describe('arranging round the camera with stacks', () => {
     expectBeside(w, 'swing-1', 'worker-1b');
     expectBeside(w, 'worker-1c', 'worker-1a');
     const after = w.ws.getState();
-    expect(
-      stackOf(after, 'swing-1', outlinesOf(after, eyeOf(w), w.policies.measure(after))),
-    ).toEqual({
+    expect(stackOf(wallOf(after, eyeOf(w), w.policies.measure(after)), 'swing-1')).toEqual({
       above: ['worker-1a', 'worker-1c'],
       below: ['worker-1b'],
     });
@@ -422,6 +420,7 @@ describe('arranging round the camera with stacks', () => {
       stackOn: (node) => (node.id === 'b' ? 'gone' : null),
       style: () => 'stack',
       measure: w.policies.measure(state),
+      gap: 0,
     });
     expect(stacked).toEqual(
       arrangedAround(state, VIEWPORT, ringDistances(ARRANGE_RINGS), () => ''),

@@ -1,6 +1,7 @@
 # 0032. The windows on a base stand on a spiral round it or on a stack
 
-- **Status:** Accepted; amended by [0041](0041-windows-on-a-base-may-stand-in-a-block-of-columns.md),
+- **Status:** Accepted; amended by
+  [0043](0043-places-are-found-on-the-wall-and-one-base-holds-several-blocks.md); amended by [0041](0041-windows-on-a-base-may-stand-in-a-block-of-columns.md),
   with two styles more
 - **Date:** 2026-12-16
 - **Requirements:** FR-125
