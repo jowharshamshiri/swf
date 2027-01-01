@@ -72,3 +72,12 @@ finite is refused, naming it.
 A viewport holds the window it shows maximized, `maximized` (an active, visible window, or null),
 in place of a view mode: `viewport.create` and `viewport.patch` take it, a viewport's update names
 it, and a window removed, archived or hidden is no longer maximized.
+
+The world holds the least size it is to have (`WorldRecord.least`, a `WorldSize`) and its `middle` (a
+`WallPoint`), which its seam is opposite. `world.set` takes both, the least being the size given when
+it is left out, and keeps every window and camera at its place in world units: room is let in or
+taken out at the seam, where before a change of the width kept each heading and so its share of the
+turn. A change of the world's size kept outside the history leaves every recorded step able to be
+undone, each at its places in the world as it is now; before, the next undo was refused with
+`CONFLICT`. An undo changes the world's size only when its step set the size or the least.
+`world.changed` is sent when any part of the world changes.

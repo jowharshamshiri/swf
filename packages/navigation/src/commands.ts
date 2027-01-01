@@ -179,14 +179,15 @@ export interface NavigationCommandSpecs {
     readonly preview?: boolean;
   };
   /**
-   * Gives the world a width, a height or both, in world units, each window keeping its place
-   * relative to the world: a preview while a control is dragged (`preview`), then one undoable
-   * change. Refused, naming the axis, outside the sizes `Policies.worldSize` gives.
+   * Gives the world a least width, a least height or both, in world units, every window keeping its
+   * place: a preview while a control is dragged (`preview`), then one undoable change. The world is
+   * that size, or as large as its windows need. Refused, naming the axis, outside the sizes
+   * `Policies.worldSize` gives.
    */
   'swf.world.size': {
-    /** The world units a whole turn spans; the width it has when left out. */
+    /** The least world units a whole turn spans; the least it has when left out. */
     readonly width?: number;
-    /** The world's height, in world units; the height it has when left out. */
+    /** The world's least height, in world units; the least it has when left out. */
     readonly height?: number;
     /** Shown and not committed: a control being dragged. */
     readonly preview?: boolean;

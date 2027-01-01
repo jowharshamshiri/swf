@@ -146,6 +146,6 @@ upright as its rectangle, and the framework says so: the fragment's `geometricFi
 camera. Snapshots of format `swf.workspace/1` are migrated to `swf.workspace/2`, which stands every
 window and surface upright and names each in a warning, those to `swf.workspace/3`, which draws
 every panorama as the torus, levels every camera that looked up or down and gives the scene a world
-40 units high, those to `swf.workspace/4`, which gives the world a width of twice its height, and
+40 units high, those to `swf.workspace/4`, which gives the world a width of twice its height,
 those to `swf.workspace/5`, which gives each viewport the window it shows maximized in place of a
-view mode.
+view mode, and those to `swf.workspace/6`, which gives the world its least size and its middle.

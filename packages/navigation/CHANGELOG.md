@@ -237,3 +237,9 @@ base's width as drawn and 15% more (`BLOCK_LEEWAY`), one at least, centred on th
 by row away from it, each window the size the host gives (`WindowTraits.columnSize`,
 `ArrangeStacks.columnSize`; the base's own when it gives none; one that is no size is refused, field
 `columnSize`). `columnPlace` puts a window on the nearest place no window covers (`ColumnPlaced`).
+
+The world is as large as its windows need where they stand, and never smaller than its least:
+navigation fits it after every commit that changed them (`Swf.World.fitAxis`), outside the history,
+keeping the host's `worldGap` free at its seam (`NavigationOptions.worldGap`, 0 by default).
+`swf.world.size` and `Policies.resizeWorld` set the least, which no window's place restricts, and
+`Policies.worldSize` gives the world with the leasts offered.

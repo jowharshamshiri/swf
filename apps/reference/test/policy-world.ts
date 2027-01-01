@@ -75,6 +75,8 @@ export function policyWorld(
     readonly reading?: CardReading;
     /** The group the windows are grouped in, as `NavigationOptions.groupRoot`; default the presets' workspace group. */
     readonly groupRoot?: string;
+    /** The room the world keeps free at its seam, as `NavigationOptions.worldGap`. */
+    readonly worldGap?: number;
   } = {},
 ): PolicyWorld {
   const groupRoot = options.groupRoot ?? WORKSPACE_GROUP_ID;
@@ -152,6 +154,7 @@ export function policyWorld(
     reading,
     ...(features === undefined ? {} : { features }),
     groupRoot,
+    ...(options.worldGap === undefined ? {} : { worldGap: options.worldGap }),
   });
   const input = createSyntheticInput();
   router.registerInputAdapter(policies.input(input, null));

@@ -1,6 +1,6 @@
 # 0018. A host keeps its own changes outside the reader's history
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0042](0042-the-world-is-as-large-as-its-windows-need.md)
 - **Date:** 2026-11-28
 - **Requirements:** FR-020 to FR-032
 

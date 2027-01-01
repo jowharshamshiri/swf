@@ -1,6 +1,6 @@
 # 0026. The world has a width and a height, which the reader sets, a world unit the same at every view
 
-- **Status:** Accepted; amends [0025](0025-the-world-wraps-up-and-down-as-it-does-round.md) (how
+- **Status:** Accepted; amended by [0042](0042-the-world-is-as-large-as-its-windows-need.md); amends [0025](0025-the-world-wraps-up-and-down-as-it-does-round.md) (how
   much of the world the panorama shows) and [0022](0022-the-field-of-view-zooms-as-a-lens.md) (what
   the field of view's degrees mean)
 - **Date:** 2026-12-14

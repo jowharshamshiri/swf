@@ -17,6 +17,7 @@ import type {
   SurfaceRecord,
   ViewportRecord,
 } from './model.js';
+import { sameWorld } from './world.js';
 
 export interface PendingEvent<T extends WorkspaceEventType = WorkspaceEventType> {
   readonly type: T;
@@ -117,7 +118,7 @@ export function diffScenes(
       pending('orbitRoot.changed', { nodeId: after.orbitRootId, previous: before.orbitRootId }),
     );
   }
-  if (before.world.width !== after.world.width || before.world.height !== after.world.height) {
+  if (!sameWorld(before.world, after.world)) {
     events.push(pending('world.changed', { world: after.world, previous: before.world }));
   }
   if (!sameList(before.selection, after.selection)) {

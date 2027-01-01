@@ -495,8 +495,12 @@ rather than starting a second one.
 Every window stands in one world round the viewport's camera: its heading, its distance along the
 floor and its height (`RoomPlace`, decided by the Lean model `Swf.Room`). The world wraps both ways
 by one rule (`Swf.Room.wrap`): a heading by a turn, a height by the world's height
-(`SceneState.world.height`, `DEFAULT_WORLD` 40 units, set by `world.set`), so a window carried past
-the world's top comes in at its bottom as one carried round comes back from behind; along the floor
+(`SceneState.world.height`, `DEFAULT_WORLD` 40 units), so a window carried past
+the world's top comes in at its bottom as one carried round comes back from behind. Navigation keeps
+the world as large as its windows need where they stand (`Swf.World.fitAxis`): what they span and the
+host's `worldGap`, or the least the reader set. It grows and comes back at its seam, opposite its
+middle, and no window or camera leaves its place, in world units; it is no step of undo, and each
+step of undo goes past it (ADR 0042). Along the floor
 it stands 2 to 13.5 units out (`ROOM_FLOOR`). A window drag turns its heading by the pointer's
 motion across (the view's angle a pixel, so a full turn of the pointer brings it back where it
 began) and raises or lowers it by the pointer's motion down, the view's own height a pixel (its
@@ -1055,10 +1059,10 @@ of another document opened in the workspace's place is restored with `{ history:
 instead: the history starts afresh with it, leaving nothing to undo or redo, so no undo ever
 brings the replaced scene back into it.
 
-A snapshot document adds the format (`swf.workspace/5`), the engine that wrote it, when it was
+A snapshot document adds the format (`swf.workspace/6`), the engine that wrote it, when it was
 taken, the policies' parameters and the extensions' state; the scene it holds includes the world's
-width and height. Its JSON Schema is published with the
-package (`@swf/persistence/schema/swf.workspace-5.schema.json`, also `SNAPSHOT_SCHEMA`), and the
+width and height, its least size and its middle. Its JSON Schema is published with the
+package (`@swf/persistence/schema/swf.workspace-6.schema.json`, also `SNAPSHOT_SCHEMA`), and the
 validator enforces everything the schema says, plus what a schema cannot: unit rotations, a
 camera's far beyond its near, unique IDs, references that hold, a hierarchy without cycles, data
 nested at most 64 levels deep, and the size limits. Reading a snapshot checks its size before
@@ -1096,7 +1100,7 @@ was in, every migration step with its warnings, and anything kept for an absent 
 
 Snapshot formats move forward by migration steps (`SchemaMigration`), each reading one format and
 writing the next on a copy of its own; `migrateDocument` follows them to the current format and
-validates the result. The built-in list (`SNAPSHOT_MIGRATIONS`) holds three steps: from
+validates the result. The built-in list (`SNAPSHOT_MIGRATIONS`) holds five steps: from
 `swf.workspace/1` to `swf.workspace/2`, which stands every window and surface upright (every window
 is drawn as a flat card in the room) and names each one it stood upright in a warning; and from
 `swf.workspace/2` to `swf.workspace/3`, which draws every panorama as the torus at its field of view
@@ -1105,7 +1109,9 @@ the scene a world 40 units high, every window's position kept; and from `swf.wor
 `swf.workspace/4`, which gives the world a width of twice its height, so a turn spans about what a
 view twice as wide as it is high showed of it; and from `swf.workspace/4` to `swf.workspace/5`, which
 gives each viewport the window it shows maximized (`maximized`, none) in place of the view mode it
-recorded, naming in a warning each that showed another than the panorama. Every later format adds
+recorded, naming in a warning each that showed another than the panorama; and from
+`swf.workspace/5` to `swf.workspace/6`, which gives the world the size it had as its least and its
+middle straight ahead. Every later format adds
 its step. The fixtures in `packages/persistence/fixtures` of each format still read must
 restore as the current format's fixtures, and those write back byte for byte. A host can add steps of its own with `migrations`, such as a converter of its earlier layout
 format.
@@ -1351,8 +1357,9 @@ throughout, so no content is attached or detached by it.
 - **The room**: the world round the camera, as much of its width and height as the view holds at
   the field of view. The field of view (24° to 360°, set above the panorama) zooms it as a lens
   does, the windows' sizes and their spacing across and down alike; the world's width and height
-  (the side's World width and World height sliders) are how much room there is round the camera
-  and up and down it, the same for every viewer, so the panorama shows the whole circle at 360°
+  are how much room there is round the camera and up and down it, as much as its windows need and
+  never less than the side's Least world width and Least world height sliders say, the same for
+  every viewer, so the panorama shows the whole circle at 360°
   only when the world fits the view. Under the windows the panorama shades what lies behind the
   camera and names it, and where it shows the whole circle it marks the seam where its edges meet:
   a window carried past one edge comes in at the other, its heading moving on without a jump.
@@ -1688,6 +1695,7 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.AppWorkspaces`  | The reference application's saving: autosave, saving now, which files import, and which entries stored before spaces become which spaces                                                                                                                                                                                                  |
 | `Swf.AppScenarios`   | How a guided scenario advances: from its first step, one step at a time and in order, each only once its condition holds while it is due, never undone                                                                                                                                                                                    |
 | `Swf.AppChallenge`   | The timed window-finding task: which window a run names (never the selected one, behind the camera when any is), what it counts, when it ends and the records it keeps                                                                                                                                                                    |
+| `Swf.World`          | The world's size: how large it is to hold its windows where they stand and the room free at its seam, along each axis, where its middle goes and when its seam moves (`fitAxis`)                                                                                                                                                          |
 | `Swf.Stack`          | Which windows stand stacked on a base, edge to edge above and below it (heights compared the short way round the world), and where a window put on the stack goes: in the base's column, as wide, at the nearer end, above on a tie, ends a rounding apart a tie                                                                          |
 | `Swf.Spiral`         | Where a window put on a spiral round a base goes: the first place no window covers, layer by layer, each layer from north counter-clockwise round the base, corners included, its windows drawn their cells' sizes, edge to edge                                                                                                          |
 | `Swf.Columns`        | How many columns the block of windows above or below a base has, as many as fit within the base's width as drawn and a leeway, one at least; and where a window put in it goes: the place nearest the base no window covers, the westmost on a tie, edge to edge in its column                                                            |

@@ -713,64 +713,69 @@ describe('the view’s controls', () => {
     expect(centreOf(model, 'window-02')[0]).toBeCloseTo(before[0], 9);
   });
 
-  it('sizes the world with its width and height sliders, live, one undoable change each, every window kept in its place, and the size kept on the next visit', async () => {
+  it('sets the world’s least size with its sliders, live, one undoable change each, every window kept in its place, and the size kept on the next visit', async () => {
     const store = createMemoryStore();
     const { model, driver, settle } = await start('?preset=sparse', { store, autosaveDelayMs: 0 });
     const a = app(model);
     const world = () => a.workspace.getState().world;
+    const size = () => ({ width: world().width, height: world().height });
     const ids = [...a.workspace.getState().nodes.values()]
       .filter((n) => n.kind === 'window')
       .map((n) => n.id);
-    const places = () => ids.map((id) => centreOf(model, id));
+    /** Where each window stands, across and up, in world units. */
+    const places = (m: typeof model) => {
+      const { width } = app(m).workspace.getState().world;
+      return ids.map((id) => {
+        const p = centreOf(m, id);
+        return [(headingOf(p) / (2 * Math.PI)) * width, p[1]] as const;
+      });
+    };
+    const expectPlaces = (m: typeof model, was: ReturnType<typeof places>) => {
+      for (const [i, [across, up]] of places(m).entries()) {
+        expect(across, ids[i]).toBeCloseTo(was[i]?.[0] ?? NaN, 9);
+        expect(up, ids[i]).toBeCloseTo(was[i]?.[1] ?? NaN, 9);
+      }
+    };
     const opened = { width: PRESET_WORLD_WIDTH, height: PRESET_WORLD_HEIGHT };
-    expect(world()).toEqual(opened);
+    expect(size()).toEqual(opened);
     expect(driver.read('page.world.width')).toMatchObject({ present: true, enabled: true });
     expect(driver.read('page.world.height')).toMatchObject({ present: true, enabled: true });
-    const before = places();
+    const before = places(model);
     const history = a.workspace.history().length;
 
-    // Wider by a page of the slider: the same windows at the same headings and heights.
+    // Wider by a page of the slider, then dragged higher: the same windows at the same places.
     driver.act('page.world.width', 'key', 'PageUp');
     await settle();
-    const widened = world();
+    const widened = size();
     expect(widened.width).toBeGreaterThan(opened.width);
     expect(widened.height).toBe(opened.height);
     expect(a.workspace.history()).toHaveLength(history + 1);
-    for (const [i, p] of places().entries()) {
-      expect(headingOf(p)).toBeCloseTo(headingOf(before[i] ?? [0, 0, 0]), 9);
-      expect(p[1]).toBeCloseTo(before[i]?.[1] ?? NaN, 9);
-    }
-
-    // Dragged higher: each window keeps its share of the world's height; one change for the drag.
     driver.act('page.world.height', 'dragBy', '40,0');
     await settle();
     const raised = world();
     expect(raised.height).toBeGreaterThan(opened.height);
     expect(a.workspace.history()).toHaveLength(history + 2);
-    for (const [i, p] of places().entries()) {
-      expect(p[1]).toBeCloseTo(((before[i]?.[1] ?? NaN) * raised.height) / opened.height, 9);
-    }
+    expectPlaces(model, before);
 
-    // Down to the least it offers: Home, no further.
+    // Down to the smallest least: the world is as large as its windows need, and no smaller.
     driver.act('page.world.width', 'key', 'Home');
     await settle();
-    const least = a.policies.worldSize().least.width;
-    expect(world().width).toBe(least);
-    expect(least).toBeLessThan(widened.width);
+    expect(world().least.width).toBe(a.policies.worldSize().least.width);
+    expect(world().width).toBeGreaterThan(world().least.width);
+    expect(world().width).toBeLessThan(widened.width);
+    expectPlaces(model, before);
     await model.run('swf.history.undo', {});
-    expect(world()).toEqual(raised);
+    expect(size()).toEqual({ width: raised.width, height: raised.height });
 
     // Saved with the space, and found as it was left on the next visit.
     expect(await model.saveAs('Sized')).toBe(true);
     await expect.poll(() => model.workspaces?.save).toBe('clean');
-    const saved = places();
+    const left = world();
     await endVisits();
     const next = await start('', { store, autosaveDelayMs: 0 });
     expect(next.model.workspaces?.space).toBe('Sized');
-    expect(app(next.model).workspace.getState().world).toEqual(raised);
-    for (const [i, p] of ids.map((id) => centreOf(next.model, id)).entries()) {
-      expect(p[1]).toBeCloseTo(saved[i]?.[1] ?? NaN, 9);
-    }
+    expect(app(next.model).workspace.getState().world).toEqual(left);
+    expectPlaces(next.model, before);
     expect(next.driver.read('page.world.height')).toMatchObject({ present: true });
   });
 

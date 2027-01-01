@@ -63,8 +63,10 @@ import {
   expectTransform,
   expectVec3,
   expectVersionedId,
+  expectWorld,
   invalid,
 } from './validate.js';
+import { resettledCamera, resettledNode, sameSize, sameWorld } from './world.js';
 
 export interface ApplyContext {
   readonly source: EventSource;
@@ -78,6 +80,16 @@ export interface ApplyContext {
   readonly projectionKinds: ProjectionKindRegistry;
 }
 
+/** A change of the world's size, and the records of the windows it set down anew. */
+export interface Resettling {
+  /** The world before, its middle the one the size changed about. */
+  readonly from: WorldRecord;
+  /** The world after. */
+  readonly to: WorldRecord;
+  /** Each window's record after, by the one it had. */
+  readonly nodes: ReadonlyMap<NodeRecord, NodeRecord>;
+}
+
 /** The scene after applying commands, before the revision is advanced. */
 export interface ApplyOutcome {
   readonly nodes: SceneState['nodes'];
@@ -86,6 +98,8 @@ export interface ApplyOutcome {
   readonly viewports: SceneState['viewports'];
   readonly orbitRootId: Id | null;
   readonly world: WorldRecord;
+  /** The changes of the world's size, in order, each with the windows it set down anew. */
+  readonly resettled: readonly Resettling[];
   readonly rootIds: readonly Id[];
   readonly selection: readonly Id[];
   readonly focusedId: Id | null;
@@ -132,6 +146,7 @@ class Draft {
   readonly #viewports: TableDraft<ViewportRecord>;
   #orbitRootId: Id | null;
   #world: WorldRecord;
+  readonly #resettled: Resettling[] = [];
   #rootIds: readonly Id[];
   #selection: readonly Id[];
   #focusedId: Id | null;
@@ -293,12 +308,18 @@ class Draft {
         return;
       }
       case 'world.set': {
-        const width = expectPositive(command['width'], `${path}.width`);
-        const height = expectPositive(command['height'], `${path}.height`);
-        // The world changes only when its size does, so an unchanged size records nothing.
-        if (width !== this.#world.width || height !== this.#world.height) {
-          this.#world = Object.freeze({ width, height });
-        }
+        const { width, height } = command;
+        this.#setWorld(
+          expectWorld(
+            {
+              width,
+              height,
+              least: command['least'] ?? { width, height },
+              middle: command['middle'] ?? this.#world.middle,
+            },
+            path,
+          ),
+        );
         return;
       }
     }
@@ -329,6 +350,7 @@ class Draft {
       orbitRootId:
         this.#orbitRootId !== null && this.#nodes.has(this.#orbitRootId) ? this.#orbitRootId : null,
       world: this.#world,
+      resettled: Object.freeze([...this.#resettled]),
       rootIds: this.#rootIds,
       selection:
         selection.length === this.#selection.length ? this.#selection : Object.freeze(selection),
@@ -374,6 +396,38 @@ class Draft {
       updatedAt: this.#ctx.now,
     });
     this.#created.push(id);
+  }
+
+  /** Gives the world `next`; every window and camera keeps its place on the wall. */
+  #setWorld(next: WorldRecord): void {
+    // A world given what it has stays the record it is, so it changes and records nothing.
+    if (sameWorld(next, this.#world)) {
+      return;
+    }
+    // The wall is cut open at the seam it is given, and the size changes there.
+    const from: WorldRecord = Object.freeze({ ...this.#world, middle: next.middle });
+    this.#world = next;
+    if (sameSize(from, next)) {
+      return;
+    }
+    const nodes = new Map<NodeRecord, NodeRecord>();
+    const now = this.#ctx.now;
+    for (const node of [...this.#nodes.values()]) {
+      const settled = resettledNode(this.#nodes, node, from, next, now);
+      if (settled !== node) {
+        nodes.set(node, settled);
+      }
+    }
+    for (const settled of nodes.values()) {
+      this.#putNode(settled);
+    }
+    for (const camera of [...this.#cameras.values()]) {
+      const settled = resettledCamera(camera, from, next, now);
+      if (settled !== camera) {
+        this.#putCamera(settled);
+      }
+    }
+    this.#resettled.push({ from, to: next, nodes });
   }
 
   #patchCamera(command: Record<string, unknown>, path: string): void {
@@ -1537,5 +1591,5 @@ const COMMAND_FIELDS: Readonly<Record<SceneCommandType, readonly string[]>> = {
   ],
   'viewport.delete': ['id'],
   'orbitRoot.set': ['nodeId'],
-  'world.set': ['width', 'height'],
+  'world.set': ['width', 'height', 'least', 'middle'],
 };

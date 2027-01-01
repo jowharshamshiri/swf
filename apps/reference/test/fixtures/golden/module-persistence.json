@@ -551,11 +551,11 @@
         "error": null,
         "history": null,
         "outcome": "committed",
-        "previousRevision": 1,
-        "revision": 2,
+        "previousRevision": 2,
+        "revision": 3,
         "seq": 1,
         "source": "user",
-        "transactionId": "test/tx-2"
+        "transactionId": "test/tx-3"
       },
       {
         "causeId": null,
@@ -568,11 +568,11 @@
         "error": null,
         "history": null,
         "outcome": "committed",
-        "previousRevision": 2,
-        "revision": 3,
+        "previousRevision": 3,
+        "revision": 4,
         "seq": 2,
         "source": "restore",
-        "transactionId": "test/tx-3"
+        "transactionId": "test/tx-4"
       },
       {
         "causeId": null,
@@ -593,11 +593,11 @@
         "error": null,
         "history": null,
         "outcome": "committed",
-        "previousRevision": 3,
-        "revision": 4,
+        "previousRevision": 4,
+        "revision": 5,
         "seq": 3,
         "source": "user",
-        "transactionId": "test/tx-4"
+        "transactionId": "test/tx-5"
       },
       {
         "causeId": null,
@@ -1072,11 +1072,42 @@
         "error": null,
         "history": null,
         "outcome": "committed",
-        "previousRevision": 4,
-        "revision": 5,
+        "previousRevision": 5,
+        "revision": 6,
         "seq": 4,
         "source": "user",
-        "transactionId": "test/tx-5"
+        "transactionId": "test/tx-6"
+      },
+      {
+        "causeId": null,
+        "changedNodeIds": [],
+        "changedSurfaceIds": [],
+        "commandTypes": [
+          "world.set"
+        ],
+        "commands": [
+          {
+            "height": 6,
+            "least": {
+              "height": 6,
+              "width": 10
+            },
+            "middle": {
+              "across": -4.204616,
+              "height": 0
+            },
+            "type": "world.set",
+            "width": 10
+          }
+        ],
+        "error": null,
+        "history": null,
+        "outcome": "committed",
+        "previousRevision": 6,
+        "revision": 7,
+        "seq": 5,
+        "source": "policy",
+        "transactionId": "test/tx-7"
       },
       {
         "causeId": null,
@@ -1089,11 +1120,11 @@
         "error": null,
         "history": null,
         "outcome": "committed",
-        "previousRevision": 5,
-        "revision": 6,
-        "seq": 5,
+        "previousRevision": 7,
+        "revision": 8,
+        "seq": 6,
         "source": "restore",
-        "transactionId": "test/tx-6"
+        "transactionId": "test/tx-8"
       },
       {
         "causeId": null,
@@ -1123,11 +1154,11 @@
         "error": null,
         "history": null,
         "outcome": "committed",
-        "previousRevision": 6,
-        "revision": 7,
-        "seq": 6,
+        "previousRevision": 8,
+        "revision": 9,
+        "seq": 7,
         "source": "restore",
-        "transactionId": "test/tx-7"
+        "transactionId": "test/tx-9"
       }
     ],
     "trace": "swf.operation-trace/1",
@@ -1135,7 +1166,7 @@
   },
   "scene": {
     "workspaceId": "test",
-    "revision": 7,
+    "revision": 9,
     "rootIds": [
       "workspace"
     ],
@@ -1947,17 +1978,25 @@
     "orbitRootId": "workspace",
     "world": {
       "width": 10,
-      "height": 6
+      "height": 6,
+      "least": {
+        "width": 10,
+        "height": 6
+      },
+      "middle": {
+        "across": -2.972517,
+        "height": 0
+      }
     },
     "selection": [],
     "focusedId": null
   },
   "stored": {
-    "schema": "swf.workspace/5",
+    "schema": "swf.workspace/6",
     "engine": "swf.persistence/1",
     "createdAt": 0,
     "workspaceId": "test",
-    "revision": 4,
+    "revision": 5,
     "rootIds": [
       "workspace"
     ],
@@ -2769,7 +2808,15 @@
     "orbitRootId": "workspace",
     "world": {
       "width": 10,
-      "height": 6
+      "height": 6,
+      "least": {
+        "width": 10,
+        "height": 6
+      },
+      "middle": {
+        "across": -2.972517,
+        "height": 0
+      }
     },
     "selection": [],
     "focusedId": null,

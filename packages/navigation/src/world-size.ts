@@ -1,7 +1,6 @@
-import type { Id, SceneCommand, SceneState, WorldRecord } from '@swf/core';
+import type { Id, SceneCommand, SceneState, WorldRecord, WorldSize } from '@swf/core';
 import { effectiveState } from '@swf/core';
 import type { RoomPlace } from '@swf/interaction';
-import { roomPlaceOf, standingInRoom } from '@swf/interaction';
 import type { Vec3 } from '@swf/math';
 import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
@@ -10,16 +9,16 @@ import type { CardMeasure, DrawnCard } from './magnetic.js';
 import { drawnCard } from './magnetic.js';
 
 /**
- * The sizes the world's controls offer, in world units: from a world unit each way to eight times
- * a new workspace's world (`DEFAULT_WORLD`, 80 × 40), 640 round and 320 high, a unit a step. The
- * least a world holding windows can take is more, as `Policies.worldSize` says.
+ * The sizes the world's controls offer as its least, in world units: from a world unit each way to
+ * eight times a new workspace's world (`DEFAULT_WORLD`, 80 × 40), 640 round and 320 high, a unit a
+ * step. The world is as large as its windows need whatever its least ({@link fittedWorld}).
  */
 export const WORLD_SIZE: {
-  /** The least a world can take, holding nothing. */
-  readonly least: WorldRecord;
-  /** The most the controls offer. */
-  readonly most: WorldRecord;
-  /** A step of the controls, in world units. */
+  /** The smallest least. */
+  readonly least: WorldSize;
+  /** The largest least the controls offer. */
+  readonly most: WorldSize;
+  /** A step of the controls, and of the world's size, in world units. */
   readonly step: number;
 } = Object.freeze({
   least: Object.freeze({ width: 1, height: 1 }),
@@ -27,25 +26,24 @@ export const WORLD_SIZE: {
   step: 1,
 });
 
-/** The world's size now and the sizes it can take, in world units, on a grid of steps. */
+/** The world now, and the least sizes it can be given, in world units, on a grid of steps. */
 export interface WorldSizeRange {
-  /** The world's size now. */
+  /** The world now: its size, and the least it is to have. */
   readonly world: WorldRecord;
-  /**
-   * The least it can take: no window narrower or lower than the world, and no two windows that do
-   * not overlap now brought to overlap by gathering them (the Lean model `Swf.World.leastSize`),
-   * brought up to a whole step; or the world's size now, when that is less (`Swf.World.axisRange`).
-   */
-  readonly least: WorldRecord;
-  /** The most it can take: a whole number of steps above the least, up to {@link WORLD_SIZE}'s most. */
-  readonly most: WorldRecord;
+  /** The smallest least: {@link WORLD_SIZE}'s. */
+  readonly least: WorldSize;
+  /** The largest least: {@link WORLD_SIZE}'s, or the one the world has when that is larger. */
+  readonly most: WorldSize;
   /** A step, in world units: {@link WORLD_SIZE}'s. */
   readonly step: number;
 }
 
+/** How many ticks a world unit has where the world is fitted (`Swf.World.fitAxis`). */
+const TICKS = 1e6;
+
 /**
- * The windows a change of the world's size moves: every active window with no window above it in
- * the hierarchy, in ID order. A window inside another moves with it.
+ * The windows that stand in the room by themselves: every active window with no window above it in
+ * the hierarchy, in ID order. A window inside another goes with it.
  */
 function standingWindows(scene: SceneState): Id[] {
   const ids: Id[] = [];
@@ -130,46 +128,124 @@ export function footprintsOf(scene: SceneState, eye: Vec3, measure: CardMeasure)
   return outlinesOf(scene, eye, measure).map((each) => each.outline);
 }
 
-/**
- * The world's size in `scene` and the sizes it can take, its windows measured round `eye` as
- * `measure` draws them.
- */
-export function worldSizeRange(scene: SceneState, eye: Vec3, measure: CardMeasure): WorldSizeRange {
-  const world = scene.world;
-  const need = models.leastSize(WORLD_SIZE.least, world, footprintsOf(scene, eye, measure));
-  const { step } = WORLD_SIZE;
-  const across = models.axisRange(WORLD_SIZE.most.width, step, world.width, need.width);
-  const down = models.axisRange(WORLD_SIZE.most.height, step, world.height, need.height);
+/** The world of `scene`, and the least sizes its controls offer. */
+export function worldSizeRange(scene: SceneState): WorldSizeRange {
+  const { world } = scene;
+  const upTo = (axis: 'width' | 'height') =>
+    Math.max(WORLD_SIZE.most[axis], Math.ceil(world.least[axis]));
   return Object.freeze({
     world,
-    least: Object.freeze({ width: across.least, height: down.least }),
-    most: Object.freeze({ width: across.most, height: down.most }),
-    step,
+    least: WORLD_SIZE.least,
+    most: Object.freeze({ width: upTo('width'), height: upTo('height') }),
+    step: WORLD_SIZE.step,
   });
 }
 
+/** A window on the wall the world makes, cut open at its seam, in world units. */
+export interface WallOutline {
+  /** How far across its middle lies. */
+  readonly across: number;
+  /** How high its middle lies. */
+  readonly height: number;
+  /** Its outline's width. */
+  readonly width: number;
+  /** Its outline's height. */
+  readonly down: number;
+}
+
+/** Where `outline` lies on the wall of `world`. */
+export function onWall(world: WorldRecord, outline: Lean.Footprint): WallOutline {
+  const near = (value: number, middle: number, period: number) =>
+    middle + models.wrap(value - middle, period);
+  return {
+    across: near((outline.heading / (2 * Math.PI)) * world.width, world.middle.across, world.width),
+    height: near(outline.height, world.middle.height, world.height),
+    width: outline.across,
+    down: outline.down,
+  };
+}
+
 /**
- * The commands that give the world of `scene` the size `size`, each window keeping its place
- * relative to the world: its heading, its share of the turn, and its height's share of the world's
- * height (`Swf.World.resizedHeight`), round the camera standing at `eye`. A window inside another
- * moves with it. Throws an Error for a window whose group's placement cannot be inverted.
+ * `world` as large as the windows `outlines` need where they stand on its wall, by the Lean model
+ * `Swf.World.fitAxis`: along each axis what they span and `gap` more, in whole units, or `least`
+ * when that holds them. `more` are windows to be stood on the wall, past its ends if need be. The
+ * very `world` given when it fits already.
  */
-export function resizeCommands(scene: SceneState, eye: Vec3, size: WorldRecord): SceneCommand[] {
-  const old = scene.world.height;
-  const commands: SceneCommand[] = [{ type: 'world.set', width: size.width, height: size.height }];
-  if (size.height === old) {
-    return commands;
-  }
-  for (const id of standingWindows(scene)) {
-    const place = roomPlaceOf(scene, id, eye);
-    const transform = standingInRoom(scene, id, eye, {
-      ...place,
-      height: models.resizedHeight(old, size.height, place.height),
-    });
-    if (transform === null) {
-      throw new Error(`window "${id}" cannot keep its place: its group's placement is singular`);
+export function fittedWorld(
+  world: WorldRecord,
+  outlines: readonly Lean.Footprint[],
+  gap: number,
+  least: WorldSize = world.least,
+  more: readonly WallOutline[] = [],
+): WorldRecord {
+  const standing = outlines.map((each) => onWall(world, each));
+  const axis = (
+    size: number,
+    atLeast: number,
+    middle: number,
+    spans: readonly { readonly at: number; readonly size: number }[],
+  ) => {
+    // A wall long enough for what is to stand past its ends: the windows that stand are where they
+    // are on it, and so is the seam's side each is on.
+    const reach = spans.reduce((far, { at, size }) => Math.max(far, 2 * Math.abs(at) + size), 0);
+    const past = more.length > 0 && reach + gap > size;
+    const length = past ? reach + gap + 2 / TICKS : size;
+    const fit = models.fitAxis(
+      {
+        least: BigInt(Math.round(atLeast * TICKS)),
+        gap: BigInt(Math.round(gap * TICKS)),
+        step: BigInt(WORLD_SIZE.step * TICKS),
+      },
+      BigInt(Math.round(length * TICKS)),
+      spans.map(({ at, size }) => ({
+        middle: BigInt(Math.round(at * TICKS)),
+        half: BigInt(Math.floor((size / 2) * TICKS)),
+      })),
+    );
+    const fitted = Number(fit.size) / TICKS;
+    if (fitted === size && fit.kept) {
+      return { size, middle };
     }
-    commands.push({ type: 'node.patch', id, transform });
-  }
-  return commands;
+    const moved = middle + Number(fit.middle) / TICKS;
+    // The middle is a place of the world as it was, which goes round: kept within half a period of
+    // straight ahead, unless the wall was cut open longer than the world, for what is to stand.
+    return { size: fitted, middle: past ? moved : models.wrap(moved, size) };
+  };
+  const all = [...standing, ...more];
+  const across = axis(
+    world.width,
+    least.width,
+    world.middle.across,
+    all.map((each) => ({ at: each.across - world.middle.across, size: each.width })),
+  );
+  const up = axis(
+    world.height,
+    least.height,
+    world.middle.height,
+    all.map((each) => ({ at: each.height - world.middle.height, size: each.down })),
+  );
+  return across.size === world.width &&
+    up.size === world.height &&
+    across.middle === world.middle.across &&
+    up.middle === world.middle.height &&
+    least.width === world.least.width &&
+    least.height === world.least.height
+    ? world
+    : Object.freeze({
+        width: across.size,
+        height: up.size,
+        least: Object.freeze({ width: least.width, height: least.height }),
+        middle: Object.freeze({ across: across.middle, height: up.middle }),
+      });
+}
+
+/** The command that gives the scene the world `world`. */
+export function worldCommand(world: WorldRecord): SceneCommand {
+  return {
+    type: 'world.set',
+    width: world.width,
+    height: world.height,
+    least: world.least,
+    middle: world.middle,
+  };
 }

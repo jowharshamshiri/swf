@@ -9,6 +9,8 @@ import type {
   NavigationTarget,
   ProjectionSetting,
   ViewportRecord,
+  WallPoint,
+  WorldSize,
 } from './model.js';
 
 /** Who originated an operation. Operator (`user`) changes respect locks. */
@@ -571,9 +573,16 @@ export interface SetOrbitRootCommand {
 
 /**
  * Sets the world's size: its width, the world units a whole turn spans, and its height, in world
- * units, which heights wrap by. It is layout, recorded for undo with the nodes it moves in the same
- * transaction. A width or a height that is not positive and finite fails the transaction with
- * `INVALID_INPUT`, naming `width` or `height`.
+ * units, which heights wrap by; the least size it is to have; and its middle, which the seam is
+ * opposite. Every window and camera keeps its place on the wall the world makes, cut open at the
+ * seam, whether locked or not: room is let in or taken out at the seam alone. A window past the
+ * seam of a world made too small for it comes in from the other side.
+ *
+ * The size and the least are layout, recorded for undo with the windows set down anew; the middle
+ * is not. Kept outside the history (`TxOptions.history`), a change of size leaves every recorded
+ * step able to be undone: each puts its windows back at their places on the wall. A size that is not
+ * positive and finite, or a least larger than the size, fails the transaction with `INVALID_INPUT`,
+ * naming the field.
  */
 export interface SetWorldCommand {
   /** The discriminant that selects this command. */
@@ -582,6 +591,10 @@ export interface SetWorldCommand {
   readonly width: number;
   /** The world's height, in world units: positive and finite. */
   readonly height: number;
+  /** The least size the world is to have, no more than its size; the size given, when left out. */
+  readonly least?: WorldSize;
+  /** The wall's middle, in world units; the middle it has, when left out. */
+  readonly middle?: WallPoint;
 }
 
 /**

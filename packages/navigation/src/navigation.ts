@@ -541,6 +541,12 @@ export interface NavigationOptions {
    * a group of its own names it here, or a press on any of them would take that whole group.
    */
   readonly groupRoot: Id | null;
+  /**
+   * The room the world keeps free at its seam, in world units, besides what its windows span: the
+   * world is as large as they need and this much more, or its least (`SceneState.world.least`) when
+   * that holds them (`Policies.worldSize`). Default: 0, the windows' own span.
+   */
+  readonly worldGap?: number;
 }
 
 /**
@@ -769,6 +775,12 @@ interface Mount {
 export async function createNavigation(options: NavigationOptions): Promise<Navigation> {
   const { root, windows } = options;
   const groupRoot = options.groupRoot;
+  const worldGap = options.worldGap ?? 0;
+  if (!(Number.isFinite(worldGap) && worldGap >= 0)) {
+    throw new Error(
+      `worldGap: a number of world units, none or more (got ${String(options.worldGap)})`,
+    );
+  }
   const document = root.ownerDocument;
   const view = options.window ?? document.defaultView;
   if (view === null) {
@@ -1147,6 +1159,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     reading,
     features,
     groupRoot,
+    worldGap,
   });
   const inputs = new Set<(input: ObservedInput) => void>();
   /** The device's adapter, with every dispatch it makes told to those observing input. */

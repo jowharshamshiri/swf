@@ -266,11 +266,11 @@ export interface EventPayloads {
     /** The orbit root before, or null for none. */
     readonly previous: Id | null;
   };
-  /** The world's size changed: its width round the turn, its height, or both. */
+  /** The world changed: its size, its least size or its middle. */
   'world.changed': {
-    /** The world's size now. */
+    /** The world now. */
     readonly world: WorldRecord;
-    /** The world's size before. */
+    /** The world before. */
     readonly previous: WorldRecord;
   };
   /** The selection changed, in membership or order. */

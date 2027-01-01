@@ -107,7 +107,9 @@ export type {
   NodeStatus,
   ProjectionSetting,
   SceneState,
+  WallPoint,
   WorldRecord,
+  WorldSize,
   SurfaceRecord,
   ViewportRecord,
 } from './model.js';

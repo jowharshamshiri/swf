@@ -30,8 +30,10 @@ import {
   expectTransform,
   expectVec3,
   expectVersionedId,
+  expectWorld,
   invalid,
 } from './validate.js';
+import { freezeWorld } from './world.js';
 
 /**
  * A workspace's committed scene as plain, canonical JSON data: every node, surface, camera and
@@ -161,7 +163,7 @@ export function serializeScene(state: SceneState): SceneSnapshot {
     cameras: [...state.cameras.values()].sort(byId).map(cameraSnapshot),
     viewports: [...state.viewports.values()].sort(byId).map(viewportSnapshot),
     orbitRootId: state.orbitRootId,
-    world: { width: state.world.width, height: state.world.height },
+    world: freezeWorld(state.world),
     selection: [...state.selection],
     focusedId: state.focusedId,
   });
@@ -362,11 +364,7 @@ function checkSurface(value: unknown, path: string): SurfaceRecord {
 }
 
 function checkWorld(value: unknown, path: string): WorldRecord {
-  const r = expectFields(value, path, ['width', 'height']);
-  return {
-    width: expectPositive(r['width'], `${path}.width`),
-    height: expectPositive(r['height'], `${path}.height`),
-  };
+  return expectWorld(expectFields(value, path, ['width', 'height', 'least', 'middle']), path);
 }
 
 function checkCamera(value: unknown, path: string): CameraRecord {

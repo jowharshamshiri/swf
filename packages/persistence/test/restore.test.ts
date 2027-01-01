@@ -41,10 +41,15 @@ const fixtures = {
     import: 'default',
     eager: true,
   }),
+  6: import.meta.glob<string>('../fixtures/swf.workspace-6/*.json', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
 };
 
 /** A fixture of format `version` by its file name. */
-function fixtureOf(version: 1 | 2 | 3 | 4 | 5, name: string): string {
+function fixtureOf(version: 1 | 2 | 3 | 4 | 5 | 6, name: string): string {
   const text = fixtures[version][`../fixtures/swf.workspace-${String(version)}/${name}`];
   if (text === undefined) {
     throw new Error(`no swf.workspace/${String(version)} fixture ${name}`);
@@ -403,7 +408,12 @@ describe('migrations (MIG-003, MIG-004)', () => {
           cameras: [],
           viewports: [],
           orbitRootId: null,
-          world: { width: 80, height: 40 },
+          world: {
+            width: 80,
+            height: 40,
+            least: { width: 80, height: 40 },
+            middle: { across: 0, height: 0 },
+          },
           selection: [],
           focusedId: null,
           policies: {},
@@ -420,6 +430,7 @@ describe('migrations (MIG-003, MIG-004)', () => {
       ['swf.workspace/2', 'swf.workspace/3'],
       ['swf.workspace/3', 'swf.workspace/4'],
       ['swf.workspace/4', 'swf.workspace/5'],
+      ['swf.workspace/5', 'swf.workspace/6'],
     ]);
     const v1 = JSON.parse(fixtureOf(1, 'layout.json')) as {
       nodes: Placed[];
@@ -435,7 +446,7 @@ describe('migrations (MIG-003, MIG-004)', () => {
     const migrated = migrateDocument(v1);
     expect(migrated).toMatchObject({
       sourceVersion: 'swf.workspace/1',
-      targetVersion: 'swf.workspace/5',
+      targetVersion: 'swf.workspace/6',
       steps: [
         {
           from: 'swf.workspace/1',
@@ -452,6 +463,7 @@ describe('migrations (MIG-003, MIG-004)', () => {
           to: 'swf.workspace/5',
           warnings: ['viewport "map" showed the map mode, which is gone: it shows the room'],
         },
+        { from: 'swf.workspace/5', to: 'swf.workspace/6', warnings: [] },
       ],
     });
     const after = new Map(migrated.document.nodes.map((n) => [n.id, n.transform]));
@@ -502,11 +514,17 @@ describe('migrations (MIG-003, MIG-004)', () => {
         to: 'swf.workspace/5',
         warnings: ['viewport "map" showed the map mode, which is gone: it shows the room'],
       },
+      { from: 'swf.workspace/5', to: 'swf.workspace/6', warnings: [] },
     ]);
     const document = migrated.document;
-    expect(document.schema).toBe('swf.workspace/5');
+    expect(document.schema).toBe('swf.workspace/6');
     // The torus's world, 40 units high, then twice as wide.
-    expect(document.world).toEqual({ width: 80, height: 40 });
+    expect(document.world).toEqual({
+      width: 80,
+      height: 40,
+      least: { width: 80, height: 40 },
+      middle: { across: 0, height: 0 },
+    });
     expect(document.viewports.find((v) => v.id === 'main')?.projection).toEqual({
       id: 'torus/1',
       config: { horizontal: 170 },
@@ -539,10 +557,16 @@ describe('migrations (MIG-003, MIG-004)', () => {
         to: 'swf.workspace/5',
         warnings: ['viewport "map" showed the map mode, which is gone: it shows the room'],
       },
+      { from: 'swf.workspace/5', to: 'swf.workspace/6', warnings: [] },
     ]);
     const document = migrated.document;
-    expect(document.schema).toBe('swf.workspace/5');
-    expect(document.world).toEqual({ width: 24, height: 12 });
+    expect(document.schema).toBe('swf.workspace/6');
+    expect(document.world).toEqual({
+      width: 24,
+      height: 12,
+      least: { width: 24, height: 12 },
+      middle: { across: 0, height: 0 },
+    });
     expect(document.nodes.map((n) => [n.id, n.transform])).toEqual(
       v3.nodes.map((n) => [n.id, n.transform]),
     );
@@ -575,9 +599,10 @@ describe('migrations (MIG-003, MIG-004)', () => {
           'viewport "map" showed the map mode, which is gone: it shows the room',
         ],
       },
+      { from: 'swf.workspace/5', to: 'swf.workspace/6', warnings: [] },
     ]);
     const document = migrated.document;
-    expect(document.schema).toBe('swf.workspace/5');
+    expect(document.schema).toBe('swf.workspace/6');
     for (const viewport of document.viewports) {
       expect(viewport.maximized, viewport.id).toBeNull();
       expect(viewport, viewport.id).not.toHaveProperty('mode');
@@ -593,6 +618,23 @@ describe('migrations (MIG-003, MIG-004)', () => {
     expect(() => migrateDocument(v4)).toThrow(
       /viewports\[0\]\.mode must be the view mode it showed/,
     );
+  });
+
+  it('steps swf.workspace/5 to /6, a world that follows its windows: no smaller than it was, its middle straight ahead', () => {
+    const v5 = JSON.parse(fixtureOf(5, 'layout.json')) as Record<string, unknown>;
+    v5['world'] = { width: 200, height: 64 };
+    const migrated = migrateDocument(v5);
+    expect(migrated.steps).toEqual([
+      { from: 'swf.workspace/5', to: 'swf.workspace/6', warnings: [] },
+    ]);
+    expect(migrated.document.world).toEqual({
+      width: 200,
+      height: 64,
+      least: { width: 200, height: 64 },
+      middle: { across: 0, height: 0 },
+    });
+    expect(migrated.document.nodes).toEqual(v5['nodes']);
+    expect(migrated.document.cameras).toEqual(v5['cameras']);
   });
 
   it('keeps a window’s height in the world and the world’s size through a save and a restore', async () => {
@@ -613,13 +655,24 @@ describe('migrations (MIG-003, MIG-004)', () => {
     const target = workspace();
     restored(await persistenceOf(target).restore(await snapshotText(source)));
     const state = target.getState();
-    expect(state.world).toEqual({ width: 30, height: 12 });
+    expect(state.world).toEqual({
+      width: 30,
+      height: 12,
+      least: { width: 30, height: 12 },
+      middle: { across: 0, height: 0 },
+    });
     expect(state.nodes.get('a')?.transform.position).toEqual([-1, 5.75, -3]);
     expect(state.cameras.get('cam')?.position).toEqual([0, -5.5, 0]);
   });
 
   it('refuses a snapshot whose world has no width or height, naming it', async () => {
     const document = JSON.parse(await snapshotText()) as Record<string, unknown>;
+    const sized = {
+      width: 80,
+      height: 40,
+      least: { width: 80, height: 40 },
+      middle: { across: 0, height: 0 },
+    };
     for (const world of [
       undefined,
       {},
@@ -631,6 +684,10 @@ describe('migrations (MIG-003, MIG-004)', () => {
       { width: -1, height: 40 },
       { width: 80, height: 'tall' },
       { width: 'wide', height: 40 },
+      { ...sized, least: { width: 81, height: 40 } },
+      { ...sized, least: undefined },
+      { ...sized, middle: { across: 'left', height: 0 } },
+      { ...sized, middle: undefined },
     ]) {
       const error = rejectedWith(await persistenceOf(workspace()).restore({ ...document, world }));
       expect(error.code).toBe('SNAPSHOT_INVALID');
@@ -716,25 +773,25 @@ describe('migrations (MIG-003, MIG-004)', () => {
   };
   const withoutId = (text: string) => text.replace(/"workspaceId":"[^"]*"/, '');
 
-  it('reads every swf.workspace/5 fixture and writes it back byte for byte', async () => {
-    const names = Object.keys(fixtures[5]).map((path) => path.split('/').at(-1));
+  it('reads every swf.workspace/6 fixture and writes it back byte for byte', async () => {
+    const names = Object.keys(fixtures[6]).map((path) => path.split('/').at(-1));
     expect(names).toEqual(['empty.json', 'extensions.json', 'layout.json']);
     for (const name of names) {
-      const fixture = fixtureOf(5, name ?? '');
+      const fixture = fixtureOf(6, name ?? '');
       const { outcome, again } = await roundTrip(fixture);
       expect(outcome.failures, name).toEqual([]);
       expect(withoutId(again), name).toBe(withoutId(fixture));
     }
   });
 
-  it('restores every older fixture as its swf.workspace/5 fixture', async () => {
-    for (const version of [1, 2, 3, 4] as const) {
+  it('restores every older fixture as its swf.workspace/6 fixture', async () => {
+    for (const version of [1, 2, 3, 4, 5] as const) {
       const names = Object.keys(fixtures[version]).map((path) => path.split('/').at(-1));
       expect(names).toEqual(['empty.json', 'extensions.json', 'layout.json']);
       for (const name of names) {
         const { outcome, again } = await roundTrip(fixtureOf(version, name ?? ''));
         expect(outcome.sourceVersion, name).toBe(`swf.workspace/${String(version)}`);
-        expect(withoutId(again), name).toBe(withoutId(fixtureOf(5, name ?? '')));
+        expect(withoutId(again), name).toBe(withoutId(fixtureOf(6, name ?? '')));
       }
     }
   });

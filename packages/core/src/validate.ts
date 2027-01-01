@@ -2,7 +2,7 @@ import type { Quat, Transform3D, Vec3 } from '@swf/math';
 import { isFiniteVec3, isPositiveVec3, isUnitQuat, quatNormalize } from '@swf/math';
 import { RejectionSignal } from './errors.js';
 import { describe } from './json.js';
-import type { EntityFlags, Id, InteractionRegion } from './model.js';
+import type { EntityFlags, Id, InteractionRegion, WorldRecord, WorldSize } from './model.js';
 import { FLAG_NAMES } from './model.js';
 
 /**
@@ -29,6 +29,47 @@ export function expectPositive(value: unknown, path: string): number {
 }
 
 /** A validated, frozen unit quaternion, renormalized like transform rotations. */
+/** A world's size, its least and its middle, from a record that gives all four fields. */
+export function expectWorld(r: Record<string, unknown>, path: string): WorldRecord {
+  const size = (value: unknown, at: string): WorldSize => {
+    const given = expectRecord(value, at, ['width', 'height']);
+    return Object.freeze({
+      width: expectPositive(given['width'], `${at}.width`),
+      height: expectPositive(given['height'], `${at}.height`),
+    });
+  };
+  const coordinate = (value: unknown, at: string): number => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw invalid(at, `must be a finite number (got ${describe(value)})`);
+    }
+    return value;
+  };
+  const width = expectPositive(r['width'], `${path}.width`);
+  const height = expectPositive(r['height'], `${path}.height`);
+  const least = size(r['least'], `${path}.least`);
+  for (const [axis, most] of [
+    ['width', width],
+    ['height', height],
+  ] as const) {
+    if (least[axis] > most) {
+      throw invalid(
+        `${path}.least.${axis}`,
+        `must be no more than the world's ${axis}, ${String(most)} (got ${String(least[axis])})`,
+      );
+    }
+  }
+  const middle = expectRecord(r['middle'], `${path}.middle`, ['across', 'height']);
+  return Object.freeze({
+    width,
+    height,
+    least,
+    middle: Object.freeze({
+      across: coordinate(middle['across'], `${path}.middle.across`),
+      height: coordinate(middle['height'], `${path}.middle.height`),
+    }),
+  });
+}
+
 export function expectRotation(value: unknown, path: string): Quat {
   const [x = NaN, y = NaN, z = NaN, w = NaN] = expectTuple(value, path, 4);
   if (!isUnitQuat([x, y, z, w], QUAT_TOLERANCE)) {

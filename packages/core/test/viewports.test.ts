@@ -270,28 +270,36 @@ describe('workspace orbit root', () => {
   });
 });
 
+/** A world of a size, the least it is to have, its middle straight ahead at height 0. */
+const sized = (width: number, height: number) => ({
+  width,
+  height,
+  least: { width, height },
+  middle: { across: 0, height: 0 },
+});
+
 describe('the world', () => {
   it('starts at the default size, changes as one undoable change, and is reported with the previous size', () => {
     const ws = workspace();
     expect(ws.getState().world).toEqual(DEFAULT_WORLD);
-    expect(DEFAULT_WORLD).toEqual({ width: 80, height: 40 });
+    expect(DEFAULT_WORLD).toEqual(sized(80, 40));
     const events = record(ws);
     const history = ws.history().length;
     committed(ws.dispatch({ type: 'world.set', width: 80, height: 24 }));
-    expect(ws.getState().world).toEqual({ width: 80, height: 24 });
+    expect(ws.getState().world).toEqual(sized(80, 24));
     committed(ws.dispatch({ type: 'world.set', width: 120, height: 24 }));
-    expect(ws.getState().world).toEqual({ width: 120, height: 24 });
+    expect(ws.getState().world).toEqual(sized(120, 24));
     expect(ws.history()).toHaveLength(history + 2);
     expect(events.filter((e) => e.type === 'world.changed').map((e) => e.payload)).toEqual([
-      { world: { width: 80, height: 24 }, previous: { width: 80, height: 40 } },
-      { world: { width: 120, height: 24 }, previous: { width: 80, height: 24 } },
+      { world: sized(80, 24), previous: sized(80, 40) },
+      { world: sized(120, 24), previous: sized(80, 24) },
     ]);
     committed(ws.undo());
-    expect(ws.getState().world).toEqual({ width: 80, height: 24 });
+    expect(ws.getState().world).toEqual(sized(80, 24));
     committed(ws.undo());
     expect(ws.getState().world).toEqual(DEFAULT_WORLD);
     committed(ws.redo());
-    expect(ws.getState().world).toEqual({ width: 80, height: 24 });
+    expect(ws.getState().world).toEqual(sized(80, 24));
     // The size it has already: no change, nothing to undo.
     const unchanged = ws.history().length;
     ws.dispatch({ type: 'world.set', width: 80, height: 24 });

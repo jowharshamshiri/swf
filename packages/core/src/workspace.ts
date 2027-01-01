@@ -1,6 +1,6 @@
 import type { Direction, Ledger } from '@swf/models';
 import { models } from '@swf/models';
-import type { ApplyContext, ApplyOutcome } from './apply.js';
+import type { ApplyContext, ApplyOutcome, Resettling } from './apply.js';
 import { applyCommands } from './apply.js';
 import { NO_ATTENTION, settleAttention } from './attention.js';
 import type { EventSource, OperationType, SceneCommand } from './commands.js';
@@ -36,9 +36,18 @@ import {
   validateSceneSnapshot,
   viewportSnapshot,
 } from './snapshot.js';
-import type { NodeQuery } from './query.js';
+import type { NodeLookup, NodeQuery } from './query.js';
 import { effectiveState, findNodes, surfaceGeometry } from './query.js';
 import { Table } from './table.js';
+import {
+  freezeWorld,
+  resettledCamera,
+  resettledNode,
+  roomyEnough,
+  sameLeast,
+  sameSize,
+  sameWorld,
+} from './world.js';
 
 /** Where a workspace is in its life. A disposed workspace rejects every operation. */
 export type WorkspaceLifecycle = 'ready' | 'disposing' | 'disposed';
@@ -609,17 +618,22 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
   return new WorkspaceImpl(options);
 }
 
-/** The records a layout transaction changed, before and after (undefined: absent). */
+/**
+ * The records a layout transaction changed, before and after (undefined: absent), each side as its
+ * nodes stand in the world of that side. A change of the world's size kept outside the history sets
+ * down anew the sides standing in the world it changed ({@link WorkspaceImpl}'s `#resettle`), so
+ * each step can still be undone.
+ */
 interface UndoRecord {
   readonly entry: HistoryEntry;
-  readonly nodesBefore: ReadonlyMap<Id, NodeRecord | undefined>;
-  readonly nodesAfter: ReadonlyMap<Id, NodeRecord | undefined>;
+  nodesBefore: ReadonlyMap<Id, NodeRecord | undefined>;
+  nodesAfter: ReadonlyMap<Id, NodeRecord | undefined>;
   readonly surfacesBefore: ReadonlyMap<Id, SurfaceRecord | undefined>;
   readonly surfacesAfter: ReadonlyMap<Id, SurfaceRecord | undefined>;
   readonly rootsBefore: readonly Id[];
   readonly rootsAfter: readonly Id[];
-  readonly worldBefore: WorldRecord;
-  readonly worldAfter: WorldRecord;
+  worldBefore: WorldRecord;
+  worldAfter: WorldRecord;
 }
 
 interface PreviewRecord {
@@ -1283,10 +1297,9 @@ class WorkspaceImpl implements Workspace {
       cameras: cameras.table,
       viewports: viewports.table,
       orbitRootId: scene.orbitRootId,
-      world:
-        before.world.width === scene.world.width && before.world.height === scene.world.height
-          ? before.world
-          : Object.freeze({ ...scene.world }),
+      world: sameWorld(before.world, scene.world) ? before.world : freezeWorld(scene.world),
+      // The snapshot's windows stand in its own world: none is set down anew.
+      resettled: Object.freeze([]),
       rootIds: sameRoots ? before.rootIds : scene.rootIds,
       selection: Object.freeze(scene.selection.filter(selectable)),
       focusedId: scene.focusedId !== null && selectable(scene.focusedId) ? scene.focusedId : null,
@@ -1413,6 +1426,11 @@ class WorkspaceImpl implements Workspace {
     }
     if (decision.push) {
       this.#record(before, after, outcome, meta);
+    } else {
+      // A change kept outside the history: the steps recorded in the world it changed follow it.
+      for (const change of outcome.resettled) {
+        this.#resettle(change, meta.timestamp);
+      }
     }
     if (decision.dropOldest) {
       this.#undo.shift();
@@ -1461,6 +1479,57 @@ class WorkspaceImpl implements Workspace {
       changedSurfaceIds: outcome.touchedSurfaces,
       replayed: false,
     });
+  }
+
+  /**
+   * Sets down anew, in every recorded step, the nodes of each side standing in a world of the size
+   * `change` changed from: a window where it stood on the wall, by the record the change gave it
+   * when it is the one the scene held.
+   */
+  #resettle(change: Resettling, now: number): void {
+    const settled = new Map(change.nodes);
+    const sideOf = (
+      world: WorldRecord,
+      nodes: ReadonlyMap<Id, NodeRecord | undefined>,
+    ): { world: WorldRecord; nodes: ReadonlyMap<Id, NodeRecord | undefined> } | null => {
+      if (!sameSize(world, change.from)) {
+        return null;
+      }
+      // A side names only what its step changed; what stands above those is read from the scene.
+      const lookup: NodeLookup = {
+        get: (id) => (nodes.has(id) ? nodes.get(id) : this.#state.nodes.get(id)),
+        has: (id) => (nodes.has(id) ? nodes.get(id) !== undefined : this.#state.nodes.has(id)),
+        size: nodes.size,
+        values: () => this.#state.nodes.values(),
+      };
+      const next = new Map<Id, NodeRecord | undefined>();
+      for (const [id, node] of nodes) {
+        if (node === undefined) {
+          next.set(id, node);
+          continue;
+        }
+        const known = settled.get(node) ?? resettledNode(lookup, node, change.from, change.to, now);
+        settled.set(node, known);
+        next.set(id, known);
+      }
+      return {
+        world: freezeWorld({ ...world, width: change.to.width, height: change.to.height }),
+        nodes: next,
+      };
+    };
+    for (const record of [...this.#undo, ...this.#redo]) {
+      const unchanged = record.worldBefore === record.worldAfter;
+      const before = sideOf(record.worldBefore, record.nodesBefore);
+      const after = sideOf(record.worldAfter, record.nodesAfter);
+      if (before !== null) {
+        record.worldBefore = before.world;
+        record.nodesBefore = before.nodes;
+      }
+      if (after !== null) {
+        record.worldAfter = unchanged && before !== null ? before.world : after.world;
+        record.nodesAfter = after.nodes;
+      }
+    }
   }
 
   #record(before: SceneState, after: SceneState, outcome: ApplyOutcome, meta: Meta): void {
@@ -1540,8 +1609,8 @@ class WorkspaceImpl implements Workspace {
       } else {
         const worldExpected = undoing ? record.worldAfter : record.worldBefore;
         const worldTarget = undoing ? record.worldBefore : record.worldAfter;
-        if (worldExpected !== worldTarget && state.world !== worldExpected) {
-          stale = { what: "the world's size", entityId: undefined };
+        if (!sameLeast(worldExpected, worldTarget) && !sameLeast(state.world, worldExpected)) {
+          stale = { what: "the world's least size", entityId: undefined };
         }
       }
     }
@@ -1583,10 +1652,18 @@ class WorkspaceImpl implements Workspace {
     } catch (error) {
       return this.#reject(transactionId, error, { ...meta, commands: [] });
     }
+    const world = this.#travelledWorld(record, undoing, meta.timestamp);
     const nodesTarget = undoing ? record.nodesBefore : record.nodesAfter;
     const surfacesTarget = undoing ? record.surfacesBefore : record.surfacesAfter;
     const rootsTarget = undoing ? record.rootsBefore : record.rootsAfter;
-    const restored = restoreRecords(state.nodes, nodesTarget);
+    const restored = restoreRecords(
+      world === state.world ? state.nodes : this.#nodesIn(world, nodesTarget, meta.timestamp),
+      nodesTarget,
+    );
+    const cameras =
+      world === state.world
+        ? { table: state.cameras, changed: Object.freeze<Id[]>([]) }
+        : this.#camerasIn(world, meta.timestamp);
     const selectable = (id: Id) => effectiveState(restored, id)?.selectable === true;
     const selection = state.selection.filter(selectable);
     stack.pop();
@@ -1595,12 +1672,14 @@ class WorkspaceImpl implements Workspace {
       {
         nodes: restored,
         surfaces: restoreRecords(state.surfaces, surfacesTarget),
-        // Cameras and viewports are view state: undo and redo leave them as they are.
-        cameras: state.cameras,
+        // Cameras and viewports are view state: undo and redo leave them as they are, a camera at
+        // its place on the wall of a world whose size they change.
+        cameras: cameras.table,
         viewports: state.viewports,
         orbitRootId:
           state.orbitRootId !== null && restored.has(state.orbitRootId) ? state.orbitRootId : null,
-        world: undoing ? record.worldBefore : record.worldAfter,
+        world,
+        resettled: Object.freeze([]),
         rootIds: rootsTarget,
         selection:
           selection.length === state.selection.length ? state.selection : Object.freeze(selection),
@@ -1608,9 +1687,16 @@ class WorkspaceImpl implements Workspace {
         // Attention is view state: undo and redo leave it, but for nodes they leave inactive.
         attention: settleAttention(state.attention, restored),
         commandTypes: record.entry.commandTypes,
-        touched: record.entry.changedNodeIds,
+        touched: Object.freeze([
+          ...new Set([
+            ...record.entry.changedNodeIds,
+            ...[...restored.values()]
+              .filter((node) => state.nodes.get(node.id) !== node)
+              .map((node) => node.id),
+          ]),
+        ]),
         touchedSurfaces: record.entry.changedSurfaceIds,
-        touchedCameras: Object.freeze([]),
+        touchedCameras: cameras.changed,
         touchedViewports: Object.freeze([]),
         createdIds: Object.freeze([]),
       },
@@ -1624,6 +1710,65 @@ class WorkspaceImpl implements Workspace {
         commands: null,
       },
     );
+  }
+
+  /**
+   * The world undoing or redoing `record` leaves: the one the scene has, unless the step set the
+   * world's size or its least. Then it has the step's, its middle where it is now, and is never
+   * smaller than the windows standing now reach: none of them is carried past the seam.
+   */
+  #travelledWorld(record: UndoRecord, undoing: boolean, now: number): WorldRecord {
+    const state = this.#state;
+    const [expected, target] = undoing
+      ? [record.worldAfter, record.worldBefore]
+      : [record.worldBefore, record.worldAfter];
+    if (sameSize(expected, target) && sameLeast(expected, target)) {
+      return state.world;
+    }
+    const changed = undoing ? record.nodesBefore : record.nodesAfter;
+    const size = roomyEnough(target, state.world, state.nodes, (id) => !changed.has(id));
+    const world = freezeWorld({ ...size, least: target.least, middle: state.world.middle });
+    if (!sameSize(world, target)) {
+      // The steps recorded in the step's own world stand in this one from now on.
+      this.#resettle(
+        { from: { ...target, middle: world.middle }, to: world, nodes: new Map() },
+        now,
+      );
+    }
+    return world;
+  }
+
+  /** The scene's nodes as they stand in `world`, those of `but` left as they are. */
+  #nodesIn(
+    world: WorldRecord,
+    but: ReadonlyMap<Id, NodeRecord | undefined>,
+    now: number,
+  ): Table<NodeRecord> {
+    const { nodes, world: from } = this.#state;
+    const draft = nodes.edit();
+    for (const node of nodes) {
+      if (!but.has(node.id)) {
+        draft.set(node.id, resettledNode(nodes, node, from, world, now));
+      }
+    }
+    return draft.freeze();
+  }
+
+  /** The scene's cameras as they stand in `world`, and which of them changed. */
+  #camerasIn(
+    world: WorldRecord,
+    now: number,
+  ): { readonly table: Table<CameraRecord>; readonly changed: readonly Id[] } {
+    const draft = this.#state.cameras.edit();
+    const changed: Id[] = [];
+    for (const camera of this.#state.cameras) {
+      const settled = resettledCamera(camera, this.#state.world, world, now);
+      if (settled !== camera) {
+        draft.set(camera.id, settled);
+        changed.push(camera.id);
+      }
+    }
+    return { table: draft.freeze(), changed: Object.freeze(changed) };
   }
 
   #preview(previewId: unknown, commands: unknown, rawOptions: unknown): PreviewOutcome {
@@ -2146,8 +2291,8 @@ function layoutChanged(before: SceneState, outcome: ApplyOutcome): boolean {
     outcome.touched.length > 0 ||
     outcome.touchedSurfaces.length > 0 ||
     before.rootIds !== outcome.rootIds ||
-    before.world.width !== outcome.world.width ||
-    before.world.height !== outcome.world.height
+    !sameSize(before.world, outcome.world) ||
+    !sameLeast(before.world, outcome.world)
   );
 }
 

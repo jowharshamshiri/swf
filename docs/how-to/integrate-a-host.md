@@ -87,11 +87,13 @@ A viewport's `size` is its container's size in CSS pixels: when the container re
 viewport (`viewport.patch`) with the new size. The torus draws a world unit the same pixels across
 and down, `CARD_PIXELS_PER_UNIT` at the host's reading field of view (register `torusAt(reading)`,
 as navigation does with its `readingFieldOfView`), zoomed by the field of view as a lens: a turn
-spans the world's width in units, and its height the world's height. Size the world with
-`world.set` (its width and height in world units, `DEFAULT_WORLD` 80 by 40 by default), or let the
-reader size it through navigation's `swf.world.size` (the `WorldControls` sliders), which keeps
-every window at its place relative to the world and refuses a size that would bring two windows to
-overlap. Several
+spans the world's width in units, and its height the world's height. Give the world its size with
+`world.set` (its width and height in world units, `DEFAULT_WORLD` 80 by 40 by default; the size
+given is its least too, unless the command gives another). Navigation then keeps it as large as the
+windows need where they stand, and no smaller than its least: give `worldGap` for the room to keep
+free besides, and let the reader set the least through `swf.world.size` (the `WorldControls`
+sliders). Every window and camera keeps its place through a change of size, in world units; its
+heading, a share of the turn, changes with the world's width. Several
 viewports can show the same scene, each through its own camera and projection.
 
 ## 3. Bind the host's content
@@ -340,8 +342,8 @@ to the navigation, and the components it wants, each taking only that model.
 <ExperimentPanel {model} />
 ```
 
-`WorldControls` holds the world's width and height sliders, which run `swf.world.size`; place it
-where the host has room for two more sliders, beside the inspector or under the view's controls.
+`WorldControls` holds the sliders of the world's least width and height, which run `swf.world.size`,
+and says the size it has; place it where the host has room for two more sliders, beside the inspector or under the view's controls.
 
 - **Turn one off** by not mounting it; the rest work on. `Panorama` takes `controls` as `null` to
   show no view controls.

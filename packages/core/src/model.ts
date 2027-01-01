@@ -202,16 +202,45 @@ export interface CameraRecord {
  * width is how many world units a whole turn spans as the view draws it: a view draws a world unit
  * the same pixels across and down, so the world's width and height are how much room its windows
  * have round the turn and up and down.
+ *
+ * Opposite its middle the world has a seam, one line across and one down: cut open there it is a
+ * wall, on which a window's place is so many world units across and up. When the world's size
+ * changes, room is let in or taken out at the seam, and every window and camera keeps its place on
+ * the wall.
  */
-export interface WorldRecord {
+export interface WorldRecord extends WorldSize {
+  /** The least size the world is to have, however little its windows need: no more than its size. */
+  readonly least: WorldSize;
+  /** The middle of the wall: the seam is opposite it. */
+  readonly middle: WallPoint;
+}
+
+/** A size of the world, in world units. */
+export interface WorldSize {
   /** How many world units a whole turn spans across: positive and finite. */
   readonly width: number;
   /** The world's height, in world units: positive and finite. Heights wrap by it. */
   readonly height: number;
 }
 
-/** The world a new workspace starts with: 80 world units round and 40 high. Frozen. */
-export const DEFAULT_WORLD: WorldRecord = Object.freeze({ width: 80, height: 40 });
+/** A point of the wall the world makes, cut open at its seam, in world units. */
+export interface WallPoint {
+  /** How far across it lies, to the right of straight ahead. */
+  readonly across: number;
+  /** How high it lies. */
+  readonly height: number;
+}
+
+/**
+ * The world a new workspace starts with: 80 world units round and 40 high, and never less, its
+ * middle straight ahead at height 0. Frozen.
+ */
+export const DEFAULT_WORLD: WorldRecord = Object.freeze({
+  width: 80,
+  height: 40,
+  least: Object.freeze({ width: 80, height: 40 }),
+  middle: Object.freeze({ across: 0, height: 0 }),
+});
 
 /** A viewport's projection: a registered projection kind and its JSON configuration. */
 export interface ProjectionSetting {

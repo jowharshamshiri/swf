@@ -1,4 +1,4 @@
-import type { WorldRecord } from '@swf/core';
+import type { WorldRecord, WorldSize } from '@swf/core';
 import { models } from '@swf/models';
 import { PolicyRefusal, WORLD_SIZE } from '@swf/navigation';
 import type { ScreenRect } from '@swf/presentation';
@@ -10,7 +10,7 @@ import type { PolicyWorld } from './policy-world.js';
 import { centreOf, note, policyWorld, VIEWPORT } from './policy-world.js';
 import { PRESET_WORLD_HEIGHT, PRESET_WORLD_WIDTH } from '../src/presets.js';
 
-/** The world every preset's scene opens with. */
+/** The size every preset's scene opens its world with, and never goes below. */
 const PRESET_WORLD = { width: PRESET_WORLD_WIDTH, height: PRESET_WORLD_HEIGHT };
 
 /** A heading round the camera at the origin, in radians to the right. */
@@ -60,168 +60,260 @@ function overlapping(w: PolicyWorld, presented = false): string[] {
   return pairs.sort();
 }
 
-/** The places of every window round the camera: heading and height. */
-function places(w: PolicyWorld, presented = false) {
+/** Where every window stands on the wall: across and up in world units, its middle straight ahead. */
+function wall(w: PolicyWorld): { id: string; across: number; up: number }[] {
+  const { world } = w.ws.getState();
+  const near = (v: number, middle: number, period: number) =>
+    middle + models.wrap(v - middle, period);
   return windowIds(w).map((id) => {
-    const c = centreOf(w.ws, id, presented);
-    return { id, heading: headingOf(c), height: c[1] };
+    const c = centreOf(w.ws, id);
+    return {
+      id,
+      across: near((headingOf(c) / (2 * Math.PI)) * world.width, world.middle.across, world.width),
+      up: near(c[1], world.middle.height, world.height),
+    };
   });
 }
 
-const cameraHeight = (w: PolicyWorld, presented = false) =>
-  (presented ? w.ws.getPresented() : w.ws.getState()).cameras.get(CAMERA_ID)?.position[1] ?? NaN;
+/** Every window of `before` is at its place on the wall still. */
+function expectPlaces(w: PolicyWorld, before: ReturnType<typeof wall>): void {
+  const now = new Map(wall(w).map((each) => [each.id, each]));
+  for (const was of before) {
+    expect(now.get(was.id)?.across, `${was.id} across`).toBeCloseTo(was.across, 9);
+    expect(now.get(was.id)?.up, `${was.id} up`).toBeCloseTo(was.up, 9);
+  }
+}
 
-const sized = (w: PolicyWorld, size: Partial<WorldRecord>, preview = false) =>
-  w.policies.resizeWorld(size, { preview });
+const sizeOf = (world: WorldRecord): WorldSize => ({ width: world.width, height: world.height });
+const size = (w: PolicyWorld): WorldSize => sizeOf(w.ws.getState().world);
+
+const sized = (w: PolicyWorld, least: Partial<WorldSize>, preview = false) =>
+  w.policies.resizeWorld(least, { preview });
+
+/** Commits `commands` as the host's own change, outside the reader's history. */
+const byHost = (w: PolicyWorld, commands: Parameters<PolicyWorld['ws']['transaction']>[0]) => {
+  expect(w.ws.transaction(commands, { source: 'host', history: 'outside' }).status).toBe(
+    'committed',
+  );
+};
+
+/** A window created as the host opens one, `across` and `up` on the wall, `bounds` in size. */
+function opened(
+  w: PolicyWorld,
+  id: string,
+  [across, up]: readonly [number, number],
+  bounds: readonly [number, number],
+) {
+  const reach = 3;
+  const heading = (across / w.ws.getState().world.width) * 2 * Math.PI;
+  byHost(w, [
+    {
+      type: 'node.duplicate',
+      id: 'a',
+      ids: { a: id },
+      transform: {
+        position: [reach * Math.sin(heading), up, -reach * Math.cos(heading)],
+        rotation: [0, Math.sin(-heading / 2), 0, Math.cos(heading / 2)],
+        scale: [1, 1, 1],
+      },
+    },
+    { type: 'node.patch', id, bounds: [bounds[0], bounds[1], 0.01] },
+  ]);
+}
 
 describe('the world’s size', () => {
-  it('offers the sizes from the least that holds its windows apart to eight times a new world, a unit a step', () => {
+  it('follows its windows: it grows for one that needs it and comes back when that one closes, no other leaving its place', () => {
+    const w = policyWorld(
+      [note('a', { heading: 0, reach: 3, y: 0 }), note('b', { heading: 60, reach: 3, y: 1 })],
+      undefined,
+      { worldGap: 0.5 },
+    );
+    expect(size(w)).toEqual(PRESET_WORLD);
+    const before = wall(w);
+    // One above the others and one below, more than a world 6 high holds.
+    opened(w, 'high', [0, 2.4], [1, 3.6]);
+    opened(w, 'low', [0, -2.4], [1, 3.6]);
+    const grown = size(w);
+    expect(grown.height).toBeGreaterThan(PRESET_WORLD.height);
+    expect(Number.isInteger(grown.height)).toBe(true);
+    expect(grown.width).toBe(PRESET_WORLD.width);
+    expectPlaces(w, before);
+    expect(overlapping(w)).toEqual([]);
+    byHost(w, [{ type: 'node.delete', id: 'low', mode: 'subtree' }]);
+    byHost(w, [{ type: 'node.delete', id: 'high', mode: 'subtree' }]);
+    expect(size(w)).toEqual(PRESET_WORLD);
+    expectPlaces(w, before);
+  });
+
+  it('grows across for a row of windows that go all the way round, and keeps the gap free at its seam', () => {
+    const row = Array.from({ length: 8 }, (_, i) =>
+      note(`r${String(i)}`, { heading: (i - 3.5) * 45, reach: 3, y: 0, width: 1.2 }),
+    );
+    const tight = policyWorld(row);
+    const roomy = policyWorld(row, undefined, { worldGap: 2 });
+    // With no gap asked the row is whole as it stands; with one, the world is wider by what lacks.
+    expect(size(tight).width).toBe(PRESET_WORLD.width);
+    expect(size(roomy).width).toBeGreaterThan(PRESET_WORLD.width);
+    const places = wall(roomy).map((each) => each.across);
+    const half = Math.max(...[...outlines(roomy).values()].map((rect) => rect[2])) / 80 / 2;
+    const span = Math.max(...places) - Math.min(...places) + 2 * half;
+    expect(size(roomy).width).toBeGreaterThanOrEqual(span + 2 - 1e-6);
+    expect(size(roomy).width).toBeLessThan(span + 3);
+    // Neighbours are as far apart as before.
+    const was = wall(tight).map((each) => each.across);
+    places.slice(1).forEach((at, i) => {
+      expect(at - (places[i] ?? NaN)).toBeCloseTo((was[i + 1] ?? NaN) - (was[i] ?? NaN), 9);
+    });
+  });
+
+  it('keeps its size when a window is carried across the seam while another line is free', () => {
+    const w = policyWorld(
+      [note('a', { heading: 0, reach: 3 }), note('b', { heading: 150, reach: 3 })],
+      undefined,
+      { worldGap: 0.5 },
+    );
+    const node = w.ws.getState().nodes.get('b');
+    const turned = (degrees: number) => {
+      const h = (degrees * Math.PI) / 180;
+      return {
+        type: 'node.patch' as const,
+        id: 'b',
+        transform: {
+          ...(node?.transform ?? expect.fail('no window b')),
+          position: [3 * Math.sin(h), 0, -3 * Math.cos(h)] as const,
+        },
+      };
+    };
+    for (const degrees of [170, 180, -170, -150]) {
+      expect(w.ws.transaction([turned(degrees)], { source: 'user' }).status).toBe('committed');
+      expect(size(w), String(degrees)).toEqual(PRESET_WORLD);
+    }
+  });
+
+  it('is no step of undo and refuses none: a reader’s move is taken back to its place after the world grew', () => {
+    const w = policyWorld(
+      [note('a', { heading: 0, reach: 3 }), note('b', { heading: 40, reach: 3 })],
+      undefined,
+      { worldGap: 0.5 },
+    );
+    const before = wall(w);
+    expect(
+      w.ws.transaction(
+        [
+          {
+            type: 'node.patch',
+            id: 'b',
+            transform: {
+              position: [3, 1, 0],
+              rotation: [0, 0, 0, 1],
+              scale: [1, 1, 1],
+            },
+          },
+        ],
+        { source: 'user' },
+      ).status,
+    ).toBe('committed');
+    const steps = w.ws.history().length;
+    opened(w, 'high', [-1, 2.4], [6, 3.6]);
+    opened(w, 'low', [-1, -2.4], [1, 3.6]);
+    opened(w, 'far', [4.6, 0], [6, 0.6]);
+    expect(size(w).height).toBeGreaterThan(PRESET_WORLD.height);
+    expect(size(w).width).toBeGreaterThan(PRESET_WORLD.width);
+    expect(w.ws.history()).toHaveLength(steps);
+    const grown = size(w);
+    expect(w.ws.undo({ source: 'user' }).status).toBe('committed');
+    expectPlaces(w, before);
+    expect(size(w)).toEqual(grown);
+  });
+
+  it('waits for a preview to end, committed or not, so what is dragged never jumps', () => {
+    const w = policyWorld([note('a', { heading: 0, reach: 3 })], undefined, { worldGap: 0.5 });
+    const high = (up: number) => [
+      {
+        type: 'node.patch' as const,
+        id: 'a',
+        transform: {
+          position: [0, up, -3] as const,
+          rotation: [0, 0, 0, 1] as const,
+          scale: [1, 1, 1] as const,
+        },
+      },
+    ];
+    w.ws.preview('drag', high(1), { source: 'user' });
+    byHost(w, [
+      {
+        type: 'node.patch',
+        id: 'a',
+        bounds: [1, 7, 0.01],
+      },
+    ]);
+    expect(size(w)).toEqual(PRESET_WORLD);
+    w.ws.cancelPreview('drag', 'escape');
+    expect(size(w).height).toBeGreaterThan(7);
+  });
+
+  it('offers every least from a unit to eight times a new world, a unit a step, whatever its windows need', () => {
     const w = policyWorld('sparse');
     const range = w.policies.worldSize();
-    expect(range.world).toEqual(PRESET_WORLD);
-    expect(range.step).toBe(WORLD_SIZE.step);
-    // The windows need more than a unit each way, and the world they stand in now holds them.
-    expect(range.least.width).toBeGreaterThan(WORLD_SIZE.least.width);
-    expect(range.least.height).toBeGreaterThan(WORLD_SIZE.least.height);
-    expect(range.least.width).toBeLessThanOrEqual(PRESET_WORLD.width);
-    expect(range.least.height).toBeLessThanOrEqual(PRESET_WORLD.height);
+    expect(range.world).toBe(w.ws.getState().world);
+    expect(range.world.least).toEqual(PRESET_WORLD);
+    expect(range.least).toEqual(WORLD_SIZE.least);
     expect(range.most).toEqual(WORLD_SIZE.most);
-    // Whole steps from the least to the most, as the kit's slider needs.
-    for (const axis of ['width', 'height'] as const) {
-      expect(Number.isInteger(range.least[axis])).toBe(true);
-      expect(Number.isInteger((range.most[axis] - range.least[axis]) / range.step)).toBe(true);
-    }
-    // An empty world can shrink to a unit.
-    expect(policyWorld([]).policies.worldSize().least).toEqual(WORLD_SIZE.least);
+    expect(range.step).toBe(WORLD_SIZE.step);
   });
 
-  it('widens the world live while it previews, every window and the camera where they were, then commits it as one undoable change', () => {
-    const w = policyWorld('sparse');
-    const before = places(w);
-    const history = w.ws.history().length;
-    sized(w, { width: 30 }, true);
-    // Shown, not committed.
-    expect(w.ws.getPresented().world).toEqual({ width: 30, height: PRESET_WORLD.height });
-    expect(w.ws.getState().world).toEqual(PRESET_WORLD);
-    sized(w, { width: 40 }, true);
-    expect(w.ws.getPresented().world.width).toBe(40);
-    const result = sized(w, { width: 40 });
-    expect(result?.status).toBe('committed');
-    expect(w.ws.getState().world).toEqual({ width: 40, height: PRESET_WORLD.height });
-    expect(w.ws.history()).toHaveLength(history + 1);
-    // Every window at its heading and height: a wider world is more room round the same places.
-    for (const [i, p] of places(w).entries()) {
-      expect(p.heading).toBeCloseTo(before[i]?.heading ?? NaN, 12);
-      expect(p.height).toBeCloseTo(before[i]?.height ?? NaN, 12);
-    }
-    // Drawn further apart: a turn spans more pixels.
-    const view = viewGeometryOf(w.ws.getState(), VIEWPORT);
-    expect(projectionFor(torus, view).periods(view).across).toBeCloseTo(40 * 80, 9);
-    expect(w.ws.undo({ source: 'user' }).status).toBe('committed');
-    expect(w.ws.getState().world).toEqual(PRESET_WORLD);
-    // Asking for the size it has changes nothing.
-    expect(sized(w, { width: PRESET_WORLD.width })).toBeNull();
-  });
-
-  it('keeps each window at its share of the world’s height, the camera too, and undo takes both back', () => {
+  it('given a larger least is that size, live while it previews and one undoable change, every window and the camera at their places', () => {
     const w = policyWorld('sparse');
     expect(
       w.ws.transaction([{ type: 'camera.patch', id: CAMERA_ID, position: [0, 2, 0] }]).status,
     ).toBe('committed');
-    const before = places(w);
-    expect(sized(w, { height: 1.5 * PRESET_WORLD.height })?.status).toBe('committed');
-    expect(w.ws.getState().world).toEqual({
-      width: PRESET_WORLD.width,
-      height: 1.5 * PRESET_WORLD.height,
-    });
-    for (const [i, p] of places(w).entries()) {
-      const was = before[i];
-      expect(p.heading).toBeCloseTo(was?.heading ?? NaN, 12);
-      expect(p.height).toBeCloseTo((was?.height ?? NaN) * 1.5, 9);
-    }
-    expect(cameraHeight(w)).toBeCloseTo(3, 12);
+    const before = wall(w);
+    const history = w.ws.history().length;
+    sized(w, { width: 30 }, true);
+    // Shown, not committed.
+    expect(sizeOf(w.ws.getPresented().world)).toEqual({ width: 30, height: PRESET_WORLD.height });
+    expect(size(w)).toEqual(PRESET_WORLD);
+    sized(w, { width: 40 }, true);
+    expect(sized(w, { width: 40, height: 9 })?.status).toBe('committed');
+    expect(size(w)).toEqual({ width: 40, height: 9 });
+    expect(w.ws.history()).toHaveLength(history + 1);
+    expectPlaces(w, before);
+    expect(w.ws.getState().cameras.get(CAMERA_ID)?.position[1]).toBe(2);
+    const view = viewGeometryOf(w.ws.getState(), VIEWPORT);
+    expect(projectionFor(torus, view).periods(view).across).toBeCloseTo(40 * 80, 9);
     expect(w.ws.undo({ source: 'user' }).status).toBe('committed');
-    for (const [i, p] of places(w).entries()) {
-      expect(p.height).toBeCloseTo(before[i]?.height ?? NaN, 9);
-    }
-    // The camera, view state the history does not hold, follows the world back.
-    expect(cameraHeight(w)).toBeCloseTo(2, 9);
-    expect(w.ws.redo({ source: 'user' }).status).toBe('committed');
-    expect(cameraHeight(w)).toBeCloseTo(3, 9);
+    expect(size(w)).toEqual(PRESET_WORLD);
+    expectPlaces(w, before);
+    // Asking for the least it has changes nothing.
+    expect(sized(w, { width: PRESET_WORLD.width })).toBeNull();
   });
 
-  it('shrinks no further than its windows allow, either way: at the least none overlaps that did not, a step less and one would', () => {
-    // Across, the sparse preset's windows round the camera; down, two windows one above the other.
-    const scenes = {
-      width: () => policyWorld('sparse'),
-      height: () =>
-        policyWorld([
-          note('a', { heading: 0, reach: 3, y: -1 }),
-          note('b', { heading: 0, reach: 3, y: 1.5 }),
-        ]),
-    };
-    for (const axis of ['width', 'height'] as const) {
-      const w = scenes[axis]();
-      // Room to shrink: a world four times the presets' each way.
-      const large = { width: 4 * PRESET_WORLD.width, height: 4 * PRESET_WORLD.height };
-      expect(sized(w, large)?.status).toBe('committed');
-      const apart = overlapping(w);
-      const least = w.policies.worldSize().least[axis];
-      expect(least, axis).toBeLessThan(large[axis]);
-      expect(sized(w, { [axis]: least })?.status).toBe('committed');
-      expect(overlapping(w), axis).toEqual(apart);
-      // Every window still in the world, its height wrapped into it.
-      const { height } = w.ws.getState().world;
-      for (const p of places(w)) {
-        expect(p.height).toBeGreaterThanOrEqual(-height / 2);
-        expect(p.height).toBeLessThan(height / 2);
-      }
-      // A step less is refused, naming the axis and the range.
-      expect(() => sized(w, { [axis]: least - 1 })).toThrow(PolicyRefusal);
-      expect(() => sized(w, { [axis]: least - 1 })).toThrow(
-        new RegExp(`${axis} is from ${String(least)} `),
-      );
-      // A step less would have brought two windows together: the least is no larger than it must be.
-      expect(
-        w.ws.transaction([{ type: 'world.set', ...w.ws.getState().world, [axis]: least - 1 }])
-          .status,
-      ).toBe('committed');
-      expect(overlapping(w).length, axis).toBeGreaterThan(apart.length);
-    }
-  });
-
-  it('measures the windows once a commit, never for a preview: the same sizes while the world previews, new ones once it changes', () => {
+  it('given a least its windows do not fit in is as large as they need: none overlaps that did not', () => {
     const w = policyWorld('sparse');
-    const range = w.policies.worldSize();
-    expect(w.policies.worldSize()).toBe(range);
-    // A drag of a control previews: the committed scene is the same, and so are its sizes.
-    sized(w, { width: 3 * PRESET_WORLD.width }, true);
-    expect(w.policies.worldSize()).toBe(range);
-    // Committed, the world is wider: its sizes are read again.
-    expect(sized(w, { width: 3 * PRESET_WORLD.width })?.status).toBe('committed');
-    const wider = w.policies.worldSize();
-    expect(wider).not.toBe(range);
-    expect(wider.world.width).toBe(3 * PRESET_WORLD.width);
+    const apart = overlapping(w);
+    const before = wall(w);
+    expect(sized(w, { width: 1, height: 1 })?.status).toBe('committed');
+    const { world } = w.ws.getState();
+    expect(world.least).toEqual({ width: 1, height: 1 });
+    expect(world.width).toBeGreaterThan(1);
+    expect(world.height).toBeGreaterThan(1);
+    expect(world.width).toBeLessThanOrEqual(PRESET_WORLD.width);
+    expect(overlapping(w)).toEqual(apart);
+    expectPlaces(w, before);
+    // An empty world is its least.
+    const empty = policyWorld([]);
+    expect(sized(empty, { width: 3, height: 2 })?.status).toBe('committed');
+    expect(size(empty)).toEqual({ width: 3, height: 2 });
   });
 
-  it('refuses a size that is no number or past the most, naming the axis', () => {
+  it('refuses a least that is no number or outside what it offers, naming the axis', () => {
     const w = policyWorld('sparse');
-    expect(() => sized(w, { width: Number.NaN })).toThrow(/width is a finite number/);
+    expect(() => sized(w, { width: Number.NaN })).toThrow(/least width is a finite number/);
     expect(() => sized(w, { height: Number.POSITIVE_INFINITY })).toThrow(
-      /height is a finite number/,
+      /least height is a finite number/,
     );
-    expect(() => sized(w, { width: WORLD_SIZE.most.width + 1 })).toThrow(/width is from/);
-    expect(w.ws.getState().world).toEqual(PRESET_WORLD);
-  });
-
-  it('moves a locked window with the world, as the world changes round it', () => {
-    const w = policyWorld([note('a', { heading: 30, reach: 3, y: 2 })]);
-    const node = w.ws.getState().nodes.get('a');
-    expect(
-      w.ws.transaction([{ type: 'node.patch', id: 'a', flags: { locked: true } }]).status,
-    ).toBe('committed');
-    expect(node).toBeDefined();
-    expect(sized(w, { height: 2 * PRESET_WORLD.height })?.status).toBe('committed');
-    expect(centreOf(w.ws, 'a')[1]).toBeCloseTo(4, 9);
+    expect(() => sized(w, { width: WORLD_SIZE.most.width + 1 })).toThrow(PolicyRefusal);
+    expect(() => sized(w, { height: 0 })).toThrow(/least height is from 1 to 320/);
+    expect(size(w)).toEqual(PRESET_WORLD);
   });
 });

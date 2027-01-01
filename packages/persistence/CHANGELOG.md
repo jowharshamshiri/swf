@@ -32,3 +32,8 @@ The snapshot format is `swf.workspace/5`, its schema published as
 `@swf/persistence/schema/swf.workspace-5.schema.json`: a viewport holds the window it shows
 maximized (`maximized`) in place of a view mode. The step from `swf.workspace/4` gives each none,
 naming in a warning each viewport that showed another mode than the panorama.
+
+The snapshot format is `swf.workspace/6`, its schema published as
+`@swf/persistence/schema/swf.workspace-6.schema.json`: the world holds its least size (`least`) and
+its middle (`middle`). The step from `swf.workspace/5` gives it the size it had as its least, and its
+middle straight ahead at height 0, every window and camera at its place.

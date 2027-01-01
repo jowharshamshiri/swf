@@ -121,3 +121,6 @@ while its reader is typing in the window. Its close control or a command that na
 
 The status line names the group background drags turn as its host labels it, with no words round the
 label: "Background drags turn The room round the camera".
+
+`WorldControls` sets the world's least width and least height, and says the size the world has now
+(`world.now`).

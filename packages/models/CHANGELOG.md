@@ -177,3 +177,7 @@ proved. `Swf.Gesture.selectionOnPress` is gone for `pressSelect`, and `Swf.AppCo
 the most columns that fit within the base's width as drawn and a leeway, one at least, and
 `columnPlace` where a window put in the block goes, the place nearest the base, edge to edge in one
 of its columns, that no window covers, the westmost on a tie, each with its claims proved.
+
+`fitAxis` gives a world's size along one axis from the windows on it, in whole ticks: what they span
+and a gap in whole steps, or the least, with where its middle goes and whether its seam stayed.
+`leastSize`, `axisRange` and `resizedHeight` are gone.

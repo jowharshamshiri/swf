@@ -5,23 +5,26 @@ import Swf.Room
 /-!
 The world's size: how much room its windows have, a turn across and its height down, both in world
 units, the units a window's own size is given in. The view draws a world unit the same number of
-pixels across and down at any one zoom, so a wider world spreads the windows round the turn farther
-apart, and a taller one spreads them farther apart up and down; a window's outline keeps its size.
+pixels across and down at any one zoom, so a window's outline keeps its size whatever the world's.
 
-A change of size keeps every window where it stands relative to the world: across, its heading, its
-share of the turn; down, its height's share of the world's height (`resizedHeight`), so the windows
-spread apart or gather together along the axis that changed. Nothing is lost: the room wraps both
-ways, so every share of the world is in it.
+The world goes round both ways. Opposite its middle it has a seam, one line across and one down,
+where nothing stands: cut open there it is a wall, and a window's place is how far it stands from
+the wall's middle. A change of the world's size lets room in at the seam or takes it out there, and
+leaves every window where it stands on the wall, so the windows neither spread apart nor gather.
 
-The smallest size the world can take (`leastSize`) is the one that makes no two windows overlap that
-do not overlap now: gathering them, a pair kept apart along one axis alone comes together along it,
-and meets when the world is so small that their distance is half their two extents along that axis.
-It is also no smaller than any window's own extent, so no window overlaps its own image a whole
-period away, and no smaller than the host's floor. Windows that overlap already are left to
-overlap; a pair kept apart along the other axis stays apart whatever this one's size.
+The size follows the windows (`fitAxis`), along each axis alone: what they span on the wall, from
+the first edge of any to the last, and a gap, brought up to a whole step; or the host's least, when
+it holds them. The wall's middle moves to the middle of what they span, so the room to spare lies
+evenly at both its ends. Before the world grows, the seam is moved to another line, past the edge of
+a window, where the windows span so little that the world's size holds them: a window carried across
+the seam makes no room that is not needed.
 
-Numbers are compared by their order keys (`Swf.Order.floatKey`), which order finite doubles as the
-numbers do.
+The fit is decided in whole ticks, a small part of a world unit the host chooses, so its claims are
+about exact numbers: two windows clear of each other before the fit are clear after it, the gap is
+free, and no smaller whole size would do.
+
+Elsewhere numbers are compared by their order keys (`Swf.Order.floatKey`), which order finite
+doubles as the numbers do.
 -/
 namespace Swf.World
 
@@ -71,264 +74,351 @@ def clearDown (w : WorldSize) (a b : Footprint) : Bool :=
 /-- Two windows' outlines overlap: clear of each other along neither axis. -/
 def overlap (w : WorldSize) (a b : Footprint) : Bool := !clearAcross w a b && !clearDown w a b
 
-/-- The larger of two numbers, by their order keys. -/
-def larger (a b : Float) : Float := if floatKey a < floatKey b then b else a
+/-! ## The fit -/
 
-/-- `need` over `share`: the size along an axis at which two windows `share` of it apart are `need`
-apart; nothing when they are not apart at all, which a pair kept apart along the axis never is. -/
-def sizeFor (need share : Float) : Float :=
-  if floatKey 0 < floatKey share then need / share else 0
+/-- A window along one axis of the wall, in ticks: how far its middle lies from the wall's middle,
+and half its outline. -/
+structure WallSpan where
+  /-- How far its middle lies from the wall's middle: negative to the west, or down. -/
+  middle : Int
+  /-- Half its outline's width, or height: never negative. -/
+  half : Int
+deriving DecidableEq, Inhabited
 
-/-- The width two windows need so as not to come to overlap: where they are kept apart across
-alone, the width at which they would meet; nothing otherwise. -/
-def pairWidth (w : WorldSize) (a b : Footprint) : Float :=
-  if clearAcross w a b && !clearDown w a b then sizeFor ((a.across + b.across) / 2) (shareAcross a b)
-  else 0
-
-/-- The height two windows need so as not to come to overlap: where they are kept apart up and
-down alone, the height at which they would meet; nothing otherwise. -/
-def pairHeight (w : WorldSize) (a b : Footprint) : Float :=
-  if clearDown w a b && !clearAcross w a b then
-    sizeFor ((a.down + b.down) / 2) (apartDown w a b / w.height)
-  else 0
-
-/-- What the world's width must be at least: each window's own width, and each pair's
-(`pairWidth`). -/
-def widthNeeds (w : WorldSize) (ws : List Footprint) : List Float :=
-  ws.flatMap fun a => a.across :: ws.map (pairWidth w a)
-
-/-- What the world's height must be at least: each window's own height, and each pair's
-(`pairHeight`). -/
-def heightNeeds (w : WorldSize) (ws : List Footprint) : List Float :=
-  ws.flatMap fun a => a.down :: ws.map (pairHeight w a)
-
-/-- The largest of `m` and of what each window of `ws` needs on its own (`own`) and with each window
-of `ws` (`pair`), taken window by window without listing the needs. -/
-def largestNeed (own : Footprint → Float) (pair : Footprint → Footprint → Float)
-    (ws : List Footprint) (m : Float) : Float :=
-  ws.foldl (fun m a => ws.foldl (fun m b => larger m (pair a b)) (larger m (own a))) m
-
-/-- The smallest size a world `w` holding the windows `ws` can take, along each axis, `floor` the
-least the host allows: the largest of the floor and of what each window and each pair needs
-(`widthNeeds`, `heightNeeds`, as `leastSize_is_the_largest_need` says). -/
-def leastSize (floor : WorldSize) (w : WorldSize) (ws : List Footprint) : WorldSize :=
-  { width := largestNeed (·.across) (pairWidth w) ws floor.width,
-    height := largestNeed (·.down) (pairHeight w) ws floor.height }
-
-/-- The sizes a control offers along one axis, on a grid of steps from its least. -/
-structure AxisRange where
-  /-- The least size offered. -/
-  least : Float
-  /-- The most size offered: a whole number of steps, at least one, above the least. -/
-  most : Float
+/-- What a world is fitted by along one axis, in ticks. -/
+structure FitRule where
+  /-- The least size the host allows. -/
+  least : Int
+  /-- The room left free at the seam. -/
+  gap : Int
+  /-- The step a size larger than the least comes in: it is a whole number of them. -/
+  step : Int
 deriving Inhabited
 
-/-- `v` brought up to the next whole number of steps. -/
-def stepUp (v step : Float) : Float := Float.ceil (v / step) * step
+/-- A world's size along one axis, and where its middle goes. -/
+structure AxisFit where
+  /-- The size: the least, or a whole number of steps. -/
+  size : Int
+  /-- How far the wall's middle moves from where it was. -/
+  middle : Int
+  /-- The seam stays where it was: the wall is cut open there. -/
+  kept : Bool
+deriving DecidableEq, Inhabited
 
-/-- How many whole steps from `least` the control reaches: as many as fit below `most`, one at
-least, and enough to reach `now` when the world is larger already. -/
-def stepsUp (least most now step : Float) : Float :=
-  larger (Float.ceil ((now - least) / step)) (larger (Float.floor ((most - least) / step)) 1)
+/-- How far round a world `size` long `v` lies from `cut`, going up from it: 0 up to `size`. -/
+def fromCut (size cut v : Int) : Int := (v - cut) % size
 
-/-- The least size a control offers along one axis whose size is `now`, whose windows need at least
-`need`: `need` brought up to a whole number of steps, or `now` when that is less. -/
-def rangeLeast (step now need : Float) : Float :=
-  if floatKey now < floatKey (stepUp need step) then now else stepUp need step
+/-- The first edge of any of `ws`, each `fromCut` of the cut; `m` when none is before it. -/
+def firstEdge (size cut : Int) (ws : List WallSpan) (m : Int) : Int :=
+  ws.foldl (fun m w => min m (fromCut size cut w.middle - w.half)) m
 
-/-- The sizes a control offers along one axis whose size is `now`, whose windows need at least
-`need` (`leastSize`), in steps of `step`, up to about `most`: from `need` brought up to a whole step,
-or from `now` when that is less (a world whose windows need more than it has never has to grow), to
-the most whole number of steps above that the host allows, one step at least, and at least `now`. -/
-def axisRange (most step now need : Float) : AxisRange :=
-  { least := rangeLeast step now need,
-    most := rangeLeast step now need + stepsUp (rangeLeast step now need) most now step * step }
+/-- The last edge of any of `ws`, each `fromCut` of the cut; `m` when none is past it. -/
+def lastEdge (size cut : Int) (ws : List WallSpan) (m : Int) : Int :=
+  ws.foldl (fun m w => max m (fromCut size cut w.middle + w.half)) m
 
-/-- A height in a world `old` high, in a world `new` high: at the same share of the world's height,
-wrapped by the new height. -/
-def resizedHeight (old new y : Float) : Float := wrap (y / old * new) new
+/-- What windows take on the wall cut open at a line: where they start and end, from the cut. -/
+structure WallReach where
+  /-- Their first edge. -/
+  first : Int
+  /-- Their last edge. -/
+  last : Int
+deriving Inhabited
+
+/-- What `w` and `ws` take on the wall of a world `size` long cut open at `cut`. -/
+def reach (size cut : Int) (w : WallSpan) (ws : List WallSpan) : WallReach :=
+  { first := firstEdge size cut ws (fromCut size cut w.middle - w.half),
+    last := lastEdge size cut ws (fromCut size cut w.middle + w.half) }
+
+/-- How much a wall holding what reaches so far needs: its length and the gap. -/
+def needs (gap : Int) (r : WallReach) : Int := r.last - r.first + gap
+
+/-- `v` brought up to a whole number of `step`s. -/
+def wholeSteps (step v : Int) : Int := (v + step - 1) / step * step
+
+/-- The cut among `cuts` at which `w` and `ws` need the least, the first of them on a tie, when
+they need less there than at `best`; `best` otherwise. -/
+def betterCut (size gap : Int) (w : WallSpan) (ws : List WallSpan) (best : Int)
+    (cuts : List Int) : Int :=
+  cuts.foldl
+    (fun b c =>
+      if needs gap (reach size c w ws) < needs gap (reach size b w ws) then c else b) best
+
+/-- Where the wall is cut open: at the seam, opposite its middle, while the world's size holds the
+windows there; else past the edge of the window where they need the least, if the size holds them
+there; else at the seam, where the world then grows. -/
+def cutFor (size gap : Int) (w : WallSpan) (ws : List WallSpan) : Int :=
+  let seam := -(size / 2)
+  let other := betterCut size gap w ws seam ((w :: ws).map fun o => o.middle + o.half)
+  if needs gap (reach size seam w ws) ≤ size then seam
+  else if needs gap (reach size other w ws) ≤ size then other
+  else seam
+
+/-- The size a wall takes that holds what reaches so far, by `rule`: the least when it does, else
+what it needs brought up to a whole step. -/
+def sizeOf (rule : FitRule) (r : WallReach) : Int :=
+  if needs rule.gap r ≤ rule.least then rule.least else wholeSteps rule.step (needs rule.gap r)
+
+/-- The size and the middle a world now `size` long takes along one axis to hold `windows`, by
+`rule`. With no window it takes the least, its middle where it is. -/
+def fitAxis (rule : FitRule) (size : Int) (windows : List WallSpan) : AxisFit :=
+  match windows with
+  | [] => { size := rule.least, middle := 0, kept := true }
+  | w :: ws =>
+    let cut := cutFor size rule.gap w ws
+    let r := reach size cut w ws
+    { size := sizeOf rule r, middle := cut + (r.first + r.last) / 2, kept := cut = -(size / 2) }
+
+/-- How far apart two places lie round a world `size` long, the short way. -/
+def roundApart (size a b : Int) : Int := min ((a - b) % size) ((b - a) % size)
 
 /-! ## Claims -/
 
-theorem larger_left (a b : Float) : floatKey a ≤ floatKey (larger a b) := by
-  unfold larger
-  split
-  · rename_i h
-    exact Int.le_of_lt h
-  · exact Int.le_refl _
+theorem foldl_min_le (f : WallSpan → Int) (ws : List WallSpan) :
+    ∀ m, ws.foldl (fun m w => min m (f w)) m ≤ m ∧
+      ∀ w ∈ ws, ws.foldl (fun m w => min m (f w)) m ≤ f w := by
+  induction ws with
+  | nil => intro m; exact ⟨Int.le_refl _, fun _ h => by cases h⟩
+  | cons x xs ih =>
+    intro m
+    obtain ⟨h1, h2⟩ := ih (min m (f x))
+    refine ⟨by simp only [List.foldl_cons]; omega, ?_⟩
+    intro w hw
+    simp only [List.foldl_cons]
+    cases List.mem_cons.mp hw with
+    | inl e => subst e; omega
+    | inr h => exact h2 w h
 
-theorem larger_right (a b : Float) : floatKey b ≤ floatKey (larger a b) := by
-  unfold larger
-  split
-  · exact Int.le_refl _
-  · rename_i h
-    exact Int.not_lt.mp h
+theorem foldl_max_ge (f : WallSpan → Int) (ws : List WallSpan) :
+    ∀ m, m ≤ ws.foldl (fun m w => max m (f w)) m ∧
+      ∀ w ∈ ws, f w ≤ ws.foldl (fun m w => max m (f w)) m := by
+  induction ws with
+  | nil => intro m; exact ⟨Int.le_refl _, fun _ h => by cases h⟩
+  | cons x xs ih =>
+    intro m
+    obtain ⟨h1, h2⟩ := ih (max m (f x))
+    refine ⟨by simp only [List.foldl_cons]; omega, ?_⟩
+    intro w hw
+    simp only [List.foldl_cons]
+    cases List.mem_cons.mp hw with
+    | inl e => subst e; omega
+    | inr h => exact h2 w h
 
-theorem foldl_larger_start (xs : List Float) (m : Float) :
-    floatKey m ≤ floatKey (xs.foldl larger m) := by
-  induction xs generalizing m with
+theorem reach_holds (size cut : Int) (w : WallSpan) (ws : List WallSpan) (o : WallSpan)
+    (ho : o ∈ w :: ws) :
+    (reach size cut w ws).first ≤ fromCut size cut o.middle - o.half ∧
+      fromCut size cut o.middle + o.half ≤ (reach size cut w ws).last := by
+  have a := foldl_min_le (fun o => fromCut size cut o.middle - o.half) ws
+    (fromCut size cut w.middle - w.half)
+  have b := foldl_max_ge (fun o => fromCut size cut o.middle + o.half) ws
+    (fromCut size cut w.middle + w.half)
+  cases List.mem_cons.mp ho with
+  | inl e => subst e; exact ⟨a.1, b.1⟩
+  | inr h => exact ⟨a.2 o h, b.2 o h⟩
+
+theorem wholeSteps_bounds (step v : Int) (hs : 0 < step) :
+    v ≤ wholeSteps step v ∧ wholeSteps step v < v + step ∧ step ∣ wholeSteps step v := by
+  unfold wholeSteps
+  have h1 := Int.emod_add_mul_ediv (v + step - 1) step
+  have h2 := Int.emod_nonneg (v + step - 1) (Int.ne_of_gt hs)
+  have h3 := Int.emod_lt_of_pos (v + step - 1) hs
+  rw [Int.mul_comm step] at h1
+  exact ⟨by omega, by omega, Int.dvd_mul_left _ _⟩
+
+theorem sizeOf_bounds (rule : FitRule) (r : WallReach) (hs : 0 < rule.step) :
+    rule.least ≤ sizeOf rule r ∧ needs rule.gap r ≤ sizeOf rule r := by
+  have := (wholeSteps_bounds rule.step (needs rule.gap r) hs).1
+  unfold sizeOf
+  split <;> omega
+
+/-- The world is never smaller than the host's least. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_at_least_the_least (rule : FitRule) (size : Int) (windows : List WallSpan)
+    (hs : 0 < rule.step) : rule.least ≤ (fitAxis rule size windows).size := by
+  cases windows with
   | nil => exact Int.le_refl _
-  | cons x xs ih => exact Int.le_trans (larger_left m x) (ih (larger m x))
+  | cons w ws => exact (sizeOf_bounds rule (reach size (cutFor size rule.gap w ws) w ws) hs).1
 
-theorem foldl_larger_mem (xs : List Float) (m x : Float) (h : x ∈ xs) :
-    floatKey x ≤ floatKey (xs.foldl larger m) := by
-  induction xs generalizing m with
-  | nil => cases h
-  | cons y ys ih =>
-    cases h with
-    | head => exact Int.le_trans (larger_right m x) (foldl_larger_start ys _)
-    | tail _ h => exact ih (larger m y) h
+/-- The world holds every window whole, and leaves the gap free besides: cut open where the fit
+cuts it, the windows lie between two edges, and the size is their distance and the gap, or more. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_holds_every_window (rule : FitRule) (size : Int) (w : WallSpan) (ws : List WallSpan)
+    (hs : 0 < rule.step) :
+    ∃ first last, last - first + rule.gap ≤ (fitAxis rule size (w :: ws)).size ∧
+      ∀ o ∈ w :: ws, first ≤ fromCut size (cutFor size rule.gap w ws) o.middle - o.half ∧
+        fromCut size (cutFor size rule.gap w ws) o.middle + o.half ≤ last :=
+  ⟨(reach size (cutFor size rule.gap w ws) w ws).first,
+    (reach size (cutFor size rule.gap w ws) w ws).last,
+    (sizeOf_bounds rule (reach size (cutFor size rule.gap w ws) w ws) hs).2,
+    fun o ho => reach_holds _ _ w ws o ho⟩
 
-theorem fold_of_pairs (own : Footprint → Float) (pair : Footprint → Footprint → Float)
-    (vs : List Footprint) :
-    ∀ (us : List Footprint) (m : Float),
-      us.foldl (fun m a => vs.foldl (fun m b => larger m (pair a b)) (larger m (own a))) m =
-        (us.flatMap fun a => own a :: vs.map (pair a)).foldl larger m
-  | [], _ => rfl
-  | a :: us, m => by
-    simp only [List.foldl_cons, List.flatMap_cons, List.foldl_append, List.foldl_map]
-    exact fold_of_pairs own pair vs us _
-
-theorem largestNeed_is_the_largest (own : Footprint → Float)
-    (pair : Footprint → Footprint → Float) (ws : List Footprint) (m : Float) :
-    largestNeed own pair ws m = (ws.flatMap fun a => own a :: ws.map (pair a)).foldl larger m :=
-  fold_of_pairs own pair ws ws m
-
-/-- What `leastSize` takes the largest of: the floor, and each window's and each pair's needs. -/
-theorem leastSize_is_the_largest_need (floor w : WorldSize) (ws : List Footprint) :
-    leastSize floor w ws =
-      { width := (widthNeeds w ws).foldl larger floor.width,
-        height := (heightNeeds w ws).foldl larger floor.height } := by
-  simp only [leastSize, widthNeeds, heightNeeds, largestNeed_is_the_largest]
-
-/-- The world is never smaller than the host's floor. -/
-@[lungo_claim "lungo.law" subject leastSize]
-theorem least_at_least_the_floor (floor w : WorldSize) (ws : List Footprint) :
-    floatKey floor.width ≤ floatKey (leastSize floor w ws).width ∧
-      floatKey floor.height ≤ floatKey (leastSize floor w ws).height := by
-  rw [leastSize_is_the_largest_need]
-  exact ⟨foldl_larger_start _ _, foldl_larger_start _ _⟩
-
-/-- The world is never narrower or lower than a window's own outline, so no window overlaps its own
-image a period away. -/
-@[lungo_claim "lungo.law" subject leastSize]
-theorem least_holds_every_window (floor w : WorldSize) (ws : List Footprint) (a : Footprint)
-    (h : a ∈ ws) :
-    floatKey a.across ≤ floatKey (leastSize floor w ws).width ∧
-      floatKey a.down ≤ floatKey (leastSize floor w ws).height := by
-  rw [leastSize_is_the_largest_need]
-  constructor
-  · exact foldl_larger_mem _ _ _ (List.mem_flatMap.mpr ⟨a, h, List.mem_cons_self⟩)
-  · exact foldl_larger_mem _ _ _ (List.mem_flatMap.mpr ⟨a, h, List.mem_cons_self⟩)
-
-/-- The world is never narrower than two windows kept apart across alone need not to meet, nor lower
-than two kept apart up and down alone need: gathering the windows never makes a pair overlap. -/
-@[lungo_claim "lungo.law" subject leastSize]
-theorem least_keeps_every_pair_apart (floor w : WorldSize) (ws : List Footprint) (a b : Footprint)
-    (ha : a ∈ ws) (hb : b ∈ ws) :
-    floatKey (pairWidth w a b) ≤ floatKey (leastSize floor w ws).width ∧
-      floatKey (pairHeight w a b) ≤ floatKey (leastSize floor w ws).height := by
-  rw [leastSize_is_the_largest_need]
-  constructor
-  · exact foldl_larger_mem _ _ _
-      (List.mem_flatMap.mpr ⟨a, ha, List.mem_cons_of_mem _ (List.mem_map_of_mem hb)⟩)
-  · exact foldl_larger_mem _ _ _
-      (List.mem_flatMap.mpr ⟨a, ha, List.mem_cons_of_mem _ (List.mem_map_of_mem hb)⟩)
-
-/-- Two windows kept apart across alone need the width at which half their two widths is their
-share of the turn: the width at which they would meet. -/
-theorem pair_width_where_they_meet (w : WorldSize) (a b : Footprint)
-    (h : clearAcross w a b = true) (only : clearDown w a b = false) :
-    pairWidth w a b = sizeFor ((a.across + b.across) / 2) (shareAcross a b) := by
-  simp [pairWidth, h, only]
-
-/-- Two windows clear of each other up and down need nothing of the width: they stay apart however
-narrow the world is. -/
-theorem pair_apart_down_needs_no_width (w : WorldSize) (a b : Footprint)
-    (h : clearDown w a b = true) : pairWidth w a b = 0 := by
-  simp [pairWidth, h]
-
-/-- Two windows overlapping already need nothing of the width: they are left as they are. -/
-theorem overlapping_needs_no_width (w : WorldSize) (a b : Footprint)
-    (h : overlap w a b = true) : pairWidth w a b = 0 := by
-  simp only [overlap, Bool.and_eq_true, Bool.not_eq_true'] at h
-  simp [pairWidth, h.1]
-
-/-- Two windows kept apart up and down alone need the height at which half their two heights is
-their share of the world's height: the height at which they would meet. -/
-theorem pair_height_where_they_meet (w : WorldSize) (a b : Footprint)
-    (h : clearDown w a b = true) (only : clearAcross w a b = false) :
-    pairHeight w a b = sizeFor ((a.down + b.down) / 2) (apartDown w a b / w.height) := by
-  simp [pairHeight, h, only]
-
-/-- Two windows clear of each other across need nothing of the height. -/
-theorem pair_apart_across_needs_no_height (w : WorldSize) (a b : Footprint)
-    (h : clearAcross w a b = true) : pairHeight w a b = 0 := by
-  simp [pairHeight, h]
-
-/-- The world is never narrower than the width at which two windows kept apart across alone would
-meet: half their two widths over their share of the turn. -/
-@[lungo_claim "lungo.law" subject leastSize]
-theorem least_width_keeps_a_pair_apart_across (floor w : WorldSize) (ws : List Footprint)
-    (a b : Footprint) (ha : a ∈ ws) (hb : b ∈ ws) (h : clearAcross w a b = true)
-    (only : clearDown w a b = false) :
-    floatKey (sizeFor ((a.across + b.across) / 2) (shareAcross a b)) ≤
-      floatKey (leastSize floor w ws).width := by
-  rw [← pair_width_where_they_meet w a b h only]
-  exact (least_keeps_every_pair_apart floor w ws a b ha hb).1
-
-/-- The world is never lower than the height at which two windows kept apart up and down alone
-would meet: half their two heights over their share of the world's height. -/
-@[lungo_claim "lungo.law" subject leastSize]
-theorem least_height_keeps_a_pair_apart_down (floor w : WorldSize) (ws : List Footprint)
-    (a b : Footprint) (ha : a ∈ ws) (hb : b ∈ ws) (h : clearDown w a b = true)
-    (only : clearAcross w a b = false) :
-    floatKey (sizeFor ((a.down + b.down) / 2) (apartDown w a b / w.height)) ≤
-      floatKey (leastSize floor w ws).height := by
-  rw [← pair_height_where_they_meet w a b h only]
-  exact (least_keeps_every_pair_apart floor w ws a b ha hb).2
-
-/-- A control never offers less than the world's size now or than its windows need brought up to a
-step, whichever is less: no window is brought to overlap another, unless the world is already
-smaller than they need. -/
-@[lungo_claim "lungo.law" subject axisRange]
-theorem range_least_is_the_need_or_now (most step now need : Float) :
-    (axisRange most step now need).least = stepUp need step ∨
-      (axisRange most step now need).least = now := by
-  simp only [axisRange, rangeLeast]
+/-- No smaller whole size would do: the world has the least, or any whole number of steps that
+holds the windows and the gap where the wall is cut open is its size or more. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_no_larger_than_needed (rule : FitRule) (size : Int) (w : WallSpan)
+    (ws : List WallSpan) (hs : 0 < rule.step) :
+    (fitAxis rule size (w :: ws)).size = rule.least ∨
+      ∀ n : Int, needs rule.gap (reach size (cutFor size rule.gap w ws) w ws) ≤ n * rule.step →
+        (fitAxis rule size (w :: ws)).size ≤ n * rule.step := by
+  show sizeOf rule _ = rule.least ∨ ∀ n : Int, _ → sizeOf rule _ ≤ _
+  unfold sizeOf
   split
-  · exact Or.inr rfl
-  · exact Or.inl rfl
+  · exact .inl rfl
+  · right
+    intro n hn
+    obtain ⟨_, h2, k, hk⟩ := wholeSteps_bounds rule.step
+      (needs rule.gap (reach size (cutFor size rule.gap w ws) w ws)) hs
+    rw [hk] at h2 ⊢
+    rw [Int.mul_comm rule.step k] at h2 ⊢
+    have hlt : k * rule.step < (n + 1) * rule.step := by
+      rw [Int.add_mul]; omega
+    have := Int.lt_of_mul_lt_mul_right hlt (Int.le_of_lt hs)
+    exact Int.mul_le_mul_of_nonneg_right (by omega) (Int.le_of_lt hs)
 
-/-- A control's least is never more than the world's size now, so the size it has is offered. -/
-@[lungo_claim "lungo.law" subject axisRange]
-theorem range_least_at_most_now (most step now need : Float) :
-    floatKey (axisRange most step now need).least ≤ floatKey now := by
-  simp only [axisRange, rangeLeast]
-  split
-  · exact Int.le_refl _
-  · rename_i h
-    exact Int.not_lt.mp h
+theorem apart_on_the_wall (size cut a b : Int) :
+    roundApart size a b =
+      roundApart size (fromCut size cut a) (fromCut size cut b) := by
+  unfold roundApart fromCut
+  have e (x y : Int) : (x - y) % size = ((x - cut) % size - (y - cut) % size) % size := by
+    rw [← Int.sub_emod]; congr 1; omega
+  rw [e a b, e b a]
 
-/-- A control's most is a whole number of steps, one at least, above its least. -/
-@[lungo_claim "lungo.law" subject axisRange]
-theorem range_whole_steps (most step now need : Float) :
-    (axisRange most step now need).most =
-        (axisRange most step now need).least +
-          stepsUp (axisRange most step now need).least most now step * step ∧
-      floatKey 1 ≤ floatKey (stepsUp (axisRange most step now need).least most now step) :=
-  ⟨rfl, Int.le_trans (larger_right _ _) (larger_right _ _)⟩
+theorem apart_within (size x y : Int) (hx : 0 ≤ x ∧ x < size) (hy : 0 ≤ y ∧ y < size)
+    (h : y ≤ x) : (x - y) % size = x - y ∧ (x = y ∨ (y - x) % size = size - (x - y)) := by
+  refine ⟨Int.emod_eq_of_lt (by omega) (by omega), ?_⟩
+  by_cases he : x = y
+  · exact .inl he
+  · right
+    have : (y - x) % size = (y - x + size) % size := by rw [Int.add_emod_right]
+    rw [this, Int.emod_eq_of_lt (by omega) (by omega)]
+    omega
 
-/-- A resized height lies in the new world: within half its height of 0. -/
-@[lungo_claim "lungo.law" subject resizedHeight]
-theorem resized_within (old new y : Float) (h : floatKey (-(new / 2)) < floatKey (new / 2)) :
-    wrapped (resizedHeight old new y) new = true :=
-  Swf.Room.wrap_within _ _ h
+/-- Two windows clear of each other before the fit are clear after it: standing where they stood on
+the wall, they lie as far apart round the world's new size as half their two sizes, or farther. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_keeps_windows_clear (rule : FitRule) (size : Int) (w : WallSpan) (ws : List WallSpan)
+    (hs : 0 < rule.step) (hg : 0 ≤ rule.gap) (hp : 0 < size) (a b : WallSpan)
+    (ha : a ∈ w :: ws) (hb : b ∈ w :: ws) (pos : 0 < a.half + b.half)
+    (clear : a.half + b.half ≤ roundApart size a.middle b.middle) :
+    a.half + b.half ≤ roundApart (fitAxis rule size (w :: ws)).size
+      (fromCut size (cutFor size rule.gap w ws) a.middle)
+      (fromCut size (cutFor size rule.gap w ws) b.middle) := by
+  rw [apart_on_the_wall size (cutFor size rule.gap w ws)] at clear
+  obtain ⟨first, last, hsize, hold⟩ := fit_holds_every_window rule size w ws hs
+  have ra := hold a ha
+  have rb := hold b hb
+  have bound (v : Int) : 0 ≤ fromCut size (cutFor size rule.gap w ws) v ∧
+      fromCut size (cutFor size rule.gap w ws) v < size :=
+    ⟨Int.emod_nonneg _ (Int.ne_of_gt hp), Int.emod_lt_of_pos _ hp⟩
+  have xa := bound a.middle
+  have xb := bound b.middle
+  generalize fromCut size (cutFor size rule.gap w ws) a.middle = x at *
+  generalize fromCut size (cutFor size rule.gap w ws) b.middle = y at *
+  generalize (fitAxis rule size (w :: ws)).size = n at *
+  unfold roundApart at clear ⊢
+  rcases Int.le_total y x with h | h
+  · obtain ⟨e1, e2⟩ := apart_within size x y xa xb h
+    have hd : a.half + b.half ≤ x - y := by omega
+    have e3 : (x - y) % n = x - y := Int.emod_eq_of_lt (by omega) (by omega)
+    have e4 : (y - x) % n = n - (x - y) := by
+      have : (y - x) % n = (y - x + n) % n := by rw [Int.add_emod_right]
+      rw [this, Int.emod_eq_of_lt (by omega) (by omega)]; omega
+    omega
+  · obtain ⟨e1, e2⟩ := apart_within size y x xb xa h
+    have hd : a.half + b.half ≤ y - x := by omega
+    have e3 : (y - x) % n = y - x := Int.emod_eq_of_lt (by omega) (by omega)
+    have e4 : (x - y) % n = n - (y - x) := by
+      have : (x - y) % n = (x - y + n) % n := by rw [Int.add_emod_right]
+      rw [this, Int.emod_eq_of_lt (by omega) (by omega)]; omega
+    omega
 
-/-- A height keeps its share of the world's height: scaled by the new height over the old, by the
-one rule heights wrap by. -/
-@[lungo_claim "lungo.law" subject resizedHeight]
-theorem resized_keeps_its_share (old new y : Float) :
-    resizedHeight old new y = wrap (y / old * new) new := rfl
+/-- The seam stays where it is while the world's size holds the windows there: the wall is cut open
+opposite its middle, as it was, and its middle moves to the middle of what they span. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_keeps_the_seam (rule : FitRule) (size : Int) (w : WallSpan) (ws : List WallSpan)
+    (h : needs rule.gap (reach size (-(size / 2)) w ws) ≤ size) :
+    fitAxis rule size (w :: ws) =
+      { size := sizeOf rule (reach size (-(size / 2)) w ws),
+        middle := -(size / 2) + ((reach size (-(size / 2)) w ws).first +
+          (reach size (-(size / 2)) w ws).last) / 2,
+        kept := true } := by
+  have c : cutFor size rule.gap w ws = -(size / 2) := by simp [cutFor, h]
+  simp [fitAxis, c]
+
+/-- The seam moves only to where the world's size holds the windows: a world that has to grow grows
+at the seam it has. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_moves_the_seam_only_to_fit (rule : FitRule) (size : Int) (w : WallSpan)
+    (ws : List WallSpan) (h : (fitAxis rule size (w :: ws)).kept = false) :
+    needs rule.gap (reach size (cutFor size rule.gap w ws) w ws) ≤ size := by
+  simp only [fitAxis, decide_eq_false_iff_not] at h
+  unfold cutFor at h ⊢
+  dsimp only at h ⊢
+  split at h
+  · exact absurd rfl h
+  · split at h
+    · rename_i a b
+      simp only [a, b, ite_false, ite_true]
+    · exact absurd rfl h
+
+theorem betterCut_least (size gap : Int) (w : WallSpan) (ws : List WallSpan) (cuts : List Int) :
+    ∀ best, needs gap (reach size (betterCut size gap w ws best cuts) w ws) ≤
+        needs gap (reach size best w ws) ∧
+      ∀ c ∈ cuts, needs gap (reach size (betterCut size gap w ws best cuts) w ws) ≤
+        needs gap (reach size c w ws) := by
+  induction cuts with
+  | nil => intro best; exact ⟨Int.le_refl _, fun _ h => by cases h⟩
+  | cons x xs ih =>
+    intro best
+    unfold betterCut at ih ⊢
+    simp only [List.foldl_cons]
+    split
+    · rename_i h
+      obtain ⟨h1, h2⟩ := ih x
+      refine ⟨by omega, fun c hc => ?_⟩
+      cases List.mem_cons.mp hc with
+      | inl e => subst e; exact h1
+      | inr h => exact h2 c h
+    · rename_i h
+      obtain ⟨h1, h2⟩ := ih best
+      refine ⟨h1, fun c hc => ?_⟩
+      cases List.mem_cons.mp hc with
+      | inl e => subst e; omega
+      | inr h => exact h2 c h
+
+/-- The world grows only when it must: when its size, the least or a whole number of steps above
+it, holds the windows and the gap cut open at the seam or past the edge of any window, the fitted
+size is no more. -/
+@[lungo_claim "lungo.law" subject fitAxis]
+theorem fit_grows_only_when_it_must (rule : FitRule) (size : Int) (w : WallSpan)
+    (ws : List WallSpan) (hs : 0 < rule.step) (hl : rule.least ≤ size)
+    (hw : size = rule.least ∨ rule.step ∣ size)
+    (cut : Int) (hc : cut = -(size / 2) ∨ cut ∈ (w :: ws).map fun o => o.middle + o.half)
+    (h : needs rule.gap (reach size cut w ws) ≤ size) :
+    (fitAxis rule size (w :: ws)).size ≤ size := by
+  have need : needs rule.gap (reach size (cutFor size rule.gap w ws) w ws) ≤ size := by
+    have b := betterCut_least size rule.gap w ws ((w :: ws).map fun o => o.middle + o.half)
+      (-(size / 2))
+    unfold cutFor
+    dsimp only
+    split
+    · assumption
+    · split
+      · assumption
+      · cases hc with
+        | inl e => subst e; contradiction
+        | inr m => exact absurd (Int.le_trans (b.2 cut m) h) (by assumption)
+  cases fit_no_larger_than_needed rule size w ws hs with
+  | inl least => omega
+  | inr smallest =>
+    cases hw with
+    | inl e =>
+      show sizeOf rule _ ≤ size
+      unfold sizeOf
+      split <;> omega
+    | inr whole =>
+      obtain ⟨n, hn⟩ := whole
+      have e : n * rule.step = size := by rw [hn, Int.mul_comm]
+      have := smallest n (by omega)
+      omega
 
 end Swf.World

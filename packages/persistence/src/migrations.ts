@@ -229,16 +229,42 @@ const MAXIMIZED: SchemaMigration = Object.freeze({
 });
 
 /**
+ * `swf.workspace/5` to `/6`, a world that follows its windows: the world gains the least size it is
+ * to have, the size it had, so it is no smaller than the reader left it, and the middle of the wall
+ * it makes, straight ahead at height 0, its seam behind. Every window and camera keeps its place.
+ */
+const FITTED: SchemaMigration = Object.freeze({
+  from: 'swf.workspace/5',
+  to: 'swf.workspace/6',
+  migrate(document: Record<string, unknown>) {
+    const world = document['world'];
+    if (typeof world !== 'object' || world === null || Array.isArray(world)) {
+      throw new Error(`world must be the world's size (got ${JSON.stringify(world)})`);
+    }
+    const { width, height } = world as Record<string, unknown>;
+    return {
+      document: {
+        ...document,
+        schema: 'swf.workspace/6',
+        world: { ...world, least: { width, height }, middle: { across: 0, height: 0 } },
+      },
+    };
+  },
+});
+
+/**
  * The steps of the snapshot format, oldest first: each later format adds the step from the one
  * before, with fixtures of every format still read. `swf.workspace/2` is the room's (`ROOM`),
  * `swf.workspace/3` the torus's (`TORUS`), `swf.workspace/4` the world's size's (`SIZED`),
- * `swf.workspace/5` one view's, with a window maximized in place of a view mode (`MAXIMIZED`).
+ * `swf.workspace/5` one view's, with a window maximized in place of a view mode (`MAXIMIZED`), and
+ * `swf.workspace/6` a world's that follows its windows, with its least size and its middle (`FITTED`).
  */
 export const SNAPSHOT_MIGRATIONS: readonly SchemaMigration[] = Object.freeze([
   ROOM,
   TORUS,
   SIZED,
   MAXIMIZED,
+  FITTED,
 ]);
 
 /** One migration step that ran, as a restore reports it. Frozen. */

@@ -44,7 +44,9 @@ a world 40 units high, every window's position kept; and from `swf.workspace/3` 
 `swf.workspace/4`, which gives the world a width of twice its height, a turn spanning about what a
 view twice as wide as it is high showed of it; and from `swf.workspace/4` to `swf.workspace/5`,
 which gives each viewport the window it shows maximized, none, in place of the view mode it
-recorded, naming in a warning each that showed another than the panorama. When the framework adds a snapshot
+recorded, naming in a warning each that showed another than the panorama; and from
+`swf.workspace/5` to `swf.workspace/6`, which gives the world the size it had as its least, and its
+middle straight ahead. When the framework adds a snapshot
 format, its step joins them, and the fixtures
 of every older format it still reads (`packages/persistence/fixtures/`) must restore and write
 back unchanged; the release's compatibility matrix lists the formats each release reads.
