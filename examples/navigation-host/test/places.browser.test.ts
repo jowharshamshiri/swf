@@ -228,7 +228,8 @@ describe('where a host’s new windows stand', () => {
       return Math.abs(across - looks()) + width / 2 <= WIDE / 80 / 2 + 1e-3;
     };
     expect(navigation.revealWindow('side', { least: true }).status).toBe('committed');
-    expect(looks()).toBe(0);
+    // It stood whole in sight 16 pixels from the edge: moved for no more than its 24.
+    expect(looks()).toBeCloseTo((24 - 16) / 80, 6);
     expect(inView('far')).toBe(false);
     expect(navigation.revealWindow('far', { least: true }).status).toBe('committed');
     expect(looks()).toBeGreaterThan(0);
@@ -237,6 +238,21 @@ describe('where a host’s new windows stand', () => {
     const least = looks();
     expect(navigation.revealWindow('far').status).toBe('committed');
     expect(looks()).toBeGreaterThan(least);
+  });
+
+  it('are brought clear of the edge they come in by, so that the edge that resizes them can be taken, a narrow handle lying over the view’s own edge or not', async () => {
+    const { navigation, first } = await room();
+    stand(navigation, first, 'side', navigation.placeBeside(first, { size: SIZE }));
+    stand(navigation, first, 'far', navigation.placeBeside('side', { size: SIZE }));
+    expect(navigation.revealWindow('far', { least: true }).status).toBe('committed');
+    await navigation.viewport.update();
+    const card = navigation.root.querySelector('[data-swf-title-bar="far"]');
+    const view = navigation.root.getBoundingClientRect();
+    const clear = view.right - (card?.getBoundingClientRect().right ?? expect.fail('far is drawn'));
+    // The band outside it that resizes it is 16 pixels wide for a finger, and 8 for a mouse, whose
+    // handle over the view's edge is half of the least target a pointer is given, 24 pixels.
+    expect(clear).toBeGreaterThanOrEqual(16);
+    expect(clear).toBeGreaterThanOrEqual(8 + 24 / 2);
   });
 
   it('refuses a size that is none, or a floor outside the room', async () => {

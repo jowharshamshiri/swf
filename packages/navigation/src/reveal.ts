@@ -106,15 +106,20 @@ export function revealLook(
   };
 }
 
-/** Room kept between a window brought into view and the view's edge, in CSS pixels, where it fits. */
-const REVEAL_MARGIN = 12;
+/**
+ * Room kept between a window brought into view and the view's edge, in CSS pixels, where it fits:
+ * the band outside the window that resizes it (`WINDOW_HANDLES`) lies wholly in the view, a mouse's
+ * clear even of a narrow handle a host draws over the view's edge.
+ */
+const REVEAL_MARGIN = 24;
 
 /** How many parts of a pixel the view's move is decided in (`Swf.Reveal`). */
 const PARTS = 1000;
 
 /**
  * Where the camera looks to show a window while moving no more than it must: kept when the window's
- * outline, title bar included, is wholly in the view; else turned, and moved up or down the world,
+ * outline, title bar included, is wholly in the view with its room round it
+ * ({@link REVEAL_MARGIN}); else turned, and moved up or down the world,
  * just enough to bring it in, a little inside the edge it comes in by; a window wider than the view
  * from its left side, one taller from its title bar (`Swf.Reveal.showBy`). It is measured as
  * {@link revealLook} measures it, and throws as that does.

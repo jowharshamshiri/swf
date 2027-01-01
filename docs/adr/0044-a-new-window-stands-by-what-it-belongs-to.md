@@ -34,8 +34,10 @@ window into view turned the camera to face it, so what it was opened from left t
   beside it (`WindowTraits.beside`), and so on from those. A group follows its lead, but for a
   window that stands on another of its group, which is put there.
 - **The least move brings a window into view.** `revealWindow(id, { least: true })` turns the
-  camera, and moves it up or down, no more than it takes for the window to be wholly in sight
-  (`Swf.Reveal`), and not at all when it is already.
+  camera, and moves it up or down, no more than it takes for the window to be wholly in sight,
+  24 pixels clear of the view's edge where there is room (`Swf.Reveal`), and not at all when it is
+  already: the edge that resizes it can be taken, even where a host draws a narrow handle
+  over the view's own edge.
 
 ## Alternatives
 
