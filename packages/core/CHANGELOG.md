@@ -75,7 +75,7 @@ it, and a window removed, archived or hidden is no longer maximized.
 
 The world holds the least size it is to have (`WorldRecord.least`, a `WorldSize`) and its `middle` (a
 `WallPoint`), which its seam is opposite. `world.set` takes both, the least being the size given when
-it is left out, and keeps every window and camera at its place in world units: room is let in or
+it is left out, changes the size at the seam the world has, and keeps every window and camera at its place in world units: room is let in or
 taken out at the seam, where before a change of the width kept each heading and so its share of the
 turn. A change of the world's size kept outside the history leaves every recorded step able to be
 undone, each at its places in the world as it is now; before, the next undo was refused with

@@ -1240,7 +1240,7 @@ export function wallRectType(): L.Type<WallRect>;
 export interface BesidePlace {
   /** The direction it lies in. */
   readonly toward: Toward;
-  /** How many places out it lies, 0 against the window. */
+  /** How far out it lies, in windows of its size begun: 0 against the window. */
   readonly out: bigint;
   /** Its outline there. */
   readonly outline: WallRect;
@@ -4922,6 +4922,12 @@ export class SwfModels {
    * Lean's Swf.Presenter.slotStep : Swf.Presenter.Slot → Swf.Presenter.SlotEvent → Option Swf.Presenter.Slot
    */
   slotStep(s: Slot, e: SlotEvent): L.Option<Slot>;
+  /**
+   * How far on along the axis the view moves: back when negative.
+   *
+   * Lean's Swf.Reveal.showBy : Int → Int → Int → Int
+   */
+  showBy(size: bigint, low: bigint, high: bigint): bigint;
   /**
    * Where a drag puts a window: turned by the motion across; raised or lowered by the motion down,
    * or, Shift held, moved along the floor by it; kept inside the room.

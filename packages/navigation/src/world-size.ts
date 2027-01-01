@@ -5,7 +5,7 @@ import type { WallOutline } from './wall.js';
 /**
  * The sizes the world's controls offer as its least, in world units: from a world unit each way to
  * eight times a new workspace's world (`DEFAULT_WORLD`, 80 × 40), 640 round and 320 high, a unit a
- * step. The world is as large as its windows need whatever its least ({@link fittedWorld}).
+ * step. The world is as large as its windows need whatever its least (`Policies.worldSize`).
  */
 export const WORLD_SIZE: {
   /** The smallest least. */
@@ -48,11 +48,18 @@ export function worldSizeRange(scene: SceneState): WorldSizeRange {
   });
 }
 
+/** A world fitted to its windows. */
+export interface FittedWorld {
+  /** The world as it is to be: the very world given when it fits already. */
+  readonly world: WorldRecord;
+  /** What makes it so, in order: none when it fits already. */
+  readonly commands: readonly SceneCommand[];
+}
+
 /**
  * `world` as large as the windows `standing` on its wall need, by the Lean model
  * `Swf.World.fitAxis`: along each axis what they span and `gap` more, in whole units, or `least`
- * when that holds them. `more` are windows to be stood on the wall, past its ends if need be. The
- * very `world` given when it fits already.
+ * when that holds them. `more` are windows to be stood on the wall, past its ends if need be.
  */
 export function fittedWorld(
   world: WorldRecord,
@@ -60,7 +67,7 @@ export function fittedWorld(
   gap: number,
   least: WorldSize = world.least,
   more: readonly WallOutline[] = [],
-): WorldRecord {
+): FittedWorld {
   const axis = (
     size: number,
     atLeast: number,
@@ -88,12 +95,13 @@ export function fittedWorld(
     // Nothing to do, unless what is to stand lies past the seam: the seam then moves out of its way,
     // so it stays on the side of the wall it was put on.
     if (fitted === size && fit.kept && !past) {
-      return { size, middle };
+      return { size, middle, cut: middle };
     }
     const moved = middle + Number(fit.middle) / TICKS;
-    // The middle is a place of the world as it was, which goes round: kept within half a period of
-    // straight ahead, unless the wall was cut open longer than the world, for what is to stand.
-    return { size: fitted, middle: past ? moved : models.wrap(moved, size) };
+    // A seam moved to another line is a place of the world as it was, which goes round: the middle
+    // is kept within half a period of straight ahead, and the wall is cut open there first.
+    const next = past || fit.kept ? moved : models.wrap(moved, size);
+    return { size: fitted, middle: next, cut: fit.kept ? middle : next };
   };
   const all = [...standing, ...more];
   const across = axis(
@@ -108,23 +116,43 @@ export function fittedWorld(
     world.middle.height,
     all.map((each) => ({ at: each.height - world.middle.height, size: each.down })),
   );
-  return across.size === world.width &&
-    up.size === world.height &&
-    across.middle === world.middle.across &&
-    up.middle === world.middle.height &&
-    least.width === world.least.width &&
-    least.height === world.least.height
-    ? world
-    : Object.freeze({
-        width: across.size,
-        height: up.size,
-        least: Object.freeze({ width: least.width, height: least.height }),
-        middle: Object.freeze({ across: across.middle, height: up.middle }),
-      });
+  const worldOf = (
+    size: WorldSize,
+    atLeast: WorldSize,
+    at: readonly [number, number],
+  ): WorldRecord =>
+    Object.freeze({
+      width: size.width,
+      height: size.height,
+      least: Object.freeze({ width: atLeast.width, height: atLeast.height }),
+      middle: Object.freeze({ across: at[0], height: at[1] }),
+    });
+  const same = (a: WorldRecord, b: WorldRecord) =>
+    a.width === b.width &&
+    a.height === b.height &&
+    a.middle.across === b.middle.across &&
+    a.middle.height === b.middle.height &&
+    a.least.width === b.least.width &&
+    a.least.height === b.least.height;
+  const cut = worldOf(world, world.least, [across.cut, up.cut]);
+  const fitted = worldOf({ width: across.size, height: up.size }, least, [
+    across.middle,
+    up.middle,
+  ]);
+  if (same(fitted, world)) {
+    return { world, commands: [] };
+  }
+  return {
+    world: fitted,
+    commands: [
+      ...(same(cut, world) ? [] : [worldCommand(cut)]),
+      ...(same(fitted, cut) ? [] : [worldCommand(fitted)]),
+    ],
+  };
 }
 
 /** The command that gives the scene the world `world`. */
-export function worldCommand(world: WorldRecord): SceneCommand {
+function worldCommand(world: WorldRecord): SceneCommand {
   return {
     type: 'world.set',
     width: world.width,

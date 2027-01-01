@@ -71,7 +71,7 @@ describe('a change of the world’s size', () => {
     // Straight behind, either side of it: 39 and -39 are 2 apart in a world 80 round.
     committed(ws.transaction([create('a', 39), create('b', -39), create('c', 10)]));
     // The middle behind the reader: the seam is straight ahead, and the two stay together.
-    committed(ws.transaction([grow(100, 40, { across: 40, height: 0 })]));
+    committed(ws.transaction([grow(80, 40, { across: 40, height: 0 }), grow(100, 40)]));
     const [a, b, c] = ['a', 'b', 'c'].map((id) => wall(ws, id).across);
     const apart = Math.abs((a ?? 0) - (b ?? 0));
     expect(Math.min(apart, 100 - apart)).toBeCloseTo(2, 9);
@@ -82,8 +82,17 @@ describe('a change of the world’s size', () => {
     const ws = makeWorkspace();
     committed(ws.transaction([create('a', 0, 15)]));
     // With the middle at -18 the wall reaches from -38 to 2: 15 is -25 on it.
-    committed(ws.transaction([grow(80, 60, { across: 0, height: -18 })]));
+    committed(ws.transaction([grow(80, 40, { across: 0, height: -18 }), grow(80, 60)]));
     expectAt(ws, 'a', 0, -25);
+  });
+
+  it('grows at the seam it had when its middle moves with its size', () => {
+    const ws = makeWorkspace();
+    committed(ws.transaction([create('a', -38), create('b', 20)]));
+    // To hold something 70 to the right: the wall then reaches from -44 to 76.
+    committed(ws.transaction([grow(120, 40, { across: 16, height: 0 })]));
+    const [a, b] = ['a', 'b'].map((id) => wall(ws, id).across);
+    expect((b ?? 0) - (a ?? 0)).toBeCloseTo(58, 9);
   });
 
   it('keeps a window in a turned group, and one inside another, where they are', () => {

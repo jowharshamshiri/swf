@@ -81,7 +81,8 @@ holds small hosts, each run by the tests.
   or below it, in as many columns as fit within its width as drawn and 15% more (`BLOCK_LEEWAY`),
   each the size the host gives (`columnSize`, `Swf.Columns`); arranging follows it,
   and `placeOnBase` says where a new window goes on a base, and what makes the world large enough to
-  hold it there. Each window on a base may be arranged in its own way, some above it and others
+  hold it there; `placeBeside` and `placeApart` say it of a window beside the one it belongs to
+  (`Swf.Beside`) and of one in a place of its own (`Swf.Row`). Each window on a base may be arranged in its own way, some above it and others
   below. A host says how far out arranging
   stands each window (`arrangeDistance`), stacked ones included, from what the window is. Windows
   are grouped as shapes in a vector editor (`Navigation.group`, `Navigation.ungroup`, Ctrl+G and
@@ -1398,10 +1399,10 @@ above and below the camera, and each window a tick at its height above the camer
 round. Pressing a window on it selects it; dragging one moves it round the camera, behind it
 too, previewed in the panorama as it goes and committed once when let go. Under it, Centre on the
 selected turns the camera to face the selected window, moving it up or down the world as far as its
-outline, title bar included, needs to be in sight, and Arrange round spreads every window that
-stands on its own and is not locked evenly round the whole circle from straight ahead, by what it
-shows and its colour, on three rings (one in each band semantic depth draws by), as one undoable
-change. Its head folds it, leaving the side to the selection, and opens it again.
+outline, title bar included, needs to be in sight, and Arrange round stands every window that
+stands on its own and is not locked side by side from straight ahead to the right, by what it
+shows and its colour, on three rings in turn (one in each band semantic depth draws by), as one
+undoable change. Its head folds it, leaving the side to the selection, and opens it again.
 
 Above the panorama, four sliders set the view: the field of view, the camera's heading, its height
 (half the world's height either way, its ends the same place) and the workspace's turn. The
@@ -1702,6 +1703,9 @@ attachments); the model decides each state it passes through and each request it
 | `Swf.Spiral`         | Where a window put on a spiral round a base goes: the first place no window covers, layer by layer, each layer from north counter-clockwise round the base, corners included, its windows drawn their cells' sizes, edge to edge                                                                                                          |
 | `Swf.Wall`           | The wall the world makes, cut open at its seam, in whole ticks: when two outlines on it are clear, and the first free place along a line, which there always is                                                                                                                                                                           |
 | `Swf.Columns`        | How many columns the block of windows above or below a base has, as many as fit within the base's width as drawn and a leeway, one at least; and where a window put in it goes: the place nearest the base no window covers, the westmost on a tie, edge to edge in its column, always on its own side and never refused                  |
+| `Swf.Beside`         | Where a window goes beside the one it belongs to: right, left, below, above, the corners, then farther out, clear of every window, and always somewhere                                                                                                                                                                                   |
+| `Swf.Row`            | Where a window that belongs to nothing stands: the nearest stretch of the wall with nothing above it, below it or beside it, and always somewhere                                                                                                                                                                                         |
+| `Swf.Reveal`         | How far the view moves to show a window when it moves no more than it must                                                                                                                                                                                                                                                                |
 | `Swf.AppSpacing`     | Where a window a snap put on a spoke round the camera goes when another stands too near it: the first clear spoke either side, its distance and height kept                                                                                                                                                                               |
 | `Swf.AppFocus`       | A window in focus: the round of the windows at its distance in the panorama's order round the camera, next and previous wrapping at either end, and a double press focusing a window or giving the room back                                                                                                                              |
 

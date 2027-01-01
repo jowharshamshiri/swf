@@ -252,3 +252,12 @@ with a `Standing`, whose `commands` make the world large enough and go before th
 `WindowTraits.arrangeStyle` and `columnSize` take the window, then its base, so one base may hold a
 block above it and another below it. `wallOf`, `wallWith`, `standing` and `inRoom` take the place of
 `outlinesOf`, and `columnPlace`, `spiralPlace` and `stackedPlace` take a `Wall`.
+
+`placeBeside` says where a new window goes beside the one it belongs to, and `placeApart` where one
+that belongs to nothing stands, in a place of its own in the row: each clear of every window, none
+of which moves, with the `commands` that make the world hold it. `NavigationOptions.besideGap` is the
+room between a window and one beside it, 0.3 units by default. Arranging stands the places side by
+side from straight ahead to the right, each with what belongs to its window (`stackOn`, and the new
+`WindowTraits.beside`), where it spread the windows evenly round the whole circle; `arrangedAround`
+takes `ArrangeRules` in place of `ArrangeStacks`. `revealWindow` takes `least`, to move the camera no
+more than it takes for the window to be wholly in sight.

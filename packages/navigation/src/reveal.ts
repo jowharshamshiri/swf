@@ -105,3 +105,85 @@ export function revealLook(
     }),
   };
 }
+
+/** Room kept between a window brought into view and the view's edge, in CSS pixels, where it fits. */
+const REVEAL_MARGIN = 12;
+
+/** How many parts of a pixel the view's move is decided in (`Swf.Reveal`). */
+const PARTS = 1000;
+
+/**
+ * Where the camera looks to show a window while moving no more than it must: kept when the window's
+ * outline, title bar included, is wholly in the view; else turned, and moved up or down the world,
+ * just enough to bring it in, a little inside the edge it comes in by; a window wider than the view
+ * from its left side, one taller from its title bar (`Swf.Reveal.showBy`). It is measured as
+ * {@link revealLook} measures it, and throws as that does.
+ */
+export function revealLeast(
+  state: SceneState,
+  viewportId: Id,
+  windowId: Id,
+  projections: { get(id: string): ProjectionModule | undefined },
+  geometry: GeometryOf,
+  representation: RepresentationPolicy | null,
+): Look {
+  const view = viewGeometryOf(state, viewportId);
+  const faced = revealLook(state, viewportId, windowId, projections, geometry, representation);
+  const viewport = state.viewports.get(viewportId);
+  const camera = viewport === undefined ? undefined : state.cameras.get(viewport.cameraId);
+  const module = projections.get(view.projectionId);
+  const world = worldMatrix(state.nodes, windowId);
+  if (camera === undefined || module === undefined || world === undefined) {
+    throw new Error(`window "${windowId}" has no place to bring into view`);
+  }
+  const { across, heightScale } = module.create(view.projectionConfig).periods(view);
+  const heading = headingOf(camera.rotation);
+  const height = models.wrap(camera.position[1], state.world.height);
+  // The window as it is drawn with the camera facing it at its own height: its size and how its
+  // outline lies round its middle. Then where that is with the camera as it is.
+  const surfaces = new Set(state.nodes.get(windowId)?.surfaceIds ?? []);
+  const facing = {
+    ...view,
+    camera: mat4FromTransform({
+      position: [camera.position[0], world[13], camera.position[2]],
+      rotation: cameraRotation(faced.heading),
+      scale: [1, 1, 1],
+    }),
+  };
+  const drawn = projectorOf(module)
+    .project(state, facing, geometry, representation)
+    .filter((f) => surfaces.has(f.surfaceId) && f.ordinal === 0)
+    .map((f) => outlineOf(f));
+  if (drawn.length === 0) {
+    return faced;
+  }
+  const turn = 2 * Math.PI;
+  const right = (models.wrap(faced.heading - heading, turn) / turn) * across;
+  const down = -models.wrap(world[13] - camera.position[1], state.world.height) * heightScale;
+  const by = (size: number, low: number, high: number): number => {
+    const margin = Math.max(0, Math.min(REVEAL_MARGIN, (size - (high - low)) / 2));
+    return (
+      Number(
+        models.showBy(
+          BigInt(Math.round(size * PARTS)),
+          BigInt(Math.round((low - margin) * PARTS)),
+          BigInt(Math.round((high + margin) * PARTS)),
+        ),
+      ) / PARTS
+    );
+  };
+  const on = by(
+    view.width,
+    Math.min(...drawn.map(([x]) => x)) + right,
+    Math.max(...drawn.map(([x, , w]) => x + w)) + right,
+  );
+  const lower = by(
+    view.height,
+    Math.min(...drawn.map(([, y]) => y)) + down,
+    Math.max(...drawn.map(([, y, , h]) => y + h)) + down,
+  );
+  return {
+    heading: on === 0 ? heading : models.wrap(heading + (on / across) * turn, turn),
+    height: lower === 0 ? height : models.wrap(height - lower / heightScale, state.world.height),
+  };
+}

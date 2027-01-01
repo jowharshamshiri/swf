@@ -184,3 +184,6 @@ and a gap in whole steps, or the least, with where its middle goes and whether i
 
 `columnCount` and `columnPlace` are decided on outlines in whole ticks on the wall the world makes
 (`WallRect`): a window in a block always has a place, on the side asked.
+
+`besidePlace`, `rowPlace` and `showBy` are new: a place beside a window, a place of its own in the row,
+and the least move that shows a window.

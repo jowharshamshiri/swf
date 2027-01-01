@@ -271,6 +271,7 @@ const navigation = await createNavigation({
     stackOn: (node) => baseOf(node), // the window it stands on when arranged, or null
     arrangeStyle: (node, base) => 'spiral', // how it stands on its base: on a 'stack', round it on a 'spiral', or in columns above ('stack-top') or below it ('stack-bottom')
     columnSize: (node, base) => [8, 5.5], // its size in a base's columns, in world units
+    beside: (node) => openedFrom(node), // the window it stands beside when arranged, or null
     arrangeDistance: (node) => distanceOf(node), // how far out arranging stands it, and the windows focus steps through
     newWindowFor: (surface) => ({ tags: [], metadata: {} }), // a composed window's own
     actions: (node) => actionsOf(node), // buttons on a window's title bar, before focus and close
@@ -282,6 +283,13 @@ const navigation = await createNavigation({
   groupRoot: 'desk', // the group the host's windows stand in, which grouping groups them in; null: the root
 });
 navigation.workspace.transaction(myOpeningCommands);
+// A window opened later: on the window it belongs to, beside it, or in a place of its own. What
+// makes the world large enough for it goes first, in the same transaction.
+const at =
+  navigation.placeBeside(openerId, { size: [8, 5.5] }) ??
+  navigation.placeApart({ size: [8, 5.5], floor: 4 });
+navigation.workspace.transaction([...at.commands, ...myWindowCommands(at.place, at.bounds)]);
+navigation.revealWindow(newId, { least: true }); // in sight, what it was opened from too
 const commands = createNavigationCommands(() => navigation); // every swf.* command
 ```
 

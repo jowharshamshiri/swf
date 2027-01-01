@@ -19,7 +19,9 @@ import {
   panoramaProjection,
   radarView,
   ringStep,
+  wallOf,
 } from '@swf/navigation';
+import { models } from '@swf/models';
 import { PART_OF_KEY } from '../src/presets.js';
 import { centreOf, note, policyWorld, VIEWPORT, worldOf } from './policy-world.js';
 
@@ -222,36 +224,59 @@ describe('quick actions: in front of the camera and behind it', () => {
 });
 
 describe('arranging the windows round the camera', () => {
-  it('spreads them evenly from straight ahead, by what they show, on three rings', () => {
-    const { ws } = policyWorld('sparse');
+  it('stands them side by side from straight ahead, by what they show, on three rings, round a locked one', () => {
+    const w = policyWorld('sparse');
+    const { ws } = w;
     turnCamera(ws, 10);
     ws.dispatch(
       { type: 'node.patch', id: 'window-04', flags: { locked: true } },
       { source: 'user' },
     );
-    const locked = centreOf(ws, 'window-04');
+    const before = wallOf(ws.getState(), [0, 0, 0], w.policies.measure(ws.getState()));
     const commands = arrangedAround(
       ws.getState(),
       VIEWPORT,
       ringDistances([3, 4.75, 6.3]),
       () => '',
+      { measure: w.policies.measure(ws.getState()), gap: 0, besideGap: 0.3 },
     );
-    expect(commands).toHaveLength(5);
+    const order = commands.flatMap((c) => (c.type === 'node.patch' ? [c.id] : []));
+    expect(order).toHaveLength(5);
     expect(ws.transaction(commands, { source: 'user' }).status).toBe('committed');
     const state = ws.getState();
-    const order = commands.map((c) => (c.type === 'node.patch' ? c.id : ''));
     // Notes first, then tiles, each by name.
     const kinds = order.map((id) => state.nodes.get(id)?.tags[0]);
     expect(kinds).toEqual([...kinds].sort());
+    const after = wallOf(state, [0, 0, 0], w.policies.measure(state));
+    const outline = (wall: typeof after, id: string) =>
+      wall.windows.find((each) => each.id === id)?.outline ?? expect.fail(`no window ${id}`);
+    const ahead = headingOf(centreOf(ws, order[0] ?? ''));
+    const camera = ws.getState().cameras.get(CAMERA_ID);
+    expect(ahead).toBeCloseTo(
+      headingOfRotation(camera?.rotation ?? expect.fail('no camera')) * DEGREES,
+      6,
+    );
     order.forEach((id, i) => {
-      const at = centreOf(ws, id);
-      const expected = 10 + (360 * i) / 5;
-      const delta = ((((headingOf(at) - expected) % 360) + 540) % 360) - 180;
-      expect(delta).toBeCloseTo(0, 9);
-      expect(groundDistance(at)).toBeCloseTo([3, 4.75, 6.3][i % 3] ?? 0, 9);
+      expect(groundDistance(centreOf(ws, id))).toBeCloseTo([3, 4.75, 6.3][i % 3] ?? 0, 9);
     });
-    // The locked window keeps its place.
-    expect(centreOf(ws, 'window-04')).toEqual(locked);
+    // None nearer another across than the room kept between places.
+    const spans = after.windows
+      .map((each) => [
+        each.outline.across - each.outline.width / 2,
+        each.outline.across + each.outline.width / 2,
+      ])
+      .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
+    spans.slice(1).forEach(([from], i) => {
+      expect((from ?? 0) - (spans[i]?.[1] ?? 0)).toBeGreaterThan(0.3 - 1e-6);
+    });
+    // The locked window keeps its place on the wall.
+    expect(outline(after, 'window-04').height).toBeCloseTo(outline(before, 'window-04').height, 9);
+    expect(
+      models.wrap(
+        outline(after, 'window-04').across - outline(before, 'window-04').across,
+        before.scene.world.width,
+      ),
+    ).toBeCloseTo(0, 9);
     expect(() => ringDistances([3, 2, 5])).toThrow(RangeError);
   });
 });

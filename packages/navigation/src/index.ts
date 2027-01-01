@@ -90,6 +90,8 @@ export { WORLD_SIZE } from './world-size.js';
 export type { Standing, Wall, WallOutline, WallPlace, WallWindow } from './wall.js';
 export { inRoom, standing, wallOf, wallWith } from './wall.js';
 export type { OnBase } from './base-place.js';
+export type { Apart, Beside } from './beside.js';
+export { besidePlace, ownPlace } from './beside.js';
 export type { Stack, StackedPlace } from './stack.js';
 export { STACK_REACH, stackOf, stackedPlace } from './stack.js';
 export type { ArrangeStyle, SpiralPlaced } from './spiral.js';
@@ -121,7 +123,7 @@ export {
 export type {
   ArrangeDistances,
   ArrangedDistance,
-  ArrangeStacks,
+  ArrangeRules,
   AroundSide,
   MapCamera,
   MapMarker,

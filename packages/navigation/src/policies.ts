@@ -8,7 +8,6 @@ import type {
   SceneState,
   TxResult,
   Workspace,
-  WorldRecord,
   WorldSize,
 } from '@swf/core';
 import type { CommandOutcome, InputAdapter, InteractionRouter, KeyBinding } from '@swf/interaction';
@@ -36,8 +35,8 @@ import {
 import type { OrbitEvent, OrbitState } from './orbit.js';
 import { orbitHeading, orbitKeymap, orbitRepair, orbitStateOf, orbitTransition } from './orbit.js';
 import { readingCards, semanticDepth } from './semantic-depth.js';
-import type { WorldSizeRange } from './world-size.js';
-import { fittedWorld, worldCommand, worldSizeRange } from './world-size.js';
+import type { FittedWorld, WorldSizeRange } from './world-size.js';
+import { fittedWorld, worldSizeRange } from './world-size.js';
 import { wallOf } from './wall.js';
 import type { WrapFrame } from './wrapped-cursor.js';
 import { createWheelBursts } from './wheel-burst.js';
@@ -318,7 +317,7 @@ export function createPolicies(options: PolicyOptions): Policies {
   };
   const worldGap = options.worldGap ?? 0;
   /** The world of `scene` as large as its windows need, `least` at least. */
-  const fitted = (scene: SceneState, least: WorldSize = scene.world.least): WorldRecord =>
+  const fitted = (scene: SceneState, least: WorldSize = scene.world.least): FittedWorld =>
     fittedWorld(
       scene.world,
       wallOf(scene, cameraIn(scene).position, measureIn(scene)).windows.map((each) => each.outline),
@@ -342,10 +341,10 @@ export function createPolicies(options: PolicyOptions): Policies {
     ) {
       return;
     }
-    const world = fitted(scene);
+    const { commands } = fitted(scene);
     fittedTo = from;
-    if (world !== scene.world) {
-      const done = workspace.transaction([worldCommand(world)], {
+    if (commands.length > 0) {
+      const done = workspace.transaction(commands, {
         source: 'policy',
         history: 'outside',
       });
@@ -675,7 +674,7 @@ export function createPolicies(options: PolicyOptions): Policies {
       ) {
         return null;
       }
-      const commands = [worldCommand(fitted(scene, asked))];
+      const { commands } = fitted(scene, asked);
       if (preview) {
         const id = open ?? `swf.world.size/${String(scene.revision)}`;
         sizePreview = id;

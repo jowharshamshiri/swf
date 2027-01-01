@@ -307,6 +307,7 @@ describe('arranging round the camera with stacks', () => {
       style: () => 'stack',
       measure: w.policies.measure(state),
       gap: 0,
+      besideGap: 0.3,
     });
     expect(w.ws.transaction(commands).status).toBe('committed');
     // The bases and the lone window stand where arranging puts them with no stacked window at all.
@@ -315,6 +316,7 @@ describe('arranging round the camera with stacks', () => {
       VIEWPORT,
       ringDistances(ARRANGE_RINGS),
       () => '',
+      { measure: unstacked.policies.measure(unstacked.ws.getState()), gap: 0, besideGap: 0.3 },
     );
     expect(unstacked.ws.transaction(plain).status).toBe('committed');
     for (const id of ['swing-1', 'swing-2', 'lone']) {
@@ -370,6 +372,7 @@ describe('arranging round the camera with stacks', () => {
         style: () => 'stack',
         measure: w.policies.measure(state),
         gap: 0,
+        besideGap: 0.3,
       },
     );
     expect(w.ws.transaction(commands).status).toBe('committed');
@@ -405,6 +408,7 @@ describe('arranging round the camera with stacks', () => {
           VIEWPORT,
           hostDistances(() => floor),
           () => '',
+          { measure: w.policies.measure(state), gap: 0, besideGap: 0.3 },
         ),
       ).toThrow(/window "a" is to be arranged .* outside the room's floor/);
     }
@@ -421,9 +425,14 @@ describe('arranging round the camera with stacks', () => {
       style: () => 'stack',
       measure: w.policies.measure(state),
       gap: 0,
+      besideGap: 0.3,
     });
     expect(stacked).toEqual(
-      arrangedAround(state, VIEWPORT, ringDistances(ARRANGE_RINGS), () => ''),
+      arrangedAround(state, VIEWPORT, ringDistances(ARRANGE_RINGS), () => '', {
+        measure: w.policies.measure(state),
+        gap: 0,
+        besideGap: 0.3,
+      }),
     );
   });
 });

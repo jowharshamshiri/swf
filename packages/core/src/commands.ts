@@ -575,8 +575,10 @@ export interface SetOrbitRootCommand {
  * Sets the world's size: its width, the world units a whole turn spans, and its height, in world
  * units, which heights wrap by; the least size it is to have; and its middle, which the seam is
  * opposite. Every window and camera keeps its place on the wall the world makes, cut open at the
- * seam, whether locked or not: room is let in or taken out at the seam alone. A window past the
- * seam of a world made too small for it comes in from the other side.
+ * seam it has, whether locked or not: room is let in or taken out at the seam alone. The middle
+ * given is the world's from then on, so a command that moves the seam goes before one that changes
+ * the size there. A window past the seam of a world made too small for it comes in from the other
+ * side.
  *
  * The size and the least are layout, recorded for undo with the windows set down anew; the middle
  * is not. Kept outside the history (`TxOptions.history`), a change of size leaves every recorded

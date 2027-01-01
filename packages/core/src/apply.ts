@@ -82,7 +82,7 @@ export interface ApplyContext {
 
 /** A change of the world's size, and the records of the windows it set down anew. */
 export interface Resettling {
-  /** The world before, its middle the one the size changed about. */
+  /** The world before: its size changed at its seam. */
   readonly from: WorldRecord;
   /** The world after. */
   readonly to: WorldRecord;
@@ -404,8 +404,8 @@ class Draft {
     if (sameWorld(next, this.#world)) {
       return;
     }
-    // The wall is cut open at the seam it is given, and the size changes there.
-    const from: WorldRecord = Object.freeze({ ...this.#world, middle: next.middle });
+    // The size changes at the seam the world has; the middle given is where it is from then on.
+    const from = this.#world;
     this.#world = next;
     if (sameSize(from, next)) {
       return;

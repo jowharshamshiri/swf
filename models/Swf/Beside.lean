@@ -39,7 +39,7 @@ deriving DecidableEq, Inhabited
 structure BesidePlace where
   /-- The direction it lies in. -/
   toward : Toward
-  /-- How many places out it lies, 0 against the window. -/
+  /-- How far out it lies, in windows of its size begun: 0 against the window. -/
   out : Nat
   /-- Its outline there. -/
   outline : WallRect

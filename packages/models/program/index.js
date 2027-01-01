@@ -13858,6 +13858,135 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
+      "name": "Swf.Reveal.in_view_moves_nothing",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Reveal.showBy"
+      ],
+      "specifications": [],
+      "statement": "∀ (size low high : Int), 0 ≤ low ∧ high ≤ size → Swf.Reveal.showBy size low high = 0",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "9f5fd5dc1a161d38e5befc4d77a20920284fddaa2526d640927d316cab2ac57a",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Reveal.lean",
+        "start": {
+          "line": 32,
+          "column": 1
+        },
+        "end": {
+          "line": 36,
+          "column": 65
+        }
+      }
+    },
+    {
+      "name": "Swf.Reveal.larger_starts_with_the_view",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Reveal.showBy"
+      ],
+      "specifications": [],
+      "statement": "∀ (size low high : Int), size < high - low → low - Swf.Reveal.showBy size low high = 0",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "58643de3afedc7d3fc6c86548bb543fdaf7babd2002687d3675dce8bca4e2dec",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Reveal.lean",
+        "start": {
+          "line": 38,
+          "column": 1
+        },
+        "end": {
+          "line": 42,
+          "column": 33
+        }
+      }
+    },
+    {
+      "name": "Swf.Reveal.moved_the_least",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Reveal.showBy"
+      ],
+      "specifications": [],
+      "statement": "∀ (size low high by' : Int),\n  high - low ≤ size → 0 ≤ low - by' ∧ high - by' ≤ size → (Swf.Reveal.showBy size low high).natAbs ≤ by'.natAbs",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "3c7115680ca283df0c010199c636c21f35a6f90a07a078ba47339226ca792c3c",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Reveal.lean",
+        "start": {
+          "line": 25,
+          "column": 1
+        },
+        "end": {
+          "line": 30,
+          "column": 65
+        }
+      }
+    },
+    {
+      "name": "Swf.Reveal.shown_whole",
+      "relation": "lungo.law",
+      "subjects": [
+        "Swf.Reveal.showBy"
+      ],
+      "specifications": [],
+      "statement": "∀ (size low high : Int),\n  high - low ≤ size → 0 ≤ low - Swf.Reveal.showBy size low high ∧ high - Swf.Reveal.showBy size low high ≤ size",
+      "status": "proved",
+      "evidence_trust": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "depends_on_sorry": false
+      },
+      "assumptions": [],
+      "package": "swf_models",
+      "fingerprint": "aae2ee17d75bfff2a3d659a6414913de23cb040093baee8a0870873fbde87714",
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Reveal.lean",
+        "start": {
+          "line": 19,
+          "column": 1
+        },
+        "end": {
+          "line": 23,
+          "column": 65
+        }
+      }
+    },
+    {
       "name": "Swf.Room.across_and_up_keeps_the_floor",
       "relation": "lungo.law",
       "subjects": [
@@ -20060,6 +20189,43 @@ export const ASSURANCE = L.parseAssurance({
       }
     },
     {
+      "name": "Swf.Reveal.showBy",
+      "module": "Swf.Reveal",
+      "async": false,
+      "trust": {
+        "axioms": [],
+        "depends_on_sorry": false,
+        "unsafe_dependencies": [],
+        "partial_dependencies": [],
+        "extern_dependencies": [
+          "lean_int_dec_lt",
+          "lean_int_sub",
+          "lean_nat_to_int"
+        ]
+      },
+      "claims": [
+        "Swf.Reveal.in_view_moves_nothing",
+        "Swf.Reveal.larger_starts_with_the_view",
+        "Swf.Reveal.moved_the_least",
+        "Swf.Reveal.shown_whole"
+      ],
+      "assumptions": [],
+      "facilities": [],
+      "roles": [],
+      "source": {
+        "package": "swf_models",
+        "file": "Swf/Reveal.lean",
+        "start": {
+          "line": 12,
+          "column": 1
+        },
+        "end": {
+          "line": 17,
+          "column": 9
+        }
+      }
+    },
+    {
       "name": "Swf.Room.dragStep",
       "module": "Swf.Room",
       "async": false,
@@ -22145,6 +22311,9 @@ export class SwfModels {
   }
   slotStep(s, e) {
     return this.#program.invoke("swf_models__call_l_Swf_dPresenter_dslotStep", [], [[slotType(), s], [slotEventType(), e]], L.value(L.option(slotType())));
+  }
+  showBy(size, low, high) {
+    return this.#program.invoke("swf_models__call_l_Swf_dReveal_dshowBy", [], [[L.INT, size], [L.INT, low], [L.INT, high]], L.value(L.INT));
   }
   dragStep(l, pace, d) {
     return this.#program.invoke("swf_models__call_l_Swf_dRoom_ddragStep", [], [[roomLimitsType(), l], [roomPaceType(), pace], [roomDragType(), d]], L.value(roomPlaceType()));

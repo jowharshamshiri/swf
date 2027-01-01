@@ -102,6 +102,7 @@ function arranged(
       columnSize: () => size,
       measure: w.policies.measure(state),
       gap: 0,
+      besideGap: 0.3,
     },
   );
   expect(w.ws.transaction(commands).status).toBe('committed');
@@ -338,6 +339,7 @@ describe('a block of columns on a base (Swf.Columns)', () => {
         columnSize: () => [1, 0.5],
         measure: w.policies.measure(state),
         gap: 0,
+        besideGap: 0.3,
       },
     );
     expect(w.ws.transaction(commands).status).toBe('committed');

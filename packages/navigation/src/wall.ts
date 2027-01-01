@@ -6,8 +6,8 @@ import type * as Lean from '@swf/models';
 import { models } from '@swf/models';
 import { TITLE_BAR_HEIGHT } from '@swf/presentation';
 import type { CardMeasure, DrawnCard } from './magnetic.js';
-import { drawnCard } from './magnetic.js';
-import { fittedWorld, worldCommand } from './world-size.js';
+import { cardAt, drawnCard } from './magnetic.js';
+import { fittedWorld } from './world-size.js';
 
 /**
  * The wall the world makes, cut open at its seam: every window shown, measured where it stands on
@@ -105,13 +105,16 @@ export function inRoom(world: WorldRecord, point: WallPoint, floor: number): Roo
   });
 }
 
+/** A card, and how it is shown. */
+type Drawn = Pick<DrawnCard, 'representation' | 'card'>;
+
 /** How high a card's title bar is drawn, in world units: none for a card shown by its label. */
-function barOf({ representation, card }: DrawnCard, measure: CardMeasure): number {
+function barOf({ representation, card }: Drawn, measure: CardMeasure): number {
   return representation === 'label' ? 0 : (TITLE_BAR_HEIGHT * card.scale) / measure.heightScale;
 }
 
 /** How large a card is drawn with its title bar, in world units. */
-function sizeOf(scene: SceneState, drawn: DrawnCard, measure: CardMeasure): [number, number] {
+function sizeOf(scene: SceneState, drawn: Drawn, measure: CardMeasure): [number, number] {
   return [
     (drawn.card.width / measure.across) * scene.world.width,
     drawn.card.height / measure.heightScale + barOf(drawn, measure),
@@ -187,17 +190,20 @@ export interface WallCard {
 
 /**
  * How a window `bounds` in size is drawn `floor` units out. It is measured as the window `like`
- * is, for a window that is not in the scene yet; null when that one has no placement.
+ * is, whose group may scale it, or by its own size when `like` is null; null when `like` has no
+ * placement.
  */
 export function cardOn(
   wall: Wall,
-  like: Id,
+  like: Id | null,
   bounds: readonly [number, number],
   floor: number,
 ): WallCard | null {
   const { scene, eye, measure } = wall;
-  const at = { heading: 0, floor, height: 0 };
-  const drawn = drawnCard(scene, like, eye, measure, at, bounds);
+  const drawn =
+    like === null
+      ? cardAt(measure, [1, 1], bounds, floor)
+      : drawnCard(scene, like, eye, measure, { heading: 0, floor, height: 0 }, bounds);
   if (drawn === null) {
     return null;
   }
@@ -274,7 +280,7 @@ export const endlessWorld = (): Lean.WorldSize => ENDLESS;
  */
 export function standing(wall: Wall, put: WallPlace, gap: number): Standing {
   const { world } = wall.scene;
-  const roomy = fittedWorld(
+  const { world: roomy, commands } = fittedWorld(
     world,
     wall.windows.map((each) => each.outline),
     gap,
@@ -284,6 +290,6 @@ export function standing(wall: Wall, put: WallPlace, gap: number): Standing {
   return Object.freeze({
     place: inRoom(roomy, put.card, put.floor),
     bounds: put.bounds,
-    commands: Object.freeze(roomy === world ? [] : [worldCommand(roomy)]),
+    commands,
   });
 }

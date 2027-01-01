@@ -61,7 +61,7 @@ import {
   windowTitle,
 } from '@swf/presentation';
 import type { ProjectionRegistry } from '@swf/projections';
-import { cameraRotation, createProjectionRegistry, torusAt } from '@swf/projections';
+import { headingOf, cameraRotation, createProjectionRegistry, torusAt } from '@swf/projections';
 import type { SurfaceAdapter, SurfaceRuntime } from '@swf/surfaces';
 import { createSurfaceRuntime } from '@swf/surfaces';
 import type { CompositionPlan, GroupTarget } from './composition.js';
@@ -115,8 +115,9 @@ import type { ArrangeStyle } from './spiral.js';
 import { ARRANGE_STYLES } from './spiral.js';
 import type { OnBase } from './base-place.js';
 import { placeInStyle } from './base-place.js';
-import type { Standing } from './wall.js';
-import { standing, wallOf } from './wall.js';
+import { besidePlace, ownPlace, rowTop } from './beside.js';
+import type { Standing, Wall } from './wall.js';
+import { onWall, standing, wallOf } from './wall.js';
 import { focusHoldCommand, focusHoldPolicy, focusStepCommand } from './focus-hold.js';
 import type { FocusTier, View } from './view.js';
 import {
@@ -126,7 +127,7 @@ import {
   panoramaProjection,
   ViewRefusal,
 } from './view.js';
-import { revealLook } from './reveal.js';
+import { revealLeast, revealLook } from './reveal.js';
 import type { Policies } from './policies.js';
 import { createPolicies, PolicyRefusal } from './policies.js';
 import type { Pose, PoseTarget } from './pose.js';
@@ -379,6 +380,12 @@ export interface WindowTraits {
    */
   readonly stackOn?: (node: NodeRecord, state: SceneState) => Id | null;
   /**
+   * The window a window stands beside by default, what it belongs to, or null for one that belongs
+   * to none: arranging puts it there ({@link Navigation.arrangeWindows}). A window that stands on
+   * another ({@link stackOn}) is put on it instead. Default: none.
+   */
+  readonly beside?: (node: NodeRecord, state: SceneState) => Id | null;
+  /**
    * How window `node` is arranged on window `base`, its base: on a stack, above and below it in its
    * column, at the nearer end, as wide as it; on a spiral, round it layer after layer from north,
    * counter-clockwise, drawn its cell's size; or in a block of columns above it (`stack-top`) or
@@ -551,9 +558,16 @@ export interface NavigationOptions {
   /**
    * The room the world keeps free at its seam, in world units, besides what its windows span: the
    * world is as large as they need and this much more, or its least (`SceneState.world.least`) when
-   * that holds them (`Policies.worldSize`). Default: 0, the windows' own span.
+   * that holds them (`Policies.worldSize`). It is also the room between the places of the row
+   * ({@link Navigation.placeApart}, {@link Navigation.arrangeWindows}). Default: 0, the windows' own
+   * span.
    */
   readonly worldGap?: number;
+  /**
+   * The room between a window and one placed beside it, in world units
+   * ({@link Navigation.placeBeside}). Default: 0.3, 24 CSS pixels at the reading distance.
+   */
+  readonly besideGap?: number;
 }
 
 /**
@@ -618,10 +632,12 @@ export interface Navigation {
    * sight: kept when it is wholly in view already, else centred down the view, or, taller than the
    * view, its title bar at the top (`revealLook`). While the camera stays where this leaves it, the
    * window is brought into view again whenever the view's size changes. The window itself does not
-   * move. While a window is in focus, the room behind it stays as it is and the focus moves to this
-   * window instead. Throws an Error naming an ID that is no window.
+   * move. With `least`, the camera does not turn to face it but moves no more than it must for the
+   * window to be wholly in sight (`revealLeast`), so what stood beside it stays in view. While a
+   * window is in focus, the room behind it stays as it is and the focus moves to this window
+   * instead. Throws an Error naming an ID that is no window.
    */
-  revealWindow(id: string): TxResult;
+  revealWindow(id: string, options?: { readonly least?: boolean }): TxResult;
   /**
    * Puts a window at a world position (each coordinate left out stays as it is), inside the room:
    * one undoable commit.
@@ -653,19 +669,19 @@ export interface Navigation {
    */
   placeAround(id: string, side: AroundSide): TxResult;
   /**
-   * Arranges every window that stands on its own and is not locked round the camera, evenly over
-   * the whole circle from straight ahead, by what it shows and the host's arrangement key: each at
-   * the distance the host gives it ({@link WindowTraits.arrangeDistance}), at the camera's height,
-   * or, for a host that gives none, on three rings, one within each band semantic depth draws by
-   * (near enough to show whole, compact, a label alone). A window the host stacks on another
-   * ({@link WindowTraits.stackOn}) goes on that window instead, once the circle is laid, one at a
-   * time, at its own distance (its base's, for a host that gives none), as the base's style says
-   * ({@link WindowTraits.arrangeStyle}): at its stack's nearer end, as wide as its base, on the first
-   * free place of its spiral, drawn its cell's size, or on the nearest free place of the block of
-   * columns above or below it. One undoable commit; null when there is no window to arrange. Throws
-   * a `PolicyRefusal`, moving nothing, when the host gives a window no distance or one outside the
-   * room's floor (field `arrangeDistance`), or gives a base no style or one it does not know (field
-   * `arrangeStyle`), or no size for its columns (field `columnSize`), naming the window.
+   * Arranges every window that stands on its own and is not locked, by what it shows and the host's
+   * arrangement key. A window that belongs to nothing has a place of its own, and the places stand
+   * side by side in a row at the camera's height, from straight ahead of it to the right,
+   * {@link NavigationOptions.worldGap} apart, each as wide as all that stands at it; the window stands
+   * at the distance the host gives it ({@link WindowTraits.arrangeDistance}), or, for a host that
+   * gives none, on three rings in turn, one within each band semantic depth draws by. With it stand
+   * the windows that belong to it: those the host stacks on it ({@link WindowTraits.stackOn}), each
+   * at its own distance (its base's, for a host that gives none) as the host says it stands there
+   * ({@link WindowTraits.arrangeStyle}), and those it stands beside it ({@link WindowTraits.beside}).
+   * The world is made large enough for them all. One undoable commit; null when there is no window
+   * to arrange. Throws a `PolicyRefusal`, moving nothing, when the host gives a window no distance or
+   * one outside the room's floor (field `arrangeDistance`), no style on its base or one it does not
+   * know (field `arrangeStyle`), or no size for its columns (field `columnSize`), naming the window.
    */
   arrangeWindows(): TxResult | null;
   /**
@@ -684,6 +700,30 @@ export interface Navigation {
    * base is free.
    */
   placeOnBase(baseId: Id, how: OnBase): Standing | null;
+  /**
+   * Where a new window that belongs to window `baseId` would stand beside it, `size` in size, at its
+   * distance along the floor or `floor` units out: to its right, its left, below it or above it,
+   * {@link NavigationOptions.besideGap} away, then at its corners, then a place farther out, covering
+   * no window and covered by none (`besidePlace`, the Lean model `Swf.Beside`). Null when there is no
+   * such window standing in the scene. The host stands the window there as it does one
+   * {@link Navigation.placeOnBase} places. Throws a RangeError for a size that is not positive, or a
+   * floor outside the room's.
+   */
+  placeBeside(
+    baseId: Id,
+    how: { readonly size: readonly [number, number]; readonly floor?: number | undefined },
+  ): Standing | null;
+  /**
+   * Where a new window that belongs to nothing in the room would stand, `size` in size and `floor`
+   * units out: in a place of its own in the row the windows stand in, where nothing stands above it,
+   * below it or within {@link NavigationOptions.worldGap} beside it, the nearest to where the camera
+   * faces (`ownPlace`, the Lean model `Swf.Row`). The row is where most of the windows that stand on
+   * no other ({@link WindowTraits.stackOn}) have their top edges; in an empty room, where the camera
+   * looks. There always is such a place: the world grows to hold it. The host stands the window there
+   * as it does one {@link Navigation.placeOnBase} places. Throws a RangeError for a size that is not
+   * positive, or a floor outside the room's.
+   */
+  placeApart(how: { readonly size: readonly [number, number]; readonly floor: number }): Standing;
   /**
    * Turns the camera to a heading, in degrees to the right of straight ahead, keeping its height:
    * view state, never undone.
@@ -782,10 +822,11 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
   const { root, windows } = options;
   const groupRoot = options.groupRoot;
   const worldGap = options.worldGap ?? 0;
-  if (!(Number.isFinite(worldGap) && worldGap >= 0)) {
-    throw new Error(
-      `worldGap: a number of world units, none or more (got ${String(options.worldGap)})`,
-    );
+  const besideGap = options.besideGap ?? 0.3;
+  for (const [name, gap] of Object.entries({ worldGap, besideGap })) {
+    if (!(Number.isFinite(gap) && gap >= 0)) {
+      throw new Error(`${name}: a number of world units, none or more (got ${String(gap)})`);
+    }
   }
   const document = root.ownerDocument;
   const view = options.window ?? document.defaultView;
@@ -1335,8 +1376,8 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     readonly rotation: readonly number[];
     readonly position: readonly number[];
   } | null = null;
-  const lookAt = (id: Id) =>
-    revealLook(
+  const lookAt = (id: Id, least = false) =>
+    (least ? revealLeast : revealLook)(
       workspace.getState(),
       VIEWPORT_ID,
       id,
@@ -1444,6 +1485,27 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     };
   };
   /**
+   * The wall of the scene as the panorama draws it, for a window to be placed on it: refused for
+   * sides that are no sizes, or a floor outside the room's.
+   */
+  const wallFor = (sides: readonly number[], floor: number | undefined): Wall => {
+    for (const side of sides) {
+      if (!(Number.isFinite(side) && side > 0)) {
+        throw new RangeError(
+          `a window's width and height are positive numbers of world units (got ${String(side)})`,
+        );
+      }
+    }
+    const state = workspace.getState();
+    const { nearest, farthest } = roomLimitsOf(state);
+    if (floor !== undefined && !(Number.isFinite(floor) && floor >= nearest && floor <= farthest)) {
+      throw new RangeError(
+        `a window stands within the room's floor, ${String(nearest)} to ${String(farthest)} units out (got ${String(floor)})`,
+      );
+    }
+    return wallOf(state, camera().position, policies.measure(state));
+  };
+  /**
    * How the host arranges the windows on window `base` (its `arrangeStyle`, stacks when it gives
    * none), refused when the host cannot say or names a style navigation does not know.
    */
@@ -1541,7 +1603,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       announce();
       return outcome;
     },
-    revealWindow(id) {
+    revealWindow(id, { least = false } = {}) {
       const node = workspace.getState().nodes.get(id);
       if (node?.kind !== 'window') {
         throw new Error(`no window "${id}"`);
@@ -1550,7 +1612,7 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       if (roomView.inFocus() !== null) {
         return roomView.focus(id);
       }
-      const look = lookAt(id);
+      const look = lookAt(id, least);
       const [x, , z] = camera().position;
       // Selected as a press selects it: with the group it stands in, or the selection kept.
       const selection = selectionOnTurn(workspace.getState(), groupRoot, id);
@@ -1616,7 +1678,6 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
     },
     arrangeWindows() {
       const state = workspace.getState();
-      const stackOn = windows.stackOn;
       const measure = policies.measure(state);
       const arrangeDistance = windows.arrangeDistance;
       const limits = roomLimitsOf(state);
@@ -1654,15 +1715,15 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
           ? ringDistances(ARRANGE_RINGS)
           : hostDistances((node) => distanceOf(node, arrangeDistance)),
         (node) => windows.arrangeKey(node),
-        stackOn === undefined
-          ? undefined
-          : {
-              stackOn: (node) => stackOn(node, state),
-              style: (node, base) => styleOf(node, base, state),
-              columnSize: (node, base) => columnSizeOf(node, base, state),
-              gap: worldGap,
-              measure,
-            },
+        {
+          stackOn: (node) => windows.stackOn?.(node, state) ?? null,
+          beside: (node) => windows.beside?.(node, state) ?? null,
+          style: (node, base) => styleOf(node, base, state),
+          columnSize: (node, base) => columnSizeOf(node, base, state),
+          gap: worldGap,
+          besideGap,
+          measure,
+        },
         // Each group is arranged as one, by its lead.
         new Map(
           arrangeLeadsOf(state, groupRoot).map(([group, lead]) => [
@@ -1674,31 +1735,31 @@ export async function createNavigation(options: NavigationOptions): Promise<Navi
       return commands.length === 0 ? null : workspace.transaction(commands, { source: 'user' });
     },
     placeOnBase(baseId, how) {
-      for (const [what, side] of [
-        ['height', how.height],
-        ['width in columns', how.size[0]],
-        ['height in columns', how.size[1]],
-      ] as const) {
-        if (!(Number.isFinite(side) && side > 0)) {
-          throw new RangeError(
-            `a window's ${what} is a positive number of world units (got ${String(side)})`,
-          );
-        }
-      }
-      const state = workspace.getState();
-      const limits = roomLimitsOf(state);
-      const { floor } = how;
-      if (
-        floor !== undefined &&
-        !(Number.isFinite(floor) && floor >= limits.nearest && floor <= limits.farthest)
-      ) {
-        throw new RangeError(
-          `a window on a base stands within the room's floor, ${String(limits.nearest)} to ${String(limits.farthest)} units out (got ${String(floor)})`,
-        );
-      }
-      const wall = wallOf(state, camera().position, policies.measure(state));
+      const wall = wallFor([how.height, ...how.size], how.floor);
       const put = placeInStyle(wall, baseId, how);
       return put === null ? null : standing(wall, put, worldGap);
+    },
+    placeBeside(baseId, { size, floor }) {
+      const wall = wallFor(size, floor);
+      const put = besidePlace(wall, baseId, size, besideGap, floor);
+      return put === null ? null : standing(wall, put, worldGap);
+    },
+    placeApart({ size, floor }) {
+      const wall = wallFor(size, floor);
+      const { scene } = wall;
+      const { rotation, position } = camera();
+      const look = onWall(scene.world, headingOf(rotation), position[1]);
+      const onNone = (id: Id) => {
+        const node = scene.nodes.get(id);
+        return node !== undefined && (windows.stackOn?.(node, scene) ?? null) === null;
+      };
+      const put = ownPlace(wall, size, floor, {
+        look: look.across,
+        gap: Math.max(worldGap, besideGap),
+        top: rowTop(wall, look.across, onNone),
+        height: look.height,
+      });
+      return standing(wall, put, worldGap);
     },
     turnCamera(degrees) {
       return workspace.dispatch(

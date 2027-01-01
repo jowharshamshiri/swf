@@ -422,17 +422,17 @@ describe('a group moves as one shape', () => {
       VIEWPORT,
       ringDistances(ARRANGE_RINGS),
       (node) => node.id,
-      undefined,
+      { measure: w.policies.measure(state), gap: 0, besideGap: 0.3 },
       new Map(
         leads.map(([group, lead]) => [lead, windowsIn(state, group).filter((id) => id !== lead)]),
       ),
     );
-    // Three windows on the circle: a, b and d; c follows b.
+    // Three places: a's, b's, which c follows it to, and d's.
     expect(commands.filter((c) => c.type === 'node.patch').map((c) => 'id' in c && c.id)).toEqual([
       'a',
       'b',
-      'd',
       'c',
+      'd',
     ]);
     expect(w.ws.transaction(commands, { source: 'user' }).status).toBe('committed');
     const now = { b: placeOf(w.ws, 'b'), c: placeOf(w.ws, 'c') };

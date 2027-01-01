@@ -99,6 +99,7 @@ exports = [
   "Swf.Columns.columnPlace",
   "Swf.Beside.besidePlace",
   "Swf.Row.rowPlace",
+  "Swf.Reveal.showBy",
   "Swf.AppComposition.compositionFreeId",
   "Swf.AppComposition.compositionPlan",
   "Swf.Grouping.pressSelect",

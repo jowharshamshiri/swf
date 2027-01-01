@@ -297,6 +297,7 @@ describe('a spiral of windows (Swf.Spiral)', () => {
         style: (_node, base) => (base.id === 'swing-1' ? 'spiral' : 'stack'),
         measure: w.policies.measure(state),
         gap: 0,
+        besideGap: 0.3,
       },
     );
     expect(w.ws.transaction(commands).status).toBe('committed');

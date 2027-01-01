@@ -551,6 +551,36 @@ export interface DrawnCard {
 }
 
 /**
+ * The card of a window `bounds` in size whose world transform scales it by `worldScale`, `floor`
+ * units out along the floor, as `measure` draws it: represented as semantic depth represents it, by
+ * its apparent distance.
+ */
+export function cardAt(
+  measure: CardMeasure,
+  worldScale: readonly [number, number],
+  bounds: readonly [number, number],
+  floor: number,
+): Pick<DrawnCard, 'representation' | 'card'> {
+  const representation: Representation =
+    measure.depth === null
+      ? 'full'
+      : representationAt(floor, measure.horizontal, measure.depth, measure.reading);
+  return {
+    representation,
+    card: windowCard({
+      bounds: [bounds[0], bounds[1]],
+      worldScale: [worldScale[0], worldScale[1]],
+      floor,
+      representation,
+      fieldOfView: measure.horizontal,
+      semantic: measure.depth !== null,
+      // As the view draws it: by the card rules at the host's reading.
+      reading: measure.reading,
+    }),
+  };
+}
+
+/**
  * A window's card round `eye` as `measure` draws it at `place` (where it stands, when not given)
  * and at `bounds` (its own width and height, when not given), represented by semantic depth's bands
  * by its apparent distance when the view represents windows by distance; null when it has no
@@ -570,26 +600,13 @@ export function drawnCard(
     return null;
   }
   const at = place ?? roomPlaceOf(scene, id, eye);
-  // Represented as semantic depth represents it, by its apparent distance.
-  const representation: Representation =
-    measure.depth === null
-      ? 'full'
-      : representationAt(at.floor, measure.horizontal, measure.depth, measure.reading);
-  const semantic = measure.depth !== null;
-  const card = windowCard({
-    bounds: bounds === undefined ? [node.bounds[0], node.bounds[1]] : [bounds[0], bounds[1]],
-    worldScale: [
-      Math.hypot(world[0], world[1], world[2]),
-      Math.hypot(world[4], world[5], world[6]),
-    ],
-    floor: at.floor,
-    representation,
-    fieldOfView: measure.horizontal,
-    semantic,
-    // As the view draws it: by the card rules at the host's reading.
-    reading: measure.reading,
-  });
-  return Object.freeze({ place: at, representation, card });
+  const drawn = cardAt(
+    measure,
+    [Math.hypot(world[0], world[1], world[2]), Math.hypot(world[4], world[5], world[6])],
+    bounds ?? [node.bounds[0], node.bounds[1]],
+    at.floor,
+  );
+  return Object.freeze({ place: at, ...drawn });
 }
 
 /**
