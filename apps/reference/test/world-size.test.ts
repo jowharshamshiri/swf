@@ -147,7 +147,7 @@ describe('the world’s size', () => {
 
   it('grows across for a row of windows that go all the way round, and keeps the gap free at its seam', () => {
     const row = Array.from({ length: 8 }, (_, i) =>
-      note(`r${String(i)}`, { heading: (i - 3.5) * 45, reach: 3, y: 0, width: 1.2 }),
+      note(`r${String(i)}`, { heading: (i - 3.5) * 45, reach: 3, y: 0, width: 0.9 }),
     );
     const tight = policyWorld(row);
     const roomy = policyWorld(row, undefined, { worldGap: 2 });
@@ -250,6 +250,15 @@ describe('the world’s size', () => {
     expect(size(w)).toEqual(PRESET_WORLD);
     w.ws.cancelPreview('drag', 'escape');
     expect(size(w).height).toBeGreaterThan(7);
+  });
+
+  it('is the same whatever semantic depth shows of its windows', () => {
+    const w = policyWorld('dense');
+    const { world } = w.ws.getState();
+    w.policies.configure({ enabled: { depth: false } });
+    expect(w.ws.getState().world).toBe(world);
+    w.policies.configure({ enabled: { depth: true }, depth: { full: 2, compact: 3 } });
+    expect(w.ws.getState().world).toBe(world);
   });
 
   it('offers every least from a unit to eight times a new world, a unit a step, whatever its windows need', () => {

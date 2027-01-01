@@ -833,7 +833,15 @@
     "orbitRootId": "workspace",
     "world": {
       "width": 10,
-      "height": 6
+      "height": 6,
+      "least": {
+        "width": 10,
+        "height": 6
+      },
+      "middle": {
+        "across": 0,
+        "height": 0
+      }
     },
     "selection": [],
     "focusedId": null

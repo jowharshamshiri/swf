@@ -7,7 +7,7 @@ import { createReferenceApp } from '../../src/app.js';
 import { VIEWPORT_ID } from '@swf/navigation';
 import type { AppConfig } from '../../src/config.js';
 import type { PresetId } from '../../src/presets.js';
-import { planPreset } from '../../src/presets.js';
+import { planPreset, PRESET_WORLD_HEIGHT, PRESET_WORLD_WIDTH } from '../../src/presets.js';
 import { cardPoint } from './cards.js';
 
 declare module 'vitest/browser' {
@@ -350,7 +350,34 @@ describe('presets with reset and reseed (FR-012, FR-131, MIG-005)', () => {
       status: 'done',
     });
     expect(a.status()).toMatchObject({ scene: { preset: 'dense', seed: 1 }, windows: 250 });
-    expect(windowsOf(a)).toEqual(plannedWindows('dense', 1));
+    // Its windows need more than the world the presets open: it has grown, each where it was planned
+    // across, in world units, and so at another heading.
+    const { world } = a.workspace.getState();
+    expect(world.width).toBeGreaterThan(PRESET_WORLD_WIDTH);
+    const planned = new Map(plannedWindows('dense', 1).map((w) => [w.id, w]));
+    const windows = windowsOf(a);
+    expect(windows.map(({ id, label, key }) => ({ id, label, key }))).toEqual(
+      [...planned.values()].map(({ id, label, key }) => ({ id, label, key })),
+    );
+    for (const w of windows) {
+      const was = planned.get(w.id)?.position ?? [];
+      const wall = (
+        [x = 0, y = 0, z = 0]: readonly number[],
+        size: { width: number; height: number },
+      ) => ({
+        across: (Math.atan2(x, -z) / (2 * Math.PI)) * size.width,
+        up: y,
+        out: Math.hypot(x, z),
+      });
+      const [now, then] = [
+        wall(w.position, world),
+        wall(was, { width: PRESET_WORLD_WIDTH, height: PRESET_WORLD_HEIGHT }),
+      ];
+      const round = (off: number, period: number) => off - period * Math.round(off / period);
+      expect(round(now.across - then.across, PRESET_WORLD_WIDTH), w.id).toBeCloseTo(0, 6);
+      expect(round(now.up - then.up, PRESET_WORLD_HEIGHT), w.id).toBeCloseTo(0, 6);
+      expect(now.out, w.id).toBeCloseTo(then.out, 6);
+    }
     await frame(a);
     expect(await a.commands.run('reference.preset.load', { preset: 'empty' })).toEqual({
       status: 'done',

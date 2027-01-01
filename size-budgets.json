@@ -9,8 +9,8 @@
   "@swf/models": {
     "budget": 79360,
     "recorded": {
-      "minified": 495021,
-      "gzip": 79196
+      "minified": 495022,
+      "gzip": 79200
     }
   },
   "@swf/core": {
@@ -86,8 +86,8 @@
   "@swf/navigation": {
     "budget": 35328,
     "recorded": {
-      "minified": 109035,
-      "gzip": 34860
+      "minified": 109036,
+      "gzip": 34864
     }
   },
   "@swf/benchmark": {

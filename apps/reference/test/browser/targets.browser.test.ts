@@ -1,4 +1,5 @@
 import { worldMatrix } from '@swf/core';
+import { planPreset, presetCommands } from '../../src/presets.js';
 import type { PickResult } from '@swf/interaction';
 import { createMemoryStore } from '@swf/persistence';
 import type { Representation } from '@swf/presentation';
@@ -44,14 +45,14 @@ declare module 'vitest/browser' {
 
 type Rect = readonly [number, number, number, number];
 
-async function visit(backend: 'geometry' | 'dom' = 'geometry') {
+async function visit(backend: 'geometry' | 'dom' = 'geometry', width = 1512) {
   // The test's frame is the page: every target on it, the radar at its right included, is in it.
-  await page.viewport(1512, 949);
+  await page.viewport(width, 949);
   const m = await start(
     `?preset=studio&backend=${backend}`,
     { store: createMemoryStore() },
     {
-      size: { width: 1512, height: 949 },
+      size: { width, height: 949 },
     },
   );
   const app = m.model.app;
@@ -66,7 +67,24 @@ async function visit(backend: 'geometry' | 'dom' = 'geometry') {
   const unit = projectionFor(torus, view).periods(view).heightScale;
   expect(
     app.workspace.transaction(
-      [{ type: 'world.set', width: view.width / unit, height: view.height / unit }],
+      [
+        { type: 'world.set', width: view.width / unit, height: view.height / unit },
+        // Its windows where the preset plans them, spread round the wider world.
+        ...presetCommands(planPreset('studio', 1)).flatMap((command) =>
+          command.type === 'node.create' &&
+          command.node.kind === 'window' &&
+          command.node.id !== undefined &&
+          command.node.transform !== undefined
+            ? [
+                {
+                  type: 'node.patch',
+                  id: command.node.id,
+                  transform: command.node.transform,
+                } as const,
+              ]
+            : [],
+        ),
+      ],
       { source: 'host', history: 'outside' },
     ).status,
   ).toBe('committed');
@@ -357,7 +375,8 @@ describe('title bars', () => {
   });
 
   it('moves a live window by the copy of its card across the seam, a picture of its content', async () => {
-    const m = await visit();
+    // A page wide enough for the view to show whole the world its windows need, copies and all.
+    const m = await visit('geometry', 1750);
     // Messages straddles the seam: its live content at one edge, a picture of it at the other.
     const { cards } = cardsOf(m.app, 'messages');
     const view = viewGeometryOf(m.app.workspace.getState(), m.app.viewport.viewportId);

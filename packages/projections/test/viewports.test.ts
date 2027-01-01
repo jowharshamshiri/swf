@@ -49,13 +49,13 @@ function world() {
     torus,
   );
   const result = ws.transaction([
+    // A world a turn of which the wide view shows whole at the full circle: 10 units of 80 pixels.
+    { type: 'world.set', width: 10, height: 5 },
     ...placedCommands([
       { id: 'ahead', heading: 0, distance: 2 },
       { id: 'right', heading: Math.PI / 2, distance: 3 },
       { id: 'behind', heading: Math.PI - 0.05, distance: 2 },
     ]),
-    // A world a turn of which the wide view shows whole at the full circle: 10 units of 80 pixels.
-    { type: 'world.set', width: 10, height: 5 },
     { type: 'camera.create', camera: { id: 'main' } },
     { type: 'camera.create', camera: { id: 'side', rotation: cameraRotation(Math.PI / 2) } },
     viewport('wide', 'main'),

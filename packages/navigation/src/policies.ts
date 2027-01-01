@@ -302,25 +302,25 @@ export function createPolicies(options: PolicyOptions): Policies {
    * the world's size measures the windows by. A world unit is the same on the world at any lens, so
    * only how semantic depth represents a window depends on the panorama's field of view.
    */
-  const measureIn = (scene: SceneState) => {
+  const measureIn = (scene: SceneState, depth = features.enabled.depth ? features.depth : null) => {
     const panorama = view.panorama();
     const horizontal = (panorama.config as Readonly<Record<string, unknown>>)['horizontal'];
     if (panorama.id !== 'torus/1' || typeof horizontal !== 'number') {
       throw new Error(`viewport "${viewportId}" has no torus panorama`);
     }
-    return cardMeasureAt(
-      scene,
-      horizontal,
-      features.enabled.depth ? features.depth : null,
-      reading,
-    );
+    return cardMeasureAt(scene, horizontal, depth, reading);
   };
   const worldGap = options.worldGap ?? 0;
-  /** The world of `scene` as large as its windows need, `least` at least. */
+  /**
+   * The world of `scene` as large as its windows need, `least` at least: each measured as it is
+   * drawn in full, whatever semantic depth shows of it, so no setting of the view moves the layout.
+   */
   const fitted = (scene: SceneState, least: WorldSize = scene.world.least): FittedWorld =>
     fittedWorld(
       scene.world,
-      wallOf(scene, cameraIn(scene).position, measureIn(scene)).windows.map((each) => each.outline),
+      wallOf(scene, cameraIn(scene).position, measureIn(scene, null)).windows.map(
+        (each) => each.outline,
+      ),
       worldGap,
       least,
     );
@@ -333,7 +333,7 @@ export function createPolicies(options: PolicyOptions): Policies {
    */
   const fit = () => {
     const scene = workspace.getState();
-    const from = [scene.nodes, scene.world, features];
+    const from = [scene.nodes, scene.world];
     if (
       from.every((part, i) => part === fittedTo[i]) ||
       workspace.getPresented() !== scene ||
@@ -553,7 +553,6 @@ export function createPolicies(options: PolicyOptions): Policies {
       if (next !== previous) {
         features = next;
         install(previous);
-        fit();
         tell();
       }
       return features;
@@ -563,7 +562,6 @@ export function createPolicies(options: PolicyOptions): Policies {
       if (hostFeatures !== previous) {
         features = hostFeatures;
         install(previous);
-        fit();
         tell();
       }
       return features;

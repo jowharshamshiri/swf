@@ -16,6 +16,7 @@ import {
   orbitHeading,
   radarView,
   toMap,
+  wallOf,
 } from '@swf/navigation';
 import { PART_OF_KEY, PRESET_WORLD_HEIGHT, PRESET_WORLD_WIDTH } from '../../src/presets.js';
 import type { ShellModel } from '../../src/shell/model.svelte.js';
@@ -1078,13 +1079,18 @@ describe('quick actions on a window', () => {
     driver.act('page.radar.arrange', 'press');
     await settle();
     expect(app(model).workspace.history()).toHaveLength(history + 1);
-    const headings = ['window-01', 'window-02', 'window-03', 'window-04', 'window-05', 'window-06']
-      .map((id) => headingOf(centreOf(model, id)))
-      .sort((p, q) => p - q);
-    headings.forEach((h, i) => {
-      if (i > 0) {
-        expect(h - (headings[i - 1] ?? 0)).toBeCloseTo(60, 6);
-      }
+    // Side by side from straight ahead to the right, none over another.
+    const { workspace, policies } = app(model);
+    const scene = workspace.getState();
+    const spans = wallOf(scene, [0, 0, 0], policies.measure(scene))
+      .windows.map(({ outline }) => [
+        outline.across - outline.width / 2,
+        outline.across + outline.width / 2,
+      ])
+      .sort((p, q) => (p[0] ?? 0) - (q[0] ?? 0));
+    expect(spans).toHaveLength(6);
+    spans.slice(1).forEach(([from], i) => {
+      expect((from ?? 0) - (spans[i]?.[1] ?? 0)).toBeCloseTo(0.3, 6);
     });
     await model.run('swf.window.inspect', { id: 'window-05' });
     await settle();

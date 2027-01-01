@@ -30,8 +30,9 @@ reader's next undo was refused as stale.
 - **The size follows the windows.** Navigation fits the world after every commit that changed its
   windows, its size or its least (`Swf.World.fitAxis`, `fittedWorld`). Along each axis it is what
   the windows span as drawn, from the first edge of any to the last, and the host's `worldGap`, in
-  whole units; or the world's `least`, when that holds them. What the camera shows, and how large
-  the view is, do not enter. While a preview is open the fit waits for it to end, so nothing being
+  whole units; or the world's `least`, when that holds them. Each window is measured as it is drawn
+  in full, so neither what the camera shows, how large the view is nor what semantic depth shows of
+  a window enters. While a preview is open the fit waits for it to end, so nothing being
   dragged jumps.
 - **The seam stays, unless moving it saves growing.** When the windows no longer fit at the seam,
   a window carried across it say, and another line, past the edge of a window, is free with the
