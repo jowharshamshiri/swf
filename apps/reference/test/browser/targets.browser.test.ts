@@ -343,14 +343,16 @@ describe('title bars', () => {
     it(`moves ${kind} round the room dragged by its title bar from its middle or any edge`, async () => {
       const m = await visit();
       const view = viewGeometryOf(m.app.workspace.getState(), m.app.viewport.viewportId);
-      // 40 px to the left, of a turn as many pixels as the torus draws it.
-      const turned = (-40 * 360) / projectionFor(torus, view).periods(view).across;
+      // 40 px to the left, in the world units the torus draws them as: the world may change size as
+      // the window is let go, and its place in it is another heading then.
+      const moved = -40 / projectionFor(torus, view).periods(view).heightScale;
+      const across = () => (headingOf(m.app, id) / 360) * m.app.workspace.getState().world.width;
       await standAt(m, id);
       for (const [where, x, y] of edgesOf(m.app, id)) {
-        const before = headingOf(m.app, id);
+        const before = across();
         await dragAt(m, x, y);
         expect(m.app.workspace.getState().selection, `${id} ${where}`).toEqual([id]);
-        expect(headingOf(m.app, id) - before, `${id} ${where}`).toBeCloseTo(turned, 0);
+        expect(across() - before, `${id} ${where}`).toBeCloseTo(moved, 1);
         expect(m.app.workspace.undo().status).toBe('committed');
         await m.settle();
       }
